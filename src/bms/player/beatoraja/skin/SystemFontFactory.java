@@ -44,12 +44,13 @@ public final class SystemFontFactory {
 
     public static BitmapFont createFont(FileHandle primaryFontFile,
                                         FreeTypeFontGenerator.FreeTypeFontParameter parameter) {
-        return createFont(primaryFontFile, parameter, FallbackFontPolicy.resolve(new String[0]));
+        // 共通代替フォントは SkinFontSource が後ろに付ける。 / SkinFontSource appends the global fallback fonts.
+        return createFont(primaryFontFile, parameter, new String[0]);
     }
 
     public static BitmapFont createFont(String primaryFontPath,
                                         FreeTypeFontGenerator.FreeTypeFontParameter parameter) {
-        return createFont(primaryFontPath, parameter, FallbackFontPolicy.resolve(primaryFontPath, new String[0]));
+        return createFont(primaryFontPath, parameter, new String[0]);
     }
 
     public static BitmapFont createFont(String primaryFontPath,

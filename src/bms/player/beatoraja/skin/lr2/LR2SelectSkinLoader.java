@@ -510,8 +510,7 @@ public class LR2SelectSkinLoader extends LR2SkinCSVLoader<MusicSelectSkin> {
 				}
 				SkinText bartext = null;
 				if (values[2] < fontlist.size && fontlist.get(values[2]) != null) {
-					SkinTextFont fallback = new SkinTextFont("font/VL-Gothic-Regular.ttf", 0, 48, 2);
-					bartext = new SkinTextImage(fontlist.get(values[2]), fallback, true);
+					bartext = new SkinTextImage(fontlist.get(values[2]));
 				} else {
 					bartext = new SkinTextFont("font/VL-Gothic-Regular.ttf", 0, 48, 2);
 				}

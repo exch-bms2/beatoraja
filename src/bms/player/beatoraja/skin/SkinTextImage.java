@@ -29,52 +29,21 @@ public final class SkinTextImage extends SkinText {
 	private final Array<TextRun> currentRuns = new Array<>(64);
 
 	/**
-	 * 画像にない文字を描く代替フォント。null なら必要になったとき共通方針から作る。
-	 * Fallback font for characters without an image; created from the shared policy on demand when null.
+	 * 画像にない文字を描く代替文字。必要になったとき共通代替フォントの供給元で作り、この部品が解放する。
+	 * Fallback text for characters without an image; built on demand on the global fallback source and released by this object.
 	 */
 	private SkinTextFont fallbackFont;
-	private boolean ownsFallbackFont = false;
 
 	public SkinTextImage(SkinTextImageSource source) {
-		this(source, null, false, -1);
+		this(source, -1);
 	}
 
 	public SkinTextImage(SkinTextImageSource source, int id) {
-		this(source, null, false, id);
-	}
-
-	public SkinTextImage(SkinTextImageSource source, SkinTextFont fallbackFont) {
-		this(source, fallbackFont, false, -1);
-	}
-
-	public SkinTextImage(SkinTextImageSource source, SkinTextFont fallbackFont, int id) {
-		this(source, fallbackFont, false, id);
-	}
-
-	public SkinTextImage(SkinTextImageSource source, SkinTextFont fallbackFont, boolean ownsFallbackFont) {
-		this(source, fallbackFont, ownsFallbackFont, -1);
-	}
-
-	public SkinTextImage(SkinTextImageSource source, SkinTextFont fallbackFont, boolean ownsFallbackFont, int id) {
 		super(id);
 		this.source = source;
 		if (this.source != null) {
 			this.source.retain();
 		}
-		this.fallbackFont = fallbackFont;
-		this.ownsFallbackFont = ownsFallbackFont;
-	}
-
-	void setFallbackFont(SkinTextFont fallbackFont) {
-		setFallbackFont(fallbackFont, false);
-	}
-
-	void setFallbackFont(SkinTextFont fallbackFont, boolean ownsFallbackFont) {
-		if (this.ownsFallbackFont && this.fallbackFont != null && this.fallbackFont != fallbackFont) {
-			this.fallbackFont.dispose();
-		}
-		this.fallbackFont = fallbackFont;
-		this.ownsFallbackFont = ownsFallbackFont;
 	}
 
 	/**
@@ -106,7 +75,6 @@ public final class SkinTextImage extends SkinText {
 				// The fallback text created here is owned and released by this adapter; the font source is shared program-wide and not released here.
 				fallbackFont = new SkinTextFont(globalFonts, 0, fontSize, 2,
 						bms.player.beatoraja.skin.property.StringPropertyFactory.getStringProperty(-1));
-				ownsFallbackFont = true;
 			}
 		}
 		return fallbackFont;
@@ -409,7 +377,7 @@ public final class SkinTextImage extends SkinText {
 		if (source != null) {
 			source.release();
 		}
-		if (ownsFallbackFont && fallbackFont != null) {
+		if (fallbackFont != null) {
 			fallbackFont.dispose();
 			fallbackFont = null;
 		}
