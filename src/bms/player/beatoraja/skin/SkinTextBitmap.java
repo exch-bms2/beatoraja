@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,7 +14,6 @@ import bms.player.beatoraja.skin.property.StringProperty;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
 import bms.player.beatoraja.skin.BitmapFontCache.CacheableBitmapFont;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.BitmapFont.Glyph;
@@ -67,19 +65,11 @@ public final class SkinTextBitmap extends SkinText {
 	private final Consumer<ShaderProgram> distanceFieldUniformSetter = this::setDistanceFieldUniforms;
 	private final java.util.function.Predicate<Glyph> fallbackRunSelector = this::isFallbackRunGlyph;
 
-	private SkinFontSource fallbackSource;
-	private boolean ownsFallbackSource;
-	private GlyphProvider glyphProvider;
-	private FreeTypeFontGenerator.FreeTypeFontParameter fallbackParameter;
-	private final FreeTypeFontGenerator.FreeTypeFontParameter parameterProbe = new FreeTypeFontGenerator.FreeTypeFontParameter();
 	private static final int[] BASELINE_REFERENCES = { 'H', 'E', 'T', 'M', 'N', 'P', 'R', 'A' };
-	private final Map<FreeTypeFontGenerator, Integer> baselineOffsets = new IdentityHashMap<>();
-	private FallbackAtlas fallbackAtlas;
-	private FallbackAtlas excludedAtlas;
-	private long atlasGeneration;
-	private final Array<TextureRegion> fallbackRegions = new Array<>();
+	/** プログラム全体の代替フォントで足りないグリフを作る側。 / Builds missing glyphs from the program-wide fallback fonts. */
+	private SystemFallbackGlyphs systemFallback;
+	/** アトラスに詰めたが、まだ UV を結び付けていないグリフ。 / Packed glyphs whose UV is bound after the next texture upload. */
 	private final List<Glyph> pendingFallbackGlyphs = new ArrayList<>();
-	private boolean dirtyFallbackTexture;
 	private final Set<Integer> activeFallbackPages = new HashSet<>();
 	/** 元フォントにない文字の代替処理(PUA 割り当て・成功/失敗の記録・グリフ版)。 / Missing-glyph handling (PUA mapping, bookkeeping, glyph revision). */
 	private final MissingGlyphMapper missingGlyphs = new MissingGlyphMapper(new FallbackGlyphHost(), "Bitmap fallback glyph generation failed");
@@ -143,6 +133,7 @@ public final class SkinTextBitmap extends SkinText {
 	 * Shared constructor tail: builds the original, fallback and measurement fonts and reserves native PUA glyphs.
 	 */
 	private void initializeFonts(SkinFontSource fallbackSource) {
+		systemFallback = new SystemFallbackGlyphs(new SystemFallbackOwner(), basePageCount, size, missingGlyphs::reportFailure);
 		if (fontData != null) {
 			font = new BitmapFont(fontData, regions, false);
 			BitmapTextRuns.copyMetrics(fontData, fallbackData);
@@ -158,67 +149,7 @@ public final class SkinTextBitmap extends SkinText {
 	}
 
 	void setFallbackFontSource(SkinFontSource fallbackSource, boolean owns) {
-		if (this.fallbackSource != fallbackSource) {
-			resetFallbackGlyphs();
-			if (this.fallbackSource != null) {
-				if (this.ownsFallbackSource) {
-					this.fallbackSource.dispose();
-				}
-			}
-		} else if (fallbackSource != null) {
-			this.ownsFallbackSource = owns;
-			updateFallbackFontParameters();
-			return;
-		}
-		this.fallbackSource = fallbackSource;
-		this.ownsFallbackSource = owns;
-		if (fallbackSource != null) {
-			this.fallbackParameter = createFallbackFontParameter();
-			this.glyphProvider = new GlyphProvider(fallbackSource, this.fallbackParameter, missingGlyphs::reportFailure);
-		} else {
-			this.fallbackParameter = null;
-			this.glyphProvider = null;
-		}
-	}
-
-	FreeTypeFontGenerator.FreeTypeFontParameter createFallbackFontParameter() {
-		FreeTypeFontGenerator.FreeTypeFontParameter param = new FreeTypeFontGenerator.FreeTypeFontParameter();
-		fillFallbackFontParameter(param);
-		param.borderColor = new Color(param.borderColor);
-		param.shadowColor = new Color(param.shadowColor);
-		return param;
-	}
-
-	private void fillFallbackFontParameter(FreeTypeFontGenerator.FreeTypeFontParameter param) {
-		param.borderWidth = 0;
-		param.borderColor = Color.BLACK;
-		param.shadowOffsetX = param.shadowOffsetY = 0;
-		param.shadowColor = Color.BLACK;
-		param.size = (int) Math.max(1, getOriginalSize());
-
-		// 1. 縁取りはスキン文字の outline 設定に従う / Outline follows the skin text's outline settings
-		Color outlineC = getOutlineColor() != null ? getOutlineColor() : Color.BLACK;
-		if (getOutlineWidth() > 0) {
-			param.borderWidth = Math.max(1f, getOutlineWidth());
-			param.borderColor = outlineC;
-		} else if (isDistanceField()) {
-			// SDF スキンでは代替グリフだけが RGBA で描かれるため、縁取りを焼き込んで暗い背景でも見えるようにする。
-			// On SDF skins only fallback glyphs are drawn as RGBA, so bake an outline to keep them visible on dark backgrounds.
-			param.borderWidth = Math.max(1f, Math.round(param.size * 0.05f));
-			param.borderColor = outlineC;
-		}
-
-		// 2. 影はスキン文字の shadow 設定に従う / Shadow follows the skin text's shadow settings
-		Vector2 shadowOff = getShadowOffset();
-		if (shadowOff != null && !shadowOff.isZero()) {
-			param.shadowOffsetX = (int) shadowOff.x;
-			param.shadowOffsetY = (int) shadowOff.y;
-			param.shadowColor = getShadowColor() != null ? getShadowColor() : Color.DARK_GRAY;
-		}
-
-		// 3. フィルタ / Filtering
-		param.minFilter = Texture.TextureFilter.Linear;
-		param.magFilter = Texture.TextureFilter.Linear;
+		systemFallback.setSource(fallbackSource, owns);
 	}
 
 	/**
@@ -231,37 +162,85 @@ public final class SkinTextBitmap extends SkinText {
 	}
 
 	void updateFallbackFontParameters() {
-		ensureFallbackAtlasLive();
-		if (this.fallbackSource != null) {
-			fillFallbackFontParameter(parameterProbe);
-			if (isParameterChanged(this.fallbackParameter, parameterProbe)) {
-				resetFallbackGlyphs();
-				this.fallbackParameter = createFallbackFontParameter();
-				this.glyphProvider = new GlyphProvider(this.fallbackSource, this.fallbackParameter, missingGlyphs::reportFailure);
-			}
-		}
+		systemFallback.refresh();
 	}
 
-	private void ensureFallbackAtlasLive() {
-		if (fallbackAtlas != null && (!fallbackAtlas.isLive() || fallbackAtlas.generation != atlasGeneration)) {
+	/**
+	 * 全体の代替フォントで作るグリフを、このスキン文字に合わせる部分(スタイル・基準線・破棄)。
+	 * The part that fits glyphs built from the program-wide fallback fonts to this skin text (style, baseline, dropping).
+	 */
+	private final class SystemFallbackOwner implements SystemFallbackGlyphs.Owner {
+		@Override
+		public void fillStyle(FreeTypeFontGenerator.FreeTypeFontParameter param) {
+			param.borderWidth = 0;
+			param.borderColor = Color.BLACK;
+			param.shadowOffsetX = param.shadowOffsetY = 0;
+			param.shadowColor = Color.BLACK;
+			param.size = (int) Math.max(1, getOriginalSize());
+
+			// 1. 縁取りはスキン文字の outline 設定に従う / Outline follows the skin text's outline settings
+			Color outlineC = getOutlineColor() != null ? getOutlineColor() : Color.BLACK;
+			if (getOutlineWidth() > 0) {
+				param.borderWidth = Math.max(1f, getOutlineWidth());
+				param.borderColor = outlineC;
+			} else if (isDistanceField()) {
+				// SDF スキンでは代替グリフだけが RGBA で描かれるため、縁取りを焼き込んで暗い背景でも見えるようにする。
+				// On SDF skins only fallback glyphs are drawn as RGBA, so bake an outline to keep them visible on dark backgrounds.
+				param.borderWidth = Math.max(1f, Math.round(param.size * 0.05f));
+				param.borderColor = outlineC;
+			}
+
+			// 2. 影はスキン文字の shadow 設定に従う / Shadow follows the skin text's shadow settings
+			Vector2 shadowOff = getShadowOffset();
+			if (shadowOff != null && !shadowOff.isZero()) {
+				param.shadowOffsetX = (int) shadowOff.x;
+				param.shadowOffsetY = (int) shadowOff.y;
+				param.shadowColor = getShadowColor() != null ? getShadowColor() : Color.DARK_GRAY;
+			}
+
+			// 3. フィルタ / Filtering
+			param.minFilter = Texture.TextureFilter.Linear;
+			param.magFilter = Texture.TextureFilter.Linear;
+		}
+
+		/**
+		 * 元フォントと代替フォントで基準文字(H, E, T…)を比べ、代替グリフに加える縦ずれを求める。
+		 * Compares reference letters (H, E, T…) in both fonts to find the vertical offset applied to fallback glyphs.
+		 */
+		@Override
+		public int baselineOffset(FreeTypeFontGenerator generator, FreeTypeFontGenerator.FreeTypeFontParameter style) {
+			if (fontData == null) {
+				return 0;
+			}
+			float scaleY = fontData.scaleY != 0f ? fontData.scaleY : 1f;
+			int padBottom = Math.round(fontData.padBottom / scaleY);
+			for (int codePoint : BASELINE_REFERENCES) {
+				Glyph nativeGlyph = fontData.getGlyph((char) codePoint);
+				if (nativeGlyph == null || nativeGlyph.height <= 0 || missingGlyphs.isActive(codePoint)
+						|| missingGlyphs.isFailed(codePoint) || isFallbackGlyph(nativeGlyph)) {
+					continue;
+				}
+				try {
+					FreeTypeFontGenerator.GlyphAndBitmap reference = generator.generateGlyphAndBitmap(
+							codePoint, style.size, style.flip);
+					if (reference != null && reference.glyph != null && reference.glyph.height > 0) {
+						return nativeGlyph.yoffset + padBottom - reference.glyph.yoffset;
+					}
+				} catch (RuntimeException ignored) {
+					// 次の基準文字を試す。 / Try the next reference letter.
+				}
+			}
+			return 0;
+		}
+
+		@Override
+		public void invalidate() {
 			resetFallbackGlyphs();
 		}
 	}
 
-	private boolean isParameterChanged(FreeTypeFontGenerator.FreeTypeFontParameter p1, FreeTypeFontGenerator.FreeTypeFontParameter p2) {
-		if (p1 == null || p2 == null) {
-			return p1 != p2;
-		}
-		if (p1.size != p2.size || p1.flip != p2.flip) return true;
-		if (Float.compare(p1.borderWidth, p2.borderWidth) != 0) return true;
-		if (p1.shadowOffsetX != p2.shadowOffsetX || p1.shadowOffsetY != p2.shadowOffsetY) return true;
-		if (!java.util.Objects.equals(p1.borderColor, p2.borderColor)) return true;
-		if (!java.util.Objects.equals(p1.shadowColor, p2.shadowColor)) return true;
-		return false;
-	}
-
 	FreeTypeFontGenerator.FreeTypeFontParameter getFallbackParameter() {
-		return fallbackParameter;
+		return systemFallback.style();
 	}
 
 	int getGlyphYOffset() {
@@ -307,12 +286,11 @@ public final class SkinTextBitmap extends SkinText {
 	 */
 	@Override
 	SkinFontSource getFontSource() {
-		getOrCreateGlyphProvider();
-		return fallbackSource;
+		return systemFallback.sourceOrDefault();
 	}
 
 	GlyphProvider getGlyphProvider() {
-		return glyphProvider;
+		return systemFallback.provider();
 	}
 
 	long getGlyphRevision() {
@@ -546,8 +524,8 @@ public final class SkinTextBitmap extends SkinText {
 		updateFallbackFontParameters();
 		// PUA スロットの確保やグリフ収集の前に、遅延生成の代替フォント供給元を決めておく。
 		// Resolve the lazy provider before allocating PUA slots or collecting this text's glyphs.
-		if (glyphProvider == null && missingGlyphs.needsFallback(text)) {
-			getOrCreateGlyphProvider();
+		if (systemFallback.provider() == null && missingGlyphs.needsFallback(text)) {
+			systemFallback.sourceOrDefault();
 		}
 		String remapped = missingGlyphs.remap(text);
 		flushFallbackTextures();
@@ -664,169 +642,17 @@ public final class SkinTextBitmap extends SkinText {
 		return copy;
 	}
 
-	private GlyphProvider getOrCreateGlyphProvider() {
-		if (glyphProvider == null) {
-			String[] resolved = FallbackFontPolicy.resolve(new String[0]);
-			if (resolved.length > 0) {
-				SkinFontSource defaultFallbackSource = new SkinFontSource(resolved[0], java.util.Arrays.copyOfRange(resolved, 1, resolved.length));
-				setFallbackFontSource(defaultFallbackSource, true);
-			}
-		}
-		return glyphProvider;
-	}
-
+	/**
+	 * 全体の代替フォントでグリフを作る。アトラスに詰めたグリフは、次のテクスチャ反映で UV を結び付ける。
+	 * Builds a glyph with the program-wide fallback fonts; packed glyphs get their UV bound at the next texture upload.
+	 */
 	private Glyph createFallbackGlyph(int codePoint, int mappedCodePoint, boolean fallbackOnly) {
-		GlyphProvider provider = getOrCreateGlyphProvider();
-		if (provider == null) {
-			return null;
-		}
-		GlyphProvider.Result res = provider.resolvePrepared(codePoint, fallbackOnly, generator -> {
-			int offset = baselineOffsets.computeIfAbsent(generator, this::measureBaselineOffset);
-			return (raster, renderedCp) -> packFallbackRaster(raster, renderedCp, mappedCodePoint, offset);
-		});
-		return res != null ? res.glyph : null;
-	}
-
-	/**
-	 * 元フォントと代替フォントで基準文字(H, E, T…)を比べ、代替グリフに加える縦ずれを求める。
-	 * Compares reference letters (H, E, T…) in both fonts to find the vertical offset applied to fallback glyphs.
-	 */
-	private int measureBaselineOffset(FreeTypeFontGenerator generator) {
-		if (fontData == null) {
-			return 0;
-		}
-		float scaleY = fontData.scaleY != 0f ? fontData.scaleY : 1f;
-		int padBottom = Math.round(fontData.padBottom / scaleY);
-		for (int codePoint : BASELINE_REFERENCES) {
-			Glyph nativeGlyph = fontData.getGlyph((char) codePoint);
-			if (nativeGlyph == null || nativeGlyph.height <= 0 || missingGlyphs.isActive(codePoint)
-					|| missingGlyphs.isFailed(codePoint) || isFallbackGlyph(nativeGlyph)) {
-				continue;
-			}
-			try {
-				FreeTypeFontGenerator.GlyphAndBitmap reference = generator.generateGlyphAndBitmap(
-						codePoint, fallbackParameter.size, fallbackParameter.flip);
-				if (reference != null && reference.glyph != null && reference.glyph.height > 0) {
-					return nativeGlyph.yoffset + padBottom - reference.glyph.yoffset;
-				}
-			} catch (RuntimeException ignored) {
-				// 次の基準文字を試す。 / Try the next reference letter.
-			}
-		}
-		return 0;
-	}
-
-	/**
-	 * FreeType のラスタを代替アトラスに詰め、描画ページ番号を付けたグリフを返す。
-	 * Packs a FreeType raster into the fallback atlas and returns a glyph addressed to its draw page.
-	 */
-	private Glyph packFallbackRaster(FreeTypeFontGenerator.GlyphAndBitmap raster, int renderedCodePoint,
-			int mappedCodePoint, int baselineOffset) {
-
-		if (raster.bitmap == null || raster.bitmap.getWidth() == 0 || raster.bitmap.getRows() == 0) {
-			// 空白文字または不可視グリフ（全角スペース等）の処理 / Handle whitespace or zero-bitmap invisible glyphs
-			Glyph glyph = new Glyph();
-			glyph.id = mappedCodePoint;
-			glyph.width = 0;
-			glyph.height = 0;
-			glyph.xoffset = raster.glyph != null ? raster.glyph.xoffset : 0;
-			glyph.yoffset = (raster.glyph != null ? raster.glyph.yoffset : 0) + baselineOffset;
-			glyph.xadvance = (raster.glyph != null ? raster.glyph.xadvance : (int) Math.round(size * 0.35f));
-			glyph.page = 0;
-			return glyph;
-		}
-		if (fallbackAtlas == null) {
-			fallbackAtlas = FallbackAtlas.acquire(fallbackParameter, excludedAtlas);
-			excludedAtlas = null;
-			atlasGeneration = fallbackAtlas.generation;
-		}
-
-		int b = (fallbackParameter != null && fallbackParameter.borderWidth > 0)
-				? Math.max(1, Math.round(fallbackParameter.borderWidth)) : 0;
-		Pixmap srcPixmap = raster.bitmap.getPixmap(Pixmap.Format.RGBA8888, Color.WHITE, 1.0f);
-		Pixmap pixmap;
-		if (b > 0) {
-			Color borderC = (fallbackParameter != null && fallbackParameter.borderColor != null)
-					? fallbackParameter.borderColor : Color.BLACK;
-			pixmap = createOutlineBakedPixmap(srcPixmap, b, borderC);
-			srcPixmap.dispose();
-		} else {
-			pixmap = srcPixmap;
-		}
-
-		try {
-			String glyphName = fallbackAtlas.nextName();
-			var packed = fallbackAtlas.packer.pack(glyphName, pixmap);
-			int packerPage = fallbackAtlas.packer.getPageIndex(glyphName);
-			if (packerPage < 0) {
-				return null;
-			}
-			int fontPage = basePageCount + packerPage;
-			dirtyFallbackTexture = true;
-			activeFallbackPages.add(fontPage);
-
-			Glyph glyph = new Glyph();
-			glyph.id = mappedCodePoint;
-			glyph.srcX = packed.getX();
-			glyph.srcY = packed.getY();
-			glyph.width = packed.getWidth();
-			glyph.height = packed.getHeight();
-			glyph.xoffset = raster.glyph.xoffset - b;
-			glyph.yoffset = raster.glyph.yoffset - b + baselineOffset;
-			glyph.xadvance = raster.glyph.xadvance;
-			glyph.page = fontPage;
-
+		Glyph glyph = systemFallback.create(codePoint, mappedCodePoint, fallbackOnly);
+		if (glyph != null && glyph.width > 0 && glyph.page >= basePageCount) {
+			activeFallbackPages.add(glyph.page);
 			pendingFallbackGlyphs.add(glyph);
-			return glyph;
-		} finally {
-			pixmap.dispose();
 		}
-	}
-
-	/**
-	 * 半径 b の円形で縁取りを焼き込んだ新しい Pixmap を返す。元の Pixmap は変更しない。
-	 * Returns a new pixmap with a circular outline of radius b baked in; the source pixmap is unchanged.
-	 */
-	private static Pixmap createOutlineBakedPixmap(Pixmap srcPixmap, int b, Color borderC) {
-		int srcWidth = srcPixmap.getWidth();
-		int srcHeight = srcPixmap.getHeight();
-		int dstWidth = srcWidth + 2 * b;
-		int dstHeight = srcHeight + 2 * b;
-		Pixmap baked = new Pixmap(dstWidth, dstHeight, Pixmap.Format.RGBA8888);
-
-		int borderR = (int) (borderC.r * 255) & 0xff;
-		int borderG = (int) (borderC.g * 255) & 0xff;
-		int borderB = (int) (borderC.b * 255) & 0xff;
-		float baseBorderA = borderC.a;
-
-		int bSq = b * b;
-		for (int y = 0; y < srcHeight; y++) {
-			for (int x = 0; x < srcWidth; x++) {
-				int pixel = srcPixmap.getPixel(x, y);
-				int a = pixel & 0xff;
-				if (a <= 0) {
-					continue;
-				}
-				int targetA = Math.round(a * baseBorderA);
-				int borderPixel = (borderR << 24) | (borderG << 16) | (borderB << 8) | targetA;
-
-				for (int dy = -b; dy <= b; dy++) {
-					for (int dx = -b; dx <= b; dx++) {
-						if (dx * dx + dy * dy <= bSq) {
-							int tx = x + b + dx;
-							int ty = y + b + dy;
-							int existing = baked.getPixel(tx, ty);
-							if ((existing & 0xff) < targetA) {
-								baked.drawPixel(tx, ty, borderPixel);
-							}
-						}
-					}
-				}
-			}
-		}
-
-		baked.drawPixmap(srcPixmap, b, b);
-		return baked;
+		return glyph;
 	}
 
 	/**
@@ -834,22 +660,18 @@ public final class SkinTextBitmap extends SkinText {
 	 * Uploads packed glyphs and binds new page regions and UVs to the draw data; no-op without a GL context.
 	 */
 	void flushFallbackTextures() {
-		ensureFallbackAtlasLive();
-		if (!dirtyFallbackTexture) {
+		Array<TextureRegion> atlasPages = systemFallback.flush();
+		if (atlasPages == null) {
 			return;
 		}
-		if (fallbackAtlas == null || com.badlogic.gdx.Gdx.gl == null) {
-			return;
-		}
-		fallbackAtlas.packer.updateTextureRegions(fallbackRegions, Texture.TextureFilter.Linear, Texture.TextureFilter.Linear, false);
 		boolean pageAdded = false;
-		for (int i = 0; i < fallbackRegions.size; i++) {
+		for (int i = 0; i < atlasPages.size; i++) {
 			int targetPage = basePageCount + i;
 			while (drawRegions.size <= targetPage) {
 				drawRegions.add(null);
 				pageAdded = true;
 			}
-			drawRegions.set(targetPage, fallbackRegions.get(i));
+			drawRegions.set(targetPage, atlasPages.get(i));
 		}
 		if (pageAdded && fontData != null) {
 			fallbackFont = new BitmapFont(fallbackData, drawRegions, false);
@@ -862,7 +684,6 @@ public final class SkinTextBitmap extends SkinText {
 			}
 			pendingFallbackGlyphs.clear();
 		}
-		dirtyFallbackTexture = false;
 	}
 
 	/**
@@ -938,11 +759,8 @@ public final class SkinTextBitmap extends SkinText {
 		// 解放に失敗・再入しても二重解放しないよう、先に参照をすべて切り離す。
 		// Detach every reference first so a failing or re-entrant cleanup never releases twice.
 		BitmapFont ownedFont = font;
-		SkinFontSource ownedSource = ownsFallbackSource ? fallbackSource : null;
 		font = null;
 		invalidateLayout();
-		fallbackSource = null;
-		glyphProvider = null;
 		List<Disposable> resources = new ArrayList<>();
 		if (ownedFont != null) {
 			ownedFont.setOwnsTexture(false); // スキン共有ページは解放しない / never dispose shared skin pages
@@ -959,11 +777,7 @@ public final class SkinTextBitmap extends SkinText {
 			measurementFont = null;
 		}
 		resources.addAll(detachFallbackAtlas());
-		excludedAtlas = null;
-		if (ownedSource != null) {
-			resources.add(ownedSource);
-		}
-		baselineOffsets.clear();
+		resources.addAll(systemFallback.close());
 		missingGlyphs.reset();
 		FontResourceDisposer.disposeAll(resources);
 	}
@@ -978,7 +792,6 @@ public final class SkinTextBitmap extends SkinText {
 
 	private void resetFallbackGlyphs() {
 		fallbackGeneration++;
-		baselineOffsets.clear();
 		java.util.Arrays.fill(fallbackData.glyphs, null);
 		missingGlyphs.reset();
 		if (fontData != null) missingGlyphs.reserveNativeGlyphs(fontData);
@@ -1000,17 +813,8 @@ public final class SkinTextBitmap extends SkinText {
 	 * Detaches the fallback atlas and its draw pages, returning the lease to release afterwards.
 	 */
 	private List<Disposable> detachFallbackAtlas() {
-		FallbackAtlas ownedAtlas = fallbackAtlas;
-		fallbackAtlas = null;
-		atlasGeneration = 0;
-		List<Disposable> resources = new ArrayList<>();
-		if (ownedAtlas != null) {
-			excludedAtlas = ownedAtlas;
-			resources.add(ownedAtlas::release);
-		}
-		fallbackRegions.clear();
+		List<Disposable> resources = systemFallback.detach();
 		pendingFallbackGlyphs.clear();
-		dirtyFallbackTexture = false;
 		activeFallbackPages.clear();
 		drawRegions.truncate(basePageCount);
 		return resources;
