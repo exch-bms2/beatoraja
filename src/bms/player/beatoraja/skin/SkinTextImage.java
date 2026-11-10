@@ -99,13 +99,13 @@ public final class SkinTextImage extends SkinText {
 
 	private SkinTextFont getOrCreateFallbackFont() {
 		if (fallbackFont == null) {
-			String[] fallbacks = FallbackFontPolicy.resolve(new String[0]);
-			if (fallbacks.length > 0) {
+			SkinFontSource globalFonts = SystemFallbackGlyphs.globalSource();
+			if (globalFonts != null) {
 				int fontSize = source != null && source.getSize() > 0 ? source.getSize() : 48;
-				// ここで作った代替フォントはこの部品が所有し、解放も行う。
-				// The fallback font created here is owned and released by this adapter.
-				fallbackFont = new SkinTextFont(fallbacks[0], java.util.Arrays.copyOfRange(fallbacks, 1, fallbacks.length),
-						0, fontSize, 2, bms.player.beatoraja.skin.property.StringPropertyFactory.getStringProperty(-1));
+				// ここで作った代替文字はこの部品が所有して解放する。フォント供給元はプログラム全体で共有し、ここでは解放しない。
+				// The fallback text created here is owned and released by this adapter; the font source is shared program-wide and not released here.
+				fallbackFont = new SkinTextFont(globalFonts, 0, fontSize, 2,
+						bms.player.beatoraja.skin.property.StringPropertyFactory.getStringProperty(-1));
 				ownsFallbackFont = true;
 			}
 		}

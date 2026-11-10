@@ -8,6 +8,11 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 
 /**
  * 元フォントにない文字の代替グリフ処理を SkinTextFont と SkinTextBitmap で共有する。
+ * 解決順: 元フォント → スキン指定の代替フォント → 共通代替フォント(SkinFontSource・SystemFallbackGlyphs が自動で後ろに付ける) → 欠落記号。
+ * 補助平面の文字は先に PUA 枠を取り、同じ順で元の文字を探して、その枠に登録する。
+ * Resolution order: original font → skin-specified fallbacks → global fallbacks (appended automatically by SkinFontSource /
+ * SystemFallbackGlyphs) → missing marker. A supplementary character first takes a PUA slot, is looked up in the same order
+ * by its real code point, and is installed under that slot.
  * 補助平面文字の PUA 割り当て、成功・失敗の記録、PUA 枯渇時の欠落記号(□、なければ ?)、グリフ版をここで一度だけ持つ。
  * グリフの探し方と登録先は描画方式ごとに違うので Host に任せる。
  * Shared missing-glyph handling for SkinTextFont and SkinTextBitmap. Owns the PUA mapping of supplementary characters,
@@ -27,12 +32,15 @@ final class MissingGlyphMapper {
         boolean hasNativeGlyph(int codePoint);
 
         /**
-         * 代替グリフを探す(欠落記号を含めてよい)。見つからなければ null。
-         * Finds a fallback glyph (it may be a missing marker); null when none is found.
+         * スキン指定の代替フォント、続いて共通代替フォントからグリフを探す。見つからなければ null。
+         * Finds a glyph in the skin-specified fallbacks, then in the global fallbacks; null when none is found.
          *
          * @param mappedCodePoint 登録先の文字(補助平面なら PUA 枠) / key to install under (the PUA slot for supplementary characters)
          */
-        BitmapFont.Glyph resolveGlyph(int codePoint, int mappedCodePoint, boolean supplementary) throws Exception;
+        BitmapFont.Glyph resolveFallbackGlyph(int codePoint, int mappedCodePoint, boolean supplementary) throws Exception;
+
+        /** 描画方式のフォントから欠落記号を mappedCodePoint 用に作る。なければ null。 / Builds a missing marker for mappedCodePoint from the renderer's fonts; null when none. */
+        BitmapFont.Glyph resolveMarkerGlyph(int mappedCodePoint) throws Exception;
 
         /**
          * 解決できなかった BMP 文字の表示用グリフを自分で登録する。登録したら true。
@@ -196,7 +204,7 @@ final class MissingGlyphMapper {
         }
         BitmapFont.Glyph glyph;
         try {
-            glyph = host.resolveGlyph(codePoint, codePoint, false);
+            glyph = resolve(codePoint, codePoint, false);
         } catch (Exception e) {
             failed.add(codePoint);
             reportFailure(codePoint, e);
@@ -236,7 +244,7 @@ final class MissingGlyphMapper {
         }
         BitmapFont.Glyph glyph;
         try {
-            glyph = host.resolveGlyph(codePoint, mapped.charValue(), true);
+            glyph = resolve(codePoint, mapped.charValue(), true);
         } catch (Exception e) {
             failed.add(codePoint);
             slots.releaseSlot(codePoint);
@@ -250,6 +258,12 @@ final class MissingGlyphMapper {
         }
         install(mapped.charValue(), glyph);
         return mapped;
+    }
+
+    /** 代替フォント(スキン指定 → 共通)、なければ欠落記号。 / Fallback fonts (skin-specified, then global), else the missing marker. */
+    private BitmapFont.Glyph resolve(int codePoint, int mappedCodePoint, boolean supplementary) throws Exception {
+        BitmapFont.Glyph glyph = host.resolveFallbackGlyph(codePoint, mappedCodePoint, supplementary);
+        return glyph != null ? glyph : host.resolveMarkerGlyph(mappedCodePoint);
     }
 
     private void install(int key, BitmapFont.Glyph glyph) {

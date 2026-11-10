@@ -664,15 +664,10 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 							}
 						}
 					}
-					// ビットマップフォント欠落文字用のFreeTypeフォールバックフォント解決
-					// Resolve FreeType fallback fonts for missing bitmap font characters
-					String[] resolved = FallbackFontPolicy.resolve(vectorFallbacks.toArray(new String[0]));
-					SkinFontSource fallbackSource = null;
-					if (resolved.length > 0) {
-						String primaryFallback = resolved[0];
-						String[] remainingFallbacks = Arrays.copyOfRange(resolved, 1, resolved.length);
-						fallbackSource = loader.getFontSource(primaryFallback, remainingFallbacks);
-					}
+					// スキンが指定した TTF などの代替だけを渡す。共通代替フォントは SkinFontSource(指定がなければ共有の共通供給元)が後ろに付ける。
+					// Pass only the vector fallbacks the skin specified; SkinFontSource (or the shared global source when none) appends the global fallbacks.
+					SkinFontSource fallbackSource = vectorFallbacks.isEmpty() ? null
+							: loader.getFontSource(vectorFallbacks.get(0), vectorFallbacks.subList(1, vectorFallbacks.size()).toArray(new String[0]));
 					skinText = new SkinTextBitmap(loader.bitmapSourceMap.get(font.id), fallbackSource, text.size * ((float)loader.dstr.width / loader.sk.w), property);
 				} else {
 					String[] fallbackPaths = new String[font.fallback.length];

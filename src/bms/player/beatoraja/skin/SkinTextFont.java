@@ -375,13 +375,18 @@ public final class SkinTextFont extends SkinText {
             return font != null && SkinTextFont.hasNativeGlyph(font.getData(), codePoint);
         }
 
+        /** 供給元の代替列(スキン指定の後に共通代替が付いている)。 / The source's fallback chain (skin-specified, then the global fallbacks). */
         @Override
-        public BitmapFont.Glyph resolveGlyph(int codePoint, int mappedCodePoint, boolean supplementary) {
+        public BitmapFont.Glyph resolveFallbackGlyph(int codePoint, int mappedCodePoint, boolean supplementary) {
             // 元の文字集合で既に試した BMP 文字は代替フォントだけを探す。 / BMP characters already tried in the primary set only search the fallbacks.
             boolean alreadyTriedPrimary = !supplementary && parameter.characters != null && parameter.characters.indexOf(codePoint) >= 0;
-            BitmapFont.Glyph glyph = glyphProvider.resolve(codePoint, alreadyTriedPrimary,
+            return glyphProvider.resolve(codePoint, alreadyTriedPrimary,
                     (raster, renderedCodePoint) -> session.pack(raster, renderedCodePoint, mappedCodePoint)).glyph;
-            return glyph != null ? glyph : createMissingGlyph(mappedCodePoint);
+        }
+
+        @Override
+        public BitmapFont.Glyph resolveMarkerGlyph(int mappedCodePoint) {
+            return createMissingGlyph(mappedCodePoint);
         }
 
         @Override

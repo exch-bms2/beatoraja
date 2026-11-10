@@ -200,6 +200,7 @@ public final class BitmapTextRunsTest {
         nominalWidthRegression(); markerReplacementRegression();
         sharedBitmapBorrowers(args.length == 0 ? "font/VL-Gothic-Regular.ttf" : args[0]);
         bitmapResetRegression(args.length == 0 ? "font/VL-Gothic-Regular.ttf" : args[0]);
+        sharedGlobalSource();
         System.out.println("CHECKS=" + checks + " FAILURES=0 SCOPE=CPU_LAYOUT_NO_GL");
     }
 
@@ -244,6 +245,33 @@ public final class BitmapTextRunsTest {
             check(text.getFontData().getGlyph('?') == null && text.getFontData().getGlyph('\u0416') == null,
                     "F3 marker refresh does not mutate original glyph data");
         } finally { text.dispose(); }
+    }
+
+    /**
+     * スキンの代替指定がない文字は、プログラム全体で一つの共通代替供給元を借り、部品を解放しても供給元は残る。
+     * Text without a skin fallback borrows the one program-wide global source, which survives text disposal.
+     */
+    private static void sharedGlobalSource() {
+        com.badlogic.gdx.utils.GdxNativesLoader.load();
+        var previousFiles = com.badlogic.gdx.Gdx.files;
+        com.badlogic.gdx.Gdx.files = new com.badlogic.gdx.backends.lwjgl3.Lwjgl3Files();
+        SkinTextBitmap a = text(data(), null), b = text(data(), null);
+        try {
+            SkinFontSource global = SystemFallbackGlyphs.globalSource();
+            check(global != null && global.isAvailable(), "global fallback source exists when font/ holds fonts");
+            a.prepareFont("\u3042"); b.prepareFont("\u3042");
+            check(a.getFontSource() == global && b.getFontSource() == global, "texts without a skin fallback borrow the one global source");
+            check(a.getGlyphProvider() != null && b.getGlyphProvider() != null, "global source gives each text a raster provider");
+            a.dispose();
+            check(global.isAvailable() && SystemFallbackGlyphs.globalSource() == global, "disposing a text keeps the shared global source");
+            long before = b.getGlyphRevision();
+            b.prepareFont("\u3044");
+            check(b.getGlyphRevision() > before, "remaining text still resolves through the global source");
+        } finally {
+            a.dispose(); b.dispose();
+            FontRenderRetirement.drainAfterBatch(null);
+            com.badlogic.gdx.Gdx.files = previousFiles;
+        }
     }
 
     private static void sharedBitmapBorrowers(String fontPath) {

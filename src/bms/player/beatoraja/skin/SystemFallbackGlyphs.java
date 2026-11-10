@@ -1,7 +1,6 @@
 package bms.player.beatoraja.skin;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +61,26 @@ final class SystemFallbackGlyphs {
     private final Array<TextureRegion> atlasRegions = new Array<>();
     private boolean dirty;
 
+    /** 共通代替フォントの供給元。プログラム全体で一つだけ持ち、スキンとともには解放しない。 / The global fallback source: one per program, never released with a skin. */
+    private static SkinFontSource globalSource;
+    private static boolean globalSourceResolved;
+
+    /**
+     * 共通代替フォント({@link FallbackFontPolicy} の一覧)の供給元を返す。一覧は起動中に変わらないので一度だけ作る。
+     * 主フォントを持たず、生成器はすべて {@link FontGeneratorPool} の共有分を借りる。共通代替フォントがなければ null。
+     * Returns the source for the global fallback fonts ({@link FallbackFontPolicy}). The list does not change while running,
+     * so it is built once. It has no primary font and borrows every generator from {@link FontGeneratorPool}. Null when there are none.
+     */
+    static synchronized SkinFontSource globalSource() {
+        if (!globalSourceResolved) {
+            globalSourceResolved = true;
+            if (FallbackFontPolicy.resolve(new String[0]).length > 0) {
+                globalSource = new SkinFontSource((String) null, new String[0]);
+            }
+        }
+        return globalSource;
+    }
+
     SystemFallbackGlyphs(Owner owner, int pageOffset, float textSize, GlyphProvider.FailureSink failures) {
         this.owner = owner;
         this.pageOffset = pageOffset;
@@ -82,13 +101,13 @@ final class SystemFallbackGlyphs {
     }
 
     /**
-     * 供給元がなければ共通代替フォント({@link FallbackFontPolicy})で作って持つ。 / Creates and owns a source from the global fallback fonts when none is set.
+     * 供給元がなければ共通代替フォントの供給元を借りる(所有しない)。 / Borrows the global fallback source when none is set (not owned).
      */
     SkinFontSource sourceOrDefault() {
         if (provider == null) {
-            String[] resolved = FallbackFontPolicy.resolve(new String[0]);
-            if (resolved.length > 0) {
-                setSource(new SkinFontSource(resolved[0], Arrays.copyOfRange(resolved, 1, resolved.length)), true);
+            SkinFontSource global = globalSource();
+            if (global != null) {
+                setSource(global, false);
             }
         }
         return source;

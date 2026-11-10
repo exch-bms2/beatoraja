@@ -558,11 +558,11 @@ public final class SkinTextBitmap extends SkinText {
 		}
 
 		/**
-		 * 探索順: スキン指定 .fnt → (BMP のみ)同等文字 → FreeType → 欠落記号。
-		 * Order: skin .fnt fallbacks → equivalent character (BMP only) → FreeType → marker.
+		 * 探索順: スキン指定 .fnt → (BMP のみ)同等文字 → FreeType(スキン指定の TTF 等、続いて共通代替)。
+		 * Order: skin .fnt fallbacks → equivalent character (BMP only) → FreeType (skin-specified vector fonts, then the global fallbacks).
 		 */
 		@Override
-		public Glyph resolveGlyph(int codePoint, int mappedCodePoint, boolean supplementary) {
+		public Glyph resolveFallbackGlyph(int codePoint, int mappedCodePoint, boolean supplementary) {
 			Glyph glyph = null;
 			if (source != null) {
 				glyph = source.findFallbackGlyph(codePoint, mappedCodePoint, supplementary);
@@ -570,13 +570,13 @@ public final class SkinTextBitmap extends SkinText {
 					glyph = source.findEquivalentBmpGlyph(codePoint, mappedCodePoint);
 				}
 			}
-			if (glyph == null) {
-				glyph = createFallbackGlyph(codePoint, mappedCodePoint, false);
-			}
-			if (glyph == null && source != null) {
-				glyph = source.findMissingGlyph(mappedCodePoint);
-			}
-			return glyph;
+			return glyph != null ? glyph : createFallbackGlyph(codePoint, mappedCodePoint, false);
+		}
+
+		/** スキンの .fnt にある欠落記号。 / The missing marker found in the skin's .fnt files. */
+		@Override
+		public Glyph resolveMarkerGlyph(int mappedCodePoint) {
+			return source != null ? source.findMissingGlyph(mappedCodePoint) : null;
 		}
 
 		/**
