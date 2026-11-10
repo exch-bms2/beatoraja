@@ -14,7 +14,6 @@ import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 
 import bms.player.beatoraja.select.MusicSelector;
-import bms.player.beatoraja.skin.FallbackFontPolicy;
 import bms.player.beatoraja.skin.SkinFontSource;
 import bms.player.beatoraja.skin.SystemFontFactory;
 
@@ -110,11 +109,9 @@ public class MessageRenderer implements Disposable {
 		public void init(FreeTypeFontGenerator generator) {
 			FreeTypeFontParameter parameter = new FreeTypeFontParameter();
 			parameter.size = 24;
-			parameter.characters = text != null ? text : "";
+			parameter.characters += text;
 			font = generator.generateFont(parameter);
-			if (font != null) {
-				font.setColor(color);
-			}
+			font.setColor(color);
 		}
 
 		public void setText(String text) {

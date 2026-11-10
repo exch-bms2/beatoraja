@@ -28,11 +28,8 @@ public final class SkinTextImage extends SkinText {
 	private float textwidth;
 	private final Array<TextRun> currentRuns = new Array<>(64);
 
-	/**
-	 * 画像にない文字を描く代替文字。必要になったとき共通代替フォントの供給元で作り、この部品が解放する。
-	 * Fallback text for characters without an image; built on demand on the global fallback source and released by this object.
-	 */
-	private SkinTextFont fallbackFont;
+	/** 画像にない文字を描く代替文字({@link FallbackText})。 / Fallback text for characters without an image ({@link FallbackText}). */
+	private final FallbackText fallback = new FallbackText();
 
 	public SkinTextImage(SkinTextImageSource source) {
 		this(source, -1);
@@ -47,37 +44,99 @@ public final class SkinTextImage extends SkinText {
 	}
 
 	/**
-	 * 代替フォントに位置・色・縁取り・影などの表示設定を写す。 / Copies placement, color, outline and shadow settings to the fallback font.
+	 * 画像にない文字を描く代替文字。必要になったとき共通代替フォントの供給元で {@link SkinTextFont} を作り、この部品が解放する。
+	 * 供給元はプログラム全体で共有するので、ここでは解放しない。
+	 * Fallback text for characters without an image. A {@link SkinTextFont} is built on demand on the global fallback source and
+	 * released by this object; the source itself is shared program-wide and is not released here.
 	 */
-	private void syncFallbackProperties() {
-		if (fallbackFont == null) {
-			return;
-		}
-		fallbackFont.region.set(this.region);
-		fallbackFont.color = this.color;
-		fallbackFont.setAlign(this.getAlign());
-		fallbackFont.setFilter(this.getFilter());
-		fallbackFont.setWrapping(this.isWrapping());
-		fallbackFont.setOverflow(this.getOverflow());
-		fallbackFont.setOutlineColor(this.getOutlineColor());
-		fallbackFont.setOutlineWidth(this.getOutlineWidth());
-		fallbackFont.setShadowColor(this.getShadowColor());
-		if (this.getShadowOffset() != null) { fallbackFont.setShadowOffset(this.getShadowOffset()); }
-		fallbackFont.setShadowSmoothness(this.getShadowSmoothness());
-	}
+	private final class FallbackText {
+		private SkinTextFont font;
 
-	private SkinTextFont getOrCreateFallbackFont() {
-		if (fallbackFont == null) {
-			SkinFontSource globalFonts = SystemFallbackGlyphs.globalSource();
-			if (globalFonts != null) {
+		/** 作ってあれば返す(作らない)。 / Returns the fallback text if already built (never builds it). */
+		private SkinTextFont current() {
+			return font;
+		}
+
+		/** キャッシュの有効性に使う字形版。 / Glyph revision used for cache validity. */
+		private long revision() {
+			return font != null ? font.getGlyphRevision() : -1L;
+		}
+
+		/**
+		 * 必要なら作り、位置・色・縁取り・影などの表示設定を写して返す。共通代替フォントがなければ null。
+		 * Builds it when needed and copies placement, color, outline and shadow settings; null without global fallback fonts.
+		 */
+		private SkinTextFont prepared() {
+			if (font == null) {
+				SkinFontSource globalFonts = SystemFallbackGlyphs.globalSource();
+				if (globalFonts == null) {
+					return null;
+				}
 				int fontSize = source != null && source.getSize() > 0 ? source.getSize() : 48;
-				// ここで作った代替文字はこの部品が所有して解放する。フォント供給元はプログラム全体で共有し、ここでは解放しない。
-				// The fallback text created here is owned and released by this adapter; the font source is shared program-wide and not released here.
-				fallbackFont = new SkinTextFont(globalFonts, 0, fontSize, 2,
+				font = new SkinTextFont(globalFonts, 0, fontSize, 2,
 						bms.player.beatoraja.skin.property.StringPropertyFactory.getStringProperty(-1));
 			}
+			font.region.set(region);
+			font.color = color;
+			font.setAlign(getAlign());
+			font.setFilter(getFilter());
+			font.setWrapping(isWrapping());
+			font.setOverflow(getOverflow());
+			font.setOutlineColor(getOutlineColor());
+			font.setOutlineWidth(getOutlineWidth());
+			font.setShadowColor(getShadowColor());
+			if (getShadowOffset() != null) { font.setShadowOffset(getShadowOffset()); }
+			font.setShadowSmoothness(getShadowSmoothness());
+			return font;
 		}
-		return fallbackFont;
+
+		/** 代替ランの幅。 / Width of a fallback run. */
+		private float measure(String fullText, String fbStr) {
+			if (fbStr == null || fbStr.isEmpty()) {
+				return 0f;
+			}
+			SkinTextFont fb = prepared();
+			if (fb == null) {
+				return 0f;
+			}
+			if (fb.getFont() == null) {
+				prepareFont(fullText);
+				if (fb.getFont() == null) {
+					fb.prepareFont(fbStr);
+				}
+			}
+			return fb.getTextWidth(fbStr);
+		}
+
+		private void prepare(String missingChars) {
+			SkinTextFont fb = prepared();
+			if (fb != null) {
+				fb.prepareFont(missingChars);
+			}
+		}
+
+		/** 代替ランを幅 width に収めて left から描く。 / Draws a fallback run from left, fitted into width. */
+		private void draw(SkinObjectRenderer sprite, String text, float width, boolean shrink, float left, float offsetX, float offsetY) {
+			SkinTextFont fb = prepared();
+			if (fb == null) {
+				return;
+			}
+			fb.region.width = width;
+			fb.setWrapping(false);
+			fb.setOverflow(shrink ? OVERFLOW_SHRINK : OVERFLOW_OVERFLOW);
+			fb.setAlign(0);
+			fb.setText(text);
+			if (sprite != null) {
+				fb.draw(sprite, offsetX + (left - fb.region.x), offsetY);
+			}
+		}
+
+		private void dispose() {
+			if (font != null) {
+				font.dispose();
+				font = null;
+			}
+		}
 	}
 
 	/**
@@ -113,24 +172,6 @@ public final class SkinTextImage extends SkinText {
 		}
 	}
 
-	private float measureFallbackRun(String fullText, String fbStr) {
-		if (fbStr == null || fbStr.isEmpty()) {
-			return 0f;
-		}
-		SkinTextFont fb = getOrCreateFallbackFont();
-		if (fb == null) {
-			return 0f;
-		}
-		syncFallbackProperties();
-		if (fb.getFont() == null) {
-			prepareFont(fullText);
-			if (fb.getFont() == null) {
-				fb.prepareFont(fbStr);
-			}
-		}
-		return fb.getTextWidth(fbStr);
-	}
-
 	private Array<TextRun> buildRuns(String text) {
 		Array<TextRun> runs = new Array<>(text != null ? text.length() : 0);
 		if (text == null || text.isEmpty()) {
@@ -138,8 +179,8 @@ public final class SkinTextImage extends SkinText {
 		}
 
 		if (source == null) {
-			float fw = measureFallbackRun(text, text);
-			if (fallbackFont != null) {
+			float fw = fallback.measure(text, text);
+			if (fallback.current() != null) {
 				runs.add(new TextRun(text, fw));
 			}
 			return runs;
@@ -159,7 +200,7 @@ public final class SkinTextImage extends SkinText {
 				if (currentFallback.length() > 0) {
 					String fbStr = currentFallback.toString();
 					currentFallback.setLength(0);
-					runs.add(new TextRun(fbStr, measureFallbackRun(text, fbStr)));
+					runs.add(new TextRun(fbStr, fallback.measure(text, fbStr)));
 				}
 				TextureRegion reg = source.getImage(code);
 				if (reg != null) {
@@ -169,7 +210,7 @@ public final class SkinTextImage extends SkinText {
 				if (currentFallback.length() > 0) {
 					String fbStr = currentFallback.toString();
 					currentFallback.setLength(0);
-					runs.add(new TextRun(fbStr, measureFallbackRun(text, fbStr)));
+					runs.add(new TextRun(fbStr, fallback.measure(text, fbStr)));
 				}
 				runs.add(new TextRun(defaultSpaceWidth));
 			} else {
@@ -179,7 +220,7 @@ public final class SkinTextImage extends SkinText {
 
 		if (currentFallback.length() > 0) {
 			String fbStr = currentFallback.toString();
-			runs.add(new TextRun(fbStr, measureFallbackRun(text, fbStr)));
+			runs.add(new TextRun(fbStr, fallback.measure(text, fbStr)));
 		}
 
 		return runs;
@@ -201,11 +242,7 @@ public final class SkinTextImage extends SkinText {
 			}
 		}
 		if (missingChars.length() > 0) {
-			SkinTextFont fb = getOrCreateFallbackFont();
-			if (fb != null) {
-				syncFallbackProperties();
-				fb.prepareFont(missingChars.toString());
-			}
+			fallback.prepare(missingChars.toString());
 		}
 	}
 
@@ -251,9 +288,8 @@ public final class SkinTextImage extends SkinText {
 		float srcMargin = source != null ? source.getMargin() : 0f;
 		float regWidth = region != null ? region.width : 0f;
 		float regHeight = region != null ? region.height : 0f;
-		long fbRevision = fallbackFont != null ? fallbackFont.getGlyphRevision() : -1L;
 		return new ImageTextLayout(runs, totalBaseWidth, srcSize, srcMargin, regWidth, regHeight,
-				fallbackFont, fbRevision);
+				fallback.current(), fallback.revision());
 	}
 
 	@Override
@@ -263,13 +299,12 @@ public final class SkinTextImage extends SkinText {
 		}
 		float currentRegionWidth = region != null ? region.width : 0f;
 		float currentRegionHeight = region != null ? region.height : 0f;
-		long currentFallbackRevision = fallbackFont != null ? fallbackFont.getGlyphRevision() : -1L;
 		return itl.sourceSize == source.getSize()
 				&& Float.compare(itl.sourceMargin, source.getMargin()) == 0
 				&& Float.compare(itl.regionWidth, currentRegionWidth) == 0
 				&& Float.compare(itl.regionHeight, currentRegionHeight) == 0
-				&& itl.fallbackFont == fallbackFont
-				&& itl.fallbackGlyphRevision == currentFallbackRevision;
+				&& itl.fallbackFont == fallback.current()
+				&& itl.fallbackGlyphRevision == fallback.revision();
 	}
 
 	@Override
@@ -315,18 +350,7 @@ public final class SkinTextImage extends SkinText {
 				case FALLBACK -> {
 					final float fw = run.baseWidth * scale;
 					if (run.text != null) {
-						SkinTextFont fb = getOrCreateFallbackFont();
-						if (fb != null) {
-							syncFallbackProperties();
-							fb.region.width = fw;
-							fb.setWrapping(false);
-							fb.setOverflow(scale < 1.0f ? OVERFLOW_SHRINK : OVERFLOW_OVERFLOW);
-							fb.setAlign(0);
-							fb.setText(run.text);
-							if (sprite != null) {
-								fb.draw(sprite, offsetX + (x + dx - fb.region.x), offsetY);
-							}
-						}
+						fallback.draw(sprite, run.text, fw, scale < 1.0f, x + dx, offsetX, offsetY);
 					}
 					dx += fw + source.getMargin() * scale;
 				}
@@ -377,10 +401,7 @@ public final class SkinTextImage extends SkinText {
 		if (source != null) {
 			source.release();
 		}
-		if (fallbackFont != null) {
-			fallbackFont.dispose();
-			fallbackFont = null;
-		}
+		fallback.dispose();
 	}
 
 	/**
