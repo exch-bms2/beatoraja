@@ -4,6 +4,7 @@ import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor;
 
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinType;
+import bms.player.beatoraja.skin.SystemFontFactory;
 
 import java.util.logging.Logger;
 
@@ -109,12 +110,13 @@ public class KeyConfiguration extends MainState {
 		}
 
 		try {
-			FreeTypeFontGenerator generator = new FreeTypeFontGenerator(
-					Gdx.files.internal(main.getConfig().getSystemfontpath()));
+
+
 			FreeTypeFontParameter parameter = new FreeTypeFontParameter();
 			parameter.size = (int) (20 * getSkin().getScaleY());
-			titlefont = generator.generateFont(parameter);
-			generator.dispose();
+			titlefont = SystemFontFactory.createFont(
+					Gdx.files.internal(main.getConfig().getSystemfontpath()), parameter);
+
 		} catch (GdxRuntimeException e) {
 			Logger.getGlobal().severe("Font読み込み失敗");
 		}

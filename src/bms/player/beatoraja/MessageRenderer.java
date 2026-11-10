@@ -14,20 +14,27 @@ import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 
 import bms.player.beatoraja.select.MusicSelector;
+import bms.player.beatoraja.skin.FallbackFontPolicy;
+import bms.player.beatoraja.skin.SkinFontSource;
+import bms.player.beatoraja.skin.SystemFontFactory;
 
 /**
  * メッセージ描画用クラス。
  *
  * @author exch
  */
-public class MessageRenderer implements Disposable  {
+public class MessageRenderer implements Disposable {
 
-	private FreeTypeFontGenerator generator;
+	private final String fontpath;
 	private final Array<Message> messages = new Array<Message>();
+	private boolean available;
 
 	public MessageRenderer(String fontpath) {
+		this.fontpath = fontpath;
 		try {
-			generator = new FreeTypeFontGenerator(Gdx.files.internal(fontpath));				
+			SkinFontSource testSource = new SkinFontSource(fontpath, new String[0]);
+			available = testSource.isAvailable();
+			testSource.dispose();
 		} catch (GdxRuntimeException e) {
 			Logger.getGlobal().severe("Message Font読み込み失敗");
 		}
@@ -53,9 +60,9 @@ public class MessageRenderer implements Disposable  {
 
 	public Message addMessage(String text, int time, Color color, int type) {
 		Message message = new Message(text, time, color, type);
-		if(generator != null) {
+		if (available || fontpath != null) {
 			Gdx.app.postRunnable(() -> {
-				message.init(generator);
+				message.init(fontpath);
 				messages.add(message);
 			});
 		}
@@ -64,7 +71,10 @@ public class MessageRenderer implements Disposable  {
 
 	@Override
 	public void dispose() {
-		generator.dispose();
+		for (Message message : messages) {
+			message.dispose();
+		}
+		messages.clear();
 	}
 	
 	/**
@@ -87,12 +97,24 @@ public class MessageRenderer implements Disposable  {
 			this.type = type;
 		}
 
+		public void init(String fontpath) {
+			FreeTypeFontParameter parameter = new FreeTypeFontParameter();
+			parameter.size = 24;
+			parameter.characters = text != null ? text : "";
+			font = SystemFontFactory.createFont(fontpath, parameter);
+			if (font != null) {
+				font.setColor(color);
+			}
+		}
+
 		public void init(FreeTypeFontGenerator generator) {
 			FreeTypeFontParameter parameter = new FreeTypeFontParameter();
 			parameter.size = 24;
-			parameter.characters += text;
+			parameter.characters = text != null ? text : "";
 			font = generator.generateFont(parameter);
-			font.setColor(color);
+			if (font != null) {
+				font.setColor(color);
+			}
 		}
 
 		public void setText(String text) {
@@ -104,7 +126,7 @@ public class MessageRenderer implements Disposable  {
 		}
 
 		public void draw(MainState state, SpriteBatch sprite, int x, int y) {
-			if(type != 1 || state instanceof MusicSelector) {
+			if (font != null && (type != 1 || state instanceof MusicSelector)) {
 				font.setColor(color.r, color.g, color.b, MathUtils.sinDeg((System.currentTimeMillis() % 1440) / 4.0f) * 0.3f + 0.7f);
 				font.draw(sprite, text, x, y);
 			}
@@ -112,7 +134,10 @@ public class MessageRenderer implements Disposable  {
 
 		@Override
 		public void dispose() {
-			font.dispose();
+			if (font != null) {
+				font.dispose();
+				font = null;
+			}
 		}
 	}
 }

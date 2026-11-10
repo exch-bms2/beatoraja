@@ -18,6 +18,9 @@ import com.badlogic.gdx.math.Vector2;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * JSONスキンオブジェクトローダー
@@ -649,7 +652,28 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 						loader.bitmapSourceMap.put(font.id, source);
 						loader.registerResource(source);
 					}
-					skinText = new SkinTextBitmap(loader.bitmapSourceMap.get(font.id), text.size * ((float)loader.dstr.width / loader.sk.w), property);
+					List<String> vectorFallbacks = new ArrayList<>();
+					if (font.fallback != null) {
+						for (int i = 0; i < font.fallback.length; i++) {
+							if (font.fallback[i] == null || font.fallback[i].path == null) {
+								continue;
+							}
+							String fb = skinPath.getParent().resolve(font.fallback[i].path).toString();
+							if (!fb.toLowerCase().endsWith(".fnt")) {
+								vectorFallbacks.add(fb);
+							}
+						}
+					}
+					// ビットマップフォント欠落文字用のFreeTypeフォールバックフォント解決
+					// Resolve FreeType fallback fonts for missing bitmap font characters
+					String[] resolved = FallbackFontPolicy.resolve(vectorFallbacks.toArray(new String[0]));
+					SkinFontSource fallbackSource = null;
+					if (resolved.length > 0) {
+						String primaryFallback = resolved[0];
+						String[] remainingFallbacks = Arrays.copyOfRange(resolved, 1, resolved.length);
+						fallbackSource = loader.getFontSource(primaryFallback, remainingFallbacks);
+					}
+					skinText = new SkinTextBitmap(loader.bitmapSourceMap.get(font.id), fallbackSource, text.size * ((float)loader.dstr.width / loader.sk.w), property);
 				} else {
 					String[] fallbackPaths = new String[font.fallback.length];
 					for (int i = 0; i < font.fallback.length; i++) {
