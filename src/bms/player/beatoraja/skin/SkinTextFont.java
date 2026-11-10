@@ -3,8 +3,6 @@ package bms.player.beatoraja.skin;
 import bms.player.beatoraja.skin.property.StringProperty;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
 
-import java.util.HashSet;
-import java.util.Set;
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.graphics.Color;
@@ -40,10 +38,8 @@ public final class SkinTextFont extends SkinText {
     private FreeTypeFontGenerator.FreeTypeFontParameter parameter;
     private GlyphProvider glyphProvider;
     private String preparedFonts;
-    private final Set<Integer> activeBmpFallbackGlyphs = new HashSet<>();
-    private final Set<Integer> failedBmpFallbackGlyphs = new HashSet<>();
-    private final Set<Integer> reportedGlyphFailures = new HashSet<>();
-    private final PuaSlotAllocator puaSlotAllocator = new PuaSlotAllocator();
+    /** 元フォントにない文字の代替処理(PUA 割り当て・成功/失敗の記録・グリフ版)。 / Missing-glyph handling (PUA mapping, bookkeeping, glyph revision). */
+    private final MissingGlyphMapper missingGlyphs = new MissingGlyphMapper(new FallbackGlyphHost(), "Glyph generation failed");
     
     private final Color shadowcolor = new Color();
     private String layoutText;
@@ -55,7 +51,6 @@ public final class SkinTextFont extends SkinText {
     private boolean layoutWrapping;
     private boolean layoutHasShadow;
     private boolean layoutValid;
-    private long glyphRevision;
     private long layoutGlyphRevision = -1;
 
     public SkinTextFont(String fontpath, int cycle, int size, int shadow) {
@@ -81,7 +76,7 @@ public final class SkinTextFont extends SkinText {
         this.ownsSource = ownsSource;
         parameter = new FreeTypeFontGenerator.FreeTypeFontParameter();
         parameter.characters = "";
-        glyphProvider = new GlyphProvider(source, parameter, this::reportGlyphFailure);
+        glyphProvider = new GlyphProvider(source, parameter, missingGlyphs::reportFailure);
         parameter.incremental = false;
 //      this.setCycle(cycle);
         parameter.size = size;
@@ -154,8 +149,8 @@ public final class SkinTextFont extends SkinText {
         layout = candidateLayout;
         if (prepared) preparedFonts = text;
         clearSupplementaryGlyphs();
-        puaSlotAllocator.reserveNativeGlyphs(font.getData());
-        glyphRevision++;
+        missingGlyphs.reserveNativeGlyphs(font.getData());
+        missingGlyphs.bumpRevision();
         invalidateLayout();
         if (previous != null) previous.dispose();
     }
@@ -221,7 +216,7 @@ public final class SkinTextFont extends SkinText {
             cachedShadowLayout = new GlyphLayout();
             setLayout(cachedShadowLayout, font, remappedText, region.width);
         }
-        return new FontTextLayout(this, session.generation(), cachedLayout, cachedShadowLayout, region.width, scaleX, scaleY, glyphRevision,
+        return new FontTextLayout(this, session.generation(), cachedLayout, cachedShadowLayout, region.width, scaleX, scaleY, missingGlyphs.revision(),
                 getAlign(), getOverflow(), isWrapping());
     }
 
@@ -233,7 +228,7 @@ public final class SkinTextFont extends SkinText {
         }
         float scaleY = (region.height > 0 && parameter.size > 0) ? region.height / parameter.size : 1.0f;
         return cached.width == region.width && cached.scaleY == scaleY
-                && cached.glyphRevision == glyphRevision && cached.align == getAlign()
+                && cached.glyphRevision == missingGlyphs.revision() && cached.align == getAlign()
                 && cached.overflow == getOverflow() && cached.wrapping == isWrapping()
                 && (cached.shadowLayout != null) == !getShadowOffset().isZero();
     }
@@ -272,7 +267,7 @@ public final class SkinTextFont extends SkinText {
         boolean hasShadow = !getShadowOffset().isZero();
         if (layoutValid && text.equals(layoutText) && layoutWidth == r.width && layoutScaleY == scaleY
                 && layoutAlign == getAlign() && layoutOverflow == getOverflow() && layoutWrapping == isWrapping()
-                && layoutHasShadow == hasShadow && layoutGlyphRevision == glyphRevision) {
+                && layoutHasShadow == hasShadow && layoutGlyphRevision == missingGlyphs.revision()) {
             return;
         }
 
@@ -299,7 +294,7 @@ public final class SkinTextFont extends SkinText {
         layoutOverflow = getOverflow();
         layoutWrapping = isWrapping();
         layoutHasShadow = hasShadow;
-        layoutGlyphRevision = glyphRevision;
+        layoutGlyphRevision = missingGlyphs.revision();
         layoutValid = true;
     }
 
@@ -362,176 +357,79 @@ public final class SkinTextFont extends SkinText {
         return result != null ? result.toString() : text;
     }
 
+    /** 元の LibGdxCompatibilityTest がこの名前で呼ぶので残す。 / Kept under this name because the existing LibGdxCompatibilityTest calls it. */
     private String remapMissingGlyphs(String text) {
         if (text == null) {
             return "";
         }
-        puaSlotAllocator.reserveLiteralPua(text, (slot, codePoint) -> {
-            font.getData().setGlyph(slot, null);
-            glyphRevision++;
-        });
-
-        boolean[] glyphAdded = new boolean[1];
-        StringBuilder result = null;
-        Set<Integer> requiredSupplementary = new HashSet<>();
-        for (int index = 0; index < text.length();) {
-            int codePoint = text.codePointAt(index);
-            if (codePoint > Character.MAX_VALUE) {
-                requiredSupplementary.add(codePoint);
-            }
-            index += Character.charCount(codePoint);
-        }
-
-        for (int index = 0; index < text.length();) {
-            int codePoint = text.codePointAt(index);
-            if (codePoint > Character.MAX_VALUE) {
-                if (result == null) {
-                    result = new StringBuilder(text.length());
-                    result.append(text, 0, index);
-                }
-                Character mapped = ensureSupplementaryGlyphMapped(codePoint, requiredSupplementary, glyphAdded);
-                if (mapped == null) {
-                    // PUA 枠が尽きても文字を消さず、欠落記号(□)を出す。
-                    // Do not drop the character on PUA slot exhaustion; output the missing marker glyph.
-                    char fallbackChar = '\u25A1';
-                    ensureBmpFallbackGlyph(fallbackChar, glyphAdded);
-                    result.append(fallbackChar);
-                    index += Character.charCount(codePoint);
-                    continue;
-                }
-                result.append(mapped.charValue());
-            } else if (result != null) {
-                ensureBmpFallbackGlyph(codePoint, glyphAdded);
-                result.append((char) codePoint);
-            } else {
-                ensureBmpFallbackGlyph(codePoint, glyphAdded);
-            }
-            index += Character.charCount(codePoint);
-        }
-        if (glyphAdded[0]) {
-            glyphRevision++;
-        }
-        return result != null ? result.toString() : text;
+        return missingGlyphs.remap(text);
     }
 
-    private void ensureBmpFallbackGlyph(int codePoint) {
-        ensureBmpFallbackGlyph(codePoint, null);
-    }
-
-    private void ensureBmpFallbackGlyph(int codePoint, boolean[] glyphAdded) {
-        if (font == null || codePoint < 0 || codePoint > Character.MAX_VALUE) {
-            return;
-        }
-        if (activeBmpFallbackGlyphs.contains(codePoint) || failedBmpFallbackGlyphs.contains(codePoint)
-                || hasNativeGlyph(font.getData(), (char) codePoint)) {
-            return;
+    /**
+     * FreeType 版の代替グリフの探し方と登録先。グリフは生成中のフォントへ直接登録する。
+     * FreeType-side lookup and install target for fallback glyphs; glyphs go straight into the generated font.
+     */
+    private final class FallbackGlyphHost implements MissingGlyphMapper.Host {
+        @Override
+        public boolean hasNativeGlyph(int codePoint) {
+            return font != null && SkinTextFont.hasNativeGlyph(font.getData(), codePoint);
         }
 
-        try {
-            boolean alreadyTriedPrimary = (parameter.characters != null && parameter.characters.indexOf(codePoint) >= 0);
-            BitmapFont.Glyph glyph = createGlyph(codePoint, codePoint, alreadyTriedPrimary);
-            if (glyph == null) {
-                glyph = createMissingGlyph(codePoint);
-            }
-            if (glyph != null) {
-                font.getData().setGlyph(codePoint, glyph);
-                activeBmpFallbackGlyphs.add(codePoint);
-                if (glyphAdded != null) {
-                    glyphAdded[0] = true;
-                }
-            } else {
-                failedBmpFallbackGlyphs.add(codePoint);
-            }
-        } catch (Exception e) {
-            failedBmpFallbackGlyphs.add(codePoint);
-            reportGlyphFailure(codePoint, e);
-        }
-    }
-
-    private Character ensureSupplementaryGlyphMapped(int codePoint, Set<Integer> requiredCodePoints) {
-        return ensureSupplementaryGlyphMapped(codePoint, requiredCodePoints, null);
-    }
-
-    private Character ensureSupplementaryGlyphMapped(int codePoint, Set<Integer> requiredCodePoints, boolean[] glyphAdded) {
-        if (failedBmpFallbackGlyphs.contains(codePoint)) {
-            return null;
-        }
-        Character existing = puaSlotAllocator.getMappedSlot(codePoint);
-        if (existing != null) {
-            return existing;
+        @Override
+        public BitmapFont.Glyph resolveGlyph(int codePoint, int mappedCodePoint, boolean supplementary) {
+            // 元の文字集合で既に試した BMP 文字は代替フォントだけを探す。 / BMP characters already tried in the primary set only search the fallbacks.
+            boolean alreadyTriedPrimary = !supplementary && parameter.characters != null && parameter.characters.indexOf(codePoint) >= 0;
+            BitmapFont.Glyph glyph = glyphProvider.resolve(codePoint, alreadyTriedPrimary,
+                    (raster, renderedCodePoint) -> session.pack(raster, renderedCodePoint, mappedCodePoint)).glyph;
+            return glyph != null ? glyph : createMissingGlyph(mappedCodePoint);
         }
 
-        Character mapped = puaSlotAllocator.allocateSlot(codePoint, requiredCodePoints, (slot, evictedCp) -> {
+        @Override
+        public boolean installUnresolved(int codePoint) {
+            return false;
+        }
+
+        @Override
+        public boolean hasDrawableGlyph(int codePoint) {
+            return font != null && font.getData().getGlyph((char) codePoint) != null;
+        }
+
+        @Override
+        public void installGlyph(int key, BitmapFont.Glyph glyph) {
+            font.getData().setGlyph(key, glyph);
+        }
+
+        @Override
+        public void removeGlyph(int slot, int evictedCodePoint) {
             if (font != null && font.getData() != null) {
                 font.getData().setGlyph(slot, null);
             }
-            glyphRevision++;
-        });
-        if (mapped == null) {
-            return null;
         }
 
-        try {
-            BitmapFont.Glyph glyph = createGlyph(codePoint, mapped.charValue(), false);
-            if (glyph == null) {
-                glyph = createMissingGlyph(mapped.charValue());
+        private BitmapFont.Glyph createMissingGlyph(int mappedCodePoint) {
+            if (session == null) {
+                return null;
             }
-            if (glyph == null) {
-                failedBmpFallbackGlyphs.add(codePoint);
-                puaSlotAllocator.releaseSlot(codePoint);
-            	return null;
-            }
-            font.getData().setGlyph(mapped.charValue(), glyph);
-            if (glyphAdded != null) {
-                glyphAdded[0] = true;
-            }
-            return mapped;
-        } catch (Exception e) {
-            failedBmpFallbackGlyphs.add(codePoint);
-            puaSlotAllocator.releaseSlot(codePoint);
-            reportGlyphFailure(codePoint, e);
-            return null;
-        }
-    }
-
-    private BitmapFont.Glyph createMissingGlyph(int mappedCodePoint) {
-        if (session == null) {
-            return null;
-        }
-        BitmapFont.Glyph glyph = glyphProvider.resolveMissingMarker(
-                (raster, renderedCodePoint) -> session.pack(raster, renderedCodePoint, mappedCodePoint)).glyph;
-        return glyph != null ? glyph : session.packMissingBox(mappedCodePoint);
-    }
-
-    private BitmapFont.Glyph createGlyph(int codePoint, int mappedCodePoint, boolean fallbackOnly) {
-        return glyphProvider.resolve(codePoint, fallbackOnly,
-                (raster, renderedCodePoint) -> session.pack(raster, renderedCodePoint, mappedCodePoint)).glyph;
-    }
-
-    /** 失敗は同じ文字につき1回だけ記録する / Each failure is logged only once per character */
-    private void reportGlyphFailure(int codePoint, Exception cause) {
-        if (reportedGlyphFailures.add(codePoint)) {
-            Logger.getGlobal().warning(String.format("Glyph generation failed: U+%04X (%s)", codePoint,
-                    cause.getClass().getSimpleName()));
+            BitmapFont.Glyph glyph = glyphProvider.resolveMissingMarker(
+                    (raster, renderedCodePoint) -> session.pack(raster, renderedCodePoint, mappedCodePoint)).glyph;
+            return glyph != null ? glyph : session.packMissingBox(mappedCodePoint);
         }
     }
 
     private void clearSupplementaryGlyphs() {
-        activeBmpFallbackGlyphs.clear();
-        failedBmpFallbackGlyphs.clear();
-        puaSlotAllocator.clearMappings();
+        missingGlyphs.clearMappings();
         if (session != null) {
             session.resetSequence();
         }
-        glyphRevision++;
+        missingGlyphs.bumpRevision();
     }
 
     PuaSlotAllocator getPuaSlotAllocator() {
-        return puaSlotAllocator;
+        return missingGlyphs.slots();
     }
 
     long getGlyphRevision() {
-        return glyphRevision;
+        return missingGlyphs.revision();
     }
 
     @Override
@@ -615,9 +513,7 @@ public final class SkinTextFont extends SkinText {
         }
         // 失敗や再入の経路も含め、解放前に無効化する。 / Invalidate before cleanup, including failure and reentrant paths.
         setDisposed();
-        puaSlotAllocator.reset();
-        activeBmpFallbackGlyphs.clear();
-        failedBmpFallbackGlyphs.clear();
+        missingGlyphs.reset();
         FontSession ownedSession = session;
         session = null;
         font = null;

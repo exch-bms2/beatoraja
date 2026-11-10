@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.logging.Logger;
 
 import bms.player.beatoraja.skin.property.StringProperty;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
@@ -79,14 +78,11 @@ public final class SkinTextBitmap extends SkinText {
 	private FallbackAtlas excludedAtlas;
 	private long atlasGeneration;
 	private final Array<TextureRegion> fallbackRegions = new Array<>();
-	private final Set<Integer> activeBmpFallbackGlyphs = new HashSet<>();
-	private final Set<Integer> failedBmpFallbackGlyphs = new HashSet<>();
 	private final List<Glyph> pendingFallbackGlyphs = new ArrayList<>();
 	private boolean dirtyFallbackTexture;
 	private final Set<Integer> activeFallbackPages = new HashSet<>();
-	private final Set<Integer> reportedGlyphFailures = new HashSet<>();
-	private final PuaSlotAllocator puaSlotAllocator = new PuaSlotAllocator();
-	private long glyphRevision;
+	/** 元フォントにない文字の代替処理(PUA 割り当て・成功/失敗の記録・グリフ版)。 / Missing-glyph handling (PUA mapping, bookkeeping, glyph revision). */
+	private final MissingGlyphMapper missingGlyphs = new MissingGlyphMapper(new FallbackGlyphHost(), "Bitmap fallback glyph generation failed");
 
 	public SkinTextBitmap(SkinTextBitmapSource source, float size) {
 		this(source, size, StringPropertyFactory.getStringProperty(-1));
@@ -154,7 +150,7 @@ public final class SkinTextBitmap extends SkinText {
 			fallbackFont = new BitmapFont(fallbackData, drawRegions, false);
 			measurementFont = BitmapTextRuns.measurementFont(fontData, fallbackData, fallbackRunSelector);
 			if (source != null) activeFallbackPages.addAll(source.activeFallbackPages);
-			puaSlotAllocator.reserveNativeGlyphs(fontData);
+			missingGlyphs.reserveNativeGlyphs(fontData);
 		}
 		if (fallbackSource != null) {
 			setFallbackFontSource(fallbackSource, false);
@@ -178,7 +174,7 @@ public final class SkinTextBitmap extends SkinText {
 		this.ownsFallbackSource = owns;
 		if (fallbackSource != null) {
 			this.fallbackParameter = createFallbackFontParameter();
-			this.glyphProvider = new GlyphProvider(fallbackSource, this.fallbackParameter, this::reportGlyphFailure);
+			this.glyphProvider = new GlyphProvider(fallbackSource, this.fallbackParameter, missingGlyphs::reportFailure);
 		} else {
 			this.fallbackParameter = null;
 			this.glyphProvider = null;
@@ -241,7 +237,7 @@ public final class SkinTextBitmap extends SkinText {
 			if (isParameterChanged(this.fallbackParameter, parameterProbe)) {
 				resetFallbackGlyphs();
 				this.fallbackParameter = createFallbackFontParameter();
-				this.glyphProvider = new GlyphProvider(this.fallbackSource, this.fallbackParameter, this::reportGlyphFailure);
+				this.glyphProvider = new GlyphProvider(this.fallbackSource, this.fallbackParameter, missingGlyphs::reportFailure);
 			}
 		}
 	}
@@ -302,7 +298,7 @@ public final class SkinTextBitmap extends SkinText {
 	}
 
 	PuaSlotAllocator getPuaSlotAllocator() {
-		return puaSlotAllocator;
+		return missingGlyphs.slots();
 	}
 
 	/**
@@ -320,7 +316,7 @@ public final class SkinTextBitmap extends SkinText {
 	}
 
 	long getGlyphRevision() {
-		return glyphRevision;
+		return missingGlyphs.revision();
 	}
 
 	/**
@@ -361,21 +357,20 @@ public final class SkinTextBitmap extends SkinText {
 	void registerFallbackGlyph(int codePoint, Glyph glyph) {
 		if (fontData != null && glyph != null && !hasNativeGlyph(fontData, codePoint)) {
 			fallbackData.setGlyph(codePoint, glyph);
-			failedBmpFallbackGlyphs.remove(codePoint);
-			activeBmpFallbackGlyphs.add(codePoint);
+			missingGlyphs.markActive(codePoint);
 			glyphVersions.put(codePoint, glyphVersions.get(codePoint, 0L) + 1);
 			if (isMissingGlyphCandidate(codePoint)) {
 				// 失敗済みの文字は欠落記号の複製を持つだけなので、記号が変わったら捨てて再解決させる。
 				// Failed entries only hold copies of the marker, so drop them when the marker changes.
-				for (int missing : failedBmpFallbackGlyphs) {
+				for (int missing : missingGlyphs.failedCodePoints()) {
 					if (missing <= Character.MAX_VALUE) fallbackData.setGlyph(missing, null);
 				}
-				failedBmpFallbackGlyphs.clear();
+				missingGlyphs.failedCodePoints().clear();
 			}
 			if (isFallbackPage(glyph.page)) {
 				activeFallbackPages.add(glyph.page);
 			}
-			glyphRevision++;
+			missingGlyphs.bumpRevision();
 			invalidateLayout();
 		}
 	}
@@ -428,7 +423,7 @@ public final class SkinTextBitmap extends SkinText {
 		try {
 			if (!isWrapping() && getOverflow() == OVERFLOW_SHRINK && region.width <= 0) {
 				return new BitmapTextLayout(this, text, new BitmapTextRuns(measured, fallbackRunSelector),
-						region.width, scale, scale, glyphRevision, getAlign(), getOverflow(), false,
+						region.width, scale, scale, missingGlyphs.revision(), getAlign(), getOverflow(), false,
 						!getShadowOffset().isZero());
 			}
 			data.setScale(scaleX, scale);
@@ -439,7 +434,7 @@ public final class SkinTextBitmap extends SkinText {
 				setLayout(measured, measurementFont, remapped, region.width);
 			}
 			return new BitmapTextLayout(this, text, new BitmapTextRuns(measured, fallbackRunSelector),
-					region.width, scaleX, scale, glyphRevision, getAlign(), getOverflow(), isWrapping(),
+					region.width, scaleX, scale, missingGlyphs.revision(), getAlign(), getOverflow(), isWrapping(),
 					!getShadowOffset().isZero());
 		} finally {
 			BitmapTextRuns.copyMetrics(fontData, data);
@@ -520,7 +515,7 @@ public final class SkinTextBitmap extends SkinText {
 		float scale = size / getOriginalSize();
 		BitmapTextLayout current = drawLayout;
 		if (current != null && current.text.equals(text) && current.width == r.width && current.scaleY == scale
-				&& current.glyphRevision == glyphRevision && current.align == getAlign() && current.overflow == getOverflow()
+				&& current.glyphRevision == missingGlyphs.revision() && current.align == getAlign() && current.overflow == getOverflow()
 				&& current.wrapping == isWrapping() && current.hasShadow == !getShadowOffset().isZero()) {
 			return current;
 		}
@@ -551,71 +546,12 @@ public final class SkinTextBitmap extends SkinText {
 		updateFallbackFontParameters();
 		// PUA スロットの確保やグリフ収集の前に、遅延生成の代替フォント供給元を決めておく。
 		// Resolve the lazy provider before allocating PUA slots or collecting this text's glyphs.
-		if (glyphProvider == null) {
-			for (int i = 0; i < text.length();) {
-				int cp = text.codePointAt(i);
-				if (cp != '\n' && cp != '\r' && !hasNativeGlyph(fontData, cp)
-						&& !activeBmpFallbackGlyphs.contains(cp) && !failedBmpFallbackGlyphs.contains(cp)) {
-					getOrCreateGlyphProvider();
-					break;
-				}
-				i += Character.charCount(cp);
-			}
+		if (glyphProvider == null && missingGlyphs.needsFallback(text)) {
+			getOrCreateGlyphProvider();
 		}
-		puaSlotAllocator.reserveLiteralPua(text, (slot, codePoint) -> {
-			fallbackData.setGlyph(slot, null);
-			activeBmpFallbackGlyphs.remove((int) slot);
-			failedBmpFallbackGlyphs.remove((int) slot);
-			glyphVersions.put(codePoint, glyphVersions.get(codePoint, 0L) + 1);
-			glyphRevision++;
-		});
-
-		boolean[] glyphAdded = new boolean[1];
-		StringBuilder result = null;
-		Set<Integer> requiredSupplementary = new HashSet<>();
-		for (int index = 0; index < text.length(); ) {
-			int codePoint = text.codePointAt(index);
-			if (codePoint > Character.MAX_VALUE) {
-				requiredSupplementary.add(codePoint);
-			}
-			index += Character.charCount(codePoint);
-		}
-
-		for (int index = 0; index < text.length(); ) {
-			int codePoint = text.codePointAt(index);
-			if (codePoint > Character.MAX_VALUE) {
-				if (result == null) {
-					result = new StringBuilder(text.length());
-					result.append(text, 0, index);
-				}
-				Character mapped = ensureSupplementaryGlyphMapped(codePoint, requiredSupplementary, glyphAdded);
-				if (mapped == null) {
-					// PUA スロット枯渇や割り当て失敗でも文字を消さず、欠落記号(□ または ?)を出す。
-					// On PUA exhaustion or mapping failure keep the character visible as a marker (□ or ?).
-					ensureBmpFallbackGlyph('\u25A1', glyphAdded);
-					char fallbackChar = (measurementFont.getData().getGlyph('\u25A1') != null || activeBmpFallbackGlyphs.contains((int)'\u25A1')) ? '\u25A1' : '?';
-					if (fallbackChar == '?') {
-						ensureBmpFallbackGlyph('?', glyphAdded);
-					}
-					result.append(fallbackChar);
-					index += Character.charCount(codePoint);
-					continue;
-				}
-				result.append(mapped.charValue());
-			} else if (result != null) {
-				ensureBmpFallbackGlyph(codePoint, glyphAdded);
-				result.append((char) codePoint);
-			} else {
-				ensureBmpFallbackGlyph(codePoint, glyphAdded);
-			}
-			index += Character.charCount(codePoint);
-		}
-
+		String remapped = missingGlyphs.remap(text);
 		flushFallbackTextures();
-		if (glyphAdded[0]) {
-			glyphRevision++;
-		}
-		return result != null ? result.toString() : text;
+		return remapped;
 	}
 
 	/**
@@ -634,132 +570,98 @@ public final class SkinTextBitmap extends SkinText {
 	}
 
 	/**
-	 * BMP 文字の代替グリフを用意する。探索順: スキン指定 .fnt → 同等文字 → FreeType → 欠落記号。
-	 * Prepares a fallback glyph for a BMP character. Order: skin .fnt fallbacks → equivalent character → FreeType → marker.
+	 * ビットマップ版の代替グリフの探し方と登録先。代替グリフは元フォントと分けた fallbackData に置く。
+	 * Bitmap-side lookup and install target for fallback glyphs; they live in fallbackData, apart from the original font.
 	 */
-	private void ensureBmpFallbackGlyph(int codePoint, boolean[] glyphAdded) {
-		if (codePoint == '\n' || codePoint == '\r' || activeBmpFallbackGlyphs.contains(codePoint) || failedBmpFallbackGlyphs.contains(codePoint)
-				|| hasNativeGlyph(fontData, codePoint)) {
-			return;
+	private final class FallbackGlyphHost implements MissingGlyphMapper.Host {
+		@Override
+		public boolean hasNativeGlyph(int codePoint) {
+			return SkinTextBitmap.hasNativeGlyph(fontData, codePoint);
 		}
 
-		Glyph glyph = null;
-		if (source != null) {
-			glyph = source.findFallbackGlyph(codePoint, codePoint, false);
-			if (glyph == null) {
-				glyph = source.findEquivalentBmpGlyph(codePoint, codePoint);
+		/**
+		 * 探索順: スキン指定 .fnt → (BMP のみ)同等文字 → FreeType → 欠落記号。
+		 * Order: skin .fnt fallbacks → equivalent character (BMP only) → FreeType → marker.
+		 */
+		@Override
+		public Glyph resolveGlyph(int codePoint, int mappedCodePoint, boolean supplementary) {
+			Glyph glyph = null;
+			if (source != null) {
+				glyph = source.findFallbackGlyph(codePoint, mappedCodePoint, supplementary);
+				if (glyph == null && !supplementary) {
+					glyph = source.findEquivalentBmpGlyph(codePoint, mappedCodePoint);
+				}
 			}
-		}
-		if (glyph == null) {
-			glyph = createFallbackGlyph(codePoint, codePoint, false);
-		}
-		if (glyph == null && source != null) {
-			glyph = source.findMissingGlyph(codePoint);
+			if (glyph == null) {
+				glyph = createFallbackGlyph(codePoint, mappedCodePoint, false);
+			}
+			if (glyph == null && source != null) {
+				glyph = source.findMissingGlyph(mappedCodePoint);
+			}
+			return glyph;
 		}
 
-		if (glyph != null) {
-			installFallbackGlyph(codePoint, glyph, glyphAdded);
-			activeBmpFallbackGlyphs.add(codePoint);
-			return;
-		}
-		// 解決できない文字は失敗として記録し、欠落記号の複製で表示する。
-		// Record unresolved characters as failed and show them with a copy of the missing marker.
-		failedBmpFallbackGlyphs.add(codePoint);
-		glyph = copyMissingMarker(codePoint, glyphAdded);
-		if (glyph != null) {
+		/**
+		 * 解決できない BMP 文字は欠落記号の複製で表示する。複製は記号の UV をそのまま持つので結び直さない。
+		 * Unresolved BMP characters are shown with a copy of the marker; the copy keeps the marker's UV, so it is not rebound.
+		 */
+		@Override
+		public boolean installUnresolved(int codePoint) {
+			Glyph glyph = copyMissingMarker(codePoint);
+			if (glyph == null) {
+				return false;
+			}
 			fallbackData.setGlyph(codePoint, glyph);
 			if (isFallbackPage(glyph.page)) {
 				activeFallbackPages.add(glyph.page);
 			}
-			if (glyphAdded != null) {
-				glyphAdded[0] = true;
+			return true;
+		}
+
+		@Override
+		public boolean hasDrawableGlyph(int codePoint) {
+			return measurementFont.getData().getGlyph((char) codePoint) != null;
+		}
+
+		/** ページの領域があれば UV もここで結び付ける。 / Binds the UV here when the page region already exists. */
+		@Override
+		public void installGlyph(int key, Glyph glyph) {
+			if (glyph.page >= 0 && glyph.page < drawRegions.size && drawRegions.get(glyph.page) != null) {
+				fallbackData.setGlyphRegion(glyph, drawRegions.get(glyph.page));
+			}
+			fallbackData.setGlyph(key, glyph);
+			if (isFallbackPage(glyph.page)) {
+				activeFallbackPages.add(glyph.page);
 			}
 		}
-	}
 
-	/**
-	 * 代替グリフを描画用データへ登録する。ページの領域があれば UV もここで結び付ける。
-	 * Registers a fallback glyph in the draw data, binding its UV when the page region already exists.
-	 */
-	private void installFallbackGlyph(int key, Glyph glyph, boolean[] glyphAdded) {
-		if (glyph.page >= 0 && glyph.page < drawRegions.size && drawRegions.get(glyph.page) != null) {
-			fallbackData.setGlyphRegion(glyph, drawRegions.get(glyph.page));
+		@Override
+		public void removeGlyph(int slot, int evictedCodePoint) {
+			fallbackData.setGlyph(slot, null);
+			glyphVersions.put(evictedCodePoint, glyphVersions.get(evictedCodePoint, 0L) + 1);
 		}
-		fallbackData.setGlyph(key, glyph);
-		if (isFallbackPage(glyph.page)) {
-			activeFallbackPages.add(glyph.page);
-		}
-		if (glyphAdded != null) {
-			glyphAdded[0] = true;
-		}
-	}
 
-	/**
-	 * 欠落記号 U+25A1、次に ? の順で用意し、その複製を codePoint 用に返す。
-	 * Prepares the U+25A1 marker, then ?, and returns a copy re-targeted to codePoint.
-	 */
-	private Glyph copyMissingMarker(int codePoint, boolean[] glyphAdded) {
-		for (char marker : new char[] { '\u25A1', '?' }) {
-			if (codePoint == marker) continue;
-			ensureBmpFallbackGlyph(marker, glyphAdded);
-			Glyph g = measurementFont.getData().getGlyph(marker);
-			if (g != null) {
-				return retarget(g, codePoint);
+		/**
+		 * 欠落記号 U+25A1、次に ? の順で用意し、その複製を codePoint 用に返す。
+		 * Prepares the U+25A1 marker, then ?, and returns a copy re-targeted to codePoint.
+		 */
+		private Glyph copyMissingMarker(int codePoint) {
+			for (char marker : new char[] { '\u25A1', '?' }) {
+				if (codePoint == marker) continue;
+				missingGlyphs.ensureBmp(marker);
+				Glyph g = measurementFont.getData().getGlyph(marker);
+				if (g != null) {
+					return retarget(g, codePoint);
+				}
 			}
+			return fallbackData.missingGlyph != null ? retarget(fallbackData.missingGlyph, codePoint) : null;
 		}
-		return fallbackData.missingGlyph != null ? retarget(fallbackData.missingGlyph, codePoint) : null;
 	}
 
 	private static Glyph retarget(Glyph glyph, int codePoint) {
 		Glyph copy = BitmapFontDataCopy.copyGlyph(glyph);
 		copy.id = codePoint;
 		return copy;
-	}
-
-	/**
-	 * 補助平面の文字に PUA スロットを割り当て、代替グリフをそのスロットに登録する。失敗時は null。
-	 * Maps a supplementary-plane character to a PUA slot and registers its fallback glyph there; null on failure.
-	 */
-	private Character ensureSupplementaryGlyphMapped(int codePoint, Set<Integer> requiredCodePoints, boolean[] glyphAdded) {
-		if (failedBmpFallbackGlyphs.contains(codePoint)) {
-			return null;
-		}
-		Character existing = puaSlotAllocator.getMappedSlot(codePoint);
-		if (existing != null) {
-			return existing;
-		}
-
-		Character mapped = puaSlotAllocator.allocateSlot(codePoint, requiredCodePoints, (slot, evictedCp) -> {
-			if (fontData != null) {
-				fallbackData.setGlyph(slot, null);
-			}
-			glyphRevision++;
-			glyphVersions.put(evictedCp, glyphVersions.get(evictedCp, 0L) + 1);
-		});
-		if (mapped == null) {
-			return null;
-		}
-
-		// 探索順: スキン指定 .fnt の補助平面グリフ → FreeType → 欠落記号。
-		// Order: supplementary glyphs of skin .fnt fallbacks → FreeType → marker.
-		Glyph glyph = null;
-		if (source != null) {
-			glyph = source.findFallbackGlyph(codePoint, mapped.charValue(), true);
-		}
-		if (glyph == null) {
-			glyph = createFallbackGlyph(codePoint, mapped.charValue(), false);
-		}
-		if (glyph == null && source != null) {
-			glyph = source.findMissingGlyph(mapped.charValue());
-		}
-
-		if (glyph == null) {
-			failedBmpFallbackGlyphs.add(codePoint);
-			puaSlotAllocator.releaseSlot(codePoint);
-			return null;
-		}
-		installFallbackGlyph(mapped.charValue(), glyph, glyphAdded);
-		return mapped;
 	}
 
 	private GlyphProvider getOrCreateGlyphProvider() {
@@ -797,8 +699,8 @@ public final class SkinTextBitmap extends SkinText {
 		int padBottom = Math.round(fontData.padBottom / scaleY);
 		for (int codePoint : BASELINE_REFERENCES) {
 			Glyph nativeGlyph = fontData.getGlyph((char) codePoint);
-			if (nativeGlyph == null || nativeGlyph.height <= 0 || activeBmpFallbackGlyphs.contains(codePoint)
-					|| failedBmpFallbackGlyphs.contains(codePoint) || isFallbackGlyph(nativeGlyph)) {
+			if (nativeGlyph == null || nativeGlyph.height <= 0 || missingGlyphs.isActive(codePoint)
+					|| missingGlyphs.isFailed(codePoint) || isFallbackGlyph(nativeGlyph)) {
 				continue;
 			}
 			try {
@@ -963,13 +865,6 @@ public final class SkinTextBitmap extends SkinText {
 		dirtyFallbackTexture = false;
 	}
 
-	private void reportGlyphFailure(int codePoint, Exception cause) {
-		if (reportedGlyphFailures.add(codePoint)) {
-			Logger.getGlobal().warning(String.format("Bitmap fallback glyph generation failed: U+%04X (%s)",
-					codePoint, cause.getClass().getSimpleName()));
-		}
-	}
-
 	/**
 	 * 計測済みレイアウトとその作成条件をまとめた値。通常描画とキャッシュ描画の両方が使う。
 	 * dependencies/versions は使った文字ごとのグリフ版で、代替グリフが変わったときの無効化に使う。
@@ -1003,7 +898,7 @@ public final class SkinTextBitmap extends SkinText {
 			this.overflow = overflow;
 			this.wrapping = wrapping;
 			this.hasShadow = hasShadow;
-			boolean hasNegative = text.codePoints().anyMatch(owner.failedBmpFallbackGlyphs::contains);
+			boolean hasNegative = text.codePoints().anyMatch(owner.missingGlyphs::isFailed);
 			// 失敗した文字は欠落記号の複製で描くので、記号の版にも依存させる。
 			// Failed characters are drawn with a marker copy, so they also depend on the marker versions.
 			dependencies = (hasNegative ? java.util.stream.IntStream.concat(text.codePoints(),
@@ -1069,9 +964,7 @@ public final class SkinTextBitmap extends SkinText {
 			resources.add(ownedSource);
 		}
 		baselineOffsets.clear();
-		activeBmpFallbackGlyphs.clear();
-		failedBmpFallbackGlyphs.clear();
-		puaSlotAllocator.reset();
+		missingGlyphs.reset();
 		FontResourceDisposer.disposeAll(resources);
 	}
 
@@ -1087,15 +980,13 @@ public final class SkinTextBitmap extends SkinText {
 		fallbackGeneration++;
 		baselineOffsets.clear();
 		java.util.Arrays.fill(fallbackData.glyphs, null);
-		activeBmpFallbackGlyphs.clear();
-		failedBmpFallbackGlyphs.clear();
-		puaSlotAllocator.reset();
-		if (fontData != null) puaSlotAllocator.reserveNativeGlyphs(fontData);
+		missingGlyphs.reset();
+		if (fontData != null) missingGlyphs.reserveNativeGlyphs(fontData);
 		try {
 			releaseFallbackAtlas();
 		} finally {
 			if (source != null) activeFallbackPages.addAll(source.activeFallbackPages);
-			glyphRevision++;
+			missingGlyphs.bumpRevision();
 			invalidateLayout();
 		}
 	}
