@@ -79,7 +79,7 @@ final class FallbackAtlas {
     // プールは借り手のグリフ・コードポイント対応を持たないので、異なる書体が同じページに詰められても安全。
     // Snapshot every public rendering option, excluding characters, incremental mode and external packer.
     // The pool stores no borrowed glyph/CP mappings, so different faces may safely pack into the same pages.
-    private record Key(int size, boolean mono, Object hinting, String color, float gamma, int renderCount,
+    record Key(int size, boolean mono, Object hinting, String color, float gamma, int renderCount,
             float borderWidth, String borderColor, boolean borderStraight, float borderGamma,
             int shadowX, int shadowY, String shadowColor, int spaceX, int spaceY, boolean kerning,
             boolean flip, boolean mipMaps, Object minFilter, Object magFilter, int pageSize) {

@@ -8,8 +8,6 @@ import java.util.Objects;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont.Glyph;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
@@ -19,11 +17,12 @@ import com.badlogic.gdx.utils.Disposable;
 
 /**
  * プログラム全体の代替フォント(スキンが指定していない FreeType の代替)で、ビットマップ文字に足りないグリフを作る。
- * 供給元の選択、スタイル、ラスタ化、縁取りの焼き込み、アトラスへの詰め込み、テクスチャ反映をここにまとめる。
+ * 供給元の選択とスタイルをここで持ち、ラスタ化・縁取り・ページはスタイルと供給元ごとに共有する {@link SystemFallbackAtlas} から借りる。
  * スキン文字に合わせる部分(スタイルの元になる設定・基準線の補正・作ったグリフの破棄)は {@link Owner} が受け持つ。
  * Builds glyphs missing from bitmap skin text with the program-wide fallback fonts (FreeType fallbacks the skin did not specify).
- * Source selection, style, rasterization, outline baking, atlas packing and texture upload live here;
- * the {@link Owner} supplies what depends on the skin text (style inputs, baseline alignment, dropping built glyphs).
+ * Source selection and style live here; rasterization, outlines and pages are borrowed from {@link SystemFallbackAtlas},
+ * shared per style and source. The {@link Owner} supplies what depends on the skin text (style inputs, baseline alignment,
+ * dropping built glyphs).
  */
 final class SystemFallbackGlyphs {
 
@@ -55,11 +54,9 @@ final class SystemFallbackGlyphs {
     private GlyphProvider provider;
     private final Map<FreeTypeFontGenerator, Integer> baselineOffsets = new IdentityHashMap<>();
 
-    private FallbackAtlas atlas;
-    private FallbackAtlas excludedAtlas;
-    private long atlasGeneration;
-    private final Array<TextureRegion> atlasRegions = new Array<>();
-    private boolean dirty;
+    private SystemFallbackAtlas atlas;
+    /** スキン文字のページ表へ最後に写したアトラスの版。 / Atlas version last copied into the skin text's page table. */
+    private long attachedVersion = -1;
 
     /** 共通代替フォントの供給元。プログラム全体で一つだけ持ち、スキンとともには解放しない。 / The global fallback source: one per program, never released with a skin. */
     private static SkinFontSource globalSource;
@@ -155,9 +152,9 @@ final class SystemFallbackGlyphs {
         }
     }
 
-    /** アトラスが破棄・世代交代していたら作ったグリフを捨てる。 / Drops built glyphs when the atlas was retired or replaced. */
+    /** アトラスが捨てられていたら(GL 文脈の喪失など)作ったグリフを捨てる。 / Drops built glyphs when the atlas was dropped (e.g. GL context loss). */
     void ensureLive() {
-        if (atlas != null && (!atlas.isLive() || atlas.generation != atlasGeneration)) {
+        if (atlas != null && !atlas.isLive()) {
             owner.invalidate();
         }
     }
@@ -171,42 +168,47 @@ final class SystemFallbackGlyphs {
         if (provider == null) {
             return null;
         }
-        GlyphProvider.Result res = provider.resolvePrepared(codePoint, fallbackOnly, generator -> {
-            int offset = baselineOffsets.computeIfAbsent(generator, g -> owner.baselineOffset(g, style));
-            return (raster, renderedCp) -> pack(raster, mappedCodePoint, offset);
-        });
-        return res != null ? res.glyph : null;
+        if (atlas == null) {
+            // 共通代替フォントの組だけはスキンを替えても残す。 / Only the global fallback pair outlives skin changes.
+            atlas = SystemFallbackAtlas.acquire(style, source, source == globalSource);
+        }
+        SystemFallbackAtlas.Cached cached = atlas.glyph(codePoint, provider, fallbackOnly, style);
+        if (cached == null) {
+            return null;
+        }
+        int offset = baselineOffsets.computeIfAbsent(cached.generator, g -> owner.baselineOffset(g, style));
+        return cached.toGlyph(mappedCodePoint, offset, pageOffset, textSize);
     }
 
     /**
-     * 詰めたグリフをテクスチャへ反映し、アトラスのページ領域を返す。反映するものがない、または GL がなければ null。
-     * Uploads packed glyphs and returns the atlas page regions; null when nothing is pending or there is no GL context.
+     * 詰めたグリフをテクスチャへ反映し、前回写してから変わっていればアトラスのページ領域を返す。変わっていない、または GL がなければ null。
+     * Uploads packed glyphs and returns the atlas page regions when they changed since the last copy; null otherwise or without GL.
      */
     Array<TextureRegion> flush() {
         ensureLive();
-        if (!dirty || atlas == null || Gdx.gl == null) {
+        if (atlas == null || Gdx.gl == null) {
             return null;
         }
-        atlas.packer.updateTextureRegions(atlasRegions, Texture.TextureFilter.Linear, Texture.TextureFilter.Linear, false);
-        dirty = false;
-        return atlasRegions;
+        atlas.upload();
+        if (atlas.version() == attachedVersion) {
+            return null;
+        }
+        attachedVersion = atlas.version();
+        return atlas.regions();
     }
 
     /**
-     * アトラスへの参照を切り離し、後で返却すべき貸与を返す。次の取得では同じアトラスを避ける。
-     * Detaches the atlas and returns the lease to release afterwards; the next acquisition avoids the same atlas.
+     * アトラスへの参照を切り離し、後で返却すべき貸与を返す。共通代替フォントの組は返却後も共有され、次に借りたときに使い回す。
+     * Detaches the atlas and returns the lease to release afterwards. A global fallback pair stays shared and is reused next time.
      */
     List<Disposable> detach() {
-        FallbackAtlas ownedAtlas = atlas;
+        SystemFallbackAtlas ownedAtlas = atlas;
         atlas = null;
-        atlasGeneration = 0;
+        attachedVersion = -1;
         List<Disposable> resources = new ArrayList<>();
         if (ownedAtlas != null) {
-            excludedAtlas = ownedAtlas;
             resources.add(ownedAtlas::release);
         }
-        atlasRegions.clear();
-        dirty = false;
         baselineOffsets.clear();
         return resources;
     }
@@ -219,117 +221,11 @@ final class SystemFallbackGlyphs {
         SkinFontSource ownedSource = ownsSource ? source : null;
         source = null;
         provider = null;
-        excludedAtlas = null;
         List<Disposable> resources = new ArrayList<>();
         if (ownedSource != null) {
             resources.add(ownedSource);
         }
         return resources;
-    }
-
-    /**
-     * FreeType のラスタを代替アトラスに詰め、スキン文字のページ番号を付けたグリフを返す。
-     * Packs a FreeType raster into the fallback atlas and returns a glyph addressed to the skin text's page table.
-     */
-    private Glyph pack(FreeTypeFontGenerator.GlyphAndBitmap raster, int mappedCodePoint, int baselineOffset) {
-        if (raster.bitmap == null || raster.bitmap.getWidth() == 0 || raster.bitmap.getRows() == 0) {
-            // 空白文字または不可視グリフ（全角スペース等）の処理 / Handle whitespace or zero-bitmap invisible glyphs
-            Glyph glyph = new Glyph();
-            glyph.id = mappedCodePoint;
-            glyph.width = 0;
-            glyph.height = 0;
-            glyph.xoffset = raster.glyph != null ? raster.glyph.xoffset : 0;
-            glyph.yoffset = (raster.glyph != null ? raster.glyph.yoffset : 0) + baselineOffset;
-            glyph.xadvance = (raster.glyph != null ? raster.glyph.xadvance : (int) Math.round(textSize * 0.35f));
-            glyph.page = 0;
-            return glyph;
-        }
-        if (atlas == null) {
-            atlas = FallbackAtlas.acquire(style, excludedAtlas);
-            excludedAtlas = null;
-            atlasGeneration = atlas.generation;
-        }
-
-        int b = (style != null && style.borderWidth > 0) ? Math.max(1, Math.round(style.borderWidth)) : 0;
-        Pixmap srcPixmap = raster.bitmap.getPixmap(Pixmap.Format.RGBA8888, Color.WHITE, 1.0f);
-        Pixmap pixmap;
-        if (b > 0) {
-            Color borderC = (style != null && style.borderColor != null) ? style.borderColor : Color.BLACK;
-            pixmap = createOutlineBakedPixmap(srcPixmap, b, borderC);
-            srcPixmap.dispose();
-        } else {
-            pixmap = srcPixmap;
-        }
-
-        try {
-            String glyphName = atlas.nextName();
-            var packed = atlas.packer.pack(glyphName, pixmap);
-            int packerPage = atlas.packer.getPageIndex(glyphName);
-            if (packerPage < 0) {
-                return null;
-            }
-            dirty = true;
-
-            Glyph glyph = new Glyph();
-            glyph.id = mappedCodePoint;
-            glyph.srcX = packed.getX();
-            glyph.srcY = packed.getY();
-            glyph.width = packed.getWidth();
-            glyph.height = packed.getHeight();
-            glyph.xoffset = raster.glyph.xoffset - b;
-            glyph.yoffset = raster.glyph.yoffset - b + baselineOffset;
-            glyph.xadvance = raster.glyph.xadvance;
-            glyph.page = pageOffset + packerPage;
-            return glyph;
-        } finally {
-            pixmap.dispose();
-        }
-    }
-
-    /**
-     * 半径 b の円形で縁取りを焼き込んだ新しい Pixmap を返す。元の Pixmap は変更しない。
-     * Returns a new pixmap with a circular outline of radius b baked in; the source pixmap is unchanged.
-     */
-    private static Pixmap createOutlineBakedPixmap(Pixmap srcPixmap, int b, Color borderC) {
-        int srcWidth = srcPixmap.getWidth();
-        int srcHeight = srcPixmap.getHeight();
-        int dstWidth = srcWidth + 2 * b;
-        int dstHeight = srcHeight + 2 * b;
-        Pixmap baked = new Pixmap(dstWidth, dstHeight, Pixmap.Format.RGBA8888);
-
-        int borderR = (int) (borderC.r * 255) & 0xff;
-        int borderG = (int) (borderC.g * 255) & 0xff;
-        int borderB = (int) (borderC.b * 255) & 0xff;
-        float baseBorderA = borderC.a;
-
-        int bSq = b * b;
-        for (int y = 0; y < srcHeight; y++) {
-            for (int x = 0; x < srcWidth; x++) {
-                int pixel = srcPixmap.getPixel(x, y);
-                int a = pixel & 0xff;
-                if (a <= 0) {
-                    continue;
-                }
-                int targetA = Math.round(a * baseBorderA);
-                int borderPixel = (borderR << 24) | (borderG << 16) | (borderB << 8) | targetA;
-
-                for (int dy = -b; dy <= b; dy++) {
-                    for (int dx = -b; dx <= b; dx++) {
-                        if (dx * dx + dy * dy <= bSq) {
-                            int tx = x + b + dx;
-                            int ty = y + b + dy;
-                            int existing = baked.getPixel(tx, ty);
-                            if ((existing & 0xff) < targetA) {
-                                baked.drawPixel(tx, ty, borderPixel);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        baked.drawPixmap(srcPixmap, b, b);
-        return baked;
     }
 
     /** スタイルの複製。色は共有しない。 / Copies the style without sharing color instances. */

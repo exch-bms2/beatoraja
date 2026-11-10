@@ -201,6 +201,7 @@ public final class BitmapTextRunsTest {
         sharedBitmapBorrowers(args.length == 0 ? "font/VL-Gothic-Regular.ttf" : args[0]);
         bitmapResetRegression(args.length == 0 ? "font/VL-Gothic-Regular.ttf" : args[0]);
         sharedGlobalSource();
+        idleGlobalAtlases();
         System.out.println("CHECKS=" + checks + " FAILURES=0 SCOPE=CPU_LAYOUT_NO_GL");
     }
 
@@ -283,11 +284,11 @@ public final class BitmapTextRunsTest {
         SkinTextBitmap a = text(data(), shared), b = text(data(), shared);
         try {
             a.prepareFont("B"); b.prepareFont("C");
-            FallbackAtlas probe = FallbackAtlas.acquire(a.getFallbackParameter());
-            long oldGeneration = probe.generation;
+            SystemFallbackAtlas probe = SystemFallbackAtlas.acquire(a.getFallbackParameter(), shared, false);
             check(probe.borrowerCount() == 3, "two bitmap texts actually lease the same fallback atlas");
-            check(probe.packer.getRect("fallback-0") != null && probe.packer.getRect("fallback-1") != null,
-                    "bitmap borrowers use owner-wide unique pack names");
+            check(probe.glyphCount() == 2, "each character is rasterized once per style and source");
+            b.prepareFont("B");
+            check(probe.glyphCount() == 2, "a second text reuses the first text's raster");
             probe.release();
             SkinText.CachedTextLayout mixed = b.createCachedTextLayout("C");
             SkinText.CachedTextLayout original = b.createCachedTextLayout("AH");
@@ -296,13 +297,13 @@ public final class BitmapTextRunsTest {
             check(probe.borrowerCount() == 1 && probe.isLive() && FontRenderRetirement.pendingCount() == pending,
                     "bitmap A release preserves bitmap B pages without retirement");
             check(b.isCachedTextLayoutValid(mixed), "remaining bitmap borrower's cache stays live");
-            FallbackAtlas.invalidateAll();
+            FontSession.invalidateSharedAtlases();
             check(!b.isCachedTextLayoutValid(mixed), "context invalidation rejects stale bitmap fallback layout");
             check(b.isCachedTextLayoutValid(original), "context invalidation preserves original-only bitmap layout");
             b.prepareFont("C");
-            FallbackAtlas replacement = FallbackAtlas.acquire(b.getFallbackParameter());
-            check(replacement.isLive() && replacement.generation != oldGeneration && replacement.borrowerCount() == 2,
-                    "bitmap borrower reacquires a fresh atlas generation");
+            SystemFallbackAtlas replacement = SystemFallbackAtlas.acquire(b.getFallbackParameter(), shared, false);
+            check(replacement != probe && replacement.isLive() && replacement.borrowerCount() == 2,
+                    "bitmap borrower reacquires a fresh atlas after context loss");
             replacement.release();
             check(b.getFontData().getGlyph('C') == null && b.getRegions().size == b.getBasePageCount(),
                     "shared atlas leaves bitmap original glyph and page tables untouched");
@@ -314,6 +315,10 @@ public final class BitmapTextRunsTest {
         check(com.badlogic.gdx.Gdx.gl == null, "bitmap borrower cleanup stays CPU-only");
     }
 
+    /**
+     * 代替を作り直しても、同じスタイル・供給元の共有ラスタを使い回し、詰め直さない(履歴が増え続けない)。
+     * Rebuilding fallbacks reuses the shared raster of the same style and source without repacking, so history does not grow.
+     */
     private static void bitmapResetRegression(String fontPath) {
         com.badlogic.gdx.utils.GdxNativesLoader.load();
         var previousFiles = com.badlogic.gdx.Gdx.files;
@@ -322,23 +327,19 @@ public final class BitmapTextRunsTest {
         SkinTextBitmap a = text(data(), shared), b = text(data(), shared);
         try {
             a.prepareFont("B"); b.prepareFont("C");
-            FallbackAtlas held = FallbackAtlas.acquire(a.getFallbackParameter());
+            SystemFallbackAtlas held = SystemFallbackAtlas.acquire(a.getFallbackParameter(), shared, false);
+            int pages = held.packer.getPages().size;
             held.release();
             SkinText.CachedTextLayout survivor = b.createCachedTextLayout("C");
-            long previousGeneration = held.generation;
             for (int i = 0; i < 20; i++) {
                 a.invalidateFallbackGlyphs(); a.prepareFont("B");
-                FallbackAtlas current = FallbackAtlas.acquire(a.getFallbackParameter());
+                SystemFallbackAtlas current = SystemFallbackAtlas.acquire(a.getFallbackParameter(), shared, false);
                 try {
-                    System.out.println("F1 iteration=" + i + " held=" + held.generation + " replacement=" + current.generation);
-                    check(current != held && current.generation != previousGeneration,
-                            "F1 bitmap reset does not repack into the previous shared generation");
-                    check(held.packer.getRect("fallback-2") == null && current.packer.getRect("fallback-1") == null,
-                            "F1 old borrower and replacement do not accumulate retired raster history");
-                    previousGeneration = current.generation;
+                    check(current == held && current.glyphCount() == 2 && current.packer.getPages().size == pages,
+                            "F1 bitmap reset reuses the shared raster without repacking");
                 } finally { current.release(); }
                 FontRenderRetirement.drainAfterBatch(null);
-                check(held.isLive() && held.borrowerCount() == 1 && b.isCachedTextLayoutValid(survivor),
+                check(held.isLive() && held.borrowerCount() == 2 && b.isCachedTextLayoutValid(survivor),
                         "F1 long-lived bitmap borrower survives reset and retirement boundary");
             }
         } finally {
@@ -347,5 +348,35 @@ public final class BitmapTextRunsTest {
             com.badlogic.gdx.Gdx.files = previousFiles;
         }
         check(com.badlogic.gdx.Gdx.gl == null, "F1 repeated reset test stays CPU-only");
+    }
+
+    /**
+     * 共通代替フォントの組は使われなくなっても残し、上限を超えたら古い順に捨てる。使用中は捨てない。GL 文脈の喪失ではすべて捨てる。
+     * Global fallback pairs stay when unused and are dropped oldest first past the cap; pairs in use are never dropped.
+     * Losing the GL context drops them all.
+     */
+    private static void idleGlobalAtlases() {
+        SkinFontSource global = SystemFallbackGlyphs.globalSource();
+        check(global != null, "global fallback source exists for the idle policy check");
+        var styles = new com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter[SystemFallbackAtlas.MAX_IDLE + 2];
+        for (int i = 0; i < styles.length; i++) {
+            styles[i] = new com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter();
+            styles[i].size = 101 + i;
+        }
+        SystemFallbackAtlas held = SystemFallbackAtlas.acquire(styles[0], global, true);
+        SystemFallbackAtlas first = SystemFallbackAtlas.acquire(styles[1], global, true);
+        first.release();
+        check(first.isLive() && SystemFallbackAtlas.acquire(styles[1], global, true) == first, "an unused global style atlas is kept for reuse");
+        first.release();
+        for (int i = 2; i < styles.length; i++) {
+            SystemFallbackAtlas.acquire(styles[i], global, true).release();
+        }
+        check(SystemFallbackAtlas.idleCount() <= SystemFallbackAtlas.MAX_IDLE, "unused global atlases stay within the cap");
+        check(!first.isLive(), "the oldest unused global atlas is dropped first");
+        check(held.isLive() && held.borrowerCount() == 1, "a global atlas in use is never dropped");
+        held.release();
+        FontSession.invalidateSharedAtlases();
+        check(SystemFallbackAtlas.idleCount() == 0 && !held.isLive(), "context loss drops every global atlas");
+        FontRenderRetirement.drainAfterBatch(null);
     }
 }

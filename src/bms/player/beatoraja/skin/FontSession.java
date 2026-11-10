@@ -123,7 +123,7 @@ final class FontSession {
     long generation() { return generation; }
     FallbackAtlas atlas() { return fallbackAtlas; }
     boolean isLive() { return !disposed && fallbackAtlas.isLive(); }
-    static void invalidateSharedAtlases() { FallbackAtlas.invalidateAll(); }
+    static void invalidateSharedAtlases() { FallbackAtlas.invalidateAll(); SystemFallbackAtlas.invalidateAll(); }
 
     private void updateFallbackRegions() {
         fallbackAtlas.packer.updateTextureRegions(fallbackRegions, parameter.minFilter, parameter.magFilter,
