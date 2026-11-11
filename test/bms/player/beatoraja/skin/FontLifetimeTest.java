@@ -50,7 +50,7 @@ public final class FontLifetimeTest {
         transientBorrowers(args.length == 0 ? "font/VL-Gothic-Regular.ttf" : args[0]);
         coverageLookup();
         faceIndexLeases();
-        localeReindex();
+        sharedGlobalChoice();
         generatorLeases();
         samePathReplacement();
         shutdownWithoutApp();
@@ -101,24 +101,24 @@ public final class FontLifetimeTest {
     }
 
     /**
-     * 既定ロケールが変わっても、供給元はフォントを読み直さず並びと区間インデックスだけを作り直す。
-     * A default locale change rebuilds only the order and interval index; the source reloads no font.
+     * 共通代替フォントの並びと文字ごとの選択は共通供給元が一度だけ作り、スキンの供給元はそれを参照するだけで作り直さない。
+     * The shared global source builds the global order and per-character choice once; skin sources only refer to it.
      */
-    private static void localeReindex() {
-        java.util.Locale saved = java.util.Locale.getDefault();
-        try {
-            java.util.Locale.setDefault(java.util.Locale.KOREA);
-            SkinFontSource source = new SkinFontSource((String) null, new String[] { "font/VL-Gothic-Regular.ttf" });
-            FreeTypeFontGenerator main = source.getGenerator();
-            int pooled = FontGeneratorPool.activeCount();
-            java.util.Locale.setDefault(java.util.Locale.JAPAN);
-            check(main != null && source.getGenerator() == main && FontGeneratorPool.activeCount() == pooled
-                    && source.getFallbackCandidates('A').contains(main), "a locale change re-indexes without reloading fonts");
-            source.dispose();
-        } finally {
-            java.util.Locale.setDefault(saved);
-        }
+    private static void sharedGlobalChoice() {
+        SystemFallbackGlyphs.resetGlobalSource();
         drain();
+        SkinFontSource global = SystemFallbackGlyphs.globalSource();
+        check(global != null && global.isAvailable(), "the global source loads the font folder");
+        SkinFontSource first = new SkinFontSource((String) null, new String[0]);
+        SkinFontSource second = new SkinFontSource("skin/missing.ttf", new String[0]);
+        FreeTypeFontGenerator main = global.getGenerator();
+        check(first.getGenerator() == main && second.getGenerator() == main
+                && first.getFallbackCandidates('A').equals(global.getFallbackCandidates('A')),
+                "skin sources use the global choice built once by the shared source");
+        first.dispose();
+        second.dispose();
+        drain();
+        check(global.isAvailable() && global.getGenerator() == main, "disposing skin sources leaves the global choice alone");
     }
 
     private static void scaleRestore() {

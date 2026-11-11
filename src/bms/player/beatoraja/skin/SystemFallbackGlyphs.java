@@ -6,7 +6,6 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -29,11 +28,11 @@ import bms.player.beatoraja.skin.FontSession.FallbackAtlas;
 
 /**
  * プログラム全体の代替フォント(スキンが指定していない FreeType の代替)で、ビットマップ文字に足りないグリフを作る。
- * 供給元の選択とスタイルをここで持ち、ラスタ化・縁取り・ページはスタイル・供給元・ロケールごとに共有する {@link SystemFallbackAtlas} から借りる。
+ * 供給元の選択とスタイルをここで持ち、ラスタ化・縁取り・ページはスタイル・供給元ごとに共有する {@link SystemFallbackAtlas} から借りる。
  * スキン文字に合わせる部分(スタイルの元になる設定・基準線の補正・作ったグリフの破棄)は {@link Owner} が受け持つ。
  * Builds glyphs missing from bitmap skin text with the program-wide fallback fonts (FreeType fallbacks the skin did not specify).
  * Source selection and style live here; rasterization, outlines and pages are borrowed from {@link SystemFallbackAtlas},
- * shared per style, source, and active locale. The {@link Owner} supplies what depends on the skin text (style inputs, baseline alignment,
+ * shared per style and source. The {@link Owner} supplies what depends on the skin text (style inputs, baseline alignment,
  * dropping built glyphs).
  */
 final class SystemFallbackGlyphs {
@@ -48,7 +47,7 @@ final class SystemFallbackGlyphs {
         /** この代替フォントのグリフをスキン文字の基準線にそろえる縦ずれ。 / Vertical offset that aligns this fallback font with the skin text baseline. */
         int baselineOffset(FreeTypeFontGenerator generator, FreeTypeFontParameter style);
 
-        /** ここで作ったグリフをすべて捨てる(供給元・スタイル・ロケール・アトラスが変わったとき)。 / Drops every glyph built here (source, style, locale or atlas changed). */
+        /** ここで作ったグリフをすべて捨てる(供給元・スタイル・アトラスが変わったとき)。 / Drops every glyph built here (source, style or atlas changed). */
         void invalidate();
     }
 
@@ -62,8 +61,6 @@ final class SystemFallbackGlyphs {
     private SkinFontSource source;
     private boolean ownsSource;
     private boolean usesGlobalSource;
-    /** 作ったグリフが前提にしているロケール(正規 BCP 47)。 / Locale (canonical BCP 47) the built glyphs assume. */
-    private String activeLocale;
     private FreeTypeFontParameter style;
     private final FreeTypeFontParameter styleProbe = new FreeTypeFontParameter();
     private GlyphProvider provider;
@@ -74,9 +71,9 @@ final class SystemFallbackGlyphs {
     private long attachedVersion = -1;
 
     /**
-     * 共通代替フォントの供給元。プログラム全体で一つだけ持ち、スキンやロケールが変わっても作り直さない(ロケールが変わったときは
-     * 供給元の中で並びと区間インデックスだけを作り直す)。 / The global fallback source: one for the whole program, never
-     * rebuilt on a skin or locale change (a locale change only rebuilds the order and interval index inside the source).
+     * 共通代替フォントの供給元。起動時に一度だけ読み、プログラム全体で一つだけ持ち、作り直しも削除もしない。並びと文字ごとの選択も
+     * 読み込み時に一度だけ作る。 / The global fallback source: read once at startup, one for the whole program, never
+     * rebuilt or removed. Its order and per-character choice are built once when it loads.
      */
     private static SkinFontSource globalSource;
     private static boolean globalSourceResolved;
@@ -103,11 +100,6 @@ final class SystemFallbackGlyphs {
         if (released != null) {
             released.dispose();
         }
-    }
-
-    /** 現在の既定ロケールの正規 BCP 47。 / Canonical BCP 47 of the current default locale. */
-    private static String currentLocale() {
-        return FallbackFontPolicy.canonicalBcp47(Locale.getDefault());
     }
 
     SystemFallbackGlyphs(Owner owner, int pageOffset, float textSize, GlyphProvider.FailureSink failures) {
@@ -168,7 +160,6 @@ final class SystemFallbackGlyphs {
         source = newSource;
         ownsSource = owns;
         usesGlobalSource = isGlobal;
-        activeLocale = currentLocale();
         if (newSource != null) {
             style = createStyle();
             provider = new GlyphProvider(newSource, style, failures);
@@ -179,8 +170,8 @@ final class SystemFallbackGlyphs {
     }
 
     /**
-     * アトラスが生きているか、ロケールやスタイルが変わっていないかを確かめ、変わっていれば作り直す。
-     * Checks that the atlas is live and the locale and style are unchanged, rebuilding when any changed.
+     * アトラスが生きているか、スタイルが変わっていないかを確かめ、変わっていれば作り直す。
+     * Checks that the atlas is live and the style is unchanged, rebuilding when either changed.
      */
     void refresh() {
         ensureLive();
@@ -192,11 +183,8 @@ final class SystemFallbackGlyphs {
             }
         }
         if (source != null) {
-            String nowLocale = currentLocale();
-            boolean localeChanged = !Objects.equals(activeLocale, nowLocale);
             owner.fillStyle(styleProbe);
-            if (localeChanged || isStyleChanged(style, styleProbe)) {
-                activeLocale = nowLocale;
+            if (isStyleChanged(style, styleProbe)) {
                 releaseAtlasIfPresent();
                 owner.invalidate();
                 style = createStyle();
@@ -236,15 +224,9 @@ final class SystemFallbackGlyphs {
         if (provider == null) {
             return null;
         }
-        if (!Objects.equals(activeLocale, currentLocale())) {
-            refresh();
-            if (provider == null) {
-                return null;
-            }
-        }
         if (atlas == null) {
             // 共通代替フォントの組だけはスキンを替えても残す。 / Only the global fallback pair outlives skin changes.
-            atlas = SystemFallbackAtlas.acquire(style, source, activeLocale, usesGlobalSource || source == globalSource);
+            atlas = SystemFallbackAtlas.acquire(style, source, usesGlobalSource || source == globalSource);
         }
         SystemFallbackAtlas.Cached cached = atlas.glyph(codePoint, provider, fallbackOnly, style);
         if (cached == null) {
@@ -327,7 +309,7 @@ final class SystemFallbackGlyphs {
     }
 
     /**
-     * 代替フォントのグリフを、スタイル(大きさ・縁取り・影など)・供給元・ロケールの組ごとに一度だけラスタ化して共有するページ置き場。描画スレッド専用。
+     * 代替フォントのグリフを、スタイル(大きさ・縁取り・影など)と供給元の組ごとに一度だけラスタ化して共有するページ置き場。描画スレッド専用。
      * <ul>
      * <li>共通代替フォントの組はスキンを替えても消さない。使われていない組は、数かページ数が上限を超えたときに古い順に捨てる。使用中の組は捨てない。</li>
      * <li>スキンが指定した供給元(TTF など)の組は、借り手がいなくなった時点で捨てる。</li>
@@ -336,7 +318,7 @@ final class SystemFallbackGlyphs {
      * グリフは基準線補正前・アトラス内ページ番号のまま持つ。借り手ごとの補正とページ番号の付け替えは {@link Cached#toGlyph} で行う。
      * {@link FallbackAtlas} は FreeType 文字のセッションごとのページで、こちらとは別物。
      *
-     * Shared pages that rasterize each fallback glyph only once per (style, source, locale) tuple. Render thread only.
+     * Shared pages that rasterize each fallback glyph only once per (style, source) pair. Render thread only.
      */
     static final class SystemFallbackAtlas {
         /** 使われていない組を残す数の上限(調整用)。 / Cap on unused pairs kept for reuse (tuning knob). */
@@ -348,12 +330,8 @@ final class SystemFallbackGlyphs {
         /** 使われていない組。古い順。 / Unused pairs, oldest first. */
         private static final LinkedHashMap<Key, SystemFallbackAtlas> IDLE = new LinkedHashMap<>();
 
-        /**
-         * 供給元は同一性で比べる。ロケール(正規 BCP 47)を含めるので、ロケールが変わっても以前の選択で作ったグリフは混ざらない。
-         * The source is compared by identity. The locale (canonical BCP 47) is part of the key, so glyphs chosen for a
-         * previous locale never mix in.
-         */
-        private record Key(FallbackAtlas.Key style, SkinFontSource source, String localeTag) {
+        /** 供給元は同一性で比べる。 / The source is compared by identity. */
+        private record Key(FallbackAtlas.Key style, SkinFontSource source) {
         }
 
         /**
@@ -410,20 +388,9 @@ final class SystemFallbackGlyphs {
             this.packer = FontSession.createPacker(style);
         }
 
-        /**
-         * スタイルと供給元の組を借りる(現在のデフォルトロケールを使用)。なければ作る。
-         * Borrows the pair for a style and source using the current default locale, creating it when missing.
-         */
+        /** スタイルと供給元の組を借りる。なければ作る。 / Borrows the pair for a style and source, creating it when missing. */
         static SystemFallbackAtlas acquire(FreeTypeFontParameter style, SkinFontSource source, boolean keepWhenIdle) {
-            return acquire(style, source, currentLocale(), keepWhenIdle);
-        }
-
-        /**
-         * スタイル・供給元・ロケール(正規 BCP 47)の組を借りる。なければ作る。
-         * Borrows the tuple for a style, source and locale (canonical BCP 47), creating it when missing.
-         */
-        static SystemFallbackAtlas acquire(FreeTypeFontParameter style, SkinFontSource source, String localeTag, boolean keepWhenIdle) {
-            Key key = new Key(FallbackAtlas.Key.of(style), source, localeTag != null ? localeTag : "");
+            Key key = new Key(FallbackAtlas.Key.of(style), source);
             SystemFallbackAtlas atlas = LIVE.get(key);
             if (atlas == null || atlas.retired) {
                 atlas = new SystemFallbackAtlas(key, style, keepWhenIdle);

@@ -7,7 +7,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.Gdx;
@@ -40,12 +39,12 @@ public final class SkinFontSource implements Disposable {
 	private FontGeneratorPool.Lease[] fallbackLeases = NO_LEASES;
 	/** 読み込めたスキン自身の代替フォント数(fallbackGenerators の先頭範囲)。 / Count of loaded skin-declared fallbacks at the front of fallbackGenerators. */
 	private int skinLoadedCount;
-	/** 発見順の共通代替フォント一覧(ロケール変更時の再インデックス用)。 / Global fallback generators in initial found order for locale re-indexing. */
-	private List<FreeTypeFontGenerator> rawGlobalGenerators = List.of();
-	/** 共通代替フォントの区間インデックス。 / Interval coverage index over the global fallback generators. */
-	private FallbackFontPolicy.CoverageIndex<FreeTypeFontGenerator> globalCoverageIndex;
-	/** 並びと区間インデックスを作ったときのロケール(正規 BCP 47)。 / Locale (canonical BCP 47) the order and index were built for. */
-	private String indexedLocale;
+	/**
+	 * 共通代替フォントの並びと文字ごとの選択。共通供給元が起動時に一度だけ作り、ほかの供給元は同じものを参照する。
+	 * The global fallbacks' order and per-character choice, built once at startup by the shared global source and
+	 * referenced by every other source.
+	 */
+	private FallbackFontPolicy.GlobalChoice<FreeTypeFontGenerator> globalChoice;
 	private boolean loaded;
 	private boolean disposed;
 	private final Map<FreeTypeFontGenerator, FontCoverage> coverage = new IdentityHashMap<>();
@@ -79,7 +78,6 @@ public final class SkinFontSource implements Disposable {
 		if (!isAvailable()) {
 			return null;
 		}
-		ensureLocaleIndex();
 		if (generator != null) {
 			return generator;
 		}
@@ -101,24 +99,22 @@ public final class SkinFontSource implements Disposable {
 		if (!isAvailable() || fallbackGenerators == null) {
 			return NO_FALLBACKS;
 		}
-		ensureLocaleIndex();
 		return fallbackGenerators;
 	}
 
 	/**
 	 * 指定したコードポイントに対して試すべき代替フォント候補を優先順で返す。
-	 * スキンが明示した代替フォントを宣言順に維持したまま先に並べ、続いて共通代替フォントの区間インデックス
-	 * ({@link FallbackFontPolicy.CoverageIndex#candidatesFor(int)})が選んだ優先所有者・次点候補を返す。
+	 * スキンが明示した代替フォントを宣言順のまま先に並べ(収録範囲で絞る)、続いて共通代替フォントの選択
+	 * ({@link FallbackFontPolicy.GlobalChoice#candidates(int)})が返す受け持ちフォントと次の候補を並べる。
 	 *
 	 * Returns the ordered fallback generators to try for {@code codePoint}:
 	 * skin-declared fallbacks first in their explicit order (filtered by coverage), followed by global fallbacks
-	 * ordered by the interval coverage index ({@link FallbackFontPolicy.CoverageIndex#candidatesFor(int)}).
+	 * as chosen by {@link FallbackFontPolicy.GlobalChoice#candidates(int)} (the owner, then the next choices).
 	 */
 	List<FreeTypeFontGenerator> getFallbackCandidates(int codePoint) {
 		if (!isAvailable() || fallbackGenerators == null || fallbackGenerators.length == 0) {
 			return List.of();
 		}
-		ensureLocaleIndex();
 		var candidates = new ArrayList<FreeTypeFontGenerator>(fallbackGenerators.length);
 		for (int i = 0; i < skinLoadedCount; i++) {
 			FreeTypeFontGenerator skinFallback = fallbackGenerators[i];
@@ -126,9 +122,8 @@ public final class SkinFontSource implements Disposable {
 				candidates.add(skinFallback);
 			}
 		}
-		var index = globalCoverageIndex();
-		if (index != null) {
-			for (FreeTypeFontGenerator globalCandidate : index.candidatesFor(codePoint)) {
+		if (globalChoice != null) {
+			for (FreeTypeFontGenerator globalCandidate : globalChoice.candidates(codePoint)) {
 				if (!candidates.contains(globalCandidate)) {
 					candidates.add(globalCandidate);
 				}
@@ -240,9 +235,7 @@ public final class SkinFontSource implements Disposable {
 		}
 		if (size == 0) {
 			skinLoadedCount = 0;
-			rawGlobalGenerators = List.of();
-			globalCoverageIndex = null;
-			indexedLocale = currentLocale();
+			globalChoice = null;
 			return NO_FALLBACKS;
 		}
 		var generators = new FreeTypeFontGenerator[size];
@@ -250,55 +243,25 @@ public final class SkinFontSource implements Disposable {
 			generators[i] = leases[i].generator();
 		}
 		this.skinLoadedCount = skinLoaded;
-		this.rawGlobalGenerators = List.copyOf(Arrays.asList(generators).subList(skinLoaded, size));
-		this.fallbackGenerators = generators;
-		rebuildLocaleIndex(currentLocale());
+		// 共通代替フォントは起動時に一度だけ読み、変えない。並びと文字ごとの選択も共通供給元が一度だけ作り、ほかの供給元は参照するだけ。
+		// スキンの順序は変えない。 / Global fallbacks are read once at startup and never change, so the shared source builds their
+		// order and per-character choice once and every other source only refers to it. The skin's own order is kept.
+		SkinFontSource shared = SystemFallbackGlyphs.globalSource();
+		if (shared != null && shared != this && shared.isAvailable() && shared.globalChoice != null) {
+			globalChoice = shared.globalChoice;
+		} else if (size > skinLoaded) {
+			var globals = Arrays.asList(generators).subList(skinLoaded, size);
+			globalChoice = FallbackFontPolicy.GlobalChoice.build(
+					FallbackFontPolicy.preferLocale(globals, coverage::get, Locale.getDefault()), coverage::get);
+		}
+		if (globalChoice != null) {
+			var globals = globalChoice.fonts();
+			generators = Arrays.copyOf(generators, skinLoaded + globals.size());
+			for (var i = 0; i < globals.size(); i++) {
+				generators[skinLoaded + i] = globals.get(i);
+			}
+		}
 		return generators;
-	}
-
-	/**
-	 * 現在のロケールが変わっていれば、フォントファイルを読み直さずに共通代替フォントの並びと区間インデックスだけを再構築する。
-	 * Rebuilds the global fallback ordering and interval index when the default locale changes, without re-reading font files.
-	 */
-	private void ensureLocaleIndex() {
-		if (disposed || fallbackGenerators.length == 0) {
-			return;
-		}
-		String current = currentLocale();
-		if (!Objects.equals(indexedLocale, current)) {
-			rebuildLocaleIndex(current);
-		}
-	}
-
-	private void rebuildLocaleIndex(String localeTag) {
-		this.indexedLocale = localeTag;
-		Locale locale = localeTag != null ? Locale.forLanguageTag(localeTag) : Locale.ROOT;
-		if (rawGlobalGenerators.isEmpty()) {
-			this.globalCoverageIndex = null;
-			return;
-		}
-		// すべて読み込んで収録範囲が分かったあと、共通代替フォントを並べ直す。スキンの順序は変えない。区間インデックスは
-		// 足りない文字を初めて探すときに作る(多くの文字オブジェクトは代替を使わないので、スキン切り替えで作らない)。
-		// Once loaded and coverage is known, reorder the global fallbacks; the skin's own order is kept. The interval
-		// index is built on the first missing-glyph lookup, since most text objects never need a fallback.
-		var globals = FallbackFontPolicy.preferLocale(rawGlobalGenerators, coverage::get, locale);
-		for (var i = 0; i < globals.size(); i++) {
-			fallbackGenerators[skinLoadedCount + i] = globals.get(i);
-		}
-		this.globalCoverageIndex = null;
-	}
-
-	private FallbackFontPolicy.CoverageIndex<FreeTypeFontGenerator> globalCoverageIndex() {
-		if (globalCoverageIndex == null && !rawGlobalGenerators.isEmpty()) {
-			Locale locale = indexedLocale != null ? Locale.forLanguageTag(indexedLocale) : Locale.ROOT;
-			globalCoverageIndex = FallbackFontPolicy.buildCoverageIndex(rawGlobalGenerators, coverage::get, locale);
-		}
-		return globalCoverageIndex;
-	}
-
-	/** 現在の既定ロケールの正規 BCP 47。 / Canonical BCP 47 of the current default locale. */
-	private static String currentLocale() {
-		return FallbackFontPolicy.canonicalBcp47(Locale.getDefault());
 	}
 
 	@Override
@@ -318,9 +281,7 @@ public final class SkinFontSource implements Disposable {
 		fallbackLeases = NO_LEASES;
 		fallbackGenerators = NO_FALLBACKS;
 		skinLoadedCount = 0;
-		rawGlobalGenerators = List.of();
-		globalCoverageIndex = null;
-		indexedLocale = null;
+		globalChoice = null;
 		generator = null;
 		coverage.clear();
 		FontResourceDisposer.disposeAll(ownedLeases, ownedGenerator);

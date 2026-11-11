@@ -5,57 +5,44 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.NavigableMap;
-import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.lang.Character.UnicodeScript;
 import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 /**
- * スキン由来ではない代替フォントを供給し、圧縮 cmap 区間に基づく段階的な範囲統合とロケール優先上書きを提供する。
+ * スキン由来ではない代替フォント(共通代替フォント)を供給し、文字ごとにどれを使うかを決める。
  *
  * <p>最終的な一覧はスキン自身の代替フォント、続いて共通代替フォントの順。共通代替フォントは {@value #DIRECTORY} フォルダー内の
  * フォントファイル、次にシステムプロパティ {@value #PROPERTY}({@code ;} 区切りのパス)から取る。フォルダーは作業ディレクトリ基準。
  * ここではファイルを読まず、見つけた順(フォルダー内はパス順、続いてプロパティ順)のパスだけを返す。ファイル名で順位は付けない。</p>
  *
- * <p>ロケールとの照合はすべて正規 BCP 47 で行う({@link #canonicalBcp47(String)}、{@link #localeMatchScore})。根拠は meta.dlng・meta.slng、
- * なければ cmap の文字体系で、name 表の言語やロケールの表示名は使わない。</p>
+ * <p>共通代替フォントは起動時に一度だけ読み、その後は読み直しも削除も変更もしない。そこで並び({@link #preferLocale})と文字ごとの
+ * 選択({@link GlobalChoice})も起動時に一度だけ作り、変えずに使う。ロケールとの照合は正規 BCP 47 で行い({@link #canonicalBcp47(String)}、
+ * {@link #localeMatchScore})、根拠は meta.dlng・meta.slng、なければ cmap の文字体系で、name 表の言語やロケールの表示名は使わない。</p>
  *
- * <p>フォントを読み込んで {@link FontCoverage} を得たあとは、各階層(tier)内で ① 既定順の欠落区間補完({@link IntervalMap#fillMissing})、
- * ② 現在のロケールに適合するフォントの区間上書き({@link IntervalMap#overwrite}、適合度の弱い順→強い順)、③ 隣接する同一所有者の
- * 区間併合({@link IntervalMap#mergeAdjacent})を行い、上位階層から順に最終マップへ統合する({@link #buildCoverageIndex} /
- * {@link #buildTieredCoverageIndex})。{@code UNKNOWN} カバレッジのフォントは {@code EMPTY} として除外せず、実行時の候補として保持する。</p>
- *
- * Supplies fallback fonts that do not come from a skin and builds an interval-based coverage index with
- * locale-aware overlay.
+ * Supplies fallback fonts that do not come from a skin (global fallbacks) and decides which one draws each character.
  *
  * <p>The final list is the skin's own fallbacks followed by the global fallbacks. Global fallbacks come from
  * the font files in the {@value #DIRECTORY} folder and then from the system property {@value #PROPERTY}
- * (paths separated by {@code ;}). Locale matching is done in canonical BCP 47 ({@link #canonicalBcp47(String)},
- * {@link #localeMatchScore}) with meta.dlng and meta.slng as evidence, or the cmap's scripts when the font has no meta
- * languages; name table languages and locale display names are not used. Within each priority tier, READY font intervals first populate unowned slices
- * in default order ({@link IntervalMap#fillMissing}) and locale-matching fonts then overwrite their intervals from
- * weakest match to strongest match ({@link IntervalMap#overwrite}), coalescing adjacent identical owners
- * ({@link IntervalMap#mergeAdjacent}). Higher tiers are combined before lower tiers via {@code fillMissing} so
- * lower tiers never overwrite higher tiers. Fonts with {@code UNKNOWN} coverage are preserved as runtime fallback
- * candidates rather than discarded as {@code EMPTY}.</p>
+ * (paths separated by {@code ;}). The folder is relative to the working directory. This class reads no font file
+ * and returns the paths in the order they were found; file names never rank fonts.</p>
+ *
+ * <p>Global fallbacks are read once at startup and are never re-read, removed or changed, so their order
+ * ({@link #preferLocale}) and the per-character choice ({@link GlobalChoice}) are also built once at startup and used
+ * as is. Locale matching is done in canonical BCP 47 ({@link #canonicalBcp47(String)}, {@link #localeMatchScore}) with
+ * meta.dlng and meta.slng as evidence, or the cmap's scripts when the font has no meta languages; name table
+ * languages and locale display names are not used.</p>
  */
 public final class FallbackFontPolicy {
 	public static final String PROPERTY = "beatoraja.fallbackFonts";
 	public static final String DIRECTORY = "font";
-
-	private static final int MAX_CODE_POINT = 0x10ffff;
-	private static final int SURROGATE_START = 0xd800;
-	private static final int SURROGATE_END = 0xdfff;
 
 	private static final Logger LOGGER = Logger.getGlobal();
 
@@ -65,391 +52,136 @@ public final class FallbackFontPolicy {
 	}
 
 	/**
-	 * 互いに重ならない閉区間 [startInclusive, endInclusive] とその優先フォント所有者。
-	 * A disjoint closed interval [startInclusive, endInclusive] and its preferred font owner.
-	 */
-	record Segment<T>(int startInclusive, int endInclusive, T owner) {
-		public Segment {
-			if (startInclusive < 0 || endInclusive > MAX_CODE_POINT || startInclusive > endInclusive) {
-				throw new IllegalArgumentException("Invalid segment range: [" + startInclusive + ", " + endInclusive + "]");
-			}
-			Objects.requireNonNull(owner, "owner");
-		}
-
-		public boolean contains(int codePoint) {
-			return codePoint >= startInclusive && codePoint <= endInclusive;
-		}
-	}
-
-	/**
-	 * 圧縮された Unicode スカラー区間 [startInclusive, endInclusive] を管理する区間マップ。
-	 * サロゲート範囲 (U+D800..U+DFFF) は自動的に除外し、U+10FFFF の境界でも整数オーバーフローを起こさない。
+	 * 共通代替フォントの文字ごとの選択。起動時に一度だけ作り、その後は変えない。
 	 *
-	 * Interval map over compressed Unicode scalar intervals [startInclusive, endInclusive].
-	 * Automatically excludes UTF-16 surrogates (U+D800..U+DFFF) and safely handles U+10FFFF without overflow.
+	 * <p>強い順の一覧を受け取り、弱いフォントから順に cmap の各区間を {@link #overwrite} で書き込むので、最後に書いた(強い)フォントが
+	 * その文字を受け持つ。基本ラテン文字のない絵文字・記号フォントは一覧の最後(最も弱い)なので、ほかのどのフォントにもない文字だけが残る。
+	 * 結果は開始・終了・所有者の配列に固め、二分探索で引く。{@link #candidates} は所有者の後に、強い順でその文字を持ちうる残りの
+	 * フォント(収録範囲が読めないフォントを含む)を返し、FreeType での生成に失敗したときの次の候補にする。</p>
+	 *
+	 * The per-character choice among global fallbacks, built once at startup and never changed.
+	 *
+	 * <p>It takes the fonts strongest first and writes each cmap range with {@link #overwrite} from the weakest font
+	 * up, so the last (strongest) writer owns a character. Emoji and symbol fonts without basic Latin letters are last
+	 * (weakest), so they keep only characters no other font has. The result is frozen into start, end and owner arrays
+	 * and looked up by binary search. {@link #candidates} returns the owner, then the other fonts that may hold the
+	 * character strongest first (fonts with unreadable coverage included), as next choices when FreeType fails.</p>
 	 */
-	static final class IntervalMap<T> {
-		private final NavigableMap<Integer, Segment<T>> byStart = new TreeMap<>();
-
-		/**
-		 * [startInclusive, endInclusive] のうち、まだどの所有者も持たない部分区間だけを {@code owner} で埋める。
-		 * Fills only the sub-intervals of [startInclusive, endInclusive] that are not yet owned.
-		 */
-		public void fillMissing(int startInclusive, int endInclusive, T owner) {
-			Objects.requireNonNull(owner, "owner");
-			forEachScalarSubrange(startInclusive, endInclusive, (lo, hi) -> fillMissingScalar(lo, hi, owner));
+	static final class GlobalChoice<T> {
+		/** 書き込み中の区間。所有者は強い順の一覧での番号。 / A range while building; the owner is its index in the strongest-first list. */
+		record Segment(int start, int end, int owner) {
 		}
 
-		private void fillMissingScalar(int lo, int hi, T owner) {
-			int cursor = lo;
-			Map.Entry<Integer, Segment<T>> floor = byStart.floorEntry(lo);
-			if (floor != null && floor.getValue().endInclusive() >= cursor) {
-				if (floor.getValue().endInclusive() >= hi) {
-					return;
-				}
-				cursor = floor.getValue().endInclusive() + 1;
-			}
-			var additions = new ArrayList<Segment<T>>();
-			for (Segment<T> existing : byStart.subMap(cursor, true, hi, true).values()) {
-				if (cursor < existing.startInclusive()) {
-					additions.add(new Segment<>(cursor, existing.startInclusive() - 1, owner));
-				}
-				if (existing.endInclusive() >= hi) {
-					cursor = hi + 1;
-					break;
-				}
-				cursor = existing.endInclusive() + 1;
-			}
-			if (cursor <= hi) {
-				additions.add(new Segment<>(cursor, hi, owner));
-			}
-			for (Segment<T> added : additions) {
-				insertAndCoalesce(added);
-			}
-		}
-
-		/**
-		 * [startInclusive, endInclusive] を {@code owner} で上書きする。重なる既存区間は必要に応じて分割・削除し、隣接する同一所有者を併合する。
-		 * Overwrites [startInclusive, endInclusive] with {@code owner}, splitting overlapping segments as needed and coalescing adjacent identical owners.
-		 */
-		public void overwrite(int startInclusive, int endInclusive, T owner) {
-			Objects.requireNonNull(owner, "owner");
-			forEachScalarSubrange(startInclusive, endInclusive, (lo, hi) -> overwriteScalar(lo, hi, owner));
-		}
-
-		private void overwriteScalar(int lo, int hi, T owner) {
-			Map.Entry<Integer, Segment<T>> floor = byStart.floorEntry(lo);
-			Segment<T> leftRemainder = null;
-			Segment<T> rightRemainder = null;
-			if (floor != null && floor.getValue().endInclusive() >= lo) {
-				Segment<T> prev = floor.getValue();
-				byStart.remove(prev.startInclusive());
-				if (prev.startInclusive() < lo) {
-					leftRemainder = new Segment<>(prev.startInclusive(), lo - 1, prev.owner());
-				}
-				if (prev.endInclusive() > hi) {
-					rightRemainder = new Segment<>(hi + 1, prev.endInclusive(), prev.owner());
-				}
-			}
-			var tail = new ArrayList<>(byStart.subMap(lo, true, hi, true).values());
-			for (Segment<T> covered : tail) {
-				byStart.remove(covered.startInclusive());
-				if (covered.endInclusive() > hi) {
-					rightRemainder = new Segment<>(hi + 1, covered.endInclusive(), covered.owner());
-				}
-			}
-			if (leftRemainder != null) {
-				byStart.put(leftRemainder.startInclusive(), leftRemainder);
-			}
-			if (rightRemainder != null) {
-				byStart.put(rightRemainder.startInclusive(), rightRemainder);
-			}
-			insertAndCoalesce(new Segment<>(lo, hi, owner));
-		}
-
-		private void insertAndCoalesce(Segment<T> segment) {
-			int lo = segment.startInclusive();
-			int hi = segment.endInclusive();
-			T owner = segment.owner();
-
-			Map.Entry<Integer, Segment<T>> prevEntry = byStart.lowerEntry(lo);
-			if (prevEntry != null) {
-				Segment<T> prev = prevEntry.getValue();
-				if (prev.endInclusive() + 1 == lo && Objects.equals(prev.owner(), owner)) {
-					byStart.remove(prev.startInclusive());
-					lo = prev.startInclusive();
-				}
-			}
-			if (hi < MAX_CODE_POINT) {
-				Segment<T> next = byStart.get(hi + 1);
-				if (next != null && Objects.equals(next.owner(), owner)) {
-					byStart.remove(next.startInclusive());
-					hi = next.endInclusive();
-				}
-			}
-			byStart.put(lo, new Segment<>(lo, hi, owner));
-		}
-
-		/**
-		 * 隣接する同一所有者の区間をすべて併合する。 / Coalesces all adjacent segments that share the same owner.
-		 */
-		public void mergeAdjacent() {
-			if (byStart.size() <= 1) {
-				return;
-			}
-			var merged = new ArrayList<Segment<T>>(byStart.size());
-			for (Segment<T> current : byStart.values()) {
-				if (!merged.isEmpty()) {
-					Segment<T> last = merged.get(merged.size() - 1);
-					if (last.endInclusive() + 1 == current.startInclusive()
-							&& Objects.equals(last.owner(), current.owner())) {
-						merged.set(merged.size() - 1, new Segment<>(last.startInclusive(), current.endInclusive(), last.owner()));
-						continue;
-					}
-				}
-				merged.add(current);
-			}
-			byStart.clear();
-			for (Segment<T> seg : merged) {
-				byStart.put(seg.startInclusive(), seg);
-			}
-		}
-
-		/**
-		 * 指定したコードポイントの優先所有者を O(log S) で返す。収録範囲外またはサロゲートなら null。
-		 * Returns the preferred owner for {@code codePoint} in O(log S), or null if unmapped or surrogate.
-		 */
-		public T ownerOf(int codePoint) {
-			if (!Character.isValidCodePoint(codePoint) || (codePoint >= SURROGATE_START && codePoint <= SURROGATE_END)) {
-				return null;
-			}
-			Map.Entry<Integer, Segment<T>> floor = byStart.floorEntry(codePoint);
-			if (floor != null && floor.getValue().contains(codePoint)) {
-				return floor.getValue().owner();
-			}
-			return null;
-		}
-
-		public boolean isEmpty() {
-			return byStart.isEmpty();
-		}
-
-		public int size() {
-			return byStart.size();
-		}
-
-		public List<Segment<T>> segments() {
-			return List.copyOf(byStart.values());
-		}
-
-		private static void forEachScalarSubrange(int startInclusive, int endInclusive, FontCoverage.RangeConsumer consumer) {
-			int lo = Math.max(0, startInclusive);
-			int hi = Math.min(MAX_CODE_POINT, endInclusive);
-			if (lo > hi) {
-				return;
-			}
-			if (hi < SURROGATE_START || lo > SURROGATE_END) {
-				consumer.accept(lo, hi);
-				return;
-			}
-			if (lo < SURROGATE_START) {
-				consumer.accept(lo, SURROGATE_START - 1);
-			}
-			if (hi > SURROGATE_END) {
-				consumer.accept(SURROGATE_END + 1, hi);
-			}
-		}
-	}
-
-	/**
-	 * 統合された不変の区間インデックスと、UNKNOWN フォントおよびラスタ失敗時のフォールバック候補順序。
-	 * Immutable compiled interval index along with UNKNOWN font preservation and per-codepoint failover order.
-	 */
-	static final class CoverageIndex<T> {
-		private final List<Segment<T>> segments;
+		private final List<T> fonts;
+		private final List<FontCoverage> coverages;
 		private final int[] starts;
 		private final int[] ends;
-		private final List<CandidateEntry<T>> orderedCandidates;
-		private final Locale locale;
+		private final int[] owners;
 
-		private record CandidateEntry<T>(T item, FontCoverage coverage, int tier, int localeScore, int ordinal) {
+		private GlobalChoice(List<T> fonts, List<FontCoverage> coverages, List<Segment> segments) {
+			this.fonts = List.copyOf(fonts);
+			this.coverages = List.copyOf(coverages);
+			this.starts = new int[segments.size()];
+			this.ends = new int[segments.size()];
+			this.owners = new int[segments.size()];
+			for (int i = 0; i < segments.size(); i++) {
+				starts[i] = segments.get(i).start();
+				ends[i] = segments.get(i).end();
+				owners[i] = segments.get(i).owner();
+			}
 		}
 
-		private CoverageIndex(List<Segment<T>> segments, List<CandidateEntry<T>> orderedCandidates, Locale locale) {
-			this.segments = List.copyOf(segments);
-			this.starts = new int[this.segments.size()];
-			this.ends = new int[this.segments.size()];
-			for (int i = 0; i < this.segments.size(); i++) {
-				Segment<T> seg = this.segments.get(i);
-				this.starts[i] = seg.startInclusive();
-				this.ends[i] = seg.endInclusive();
+		/** 強い順の一覧から作る。 / Builds from the fonts, strongest first. */
+		static <T> GlobalChoice<T> build(List<T> strongestFirst, Function<T, FontCoverage> coverage) {
+			var coverages = new ArrayList<FontCoverage>(strongestFirst.size());
+			for (T font : strongestFirst) {
+				FontCoverage c = coverage.apply(font);
+				coverages.add(c != null ? c : FontCoverage.UNKNOWN);
 			}
-			this.orderedCandidates = List.copyOf(orderedCandidates);
-			this.locale = locale;
+			var segments = new ArrayList<Segment>();
+			for (int owner = strongestFirst.size() - 1; owner >= 0; owner--) {
+				FontCoverage c = coverages.get(owner);
+				if (c.state() == FontCoverage.State.READY) {
+					int id = owner;
+					c.forEachRange((start, end) -> overwrite(segments, start, end, id));
+				}
+			}
+			return new GlobalChoice<>(strongestFirst, coverages, segments);
 		}
 
-		/** O(log S) 二分探索でコードポイントの優先 READY 所有者を返す。 / Returns the preferred READY owner via O(log S) binary search. */
-		public T primaryOwner(int codePoint) {
-			if (!Character.isValidCodePoint(codePoint) || (codePoint >= SURROGATE_START && codePoint <= SURROGATE_END)) {
-				return null;
+		/**
+		 * [start, end] を owner で上書きする。重なった区間は前後の残りだけ残し、隣り合う同じ所有者の区間はまとめる。一覧は開始順のまま。
+		 * Overwrites [start, end] with owner: overlapped segments keep only their parts outside the range, neighbours with
+		 * the same owner are joined, and the list stays sorted by start.
+		 */
+		static void overwrite(List<Segment> segments, int start, int end, int owner) {
+			int low = 0, high = segments.size();
+			while (low < high) { // end >= start となる最初の区間 / first segment with end >= start
+				int middle = (low + high) >>> 1;
+				if (segments.get(middle).end() < start) low = middle + 1;
+				else high = middle;
 			}
+			int first = low, last = low;
+			var replacement = new ArrayList<Segment>(3);
+			Segment right = null;
+			while (last < segments.size() && segments.get(last).start() <= end) {
+				Segment overlapped = segments.get(last++);
+				if (overlapped.start() < start) replacement.add(new Segment(overlapped.start(), start - 1, overlapped.owner()));
+				if (overlapped.end() > end) right = new Segment(end + 1, overlapped.end(), overlapped.owner());
+			}
+			replacement.add(new Segment(start, end, owner));
+			if (right != null) replacement.add(right);
+			segments.subList(first, last).clear();
+			segments.addAll(first, replacement);
+			// 新しい区間の前後だけを見て、隣り合う同じ所有者をまとめる / join same-owner neighbours around the new range
+			int at = first + replacement.size() - (right != null ? 2 : 1);
+			if (at + 1 < segments.size() && joins(segments.get(at), segments.get(at + 1))) {
+				segments.set(at, new Segment(segments.get(at).start(), segments.get(at + 1).end(), owner));
+				segments.remove(at + 1);
+			}
+			if (at > 0 && joins(segments.get(at - 1), segments.get(at))) {
+				segments.set(at - 1, new Segment(segments.get(at - 1).start(), segments.get(at).end(), owner));
+				segments.remove(at);
+			}
+		}
+
+		private static boolean joins(Segment left, Segment right) {
+			return left.owner() == right.owner() && left.end() + 1 == right.start();
+		}
+
+		/** 強い順の一覧。 / The fonts, strongest first. */
+		List<T> fonts() {
+			return fonts;
+		}
+
+		/** その文字を受け持つフォント。どのフォントの収録範囲にもなければ null。 / The font owning the character, or null when no coverage holds it. */
+		T owner(int codePoint) {
 			int low = 0, high = starts.length - 1;
 			while (low <= high) {
-				int mid = (low + high) >>> 1;
-				if (codePoint < starts[mid]) {
-					high = mid - 1;
-				} else if (codePoint > ends[mid]) {
-					low = mid + 1;
-				} else {
-					return segments.get(mid).owner();
-				}
+				int middle = (low + high) >>> 1;
+				if (codePoint < starts[middle]) high = middle - 1;
+				else if (codePoint > ends[middle]) low = middle + 1;
+				else return fonts.get(owners[middle]);
 			}
 			return null;
 		}
 
-		/**
-		 * このコードポイントを試すべき候補一覧を優先順で返す。
-		 * 1) 優先所有者より上位の UNKNOWN 候補、2) 区間インデックスの優先所有者、3) 収録範囲に含む次点の READY 候補および残りの UNKNOWN 候補。
-		 * Returns the ordered candidate fonts to try for {@code codePoint}:
-		 * 1) UNKNOWN candidates ranked ahead of the primary owner, 2) the interval index's primaryOwner,
-		 * and 3) remaining READY candidates whose cmap contains {@code codePoint} alongside remaining UNKNOWN candidates.
-		 */
-		public List<T> candidatesFor(int codePoint) {
-			if (!Character.isValidCodePoint(codePoint) || (codePoint >= SURROGATE_START && codePoint <= SURROGATE_END)) {
-				return List.of();
-			}
-			T winner = primaryOwner(codePoint);
-			int winnerTier = Integer.MAX_VALUE;
-			if (winner != null) {
-				for (CandidateEntry<T> entry : orderedCandidates) {
-					if (Objects.equals(entry.item, winner)) {
-						winnerTier = entry.tier;
-						break;
-					}
-				}
-			}
+		/** 所有者、続いて強い順にその文字を持ちうる残りのフォント。 / The owner, then the other fonts that may hold the character, strongest first. */
+		List<T> candidates(int codePoint) {
+			T owner = owner(codePoint);
 			var result = new ArrayList<T>(4);
-			for (CandidateEntry<T> entry : orderedCandidates) {
-				if (entry.coverage.state() == FontCoverage.State.UNKNOWN && entry.tier < winnerTier) {
-					if (!result.contains(entry.item)) {
-						result.add(entry.item);
-					}
-				}
+			if (owner != null) result.add(owner);
+			for (int i = 0; i < fonts.size(); i++) {
+				T font = fonts.get(i);
+				if (font != owner && coverages.get(i).mayContain(codePoint)) result.add(font);
 			}
-			if (winner != null && !result.contains(winner)) {
-				result.add(winner);
-			}
-			for (CandidateEntry<T> entry : orderedCandidates) {
-				if (Objects.equals(entry.item, winner)) {
-					continue;
-				}
-				FontCoverage.State state = entry.coverage.state();
-				if (state == FontCoverage.State.UNKNOWN || (state == FontCoverage.State.READY && entry.coverage.mayContain(codePoint))) {
-					if (!result.contains(entry.item)) {
-						result.add(entry.item);
-					}
-				}
-			}
-			return Collections.unmodifiableList(result);
+			return result;
 		}
 
-		public List<Segment<T>> segments() {
-			return segments;
+		/** 区間の数(試験用)。 / Number of segments (tests). */
+		int segmentCount() {
+			return starts.length;
 		}
-
-		public Locale locale() {
-			return locale;
-		}
-	}
-
-	/**
-	 * 単一階層の候補一覧から、2 段階方式(fillMissing → ロケール適合 overwrite → mergeAdjacent)で統合区間インデックスを構築する。
-	 * Builds a coverage index for a single tier using the two-step algorithm (fillMissing -> locale overwrite -> mergeAdjacent).
-	 */
-	static <T> CoverageIndex<T> buildCoverageIndex(List<T> items, Function<T, FontCoverage> coverage, Locale locale) {
-		return buildTieredCoverageIndex(List.of(items != null ? items : List.of()), coverage, locale);
-	}
-
-	/**
-	 * 複数階層(tier)の候補一覧から統合区間インデックスを構築する。上位階層の収録範囲は下位階層のロケール上書きによって侵食されない。
-	 * Builds a multi-tier coverage index where higher tiers are merged first via fillMissing and are never overwritten by lower tiers.
-	 */
-	static <T> CoverageIndex<T> buildTieredCoverageIndex(
-			List<? extends List<T>> tiers, Function<T, FontCoverage> coverage, Locale locale) {
-		IntervalMap<T> combined = new IntervalMap<>();
-		var allOrdered = new ArrayList<CoverageIndex.CandidateEntry<T>>();
-		if (tiers != null) {
-			int globalOrdinal = 0;
-			for (int tierIndex = 0; tierIndex < tiers.size(); tierIndex++) {
-				List<T> tierItems = tiers.get(tierIndex);
-				if (tierItems == null || tierItems.isEmpty()) {
-					continue;
-				}
-				IntervalMap<T> local = new IntervalMap<>();
-				var tierEntries = new ArrayList<CoverageIndex.CandidateEntry<T>>(tierItems.size());
-				var symbolEntries = new ArrayList<CoverageIndex.CandidateEntry<T>>();
-
-				for (T item : tierItems) {
-					if (item == null) {
-						continue;
-					}
-					FontCoverage cov = coverage != null ? coverage.apply(item) : FontCoverage.UNKNOWN;
-					if (cov == null) {
-						cov = FontCoverage.UNKNOWN;
-					}
-					int score = localeMatchScore(cov, locale);
-					var entry = new CoverageIndex.CandidateEntry<>(item, cov, tierIndex, score, globalOrdinal++);
-					tierEntries.add(entry);
-					if (cov.state() == FontCoverage.State.READY) {
-						if (isSymbolOnlyFont(cov, locale, score)) {
-							symbolEntries.add(entry);
-						} else {
-							cov.forEachRange((lo, hi) -> local.fillMissing(lo, hi, item));
-						}
-					}
-				}
-				for (var sym : symbolEntries) {
-					sym.coverage.forEachRange((lo, hi) -> local.fillMissing(lo, hi, sym.item));
-				}
-
-				var localeMatches = new ArrayList<CoverageIndex.CandidateEntry<T>>();
-				for (var entry : tierEntries) {
-					if (entry.coverage.state() == FontCoverage.State.READY
-							&& entry.localeScore > 0
-							&& !isSymbolOnlyFont(entry.coverage, locale, entry.localeScore)) {
-						localeMatches.add(entry);
-					}
-				}
-				// 適合度が弱い順、同点なら元の順序が後ろのものから先に overwrite し、最も強い(かつ同点なら先頭の)候補が最後に勝つようにする。
-				// Overwrite from weakest match to strongest match (and higher ordinal to lower ordinal on ties) so the strongest/earliest wins last.
-				localeMatches.sort(Comparator
-						.<CoverageIndex.CandidateEntry<T>>comparingInt(e -> e.localeScore)
-						.thenComparing(Comparator.comparingInt((CoverageIndex.CandidateEntry<T> e) -> e.ordinal).reversed()));
-				for (var match : localeMatches) {
-					match.coverage.forEachRange((lo, hi) -> local.overwrite(lo, hi, match.item));
-				}
-				local.mergeAdjacent();
-				for (Segment<T> seg : local.segments()) {
-					combined.fillMissing(seg.startInclusive(), seg.endInclusive(), seg.owner());
-				}
-
-				var tierFailoverOrder = new ArrayList<>(tierEntries);
-				tierFailoverOrder.sort((a, b) -> {
-					boolean aSym = isSymbolOnlyFont(a.coverage, locale, a.localeScore);
-					boolean bSym = isSymbolOnlyFont(b.coverage, locale, b.localeScore);
-					if (aSym != bSym) {
-						return aSym ? 1 : -1;
-					}
-					if (a.localeScore != b.localeScore) {
-						return Integer.compare(b.localeScore, a.localeScore);
-					}
-					return Integer.compare(a.ordinal, b.ordinal);
-				});
-				allOrdered.addAll(tierFailoverOrder);
-			}
-		}
-		combined.mergeAdjacent();
-		return new CoverageIndex<>(combined.segments(), allOrdered, locale);
 	}
 
 	/**

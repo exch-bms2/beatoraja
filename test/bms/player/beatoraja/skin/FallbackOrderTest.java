@@ -180,33 +180,36 @@ public final class FallbackOrderTest {
                 "en-US: found order, emoji last");
         check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.forLanguageTag("th-TH")).get(0).equals("thai"), "th-TH: Thai first");
 
-        // 区間マップ / interval map
-        var map = new FallbackFontPolicy.IntervalMap<String>();
-        map.fillMissing(0x41, 0x5a, "a");
-        map.fillMissing(0x30, 0x60, "b");
-        check(map.segments().size() == 3 && "b".equals(map.ownerOf(0x30)) && "a".equals(map.ownerOf(0x41)) && "b".equals(map.ownerOf(0x5b)),
-                "fillMissing only fills unowned parts");
-        map.overwrite(0x45, 0x50, "c");
-        check("c".equals(map.ownerOf(0x45)) && "a".equals(map.ownerOf(0x44)) && "a".equals(map.ownerOf(0x51)) && map.segments().size() == 5,
-                "overwrite splits the segment it covers");
-        map.overwrite(0x41, 0x5a, "b");
-        check(map.segments().size() == 1 && "b".equals(map.ownerOf(0x45)), "adjacent segments of one owner merge");
-        var edges = new FallbackFontPolicy.IntervalMap<String>();
-        edges.fillMissing(0xd700, 0xe000, "x");
-        edges.fillMissing(0x10fff0, 0x110010, "z");
-        check(edges.ownerOf(0xd800) == null && "x".equals(edges.ownerOf(0xd7ff)) && "x".equals(edges.ownerOf(0xe000))
-                && "z".equals(edges.ownerOf(0x10ffff)) && edges.ownerOf(0x110000) == null, "surrogates are skipped and U+10FFFF is the last scalar");
+        // 文字ごとの選択(起動時に一度だけ作る) / per-character choice, built once at startup
+        var segments = new ArrayList<FallbackFontPolicy.GlobalChoice.Segment>();
+        FallbackFontPolicy.GlobalChoice.overwrite(segments, 0x30, 0x60, 1);
+        FallbackFontPolicy.GlobalChoice.overwrite(segments, 0x41, 0x5a, 0);
+        check(segments.size() == 3 && segments.get(1).owner() == 0 && segments.get(0).end() == 0x40 && segments.get(2).start() == 0x5b,
+                "overwrite keeps the parts outside the range");
+        FallbackFontPolicy.GlobalChoice.overwrite(segments, 0x45, 0x50, 2);
+        check(segments.size() == 5, "overwrite splits the segment it lands in");
+        FallbackFontPolicy.GlobalChoice.overwrite(segments, 0x41, 0x5a, 1);
+        check(segments.size() == 1 && segments.get(0).start() == 0x30 && segments.get(0).end() == 0x60, "neighbours of one owner are joined");
+        FallbackFontPolicy.GlobalChoice.overwrite(segments, 0x61, 0x70, 1);
+        FallbackFontPolicy.GlobalChoice.overwrite(segments, 0x10, 0x20, 1);
+        check(segments.size() == 2 && segments.get(0).start() == 0x10 && segments.get(1).end() == 0x70,
+                "adjacent ranges join, separate ones stay apart, order stays sorted");
 
-        // 区間インデックス / coverage index
-        var index = FallbackFontPolicy.buildCoverageIndex(found, fonts::get, Locale.KOREA);
-        check("metaKR".equals(index.primaryOwner('1')) && "metaKR".equals(index.primaryOwner('A')) && "kr".equals(index.primaryOwner(0xac00))
-                && "emoji".equals(index.primaryOwner(0x1f600)) && "thai".equals(index.primaryOwner(0x0e01)), "owners follow the locale; emoji keeps only what no one else has");
-        List<String> candidates = index.candidatesFor('1');
+        var choice = FallbackFontPolicy.GlobalChoice.build(korean, fonts::get);
+        check("metaKR".equals(choice.owner('1')) && "metaKR".equals(choice.owner('A')) && "kr".equals(choice.owner(0xac00))
+                && "emoji".equals(choice.owner(0x1f600)) && "thai".equals(choice.owner(0x0e01)),
+                "the strongest font owns a character; emoji keeps only what no one else has");
+        List<String> candidates = choice.candidates('1');
         check(candidates.get(0).equals("metaKR") && candidates.get(candidates.size() - 1).equals("emoji") && candidates.contains("unknown"),
-                "candidates: owner first, unknown kept, emoji last: " + candidates);
-        check(index.candidatesFor(0xd800).isEmpty(), "no candidates for a surrogate");
-        var japanese = FallbackFontPolicy.buildCoverageIndex(found, fonts::get, Locale.JAPAN);
-        check("hk".equals(japanese.primaryOwner('1')) && !"emoji".equals(japanese.primaryOwner(' ')), "ja-JP: the emoji font never owns digits or the space");
+                "candidates: owner first, unknown coverage kept, emoji last: " + candidates);
+        check(choice.candidates(0xd800).isEmpty() && choice.owner(0x10ffff) == null, "no candidate for a surrogate or an unheld code point");
+        var japanese = FallbackFontPolicy.GlobalChoice.build(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.JAPAN), fonts::get);
+        check("hk".equals(japanese.owner('1')) && "hk".equals(japanese.owner(' ')), "ja-JP: the emoji font never owns digits or the space");
+        var edge = FallbackFontPolicy.GlobalChoice.build(List.of("edge"),
+                f -> FontCoverage.ofRanges(FontCoverage.State.READY, new int[] { 0x10fff0, 0x10ffff }, "edge", null, null));
+        check("edge".equals(edge.owner(0x10ffff)) && edge.owner(0x10ffef) == null && edge.segmentCount() == 1, "U+10FFFF is the last scalar");
+        var empty = FallbackFontPolicy.GlobalChoice.build(List.<String>of(), fonts::get);
+        check(empty.owner('A') == null && empty.candidates('A').isEmpty(), "no global fonts, no choice");
 
         // 経路は見つけた順のまま、ファイルは読まない / paths stay in found order and no file is read
         Path dir = Files.createDirectories(Path.of("build/fallback-order"));
