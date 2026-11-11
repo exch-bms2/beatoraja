@@ -20,6 +20,7 @@ import java.util.Set;
  */
 public final class FallbackOrderTest {
     private static final int SFNT = 0x00010000, CMAP = 0x636d6170, NAME = 0x6e616d65, META = 0x6d657461;
+    private static final int FVAR = 0x66766172, WDTH = 0x77647468, WGHT = 0x77676874;
     private static final int DLNG = 0x646c6e67, SLNG = 0x736c6e67, PLATFORM_WINDOWS = 3, LANGUAGE_KOREAN = 0x0412;
     private static int checks;
     private static void check(boolean value, String label) {
@@ -84,6 +85,27 @@ public final class FallbackOrderTest {
         return b.array();
     }
 
+    /** 軸と名前付きインスタンスの座標を持つ fvar 表。 / An fvar table with the given axes and instance coordinates. */
+    private static byte[] fvar(int[] axes, int[][] instances) {
+        int axesOffset = 16, instanceSize = 4 + 4 * axes.length;
+        ByteBuffer b = ByteBuffer.allocate(axesOffset + 20 * axes.length + instanceSize * instances.length);
+        b.putShort((short) 1).putShort((short) 0).putShort((short) axesOffset).putShort((short) 2)
+                .putShort((short) axes.length).putShort((short) 20).putShort((short) instances.length).putShort((short) instanceSize);
+        for (int axis : axes) b.putInt(axis).putInt(100 << 16).putInt(100 << 16).putInt(900 << 16).putShort((short) 0).putShort((short) 256);
+        for (int[] coordinates : instances) {
+            b.putShort((short) 257).putShort((short) 0);
+            for (int c : coordinates) b.putInt(c << 16);
+        }
+        return b.array();
+    }
+
+    private static FontCoverage variable(byte[] fvarTable) {
+        Map<Integer, byte[]> tables = new LinkedHashMap<>();
+        tables.put(CMAP, cmap(new int[] { 0x20, 0x7e }));
+        tables.put(FVAR, fvarTable);
+        return FontCoverage.read(sfnt(tables), 0);
+    }
+
     private static FontCoverage font(byte[] metaTable, byte[] nameTable, int[]... ranges) {
         Map<Integer, byte[]> tables = new LinkedHashMap<>();
         tables.put(CMAP, cmap(ranges));
@@ -107,6 +129,18 @@ public final class FallbackOrderTest {
     }
 
     public static void main(String[] args) throws Exception {
+        // 可変フォントの太さ / variable font weight
+        int[][] weights = { { 100, 100 }, { 100, 300 }, { 100, 400 }, { 100, 500 }, { 100, 700 } };
+        byte[] widthAndWeight = fvar(new int[] { WDTH, WGHT }, weights);
+        FontCoverage variableFont = variable(widthAndWeight);
+        check(variableFont.namedInstanceNearest(FallbackFontPolicy.GLOBAL_WEIGHT) == 3 && variableFont.namedInstanceNearest(450) == 2
+                && variableFont.namedInstanceNearest(900) == 4, "the named instance nearest to the weight is chosen (the earlier one on a tie)");
+        check(variable(fvar(new int[] { WDTH }, new int[][] { { 100 } })).namedInstanceNearest(500) == -1,
+                "no wght axis, no instance");
+        check(variable(Arrays.copyOf(widthAndWeight, widthAndWeight.length - 3)).namedInstanceNearest(500) == -1,
+                "a truncated fvar gives no instance");
+        check(font(null, null, new int[] { 0x20, 0x7e }).namedInstanceNearest(500) == -1, "a static font has no instance");
+
         // 正規 BCP 47 / canonical BCP 47
         check("ko-Kore".equals(FallbackFontPolicy.canonicalBcp47("Kore")) && "ja-Jpan".equals(FallbackFontPolicy.canonicalBcp47("Jpan"))
                 && "zh-Hant-HK".equals(FallbackFontPolicy.canonicalBcp47("Hant-HK")), "script-only ScriptLangTags gain their single language");

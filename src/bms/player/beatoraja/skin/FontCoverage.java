@@ -67,6 +67,12 @@ final class FontCoverage {
     private static final int COLLECTION_FACE_COUNT = 8, COLLECTION_FACE_OFFSETS = 12;
     private static final int TABLE_DIRECTORY_HEADER = 12, TABLE_RECORD = 16;
     private static final int META_VERSION = 1, META_HEADER = 16, META_RECORD = 12, META_COUNT = 12;
+    private static final int FVAR = 0x66766172; // 'fvar'
+    private static final int WGHT = 0x77676874; // 'wght'
+    private static final int FVAR_HEADER = 16, FVAR_AXES_OFFSET = 4, FVAR_AXIS_COUNT = 8, FVAR_AXIS_SIZE = 10,
+            FVAR_INSTANCE_COUNT = 12, FVAR_INSTANCE_SIZE = 14, AXIS_RECORD = 20, INSTANCE_COORDINATES = 4;
+    private static final double FIXED_ONE = 65536.0;
+    private static final int[] NO_INSTANCES = new int[0];
     /** BMP 内の文字体系ごとの割り当て済みコードポイント数(JDK の Unicode 版による)。 / Assigned BMP code points per script (per the JDK's Unicode version). */
     private static Map<UnicodeScript, Integer> assignedBmp;
 
@@ -76,6 +82,8 @@ final class FontCoverage {
     private final Set<String> designLanguages;
     private final Set<String> supportedLanguages;
     private final Set<UnicodeScript> scripts;
+    /** 可変フォントの名前付きインスタンスごとの wght。可変でなければ空。 / wght of each named instance of a variable font; empty otherwise. */
+    private final int[] instanceWeights;
 
     private FontCoverage(State state, int[] ranges, String fingerprint) {
         this(state, ranges, fingerprint, Set.of(), Set.of());
@@ -83,12 +91,18 @@ final class FontCoverage {
 
     private FontCoverage(State state, int[] ranges, String fingerprint, Set<String> designLanguages,
             Set<String> supportedLanguages) {
+        this(state, ranges, fingerprint, designLanguages, supportedLanguages, NO_INSTANCES);
+    }
+
+    private FontCoverage(State state, int[] ranges, String fingerprint, Set<String> designLanguages,
+            Set<String> supportedLanguages, int[] instanceWeights) {
         this.state = state;
         this.ranges = ranges;
         this.fingerprint = fingerprint;
         this.designLanguages = Set.copyOf(designLanguages);
         this.supportedLanguages = Set.copyOf(supportedLanguages);
         this.scripts = state == State.READY ? providedScripts(ranges) : Set.of();
+        this.instanceWeights = instanceWeights;
     }
 
     /** 区間と meta 言語から直接作る(試験・合成用)。 / Builds a coverage directly from ranges and meta languages (tests and synthesis). */
@@ -115,17 +129,19 @@ final class FontCoverage {
     static FontCoverage read(byte[] bytes, int faceIndex) {
         String identity = "unknown";
         MetaTags meta = MetaTags.EMPTY;
+        int[] weights = NO_INSTANCES;
         try {
             if (bytes == null || bytes.length > MAX_FONT_BYTES || faceIndex < 0) return UNKNOWN;
             identity = fingerprint(bytes, faceIndex);
             ByteBuffer font = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
             meta = metaLanguageTags(font, faceIndex);
+            weights = namedInstanceWeights(font, faceIndex);
             ByteBuffer cmap = table(font, faceIndex, CMAP);
-            if (cmap != null) return parse(cmap, identity).withLanguages(meta);
+            if (cmap != null) return parse(cmap, identity).withTables(meta, weights);
         } catch (Exception e) {
             // 壊れた・未対応の cmap を「含まれない」と誤判定してはならない。 / A corrupt/unsupported cmap must not turn into a false negative.
         }
-        return unknown(identity).withLanguages(meta);
+        return unknown(identity).withTables(meta, weights);
     }
 
     /** 書体の表。書体番号が範囲外・未対応の形式・表がなければ null。 / The face's table, or null for an out-of-range face, an unsupported format or a missing table. */
@@ -192,9 +208,40 @@ final class FontCoverage {
         }
     }
 
-    private FontCoverage withLanguages(MetaTags meta) {
-        if (meta.designLanguages.isEmpty() && meta.supportedLanguages.isEmpty()) return this;
-        return new FontCoverage(state, ranges, fingerprint, meta.designLanguages, meta.supportedLanguages);
+    private FontCoverage withTables(MetaTags meta, int[] weights) {
+        if (meta.designLanguages.isEmpty() && meta.supportedLanguages.isEmpty() && weights.length == 0) return this;
+        return new FontCoverage(state, ranges, fingerprint, meta.designLanguages, meta.supportedLanguages, weights);
+    }
+
+    /**
+     * fvar 表の名前付きインスタンスごとの wght 座標(整数に丸める)。fvar・wght 軸がない、または読めなければ空。
+     * The wght coordinate (rounded) of each named instance in the fvar table; empty when there is no fvar or wght
+     * axis, or the table cannot be read.
+     */
+    private static int[] namedInstanceWeights(ByteBuffer font, int faceIndex) {
+        try {
+            ByteBuffer fvar = table(font, faceIndex, FVAR);
+            if (fvar == null || fvar.limit() < FVAR_HEADER) return NO_INSTANCES;
+            int axesOffset = u16(fvar, FVAR_AXES_OFFSET), axisCount = u16(fvar, FVAR_AXIS_COUNT), axisSize = u16(fvar, FVAR_AXIS_SIZE);
+            int instanceCount = u16(fvar, FVAR_INSTANCE_COUNT), instanceSize = u16(fvar, FVAR_INSTANCE_SIZE);
+            if (axisSize < AXIS_RECORD || instanceSize < INSTANCE_COORDINATES + Integer.BYTES * axisCount) return NO_INSTANCES;
+            offset(fvar, axesOffset, (long) axisSize * axisCount);
+            int weightAxis = -1;
+            for (int a = 0; a < axisCount && weightAxis < 0; a++) {
+                if (fvar.getInt(axesOffset + axisSize * a) == WGHT) weightAxis = a;
+            }
+            if (weightAxis < 0) return NO_INSTANCES;
+            int instances = axesOffset + axisSize * axisCount;
+            offset(fvar, instances, (long) instanceSize * instanceCount);
+            int[] weights = new int[instanceCount];
+            for (int i = 0; i < instanceCount; i++) {
+                int coordinate = fvar.getInt(instances + instanceSize * i + INSTANCE_COORDINATES + Integer.BYTES * weightAxis);
+                weights[i] = (int) Math.round(coordinate / FIXED_ONE);
+            }
+            return weights;
+        } catch (RuntimeException e) {
+            return NO_INSTANCES;
+        }
     }
 
     /**
@@ -372,4 +419,16 @@ final class FontCoverage {
     Set<String> supportedLanguages() { return supportedLanguages; }
     /** cmap が収録する文字体系({@link #SCRIPT_COVERAGE_RATIO} 以上)。 / Scripts the cmap provides (at {@link #SCRIPT_COVERAGE_RATIO} or more). */
     Set<UnicodeScript> scripts() { return scripts; }
+    /**
+     * 目標の太さに最も近い名前付きインスタンスの番号(同じ距離なら先のもの)。可変フォントでなければ -1。
+     * Index of the named instance whose weight is nearest to the target (the earlier one on a tie); -1 when the
+     * font is not variable in weight.
+     */
+    int namedInstanceNearest(int weight) {
+        int best = -1;
+        for (int i = 0; i < instanceWeights.length; i++) {
+            if (best < 0 || Math.abs(instanceWeights[i] - weight) < Math.abs(instanceWeights[best] - weight)) best = i;
+        }
+        return best;
+    }
 }

@@ -32,6 +32,8 @@ public final class FontGeneratorPool {
 	 */
 	private static final Map<String, String> STAMPS = new HashMap<>();
 	private static long unknownSequence;
+	/** FreeType の書体番号で名前付きインスタンスを表す位置。 / Bit position of the named instance in a FreeType face index. */
+	private static final int NAMED_INSTANCE_SHIFT = 16;
 
 	private FontGeneratorPool() {
 	}
@@ -89,6 +91,17 @@ public final class FontGeneratorPool {
 
 	/** 書体番号(TTC/OTC 用)を指定して共有ジェネレーターを借りる。 / Acquires a pooled generator for the given path and face index. */
 	static synchronized Lease acquire(String path, int faceIndex) {
+		return acquire(path, faceIndex, 0);
+	}
+
+	/**
+	 * 太さを指定して借りる。可変フォントなら目標 {@code weight} に最も近い名前付きインスタンスで開き、可変でなければ通常どおり開く。
+	 * 0 以下は既定インスタンス。実際に開いた書体番号ごとに共有するので、可変でないフォントは太さ指定なしの借り手と同じジェネレーターを使う。
+	 * Acquires with a target weight: a variable font is opened at the named instance nearest to {@code weight},
+	 * anything else as usual; 0 or less keeps the default instance. Generators are shared per face actually opened,
+	 * so a non-variable font shares the generator of borrowers that asked for no weight.
+	 */
+	static synchronized Lease acquire(String path, int faceIndex, int weight) {
 		if (!SkinFontSource.isScalablePath(path)) {
 			throw new GdxRuntimeException("Not a scalable font path: " + path);
 		}
@@ -97,7 +110,7 @@ public final class FontGeneratorPool {
 		}
 		FileHandle rawHandle = Gdx.files != null ? Gdx.files.internal(path) : new FileHandle(path);
 		FileHandle file = SkinFontSource.resolveFontFile(rawHandle);
-		String stamp = file.type() + ":" + normalizePath(file.path()) + "#" + faceIndex
+		String stamp = file.type() + ":" + normalizePath(file.path()) + "#" + faceIndex + "@" + Math.max(0, weight)
 				+ "\n" + file.length() + ":" + file.lastModified();
 		String known = STAMPS.get(stamp);
 		if (known != null && ENTRIES.containsKey(known)) {
@@ -107,15 +120,19 @@ public final class FontGeneratorPool {
 		}
 		FontFileSnapshot snapshot = FontFileSnapshot.capture(file, faceIndex);
 		String fingerprint = snapshot.fingerprint();
+		// FreeType は書体番号の上位 16 ビットで名前付きインスタンス(番号 + 1)を選ぶ。
+		// FreeType selects a named instance (index + 1) through the upper 16 bits of the face index.
+		int instance = weight > 0 ? snapshot.coverage().namedInstanceNearest(weight) : -1;
+		int openedFace = instance < 0 ? faceIndex : ((instance + 1) << NAMED_INSTANCE_SHIFT) | faceIndex;
 		// 実ファイル読み込みに戻った場合は内容の同一性が保証されないので、古いネイティブ書体を再利用しない。
 		// A fallback to the live file has no stable byte identity: never reuse an older native face.
-		String key = file.type() + ":" + normalizePath(file.path()) + "#" + faceIndex + "\n"
+		String key = file.type() + ":" + normalizePath(file.path()) + "#" + openedFace + "\n"
 				+ ("unknown".equals(fingerprint) ? "unidentified-" + ++unknownSequence : fingerprint);
 		var entry = ENTRIES.get(key);
 		if (entry == null) {
-			FreeTypeFontGenerator generator = faceIndex == 0
+			FreeTypeFontGenerator generator = openedFace == 0
 					? new FreeTypeFontGenerator(snapshot.file())
-					: new FreeTypeFontGenerator(snapshot.file(), faceIndex);
+					: new FreeTypeFontGenerator(snapshot.file(), openedFace);
 			entry = new Entry(generator, snapshot.coverage());
 			ENTRIES.put(key, entry);
 		}

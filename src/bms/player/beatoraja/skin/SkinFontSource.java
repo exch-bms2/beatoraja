@@ -223,7 +223,10 @@ public final class SkinFontSource implements Disposable {
 				continue;
 			}
 			try {
-				leases[size] = FontGeneratorPool.acquire(fallbackPath);
+				// スキンが指定したフォントはそのまま、共通代替フォントは可変なら決めた太さで開く。
+				// Skin-declared fonts open as they are; global fallbacks open at the chosen weight when variable.
+				leases[size] = index < skinFallbackCount ? FontGeneratorPool.acquire(fallbackPath)
+						: FontGeneratorPool.acquire(fallbackPath, 0, FallbackFontPolicy.GLOBAL_WEIGHT);
 				coverage.put(leases[size].generator(), leases[size].coverage());
 				size++;
 				if (index < skinFallbackCount) {

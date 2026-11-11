@@ -43,6 +43,13 @@ import java.util.stream.Stream;
 public final class FallbackFontPolicy {
 	public static final String PROPERTY = "beatoraja.fallbackFonts";
 	public static final String DIRECTORY = "font";
+	/**
+	 * 可変の共通代替フォントを開く太さ(OpenType の wght、500 = Medium、調整用)。最も近い名前付きインスタンスを使う。
+	 * 既定インスタンスが極細(100)の可変フォントでも、本文として読める太さで描く。
+	 * Weight (OpenType wght, 500 = Medium; tuning knob) at which variable global fallbacks are opened, using the
+	 * nearest named instance, so a variable font whose default instance is Thin (100) still draws readable text.
+	 */
+	static final int GLOBAL_WEIGHT = 500;
 
 	private static final Logger LOGGER = Logger.getGlobal();
 

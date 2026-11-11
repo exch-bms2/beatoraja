@@ -79,6 +79,10 @@ public final class FontLifetimeTest {
                 && FontGeneratorPool.activeCount() == before + 2, "each TTC face is its own pooled generator; the same face is shared");
         check(face1.coverage().mayContain('A') && face1.coverage().mayContain(0x3042) && !face1.coverage().mayContain(0xac00),
                 "the second face's coverage is read from its own directory");
+        var weighted = FontGeneratorPool.acquire(path, 0, FallbackFontPolicy.GLOBAL_WEIGHT);
+        check(weighted.generator() == face0.generator() && FontGeneratorPool.activeCount() == before + 2,
+                "a static font asked for a weight shares the generator of the plain lease");
+        weighted.dispose();
         face0.dispose();
         face1.dispose();
         again1.dispose();
