@@ -27,6 +27,8 @@ public final class SkinFontSource implements Disposable {
 	private final String fontPath;
 	private final FileHandle fontFile;
 	private final String[] fallbackFontPaths;
+	/** 結合した一覧の先頭にあるスキン自身の代替フォントの数。 / Number of the skin's own fallbacks at the front of the merged list. */
+	private final int skinFallbackCount;
 
 	private FreeTypeFontGenerator generator;
 	private FreeTypeFontGenerator[] fallbackGenerators = NO_FALLBACKS;
@@ -47,6 +49,7 @@ public final class SkinFontSource implements Disposable {
 		this.fontPath = fontPath;
 		this.fontFile = fontFile;
 		this.fallbackFontPaths = FallbackFontPolicy.resolve(fontPath, fallbackFontPaths).clone();
+		this.skinFallbackCount = fallbackFontPaths != null ? fallbackFontPaths.length : 0;
 	}
 
 	public boolean isAvailable() {
@@ -155,7 +158,9 @@ public final class SkinFontSource implements Disposable {
 		// Publish ownership before loading so an unexpected failure cannot orphan earlier entries.
 		fallbackLeases = leases;
 		var size = 0;
-		for (var fallbackPath : fallbackFontPaths) {
+		var skinLoaded = 0;
+		for (var index = 0; index < fallbackFontPaths.length; index++) {
+			var fallbackPath = fallbackFontPaths[index];
 			if (fallbackPath == null || fallbackPath.isEmpty()) {
 				continue;
 			}
@@ -163,6 +168,9 @@ public final class SkinFontSource implements Disposable {
 				leases[size] = FontGeneratorPool.acquire(fallbackPath);
 				coverage.put(leases[size].generator(), leases[size].coverage());
 				size++;
+				if (index < skinFallbackCount) {
+					skinLoaded = size;
+				}
 			} catch (GdxRuntimeException e) {
 				Logger.getGlobal().warning("Fallback skin font load failed: " + fallbackPath + " - " + e.getMessage());
 			}
@@ -173,6 +181,14 @@ public final class SkinFontSource implements Disposable {
 		var generators = new FreeTypeFontGenerator[size];
 		for (var i = 0; i < size; i++) {
 			generators[i] = leases[i].generator();
+		}
+		// すべて読み込んで収録範囲が分かったあと、最後に共通代替フォントだけロケールに合うものを先にする。スキンの順序は変えない。
+		// Once everything is loaded and its coverage is known, move the locale-matching global fallbacks first.
+		// The skin's own order is left as is.
+		var globals = FallbackFontPolicy.preferLocale(Arrays.asList(generators).subList(skinLoaded, size),
+				g -> coverage.get(g).languages(), Locale.getDefault());
+		for (var i = 0; i < globals.size(); i++) {
+			generators[skinLoaded + i] = globals.get(i);
 		}
 		return generators;
 	}

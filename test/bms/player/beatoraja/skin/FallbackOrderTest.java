@@ -1,39 +1,85 @@
 package bms.player.beatoraja.skin;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * 共通代替フォントの順序: ファイル名ではなく OS/2 のコードページでロケールに合うものを先にし、残りは見つけた順を保つ。
- * Global fallback order: OS/2 code pages, not file names, put locale-matching fonts first; the rest keep their found order.
+ * 共通代替フォントの順序: ファイル名ではなく、name 表の言語(BCP 47)がロケールに合うものを先にし、残りは見つけた順を保つ。
+ * Global fallback order: name table languages (BCP 47), not file names, put locale-matching fonts first; the rest keep their found order.
  */
 public final class FallbackOrderTest {
+    private static final int SFNT = 0x00010000, COLLECTION = 0x74746366, NAME = 0x6e616d65, PLATFORM_WINDOWS = 3;
     private static int checks;
     private static void check(boolean value, String label) {
         checks++;
         if (!value) throw new AssertionError(label);
     }
 
-    /** OS/2 表だけを持つ最小のフォントファイル(TTC も可)。 / A minimal font file holding only an OS/2 table (optionally as a TTC). */
-    private static Path font(Path dir, String name, int codePages, boolean collection) throws Exception {
-        int face = collection ? 16 : 0;
-        ByteBuffer b = ByteBuffer.allocate(face + 12 + 16 + 86);
-        if (collection) {
-            b.putInt(0x74746366).putInt(0x00010000).putInt(1).putInt(face);
+    /** Windows 言語 ID と format 1 の言語タグだけを持つ name 表。 / A name table holding only Windows language IDs and format 1 language tags. */
+    private static byte[] nameTable(int[] windowsLanguages, String... languageTags) {
+        int records = 6 + 12 * windowsLanguages.length;
+        int list = languageTags.length > 0 ? 2 + 4 * languageTags.length : 0;
+        int strings = records + list;
+        List<byte[]> texts = new ArrayList<>();
+        for (String tag : languageTags) texts.add(tag.getBytes(StandardCharsets.UTF_16BE));
+        ByteBuffer b = ByteBuffer.allocate(strings + texts.stream().mapToInt(x -> x.length).sum());
+        b.putShort((short) (languageTags.length > 0 ? 1 : 0)).putShort((short) windowsLanguages.length).putShort((short) strings);
+        for (int language : windowsLanguages) {
+            b.putShort((short) PLATFORM_WINDOWS).putShort((short) 1).putShort((short) language).putShort((short) 1).putShort((short) 0).putShort((short) 0);
         }
-        b.putInt(0x00010000).putShort((short) 1).putShort((short) 16).putShort((short) 0).putShort((short) 0);
-        b.putInt(0x4f532f32).putInt(0).putInt(face + 12 + 16).putInt(86);
-        int os2 = b.position();
-        b.putShort(os2, (short) 1);
-        b.putInt(os2 + 78, codePages);
-        Path path = dir.resolve(name);
-        Files.write(path, b.array());
-        return path;
+        if (languageTags.length > 0) {
+            b.putShort((short) languageTags.length);
+            int at = 0;
+            for (byte[] text : texts) {
+                b.putShort((short) text.length).putShort((short) at);
+                at += text.length;
+            }
+        }
+        for (byte[] text : texts) b.put(text);
+        return b.array();
+    }
+
+    /** name 表一つだけの書体(表がなければ空の書体)。 / A face with only a name table (no tables when null). */
+    private static byte[] face(byte[] name, int at) {
+        int tables = name == null ? 0 : 1;
+        ByteBuffer b = ByteBuffer.allocate(12 + 16 * tables + (name == null ? 0 : name.length));
+        b.putInt(SFNT).putShort((short) tables).putShort((short) 0).putShort((short) 0).putShort((short) 0);
+        if (name != null) {
+            b.putInt(NAME).putInt(0).putInt(at + 12 + 16).putInt(name.length);
+            b.put(name);
+        }
+        return b.array();
+    }
+
+    private static byte[] font(byte[] name) {
+        return face(name, 0);
+    }
+
+    /** 二つの書体を持つ TTC。 / A TTC with two faces. */
+    private static byte[] collection(byte[] first, byte[] second) {
+        int header = 12 + 4 * 2;
+        byte[] a = face(first, header);
+        byte[] b = face(second, header + a.length);
+        ByteBuffer out = ByteBuffer.allocate(header + a.length + b.length);
+        out.putInt(COLLECTION).putInt(0x00010000).putInt(2).putInt(header).putInt(header + a.length);
+        out.put(a).put(b);
+        return out.array();
+    }
+
+    private static Set<String> languages(byte[] bytes, int face) {
+        return FontCoverage.read(bytes, face).languages();
+    }
+
+    private static boolean matches(Set<String> font, String locale) {
+        return FallbackFontPolicy.matchesLocale(font, Locale.forLanguageTag(locale));
     }
 
     private static List<String> names(List<String> paths) {
@@ -43,37 +89,53 @@ public final class FallbackOrderTest {
     }
 
     public static void main(String[] args) throws Exception {
-        Path dir = Files.createDirectories(Path.of("build/fallback-order"));
-        try (var old = Files.list(dir)) { for (Path p : old.toList()) Files.delete(p); }
-        font(dir, "a_latin.ttf", 1, false);
-        font(dir, "b_japanese.ttf", FallbackFontPolicy.JAPANESE, false);
-        Path korean = font(dir, "c_korean.ttc", FallbackFontPolicy.KOREAN_WANSUNG, true);
-        font(dir, "d_tc.ttf", FallbackFontPolicy.TRADITIONAL_CHINESE, false);
-        font(dir, "e_sc.ttf", FallbackFontPolicy.SIMPLIFIED_CHINESE, false);
-        Path broken = dir.resolve("f_broken.ttf");
-        Files.write(broken, new byte[] { 'a', 'b', 'c' });
-
-        check(FallbackFontPolicy.codePageRange1(korean) == FallbackFontPolicy.KOREAN_WANSUNG, "TTC first face code pages are read");
-        check(FallbackFontPolicy.codePageRange1(broken) == 0, "unreadable font has no code pages");
+        // name 表から BCP 47 タグを読む / reading BCP 47 tags from the name table
+        int ko = FontCoverage.LANGUAGE_KOREAN_KOREA, ja = FontCoverage.LANGUAGE_JAPANESE_JAPAN, en = FontCoverage.LANGUAGE_ENGLISH_US;
+        check(languages(font(nameTable(new int[] { en, ko })), 0).equals(Set.of("en-US", "ko-KR")), "Windows language IDs become BCP 47 tags");
+        check(languages(font(nameTable(new int[] { 0x0419 })), 0).isEmpty(), "unlisted Windows language IDs are ignored");
+        check(languages(font(nameTable(new int[] { en }, "zh-Hant", "x")), 0).equals(Set.of("en-US", "zh-Hant")),
+                "format 1 language tags are used as written; malformed tags are dropped");
+        byte[] ttc = collection(nameTable(new int[] { ko }), nameTable(new int[] { ja }));
+        check(languages(ttc, 0).equals(Set.of("ko-KR")) && languages(ttc, 1).equals(Set.of("ja-JP")), "each TTC face has its own languages");
+        check(languages(font(null), 0).isEmpty(), "a face without a name table has no languages");
+        byte[] whole = font(nameTable(new int[] { ko }));
+        check(languages(Arrays.copyOf(whole, whole.length - 4), 0).isEmpty(), "a truncated name table has no languages");
+        check(languages(new byte[] { 'a', 'b', 'c' }, 0).isEmpty(), "an unreadable file has no languages");
         Path vl = Path.of("font/VL-Gothic-Regular.ttf");
         if (Files.exists(vl)) {
-            check((FallbackFontPolicy.codePageRange1(vl) & FallbackFontPolicy.JAPANESE) != 0, "real VL Gothic declares the Japanese code page");
+            check(languages(Files.readAllBytes(vl), 0).contains("ja-JP"), "real VL Gothic declares ja-JP in its name table");
         }
 
-        List<String> all = List.of("a_latin.ttf", "b_japanese.ttf", "c_korean.ttc", "d_tc.ttf", "e_sc.ttf", "f_broken.ttf");
-        check(names(FallbackFontPolicy.collect(null, Locale.ENGLISH, dir)).equals(all), "non-CJK locale keeps path order");
-        check(names(FallbackFontPolicy.collect(null, Locale.KOREAN, dir)).equals(
-                List.of("c_korean.ttc", "a_latin.ttf", "b_japanese.ttf", "d_tc.ttf", "e_sc.ttf", "f_broken.ttf")), "Korean font first, rest in path order");
-        check(names(FallbackFontPolicy.collect(null, Locale.JAPANESE, dir)).get(0).equals("b_japanese.ttf"), "Japanese font first");
-        check(names(FallbackFontPolicy.collect(null, Locale.TRADITIONAL_CHINESE, dir)).get(0).equals("d_tc.ttf"), "Traditional Chinese first (zh-TW)");
-        check(names(FallbackFontPolicy.collect(null, Locale.forLanguageTag("zh-HK"), dir)).get(0).equals("d_tc.ttf"), "Traditional Chinese first (zh-HK)");
-        check(names(FallbackFontPolicy.collect(null, Locale.forLanguageTag("zh-Hant"), dir)).get(0).equals("d_tc.ttf"), "Traditional Chinese first (Hant script)");
-        check(names(FallbackFontPolicy.collect(null, Locale.SIMPLIFIED_CHINESE, dir)).get(0).equals("e_sc.ttf"), "Simplified Chinese first");
-        List<String> ko = FallbackFontPolicy.collect(null, Locale.KOREAN, dir);
-        check(FallbackFontPolicy.preferLocale(ko, Locale.KOREAN).equals(ko), "ordering is idempotent");
+        // BCP 47 の照合 / BCP 47 matching
+        check(matches(Set.of("ko-KR"), "ko") && matches(Set.of("ko-KR"), "ko-KR"), "ko and ko-KR match a ko-KR font");
+        check(matches(Set.of("ja-JP", "en-US"), "ja-JP") && !matches(Set.of("ja-JP", "en-US"), "ko-KR"), "ja-JP font does not match ko-KR");
+        check(matches(Set.of("zh-TW"), "zh-Hant-TW") && matches(Set.of("zh-TW"), "zh-Hant"), "script present on one side only is not compared");
+        check(!matches(Set.of("zh-TW"), "zh-CN") && matches(Set.of("zh-CN"), "zh-CN"), "different regions do not match");
+        check(!matches(Set.of("zh-Hant"), "zh-Hans-CN"), "different scripts do not match");
+        check(!matches(Set.of("en-US"), "und") && !matches(Set.of(), "ko-KR") && !FallbackFontPolicy.matchesLocale(Set.of("ko-KR"), null),
+                "undetermined locale, empty languages and null locale never match");
 
+        // ロケールに合うものを先に、残りは元の順(安定) / locale matches first, the rest in original order (stable)
+        Map<String, Set<String>> fonts = Map.of("a", Set.of("en-US"), "b", Set.of("ja-JP"), "c", Set.of("ko-KR"),
+                "d", Set.of("zh-TW"), "e", Set.of(), "f", Set.of("ko-KR", "en-US"));
+        List<String> found = List.of("a", "b", "c", "d", "e", "f");
+        List<String> korean = FallbackFontPolicy.preferLocale(found, fonts::get, Locale.KOREA);
+        check(korean.equals(List.of("c", "f", "a", "b", "d", "e")), "Korean fonts first, rest in found order");
+        check(FallbackFontPolicy.preferLocale(korean, fonts::get, Locale.KOREA).equals(korean), "ordering is idempotent");
+        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.forLanguageTag("zh-Hant-TW")).get(0).equals("d"), "zh-Hant-TW puts the zh-TW font first");
+        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.forLanguageTag("fr-FR")).equals(found), "no match keeps found order");
+
+        // 経路は見つけた順のまま、ファイルは読まない / paths stay in found order and no file is read
+        Path dir = Files.createDirectories(Path.of("build/fallback-order"));
+        try (var old = Files.list(dir)) { for (Path p : old.toList()) Files.delete(p); }
+        for (String name : List.of("c_korean.ttc", "a_latin.ttf", "b_japanese.otf", "d_broken.ttf")) {
+            Files.write(dir.resolve(name), new byte[] { 'a', 'b', 'c' });
+        }
+        Files.write(dir.resolve("notes.txt"), new byte[] { 'x' });
+        List<String> all = List.of("a_latin.ttf", "b_japanese.otf", "c_korean.ttc", "d_broken.ttf");
+        check(names(FallbackFontPolicy.collect(null, dir)).equals(all), "folder fonts in path order, non-fonts skipped");
         String extra = dir.resolve("a_latin.ttf") + ";" + dir.resolve("missing.ttf");
-        check(names(FallbackFontPolicy.collect(extra, Locale.ENGLISH, dir)).equals(all), "property entries are de-duplicated and missing files skipped");
+        check(names(FallbackFontPolicy.collect(extra, dir)).equals(all), "property entries are de-duplicated and missing files skipped");
 
         List<String> merged = Arrays.asList(FallbackFontPolicy.merge(new String[]{"skin/Z.ttf", "skin/A.ttf"},
                 List.of("global/NotoSansKR.ttf")));

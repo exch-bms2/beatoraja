@@ -3,11 +3,14 @@ package bms.player.beatoraja.skin;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import com.badlogic.gdx.files.FileHandle;
@@ -33,14 +36,43 @@ final class FontCoverage {
     private static final int MAX_FONT_BYTES = 128 * 1024 * 1024;
     private static final int MAX_CODE_POINT = 0x10ffff;
     private static final int CMAP = 0x636d6170;
+    private static final int NAME = 0x6e616d65; // 'name'
+    private static final int COLLECTION = 0x74746366; // 'ttcf'
+    private static final int TRUETYPE_OUTLINES = 0x00010000, CFF_OUTLINES = 0x4f54544f /* 'OTTO' */,
+            APPLE_TRUETYPE = 0x74727565 /* 'true' */;
+    private static final int COLLECTION_FACE_COUNT = 8, COLLECTION_FACE_OFFSETS = 12;
+    private static final int TABLE_DIRECTORY_HEADER = 12, TABLE_RECORD = 16;
+    private static final int NAME_HEADER = 6, NAME_RECORD = 12, NAME_RECORD_LANGUAGE = 4, LANGUAGE_TAG_RECORD = 4;
+    private static final int NAME_FORMAT_WITH_LANGUAGE_TAGS = 1;
+    private static final int PLATFORM_WINDOWS = 3;
+    /** Windows の言語 ID。 / Windows language IDs. */
+    static final int LANGUAGE_ENGLISH_US = 0x0409, LANGUAGE_JAPANESE_JAPAN = 0x0411, LANGUAGE_KOREAN_KOREA = 0x0412,
+            LANGUAGE_CHINESE_TAIWAN = 0x0404, LANGUAGE_CHINESE_PRC = 0x0804, LANGUAGE_CHINESE_HONG_KONG = 0x0c04,
+            LANGUAGE_CHINESE_SINGAPORE = 0x1004, LANGUAGE_CHINESE_MACAO = 0x1404;
+    /** Windows の言語 ID に対応する BCP 47 タグ。表にない ID は使わない。 / BCP 47 tags of Windows language IDs; IDs not listed are ignored. */
+    private static final Map<Integer, String> WINDOWS_LANGUAGES = Map.of(
+            LANGUAGE_ENGLISH_US, "en-US",
+            LANGUAGE_JAPANESE_JAPAN, "ja-JP",
+            LANGUAGE_KOREAN_KOREA, "ko-KR",
+            LANGUAGE_CHINESE_TAIWAN, "zh-TW",
+            LANGUAGE_CHINESE_PRC, "zh-CN",
+            LANGUAGE_CHINESE_HONG_KONG, "zh-HK",
+            LANGUAGE_CHINESE_SINGAPORE, "zh-SG",
+            LANGUAGE_CHINESE_MACAO, "zh-MO");
     private final State state;
     private final int[] ranges;
     private final String fingerprint;
+    private final Set<String> languages;
 
     private FontCoverage(State state, int[] ranges, String fingerprint) {
+        this(state, ranges, fingerprint, Set.of());
+    }
+
+    private FontCoverage(State state, int[] ranges, String fingerprint, Set<String> languages) {
         this.state = state;
         this.ranges = ranges;
         this.fingerprint = fingerprint;
+        this.languages = languages;
     }
 
     static FontCoverage read(FileHandle file, int faceIndex) {
@@ -56,37 +88,84 @@ final class FontCoverage {
     /** パッケージ内のバイト入口。壊れたフォントの試験をネイティブ・GL から切り離す。 / Package-private byte entry point keeps malformed-font tests independent of native/GL. */
     static FontCoverage read(byte[] bytes, int faceIndex) {
         String identity = "unknown";
+        Set<String> languages = Set.of();
         try {
             if (bytes.length > MAX_FONT_BYTES || faceIndex < 0) return UNKNOWN;
             identity = fingerprint(bytes, faceIndex);
             ByteBuffer font = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
-            int directory = 0;
-            if (font.getInt(0) == 0x74746366) { // TTC/OTC のディレクトリ位置は絶対値 / TTC/OTC directory offsets are absolute.
-                long faces = u32(font, 8);
-                if (faceIndex >= faces) return unknown(identity);
-                directory = offset(font, 12L + 4L * faceIndex, 4);
-                directory = offset(font, u32(font, directory), 12);
-            } else if (faceIndex != 0) {
-                return unknown(identity);
-            }
-            int signature = font.getInt(directory);
-            if (signature != 0x00010000 && signature != 0x4f54544f && signature != 0x74727565)
-                return unknown(identity);
-            int tables = u16(font, directory + 4);
-            offset(font, directory + 12L, 16L * tables);
-            for (int i = 0; i < tables; i++) {
-                int record = directory + 12 + 16 * i;
-                if (font.getInt(record) != CMAP) continue;
-                int start = offset(font, u32(font, record + 8), u32(font, record + 12));
-                int length = (int) u32(font, record + 12);
-                ByteBuffer cmap = font.duplicate().position(start).limit(start + length).slice()
-                        .order(ByteOrder.BIG_ENDIAN);
-                return parse(cmap, identity);
-            }
+            languages = languageTags(font, faceIndex);
+            ByteBuffer cmap = table(font, faceIndex, CMAP);
+            if (cmap != null) return parse(cmap, identity).withLanguages(languages);
         } catch (Exception e) {
             // 壊れた・未対応の cmap を「含まれない」と誤判定してはならない。 / A corrupt/unsupported cmap must not turn into a false negative.
         }
-        return unknown(identity);
+        return unknown(identity).withLanguages(languages);
+    }
+
+    /** 書体の表。書体番号が範囲外・未対応の形式・表がなければ null。 / The face's table, or null for an out-of-range face, an unsupported format or a missing table. */
+    private static ByteBuffer table(ByteBuffer font, int faceIndex, int tag) {
+        int directory = 0;
+        if (font.getInt(0) == COLLECTION) { // TTC/OTC のディレクトリ位置は絶対値 / TTC/OTC directory offsets are absolute.
+            long faces = u32(font, COLLECTION_FACE_COUNT);
+            if (faceIndex >= faces) return null;
+            directory = offset(font, COLLECTION_FACE_OFFSETS + (long) Integer.BYTES * faceIndex, Integer.BYTES);
+            directory = offset(font, u32(font, directory), TABLE_DIRECTORY_HEADER);
+        } else if (faceIndex != 0) {
+            return null;
+        }
+        int signature = font.getInt(directory);
+        if (signature != TRUETYPE_OUTLINES && signature != CFF_OUTLINES && signature != APPLE_TRUETYPE) return null;
+        int tables = u16(font, directory + 4);
+        offset(font, directory + (long) TABLE_DIRECTORY_HEADER, (long) TABLE_RECORD * tables);
+        for (int i = 0; i < tables; i++) {
+            int record = directory + TABLE_DIRECTORY_HEADER + TABLE_RECORD * i;
+            if (font.getInt(record) != tag) continue;
+            int start = offset(font, u32(font, record + 8), u32(font, record + 12));
+            int length = (int) u32(font, record + 12);
+            return font.duplicate().position(start).limit(start + length).slice().order(ByteOrder.BIG_ENDIAN);
+        }
+        return null;
+    }
+
+    /**
+     * name 表に書かれた言語を BCP 47 タグで返す。Windows の言語 ID は既知のものだけ変換し、format 1 の言語タグはそのまま使う。読めなければ空。
+     * Returns the languages written in the name table as BCP 47 tags: known Windows language IDs are converted and
+     * format 1 language tags are used as written. Empty when the table cannot be read.
+     */
+    private static Set<String> languageTags(ByteBuffer font, int faceIndex) {
+        try {
+            ByteBuffer name = table(font, faceIndex, NAME);
+            if (name == null) return Set.of();
+            int format = u16(name, 0), count = u16(name, 2), strings = u16(name, 4);
+            offset(name, NAME_HEADER, (long) NAME_RECORD * count);
+            Set<String> tags = new HashSet<>();
+            for (int i = 0; i < count; i++) {
+                int record = NAME_HEADER + NAME_RECORD * i;
+                if (u16(name, record) != PLATFORM_WINDOWS) continue;
+                String tag = WINDOWS_LANGUAGES.get(u16(name, record + NAME_RECORD_LANGUAGE));
+                if (tag != null) tags.add(tag);
+            }
+            if (format == NAME_FORMAT_WITH_LANGUAGE_TAGS) {
+                int list = NAME_HEADER + NAME_RECORD * count;
+                int tagCount = u16(name, list);
+                offset(name, list + 2L, (long) LANGUAGE_TAG_RECORD * tagCount);
+                for (int i = 0; i < tagCount; i++) {
+                    int record = list + 2 + LANGUAGE_TAG_RECORD * i;
+                    int length = u16(name, record);
+                    byte[] text = new byte[length];
+                    name.get(offset(name, strings + (long) u16(name, record + 2), length), text);
+                    String tag = Locale.forLanguageTag(new String(text, StandardCharsets.UTF_16BE)).toLanguageTag();
+                    if (!"und".equals(tag)) tags.add(tag);
+                }
+            }
+            return Set.copyOf(tags);
+        } catch (RuntimeException e) {
+            return Set.of();
+        }
+    }
+
+    private FontCoverage withLanguages(Set<String> tags) {
+        return tags.isEmpty() ? this : new FontCoverage(state, ranges, fingerprint, tags);
     }
 
     private static FontCoverage parse(ByteBuffer cmap, String identity) {
@@ -200,4 +279,6 @@ final class FontCoverage {
 
     State state() { return state; }
     String fingerprint() { return fingerprint; }
+    /** name 表の言語(BCP 47)。 / Languages of the name table as BCP 47 tags. */
+    Set<String> languages() { return languages; }
 }
