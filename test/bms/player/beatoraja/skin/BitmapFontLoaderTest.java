@@ -7,6 +7,8 @@ import java.util.Comparator;
 
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import bms.player.beatoraja.skin.BitmapFontLoader.BitmapFontDataCopy;
+import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
 
 /** GL コンテキストなしで、利用者のフォント資産を変えずにファイル形式の境界を確かめる。 / File-format boundaries without a GL context or changes to user font assets. */
 public final class BitmapFontLoaderTest {

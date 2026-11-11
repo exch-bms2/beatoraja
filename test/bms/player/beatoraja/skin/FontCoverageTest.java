@@ -6,6 +6,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 import com.badlogic.gdx.files.FileHandle;
+import bms.player.beatoraja.skin.FontGeneratorPool.FontFileSnapshot;
 
 /** アサーション有効で実行する。ネイティブライブラリやグラフィックコンテキストは不要。 / Run with assertions enabled; no native library or graphics context is needed. */
 public final class FontCoverageTest {

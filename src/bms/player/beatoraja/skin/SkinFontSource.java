@@ -11,6 +11,8 @@ import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Logger;
+import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
+import bms.player.beatoraja.skin.FontGeneratorPool.FontFileSnapshot;
 
 /**
  * Shared FreeType generators used by text objects in one skin.
