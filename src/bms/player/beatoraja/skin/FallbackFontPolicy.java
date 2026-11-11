@@ -1,12 +1,13 @@
 package bms.player.beatoraja.skin;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -19,28 +20,32 @@ import java.util.stream.Stream;
  *
  * <p>最終的な一覧はスキン自身の代替フォント、続いて共通代替フォントの順。共通代替フォントは {@value #DIRECTORY} フォルダー内の
  * フォントファイル、次にシステムプロパティ {@value #PROPERTY}({@code ;} 区切りのパス)から取る。フォルダーは作業ディレクトリ基準。
- * ファイルは明示的な数字接頭辞、ロケールに合う CJK フォント、その他の順に並べ、同じグループ内はパスで決める({@code 10_x} は {@code 2_x} より前)。
- * 順序を制御するには {@code 01_}・{@code 02_} のような固定幅の接頭辞を使う。スキンが明示した順序は保つ。共通一覧はプロセスごとに一度だけ
- * 読むので、変更には再起動が必要。何も設定がなければスキンの一覧をそのまま返す。フォントのない既存フォルダーは info で一度だけ報告し、
- * フォルダーがなければ何も出さない。</p>
+ * ファイル名で順位は付けない。フォントの OS/2 表の対象コードページ(ulCodePageRange1)を読み、現在のロケールに合うフォントを先に、
+ * 残りは見つけた順(フォルダー内はパス順)に並べる。文字ごとに実際に使うフォントは、各フォントの cmap を見て持っているものを順に探す。
+ * スキンが明示した順序は保つ。共通一覧はプロセスごとに一度だけ読むので、変更には再起動が必要。何も設定がなければスキンの一覧をそのまま返す。
+ * フォントのない既存フォルダーは info で一度だけ報告し、フォルダーがなければ何も出さない。</p>
  *
  * Supplies fallback fonts that do not come from a skin.
  *
  * <p>The final list is the skin's own fallbacks followed by the global fallbacks. Global fallbacks come from
  * the font files in the {@value #DIRECTORY} folder and then from the system property {@value #PROPERTY}
- * (paths separated by {@code ;}). The folder is relative to the working directory. Its files are ordered by
- * explicit numeric filename prefixes first, then locale-matched CJK fonts, then other fonts. Within a group,
- * paths break ties, so {@code 10_x} precedes {@code 2_x}; use fixed-width prefixes such as {@code 01_} and
- * {@code 02_} to control the order. Explicit skin fallback order is preserved. The global
- * list is read once per process, so changing it requires a restart. When nothing is configured the skin's list
- * is returned unchanged. A folder that exists but holds no font files is reported once at info level; a missing
- * folder is silent.</p>
+ * (paths separated by {@code ;}). The folder is relative to the working directory. File names never rank fonts:
+ * each font's OS/2 code page range (ulCodePageRange1) is read, fonts that match the current locale come first and
+ * the rest keep the order they were found in (path order within the folder). Per character, the fonts are tried in
+ * that order and only fonts whose cmap holds the character are used. Explicit skin fallback order is preserved.
+ * The global list is read once per process, so changing it requires a restart. When nothing is configured the
+ * skin's list is returned unchanged. A folder that exists but holds no font files is reported once at info level;
+ * a missing folder is silent.</p>
  */
 public final class FallbackFontPolicy {
 	public static final String PROPERTY = "beatoraja.fallbackFonts";
 	public static final String DIRECTORY = "font";
 
 	private static final Logger LOGGER = Logger.getGlobal();
+
+	/** OS/2 ulCodePageRange1 のビット。 / Bits of OS/2 ulCodePageRange1. */
+	static final int JAPANESE = 1 << 17, SIMPLIFIED_CHINESE = 1 << 18, KOREAN_WANSUNG = 1 << 19,
+			TRADITIONAL_CHINESE = 1 << 20, KOREAN_JOHAB = 1 << 21;
 
 	private static List<String> globalFallbacks;
 
@@ -107,7 +112,7 @@ public final class FallbackFontPolicy {
 
 	private static synchronized List<String> getGlobalFallbacks() {
 		if (globalFallbacks == null) {
-			globalFallbacks = collect(System.getProperty(PROPERTY), Path.of(DIRECTORY));
+			globalFallbacks = collect(System.getProperty(PROPERTY), Locale.getDefault(), Path.of(DIRECTORY));
 		}
 		return globalFallbacks;
 	}
@@ -117,13 +122,13 @@ public final class FallbackFontPolicy {
 		globalFallbacks = null;
 	}
 
-	static List<String> collect(String propertyValue, Path directory) {
-		return collect(propertyValue, new Path[] { directory });
-	}
-
-	static List<String> collect(String propertyValue, Path... directories) {
+	/**
+	 * フォルダー内のフォント(パス順)、続いてプロパティのフォントを集め、ロケールに合うものを先にする。
+	 * Collects folder fonts (in path order) then property fonts, and moves the locale-matching ones first.
+	 */
+	static List<String> collect(String propertyValue, Locale locale, Path... directories) {
 		Set<Path> seen = new LinkedHashSet<>();
-		var result = new ArrayList<String>();
+		var found = new ArrayList<String>();
 		if (directories != null) {
 			for (Path directory : directories) {
 				if (directory != null && Files.isDirectory(directory)) {
@@ -131,12 +136,12 @@ public final class FallbackFontPolicy {
 						var fonts = files.filter(Files::isRegularFile)
 								.filter(p -> isFontFile(p.getFileName().toString()))
 								.map(Path::toString)
-								.sorted(createFallbackFontComparator(Locale.getDefault()))
+								.sorted()
 								.toList();
 						if (fonts.isEmpty()) {
 							LOGGER.info("Global fallback font folder has no .ttf/.otf/.ttc files: " + directory);
 						}
-						fonts.forEach(p -> addIfUsable(p, seen, result));
+						fonts.forEach(p -> addIfUsable(p, seen, found));
 					} catch (IOException e) {
 						LOGGER.warning("Global fallback font folder read failed: " + directory + " - " + e.getMessage());
 					}
@@ -145,10 +150,89 @@ public final class FallbackFontPolicy {
 		}
 		if (propertyValue != null) {
 			for (var entry : propertyValue.split(";")) {
-				addIfUsable(entry.trim(), seen, result);
+				addIfUsable(entry.trim(), seen, found);
 			}
 		}
-		return List.copyOf(result);
+		return List.copyOf(preferLocale(found, locale));
+	}
+
+	/**
+	 * ロケールに合うフォントを先に、それ以外は元の順のまま並べる(安定)。
+	 * Moves fonts matching the locale first and keeps everything else in its original order (stable).
+	 */
+	static List<String> preferLocale(List<String> paths, Locale locale) {
+		int wanted = localeCodePages(locale);
+		if (wanted == 0) {
+			return paths;
+		}
+		var matching = new ArrayList<String>();
+		var others = new ArrayList<String>();
+		for (String path : paths) {
+			((codePageRange1(Path.of(path)) & wanted) != 0 ? matching : others).add(path);
+		}
+		matching.addAll(others);
+		return matching;
+	}
+
+	/**
+	 * ロケールが求める OS/2 コードページのビット。CJK 以外は 0(並べ替えない)。
+	 * OS/2 code page bits wanted by the locale; 0 (no reordering) outside CJK.
+	 */
+	static int localeCodePages(Locale locale) {
+		if (locale == null) {
+			return 0;
+		}
+		String lang = locale.getLanguage().toLowerCase(Locale.ROOT);
+		String country = locale.getCountry().toUpperCase(Locale.ROOT);
+		return switch (lang) {
+			case "ko" -> KOREAN_WANSUNG | KOREAN_JOHAB;
+			case "ja" -> JAPANESE;
+			case "zh" -> "Hant".equals(locale.getScript()) || "TW".equals(country) || "HK".equals(country) || "MO".equals(country)
+					? TRADITIONAL_CHINESE : SIMPLIFIED_CHINESE;
+			default -> 0;
+		};
+	}
+
+	/**
+	 * フォントの OS/2 表から ulCodePageRange1 を読む。TTC は最初の書体を見る。読めない・表がない・版 0 なら 0。ファイルの先頭部分しか読まない。
+	 * Reads ulCodePageRange1 from the font's OS/2 table (the first face of a TTC). 0 when unreadable, missing or version 0.
+	 * Only the header area of the file is read.
+	 */
+	static int codePageRange1(Path path) {
+		try (FileChannel channel = FileChannel.open(path, StandardOpenOption.READ)) {
+			long face = 0;
+			ByteBuffer header = read(channel, 0, 12);
+			if (header.getInt(0) == 0x74746366) { // 'ttcf'
+				face = read(channel, 12, 4).getInt(0) & 0xffffffffL;
+				header = read(channel, face, 12);
+			}
+			int tables = header.getShort(4) & 0xffff;
+			ByteBuffer directory = read(channel, face + 12, tables * 16);
+			for (int i = 0; i < tables; i++) {
+				if (directory.getInt(i * 16) == 0x4f532f32) { // 'OS/2'
+					long offset = directory.getInt(i * 16 + 8) & 0xffffffffL;
+					long length = directory.getInt(i * 16 + 12) & 0xffffffffL;
+					if (length < 82) {
+						return 0;
+					}
+					ByteBuffer os2 = read(channel, offset, 82);
+					return (os2.getShort(0) & 0xffff) >= 1 ? os2.getInt(78) : 0;
+				}
+			}
+			return 0;
+		} catch (IOException | RuntimeException e) {
+			return 0;
+		}
+	}
+
+	private static ByteBuffer read(FileChannel channel, long position, int length) throws IOException {
+		ByteBuffer buffer = ByteBuffer.allocate(length);
+		while (buffer.hasRemaining()) {
+			if (channel.read(buffer, position + buffer.position()) < 0) {
+				throw new IOException("Truncated font file");
+			}
+		}
+		return buffer.flip();
 	}
 
 	private static void addIfUsable(String path, Set<Path> seen, List<String> result) {
@@ -187,152 +271,5 @@ public final class FallbackFontPolicy {
 		} catch (InvalidPathException e) {
 			return null;
 		}
-	}
-
-	public enum CjkVariant {
-		KOREAN,
-		JAPANESE,
-		SIMPLIFIED_CHINESE,
-		TRADITIONAL_CHINESE,
-		HONG_KONG,
-		OTHER
-	}
-
-	static CjkVariant detectCjkVariant(String path) {
-		if (path == null) {
-			return CjkVariant.OTHER;
-		}
-		String fileName = Path.of(path).getFileName().toString().toLowerCase(Locale.ROOT);
-		if (fileName.contains("korean") || fileName.contains("hangul")) {
-			return CjkVariant.KOREAN;
-		}
-		if (fileName.contains("japanese")) {
-			return CjkVariant.JAPANESE;
-		}
-		if (fileName.contains("simplified")) {
-			return CjkVariant.SIMPLIFIED_CHINESE;
-		}
-		if (fileName.contains("traditional")) {
-			return CjkVariant.TRADITIONAL_CHINESE;
-		}
-		if (matchesVariantTag(fileName, "kr")) {
-			return CjkVariant.KOREAN;
-		}
-		if (matchesVariantTag(fileName, "jp")) {
-			return CjkVariant.JAPANESE;
-		}
-		if (matchesVariantTag(fileName, "sc") || matchesVariantTag(fileName, "cn")) {
-			return CjkVariant.SIMPLIFIED_CHINESE;
-		}
-		if (matchesVariantTag(fileName, "tc") || matchesVariantTag(fileName, "tw")) {
-			return CjkVariant.TRADITIONAL_CHINESE;
-		}
-		if (matchesVariantTag(fileName, "hk")) {
-			return CjkVariant.HONG_KONG;
-		}
-		return CjkVariant.OTHER;
-	}
-
-	private static boolean matchesVariantTag(String fileName, String tag) {
-		String compact = fileName.replaceAll("[\\-_\\s]+", "");
-		if (compact.contains("notosans" + tag) || compact.contains("sourcehansans" + tag) || compact.contains("cjk" + tag)) {
-			return true;
-		}
-		return fileName.matches(".*[\\-_]" + tag + "([\\-_\\.].*)?$");
-	}
-
-	static int getCjkRank(CjkVariant variant, Locale locale) {
-		if (variant == CjkVariant.OTHER) {
-			return 100;
-		}
-		if (locale == null) {
-			locale = Locale.getDefault();
-		}
-		String lang = locale.getLanguage().toLowerCase(Locale.ROOT);
-		String country = locale.getCountry().toLowerCase(Locale.ROOT);
-
-		if ("ko".equals(lang) || "kr".equals(country)) {
-			return switch (variant) {
-				case KOREAN -> 1;
-				case JAPANESE -> 2;
-				case SIMPLIFIED_CHINESE -> 3;
-				case TRADITIONAL_CHINESE -> 4;
-				case HONG_KONG -> 5;
-				case OTHER -> 100;
-			};
-		} else if ("ja".equals(lang) || "jp".equals(country)) {
-			return switch (variant) {
-				case JAPANESE -> 1;
-				case KOREAN -> 2;
-				case SIMPLIFIED_CHINESE -> 3;
-				case TRADITIONAL_CHINESE -> 4;
-				case HONG_KONG -> 5;
-				case OTHER -> 100;
-			};
-		} else if ("zh".equals(lang)) {
-			if ("tw".equals(country)) {
-				return switch (variant) {
-					case TRADITIONAL_CHINESE -> 1;
-					case HONG_KONG -> 2;
-					case SIMPLIFIED_CHINESE -> 3;
-					case JAPANESE -> 4;
-					case KOREAN -> 5;
-					case OTHER -> 100;
-				};
-			} else if ("hk".equals(country) || "mo".equals(country)) {
-				return switch (variant) {
-					case HONG_KONG -> 1;
-					case TRADITIONAL_CHINESE -> 2;
-					case SIMPLIFIED_CHINESE -> 3;
-					case JAPANESE -> 4;
-					case KOREAN -> 5;
-					case OTHER -> 100;
-				};
-			} else {
-				return switch (variant) {
-					case SIMPLIFIED_CHINESE -> 1;
-					case TRADITIONAL_CHINESE -> 2;
-					case HONG_KONG -> 3;
-					case JAPANESE -> 4;
-					case KOREAN -> 5;
-					case OTHER -> 100;
-				};
-			}
-		} else {
-			return switch (variant) {
-				case KOREAN -> 1;
-				case JAPANESE -> 2;
-				case SIMPLIFIED_CHINESE -> 3;
-				case TRADITIONAL_CHINESE -> 4;
-				case HONG_KONG -> 5;
-				case OTHER -> 100;
-			};
-		}
-	}
-
-	static Comparator<String> createFallbackFontComparator(Locale locale) {
-		Locale selected = locale != null ? locale : Locale.getDefault();
-		// どの組み合わせでも同じキーを使う。OTHER を辞書順、CJK をロケール順で比べると、3 ファイルの順序が循環する。
-		// Every pair uses the same key. Mixing alphabetic comparisons for OTHER
-		// with locale comparisons for CJK makes three-file ordering cyclic.
-		return Comparator.comparingInt(FallbackFontPolicy::orderGroup)
-				.thenComparingInt(path -> orderGroup(path) == 1
-						? getCjkRank(detectCjkVariant(path), selected) : 0)
-				.thenComparing(Comparator.naturalOrder());
-	}
-
-	private static int orderGroup(String path) {
-		String name = Path.of(path).getFileName().toString();
-		if (!name.isEmpty() && Character.isDigit(name.charAt(0))) return 0;
-		return detectCjkVariant(path) == CjkVariant.OTHER ? 2 : 1;
-	}
-
-	static String[] harmonizeOrder(String[] paths, Locale locale) {
-		if (paths == null || paths.length <= 1) {
-			return paths == null ? new String[0] : paths.clone();
-		}
-		String[] result = paths.clone();
-		Arrays.sort(result, createFallbackFontComparator(locale));
-		return result;
 	}
 }
