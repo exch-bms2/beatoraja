@@ -182,11 +182,11 @@ public final class SkinFontSource implements Disposable {
 		for (var i = 0; i < size; i++) {
 			generators[i] = leases[i].generator();
 		}
-		// すべて読み込んで収録範囲が分かったあと、最後に共通代替フォントだけロケールに合うものを先にする。スキンの順序は変えない。
-		// Once everything is loaded and its coverage is known, move the locale-matching global fallbacks first.
-		// The skin's own order is left as is.
+		// すべて読み込んで収録範囲が分かったあと、最後に共通代替フォントだけ並べ直す(ロケールに合うものを先、文字のないフォントを最後)。
+		// スキンの順序は変えない。 / Once everything is loaded and its coverage is known, reorder only the global fallbacks
+		// (locale matches first, fonts without letters last). The skin's own order is left as is.
 		var globals = FallbackFontPolicy.preferLocale(Arrays.asList(generators).subList(skinLoaded, size),
-				g -> coverage.get(g).languages(), Locale.getDefault());
+				coverage::get, Locale.getDefault());
 		for (var i = 0; i < globals.size(); i++) {
 			generators[skinLoaded + i] = globals.get(i);
 		}

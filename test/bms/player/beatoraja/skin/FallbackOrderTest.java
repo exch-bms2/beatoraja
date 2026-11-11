@@ -12,11 +12,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 共通代替フォントの順序: ファイル名ではなく、name 表の言語(BCP 47)がロケールに合うものを先にし、残りは見つけた順を保つ。
- * Global fallback order: name table languages (BCP 47), not file names, put locale-matching fonts first; the rest keep their found order.
+ * 共通代替フォントの順序: ファイル名ではなく、name 表の言語(BCP 47)か収録文字でロケールに合うものを先に、基本ラテン文字のないものを最後にし、
+ * 残りは見つけた順を保つ。
+ * Global fallback order: name table languages (BCP 47) or coverage, not file names, put locale-matching fonts first and fonts
+ * without basic Latin letters last; the rest keep their found order.
  */
 public final class FallbackOrderTest {
-    private static final int SFNT = 0x00010000, COLLECTION = 0x74746366, NAME = 0x6e616d65, PLATFORM_WINDOWS = 3;
+    private static final int SFNT = 0x00010000, COLLECTION = 0x74746366, NAME = 0x6e616d65, CMAP = 0x636d6170, PLATFORM_WINDOWS = 3;
     private static int checks;
     private static void check(boolean value, String label) {
         checks++;
@@ -61,6 +63,27 @@ public final class FallbackOrderTest {
 
     private static byte[] font(byte[] name) {
         return face(name, 0);
+    }
+
+    /** name 表と cmap(format 12)を持つ書体。範囲は {開始, 終了}。 / A face with a name table and a format 12 cmap; ranges are {start, end}. */
+    private static byte[] font(int[] windowsLanguages, int[]... ranges) {
+        byte[] name = nameTable(windowsLanguages);
+        int subtable = 16 + 12 * ranges.length;
+        ByteBuffer cmap = ByteBuffer.allocate(12 + subtable);
+        cmap.putShort((short) 0).putShort((short) 1).putShort((short) PLATFORM_WINDOWS).putShort((short) 10).putInt(12);
+        cmap.putShort((short) 12).putShort((short) 0).putInt(subtable).putInt(0).putInt(ranges.length);
+        int glyph = 1;
+        for (int[] range : ranges) {
+            cmap.putInt(range[0]).putInt(range[1]).putInt(glyph);
+            glyph += range[1] - range[0] + 1;
+        }
+        int directory = 12 + 16 * 2;
+        ByteBuffer b = ByteBuffer.allocate(directory + cmap.capacity() + name.length);
+        b.putInt(SFNT).putShort((short) 2).putShort((short) 0).putShort((short) 0).putShort((short) 0);
+        b.putInt(CMAP).putInt(0).putInt(directory).putInt(cmap.capacity());
+        b.putInt(NAME).putInt(0).putInt(directory + cmap.capacity()).putInt(name.length);
+        b.put(cmap.array()).put(name);
+        return b.array();
     }
 
     /** 二つの書体を持つ TTC。 / A TTC with two faces. */
@@ -115,15 +138,31 @@ public final class FallbackOrderTest {
         check(!matches(Set.of("en-US"), "und") && !matches(Set.of(), "ko-KR") && !FallbackFontPolicy.matchesLocale(Set.of("ko-KR"), null),
                 "undetermined locale, empty languages and null locale never match");
 
-        // ロケールに合うものを先に、残りは元の順(安定) / locale matches first, the rest in original order (stable)
-        Map<String, Set<String>> fonts = Map.of("a", Set.of("en-US"), "b", Set.of("ja-JP"), "c", Set.of("ko-KR"),
-                "d", Set.of("zh-TW"), "e", Set.of(), "f", Set.of("ko-KR", "en-US"));
-        List<String> found = List.of("a", "b", "c", "d", "e", "f");
+        // 並べ直し: ロケールに合うもの → 見つけた順 → 基本ラテン文字のないもの(絵文字) / locale matches, found order, then fonts without Latin letters
+        int[] latin = { 0x20, 0x7e }, kana = { 0x3040, 0x30ff }, han = { 0x4e00, 0x9fff }, hangul = { 0xac00, 0xd7a3 }, thai = { 0x0e00, 0x0e7f };
+        Map<String, FontCoverage> fonts = new java.util.LinkedHashMap<>();
+        fonts.put("emoji", FontCoverage.read(font(new int[] { en }, new int[] { 0x20, 0x20 }, new int[] { 0x23, 0x23 }, new int[] { 0x2a, 0x2a },
+                new int[] { 0x30, 0x39 }, new int[] { 0x1f600, 0x1f64f }), 0));
+        fonts.put("hk", FontCoverage.read(font(new int[] { en }, latin, kana, han), 0));
+        fonts.put("kr", FontCoverage.read(font(new int[] { en }, latin, kana, han, hangul), 0));
+        fonts.put("thai", FontCoverage.read(font(new int[] { en }, latin, thai), 0));
+        fonts.put("vl", FontCoverage.read(font(new int[] { en, ja }, latin, kana, han), 0));
+        fonts.put("unknown", FontCoverage.UNKNOWN);
+        check(fonts.get("kr").state() == FontCoverage.State.READY && fonts.get("kr").mayContain(0xac00) && !fonts.get("hk").mayContain(0xac00),
+                "synthetic cmap coverage is read");
+        check(FallbackFontPolicy.lacksLatinLetters(fonts.get("emoji")) && !FallbackFontPolicy.lacksLatinLetters(fonts.get("hk"))
+                && !FallbackFontPolicy.lacksLatinLetters(fonts.get("unknown")), "emoji font has digits and space but no Latin letter; unknown coverage is not judged");
+        check(new String(FallbackFontPolicy.localeLetters(Locale.KOREA), 0, FallbackFontPolicy.localeLetters(Locale.KOREA).length).contains("한")
+                && FallbackFontPolicy.localeLetters(Locale.ROOT).length == 0, "locale letters come from the locale's own names");
+        List<String> found = List.copyOf(fonts.keySet());
         List<String> korean = FallbackFontPolicy.preferLocale(found, fonts::get, Locale.KOREA);
-        check(korean.equals(List.of("c", "f", "a", "b", "d", "e")), "Korean fonts first, rest in found order");
+        check(korean.equals(List.of("kr", "hk", "thai", "vl", "unknown", "emoji")), "ko-KR: Hangul coverage first, emoji last: " + korean);
         check(FallbackFontPolicy.preferLocale(korean, fonts::get, Locale.KOREA).equals(korean), "ordering is idempotent");
-        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.forLanguageTag("zh-Hant-TW")).get(0).equals("d"), "zh-Hant-TW puts the zh-TW font first");
-        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.forLanguageTag("fr-FR")).equals(found), "no match keeps found order");
+        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.JAPAN).equals(List.of("hk", "kr", "vl", "thai", "unknown", "emoji")),
+                "ja-JP: every font covering the Han names matches, found order kept among them");
+        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.forLanguageTag("th-TH")).get(0).equals("thai"), "th-TH: Thai coverage first");
+        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.US).equals(List.of("hk", "kr", "thai", "vl", "unknown", "emoji")),
+                "en-US: an emoji font goes last even though its name table says en-US");
 
         // 経路は見つけた順のまま、ファイルは読まない / paths stay in found order and no file is read
         Path dir = Files.createDirectories(Path.of("build/fallback-order"));
