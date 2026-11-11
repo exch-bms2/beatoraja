@@ -20,6 +20,11 @@ import com.badlogic.gdx.utils.Disposable;
  */
 public final class FontGeneratorPool {
 	private static final Map<String, Entry> ENTRIES = new HashMap<>();
+	/**
+	 * 経路・大きさ・更新時刻から項目の鍵への対応。共有中のフォントを借りるたびにファイル全体を読み直さないための近道。
+	 * Path/size/modified-time to entry key; a shortcut so borrowing a pooled font does not re-read the whole file.
+	 */
+	private static final Map<String, String> STAMPS = new HashMap<>();
 	private static long unknownSequence;
 
 	private FontGeneratorPool() {
@@ -77,6 +82,13 @@ public final class FontGeneratorPool {
 			throw new com.badlogic.gdx.utils.GdxRuntimeException("Not a scalable font path: " + path);
 		}
 		com.badlogic.gdx.files.FileHandle file = SkinFontSource.resolveFontFile(Gdx.files.internal(path));
+		String stamp = file.type() + ":" + normalizePath(file.path()) + "\n" + file.length() + ":" + file.lastModified();
+		String known = STAMPS.get(stamp);
+		if (known != null && ENTRIES.containsKey(known)) {
+			var entry = ENTRIES.get(known);
+			entry.leases++;
+			return new Lease(known, entry);
+		}
 		FontFileSnapshot snapshot = FontFileSnapshot.capture(file);
 		String fingerprint = snapshot.fingerprint();
 		// 実ファイル読み込みに戻った場合は内容の同一性が保証されないので、古いネイティブ書体を再利用しない。
@@ -88,6 +100,9 @@ public final class FontGeneratorPool {
 			FreeTypeFontGenerator generator = new FreeTypeFontGenerator(snapshot.file());
 			entry = new Entry(generator, snapshot.coverage());
 			ENTRIES.put(key, entry);
+		}
+		if (!"unknown".equals(fingerprint)) {
+			STAMPS.put(stamp, key);
 		}
 		entry.leases++;
 		return new Lease(key, entry);

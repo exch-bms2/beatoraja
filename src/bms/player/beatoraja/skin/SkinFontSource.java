@@ -112,6 +112,13 @@ public final class SkinFontSource implements Disposable {
 
 	private void load() {
 		loaded = true;
+		// 共通代替フォントの供給元はプログラム全体で一つだけ持ち続ける。先に読み込んでおくと、その生成器が共有の場に残り、
+		// スキンを替えても読み直さない。 / The global fallback source lives for the whole program; loading it first keeps its
+		// generators pooled, so a skin change never re-reads them.
+		SkinFontSource global = SystemFallbackGlyphs.globalSource();
+		if (global != null && global != this) {
+			global.isAvailable();
+		}
 		try {
 			if (isScalablePrimary()) {
 				try {

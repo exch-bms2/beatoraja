@@ -78,6 +78,16 @@ final class SystemFallbackGlyphs {
         return globalSource;
     }
 
+    /** 共通代替フォントの供給元を手放し、次に使うとき作り直す。試験専用。 / Releases the global source so it is rebuilt on next use. Test use only. */
+    static synchronized void resetGlobalSource() {
+        SkinFontSource released = globalSource;
+        globalSource = null;
+        globalSourceResolved = false;
+        if (released != null) {
+            released.dispose();
+        }
+    }
+
     SystemFallbackGlyphs(Owner owner, int pageOffset, float textSize, GlyphProvider.FailureSink failures) {
         this.owner = owner;
         this.pageOffset = pageOffset;

@@ -238,6 +238,9 @@ public final class FontLifetimeTest {
     }
 
     private static void generatorLeases() {
+        // 共通代替フォントの供給元はプログラムの間ずっと共有の場に残るので、項目数を数える前に手放す。
+        // The global fallback source stays pooled for the whole program; release it before counting entries.
+        SystemFallbackGlyphs.resetGlobalSource(); drain();
         FontGeneratorPool.Lease a=FontGeneratorPool.acquire("font/VL-Gothic-Regular.ttf");
         FontGeneratorPool.Lease b=FontGeneratorPool.acquire("font\\VL-Gothic-Regular.ttf");
         check(a.generator()==b.generator() && a.coverage()==b.coverage(), "same snapshot shares native face and coverage");
@@ -276,6 +279,7 @@ public final class FontLifetimeTest {
     }
 
     private static void samePathReplacement() throws Exception {
+        SystemFallbackGlyphs.resetGlobalSource(); drain();
         Path directory=Path.of("build/lp04-fixture"); Files.createDirectories(directory);
         Path fixture=directory.resolve("replace.ttf");
         byte[] original=Files.readAllBytes(Path.of("font/VL-Gothic-Regular.ttf"));
