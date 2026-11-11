@@ -6,103 +6,98 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * 共通代替フォントの順序: ファイル名ではなく、name 表の言語(BCP 47)か収録文字でロケールに合うものを先に、基本ラテン文字のないものを最後にし、
- * 残りは見つけた順を保つ。
- * Global fallback order: name table languages (BCP 47) or coverage, not file names, put locale-matching fonts first and fonts
- * without basic Latin letters last; the rest keep their found order.
+ * 共通代替フォントの順序と区間インデックス: ロケールとの照合は正規 BCP 47 で、根拠は meta.dlng > meta.slng > cmap の文字体系。
+ * name 表の言語やファイル名は根拠にしない。文字のないフォントは最後。
+ * Global fallback order and interval index: locale matching in canonical BCP 47 with meta.dlng over meta.slng over the
+ * cmap's scripts as evidence; name table languages and file names are never evidence; fonts without letters go last.
  */
 public final class FallbackOrderTest {
-    private static final int SFNT = 0x00010000, COLLECTION = 0x74746366, NAME = 0x6e616d65, CMAP = 0x636d6170, PLATFORM_WINDOWS = 3;
+    private static final int SFNT = 0x00010000, CMAP = 0x636d6170, NAME = 0x6e616d65, META = 0x6d657461;
+    private static final int DLNG = 0x646c6e67, SLNG = 0x736c6e67, PLATFORM_WINDOWS = 3, LANGUAGE_KOREAN = 0x0412;
     private static int checks;
     private static void check(boolean value, String label) {
         checks++;
         if (!value) throw new AssertionError(label);
     }
 
-    /** Windows 言語 ID と format 1 の言語タグだけを持つ name 表。 / A name table holding only Windows language IDs and format 1 language tags. */
-    private static byte[] nameTable(int[] windowsLanguages, String... languageTags) {
-        int records = 6 + 12 * windowsLanguages.length;
-        int list = languageTags.length > 0 ? 2 + 4 * languageTags.length : 0;
-        int strings = records + list;
-        List<byte[]> texts = new ArrayList<>();
-        for (String tag : languageTags) texts.add(tag.getBytes(StandardCharsets.UTF_16BE));
-        ByteBuffer b = ByteBuffer.allocate(strings + texts.stream().mapToInt(x -> x.length).sum());
-        b.putShort((short) (languageTags.length > 0 ? 1 : 0)).putShort((short) windowsLanguages.length).putShort((short) strings);
+    /** 表を並べた最小の書体。 / A minimal face holding the given tables. */
+    private static byte[] sfnt(Map<Integer, byte[]> tables) {
+        int directory = 12 + 16 * tables.size(), size = directory;
+        for (byte[] t : tables.values()) size += t.length;
+        ByteBuffer b = ByteBuffer.allocate(size);
+        b.putInt(SFNT).putShort((short) tables.size()).putShort((short) 0).putShort((short) 0).putShort((short) 0);
+        int at = directory;
+        for (var e : tables.entrySet()) {
+            b.putInt(e.getKey()).putInt(0).putInt(at).putInt(e.getValue().length);
+            at += e.getValue().length;
+        }
+        for (byte[] t : tables.values()) b.put(t);
+        return b.array();
+    }
+
+    /** format 12 の cmap。範囲は {開始, 終了}。 / A format 12 cmap; ranges are {start, end}. */
+    private static byte[] cmap(int[]... ranges) {
+        int subtable = 16 + 12 * ranges.length;
+        ByteBuffer b = ByteBuffer.allocate(12 + subtable);
+        b.putShort((short) 0).putShort((short) 1).putShort((short) PLATFORM_WINDOWS).putShort((short) 10).putInt(12);
+        b.putShort((short) 12).putShort((short) 0).putInt(subtable).putInt(0).putInt(ranges.length);
+        int glyph = 1;
+        for (int[] r : ranges) {
+            b.putInt(r[0]).putInt(r[1]).putInt(glyph);
+            glyph += r[1] - r[0] + 1;
+        }
+        return b.array();
+    }
+
+    /** Windows 言語 ID だけの name 表。 / A name table with Windows language IDs only. */
+    private static byte[] name(int... windowsLanguages) {
+        ByteBuffer b = ByteBuffer.allocate(6 + 12 * windowsLanguages.length);
+        b.putShort((short) 0).putShort((short) windowsLanguages.length).putShort((short) b.capacity());
         for (int language : windowsLanguages) {
             b.putShort((short) PLATFORM_WINDOWS).putShort((short) 1).putShort((short) language).putShort((short) 1).putShort((short) 0).putShort((short) 0);
         }
-        if (languageTags.length > 0) {
-            b.putShort((short) languageTags.length);
-            int at = 0;
-            for (byte[] text : texts) {
-                b.putShort((short) text.length).putShort((short) at);
-                at += text.length;
-            }
-        }
-        for (byte[] text : texts) b.put(text);
         return b.array();
     }
 
-    /** name 表一つだけの書体(表がなければ空の書体)。 / A face with only a name table (no tables when null). */
-    private static byte[] face(byte[] name, int at) {
-        int tables = name == null ? 0 : 1;
-        ByteBuffer b = ByteBuffer.allocate(12 + 16 * tables + (name == null ? 0 : name.length));
-        b.putInt(SFNT).putShort((short) tables).putShort((short) 0).putShort((short) 0).putShort((short) 0);
-        if (name != null) {
-            b.putInt(NAME).putInt(0).putInt(at + 12 + 16).putInt(name.length);
-            b.put(name);
+    /** dlng・slng を持つ meta 表(null は省く)。 / A meta table with dlng and slng (null leaves it out). */
+    private static byte[] meta(String dlng, String slng) {
+        List<int[]> maps = new ArrayList<>();
+        List<byte[]> data = new ArrayList<>();
+        if (dlng != null) { maps.add(new int[] { DLNG }); data.add(dlng.getBytes(StandardCharsets.UTF_8)); }
+        if (slng != null) { maps.add(new int[] { SLNG }); data.add(slng.getBytes(StandardCharsets.UTF_8)); }
+        int at = 16 + 12 * maps.size(), size = at;
+        for (byte[] d : data) size += d.length;
+        ByteBuffer b = ByteBuffer.allocate(size);
+        b.putInt(1).putInt(0).putInt(0).putInt(maps.size());
+        for (int i = 0; i < maps.size(); i++) {
+            b.putInt(maps.get(i)[0]).putInt(at).putInt(data.get(i).length);
+            at += data.get(i).length;
         }
+        for (byte[] d : data) b.put(d);
         return b.array();
     }
 
-    private static byte[] font(byte[] name) {
-        return face(name, 0);
+    private static FontCoverage font(byte[] metaTable, byte[] nameTable, int[]... ranges) {
+        Map<Integer, byte[]> tables = new LinkedHashMap<>();
+        tables.put(CMAP, cmap(ranges));
+        if (nameTable != null) tables.put(NAME, nameTable);
+        if (metaTable != null) tables.put(META, metaTable);
+        return FontCoverage.read(sfnt(tables), 0);
     }
 
-    /** name 表と cmap(format 12)を持つ書体。範囲は {開始, 終了}。 / A face with a name table and a format 12 cmap; ranges are {start, end}. */
-    private static byte[] font(int[] windowsLanguages, int[]... ranges) {
-        byte[] name = nameTable(windowsLanguages);
-        int subtable = 16 + 12 * ranges.length;
-        ByteBuffer cmap = ByteBuffer.allocate(12 + subtable);
-        cmap.putShort((short) 0).putShort((short) 1).putShort((short) PLATFORM_WINDOWS).putShort((short) 10).putInt(12);
-        cmap.putShort((short) 12).putShort((short) 0).putInt(subtable).putInt(0).putInt(ranges.length);
-        int glyph = 1;
-        for (int[] range : ranges) {
-            cmap.putInt(range[0]).putInt(range[1]).putInt(glyph);
-            glyph += range[1] - range[0] + 1;
-        }
-        int directory = 12 + 16 * 2;
-        ByteBuffer b = ByteBuffer.allocate(directory + cmap.capacity() + name.length);
-        b.putInt(SFNT).putShort((short) 2).putShort((short) 0).putShort((short) 0).putShort((short) 0);
-        b.putInt(CMAP).putInt(0).putInt(directory).putInt(cmap.capacity());
-        b.putInt(NAME).putInt(0).putInt(directory + cmap.capacity()).putInt(name.length);
-        b.put(cmap.array()).put(name);
-        return b.array();
+    private static int score(FontCoverage font, String locale) {
+        return FallbackFontPolicy.localeMatchScore(font, Locale.forLanguageTag(locale));
     }
 
-    /** 二つの書体を持つ TTC。 / A TTC with two faces. */
-    private static byte[] collection(byte[] first, byte[] second) {
-        int header = 12 + 4 * 2;
-        byte[] a = face(first, header);
-        byte[] b = face(second, header + a.length);
-        ByteBuffer out = ByteBuffer.allocate(header + a.length + b.length);
-        out.putInt(COLLECTION).putInt(0x00010000).putInt(2).putInt(header).putInt(header + a.length);
-        out.put(a).put(b);
-        return out.array();
-    }
-
-    private static Set<String> languages(byte[] bytes, int face) {
-        return FontCoverage.read(bytes, face).languages();
-    }
-
-    private static boolean matches(Set<String> font, String locale) {
-        return FallbackFontPolicy.matchesLocale(font, Locale.forLanguageTag(locale));
+    private static int match(String font, String locale) {
+        return FallbackFontPolicy.tagMatchScore(FallbackFontPolicy.canonicalBcp47(font), FallbackFontPolicy.canonicalBcp47(locale));
     }
 
     private static List<String> names(List<String> paths) {
@@ -112,63 +107,112 @@ public final class FallbackOrderTest {
     }
 
     public static void main(String[] args) throws Exception {
-        // name 表から BCP 47 タグを読む / reading BCP 47 tags from the name table
-        int ko = FontCoverage.LANGUAGE_KOREAN_KOREA, ja = FontCoverage.LANGUAGE_JAPANESE_JAPAN, en = FontCoverage.LANGUAGE_ENGLISH_US;
-        check(languages(font(nameTable(new int[] { en, ko })), 0).equals(Set.of("en-US", "ko-KR")), "Windows language IDs become BCP 47 tags");
-        check(languages(font(nameTable(new int[] { 0x0419 })), 0).isEmpty(), "unlisted Windows language IDs are ignored");
-        check(languages(font(nameTable(new int[] { en }, "zh-Hant", "x")), 0).equals(Set.of("en-US", "zh-Hant")),
-                "format 1 language tags are used as written; malformed tags are dropped");
-        byte[] ttc = collection(nameTable(new int[] { ko }), nameTable(new int[] { ja }));
-        check(languages(ttc, 0).equals(Set.of("ko-KR")) && languages(ttc, 1).equals(Set.of("ja-JP")), "each TTC face has its own languages");
-        check(languages(font(null), 0).isEmpty(), "a face without a name table has no languages");
-        byte[] whole = font(nameTable(new int[] { ko }));
-        check(languages(Arrays.copyOf(whole, whole.length - 4), 0).isEmpty(), "a truncated name table has no languages");
-        check(languages(new byte[] { 'a', 'b', 'c' }, 0).isEmpty(), "an unreadable file has no languages");
+        // 正規 BCP 47 / canonical BCP 47
+        check("ko-Kore".equals(FallbackFontPolicy.canonicalBcp47("Kore")) && "ja-Jpan".equals(FallbackFontPolicy.canonicalBcp47("Jpan"))
+                && "zh-Hant-HK".equals(FallbackFontPolicy.canonicalBcp47("Hant-HK")), "script-only ScriptLangTags gain their single language");
+        check("und-Latn".equals(FallbackFontPolicy.canonicalBcp47("Latn")) && "und-Hani".equals(FallbackFontPolicy.canonicalBcp47("Hani")),
+                "shared scripts never invent a language");
+        check("ko-Kore-KR".equals(FallbackFontPolicy.canonicalBcp47(Locale.KOREA)) && "ja-Jpan-JP".equals(FallbackFontPolicy.canonicalBcp47(Locale.JAPAN))
+                && "zh-Hant-TW".equals(FallbackFontPolicy.canonicalBcp47("zh-TW")) && "zh-Hans-CN".equals(FallbackFontPolicy.canonicalBcp47("zh_CN"))
+                && "en-Latn-US".equals(FallbackFontPolicy.canonicalBcp47(Locale.US)), "locales gain their default script");
+        check("ar-EG".equals(FallbackFontPolicy.canonicalBcp47("ar-EG")) && FallbackFontPolicy.canonicalBcp47("x") == null
+                && FallbackFontPolicy.canonicalBcp47(" ") == null && FallbackFontPolicy.canonicalBcp47("한국") == null,
+                "tags outside the tables are kept as is; malformed tags are null");
+
+        // (language, script, region) の照合 / matching by language, script and region
+        check(match("ko-Kore", "ko-KR") > 0 && match("Kore", "ko") > 0 && match("ja-Jpan", "ja-JP") > 0 && match("Hira", "ja-JP") > 0,
+                "language and composite script parts match");
+        check(match("zh-Hant", "zh-TW") > 0 && match("zh-Hans", "zh-TW") == 0 && match("zh-CN", "zh-TW") == 0,
+                "zh-TW matches zh-Hant but not zh-Hans or zh-CN");
+        check(match("Latn", "en-US") > 0 && match("Latn", "ko-KR") == 0 && match("ja", "ko-KR") == 0, "und-Latn matches Latin locales only");
+        check(match("ko-Kore-KR", "ko-KR") > match("ko-Kore", "ko-KR") && match("ko-Kore", "ko-KR") > match("Hang", "ko-KR")
+                && match("Hang", "ko-KR") > 0, "more matching subtags score higher; a composite part still matches");
+
+        // 表の読み取り / reading the tables
+        int[] latin = { 0x20, 0x7e }, cjk = { 0x3000, 0x33ff }, halfwidth = { 0xff00, 0xffef }, han = { 0x4e00, 0x9fff },
+                someHan = { 0x4e00, 0x5fff }, hangul = { 0xac00, 0xd7a3 }, thai = { 0x0e00, 0x0e7f };
+        FontCoverage metaFont = font(meta("Kore", "Jpan, Hant-HK ,x"), null, latin);
+        check(metaFont.designLanguages().equals(Set.of("ko-Kore")) && metaFont.supportedLanguages().equals(Set.of("ja-Jpan", "zh-Hant-HK")),
+                "meta dlng and slng are read as canonical BCP 47 and kept apart; malformed entries are dropped");
+        byte[] broken = meta("Kore", null);
+        check(font(Arrays.copyOf(broken, broken.length - 2), null, latin).designLanguages().isEmpty(), "a truncated meta table gives no languages");
+        FontCoverage koreanFont = font(null, null, latin, cjk, someHan, hangul, halfwidth);
+        check(koreanFont.scripts().contains(Character.UnicodeScript.HANGUL) && !koreanFont.scripts().contains(Character.UnicodeScript.HAN)
+                && koreanFont.scripts().contains(Character.UnicodeScript.HIRAGANA), "scripts held at the coverage ratio are provided, partial Han is not");
         Path vl = Path.of("font/VL-Gothic-Regular.ttf");
         if (Files.exists(vl)) {
-            check(languages(Files.readAllBytes(vl), 0).contains("ja-JP"), "real VL Gothic declares ja-JP in its name table");
+            FontCoverage real = FontCoverage.read(Files.readAllBytes(vl), 0);
+            check(real.scripts().contains(Character.UnicodeScript.HIRAGANA) && real.scripts().contains(Character.UnicodeScript.KATAKANA)
+                    && !real.scripts().contains(Character.UnicodeScript.HANGUL), "real VL Gothic provides kana and no Hangul");
         }
 
-        // BCP 47 の照合 / BCP 47 matching
-        check(matches(Set.of("ko-KR"), "ko") && matches(Set.of("ko-KR"), "ko-KR"), "ko and ko-KR match a ko-KR font");
-        check(matches(Set.of("ja-JP", "en-US"), "ja-JP") && !matches(Set.of("ja-JP", "en-US"), "ko-KR"), "ja-JP font does not match ko-KR");
-        check(matches(Set.of("zh-TW"), "zh-Hant-TW") && matches(Set.of("zh-TW"), "zh-Hant"), "script present on one side only is not compared");
-        check(!matches(Set.of("zh-TW"), "zh-CN") && matches(Set.of("zh-CN"), "zh-CN"), "different regions do not match");
-        check(!matches(Set.of("zh-Hant"), "zh-Hans-CN"), "different scripts do not match");
-        check(!matches(Set.of("en-US"), "und") && !matches(Set.of(), "ko-KR") && !FallbackFontPolicy.matchesLocale(Set.of("ko-KR"), null),
-                "undetermined locale, empty languages and null locale never match");
+        // 根拠の重み / evidence weights
+        FontCoverage dlngKorean = font(meta("Kore", null), null, latin, cjk, han);
+        FontCoverage slngKorean = font(meta(null, "ko"), null, latin, cjk, han);
+        FontCoverage dlngJapaneseWithHangul = font(meta("Jpan", null), null, latin, cjk, han, hangul);
+        FontCoverage nameKorean = font(null, name(LANGUAGE_KOREAN), latin, cjk, han);
+        check(score(dlngKorean, "ko-KR") > score(slngKorean, "ko-KR") && score(slngKorean, "ko-KR") > score(koreanFont, "ko-KR")
+                && score(koreanFont, "ko-KR") > 0, "meta.dlng over meta.slng over cmap");
+        check(score(dlngJapaneseWithHangul, "ko-KR") == 0, "meta languages that do not match are not overridden by the cmap");
+        check(score(nameKorean, "ko-KR") == 0, "name table languages are not evidence");
+        check(score(koreanFont, "en-US") == 0 && score(font(meta("Latn", null), null, latin), "en-US") > 0,
+                "the cmap is no evidence for a Latin locale; meta und-Latn is");
 
-        // 並べ直し: ロケールに合うもの → 見つけた順 → 基本ラテン文字のないもの(絵文字) / locale matches, found order, then fonts without Latin letters
-        int[] latin = { 0x20, 0x7e }, kana = { 0x3040, 0x30ff }, han = { 0x4e00, 0x9fff }, hangul = { 0xac00, 0xd7a3 }, thai = { 0x0e00, 0x0e7f };
-        Map<String, FontCoverage> fonts = new java.util.LinkedHashMap<>();
-        fonts.put("emoji", FontCoverage.read(font(new int[] { en }, new int[] { 0x20, 0x20 }, new int[] { 0x23, 0x23 }, new int[] { 0x2a, 0x2a },
-                new int[] { 0x30, 0x39 }, new int[] { 0x1f600, 0x1f64f }), 0));
-        fonts.put("hk", FontCoverage.read(font(new int[] { en }, latin, kana, han), 0));
-        fonts.put("kr", FontCoverage.read(font(new int[] { en }, latin, kana, han, hangul), 0));
-        fonts.put("thai", FontCoverage.read(font(new int[] { en }, latin, thai), 0));
-        fonts.put("vl", FontCoverage.read(font(new int[] { en, ja }, latin, kana, han), 0));
+        // 並べ直し / reordering
+        Map<String, FontCoverage> fonts = new LinkedHashMap<>();
+        fonts.put("emoji", font(null, name(0x0409), new int[] { 0x20, 0x20 }, new int[] { 0x23, 0x23 }, new int[] { 0x2a, 0x2a },
+                new int[] { 0x30, 0x39 }, new int[] { 0x1f600, 0x1f64f }));
+        fonts.put("hk", font(null, null, latin, cjk, han, halfwidth));
+        fonts.put("kr", koreanFont);
+        fonts.put("thai", font(null, null, latin, thai));
+        fonts.put("vl", font(null, null, latin, cjk, someHan, halfwidth));
+        fonts.put("metaKR", dlngKorean);
         fonts.put("unknown", FontCoverage.UNKNOWN);
-        check(fonts.get("kr").state() == FontCoverage.State.READY && fonts.get("kr").mayContain(0xac00) && !fonts.get("hk").mayContain(0xac00),
-                "synthetic cmap coverage is read");
-        check(FallbackFontPolicy.lacksLatinLetters(fonts.get("emoji")) && !FallbackFontPolicy.lacksLatinLetters(fonts.get("hk"))
-                && !FallbackFontPolicy.lacksLatinLetters(fonts.get("unknown")), "emoji font has digits and space but no Latin letter; unknown coverage is not judged");
-        check(new String(FallbackFontPolicy.localeLetters(Locale.KOREA), 0, FallbackFontPolicy.localeLetters(Locale.KOREA).length).contains("한")
-                && FallbackFontPolicy.localeLetters(Locale.ROOT).length == 0, "locale letters come from the locale's own names");
+        check(FallbackFontPolicy.lacksLatinLetters(fonts.get("emoji")) && !FallbackFontPolicy.lacksLatinLetters(fonts.get("unknown")),
+                "emoji font has digits and the space but no Latin letter; unknown coverage is not judged");
         List<String> found = List.copyOf(fonts.keySet());
         List<String> korean = FallbackFontPolicy.preferLocale(found, fonts::get, Locale.KOREA);
-        check(korean.equals(List.of("kr", "hk", "thai", "vl", "unknown", "emoji")), "ko-KR: Hangul coverage first, emoji last: " + korean);
+        check(korean.equals(List.of("metaKR", "kr", "hk", "thai", "vl", "unknown", "emoji")), "ko-KR: meta first, then Hangul by cmap, emoji last: " + korean);
         check(FallbackFontPolicy.preferLocale(korean, fonts::get, Locale.KOREA).equals(korean), "ordering is idempotent");
-        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.JAPAN).equals(List.of("hk", "kr", "vl", "thai", "unknown", "emoji")),
-                "ja-JP: every font covering the Han names matches, found order kept among them");
-        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.forLanguageTag("th-TH")).get(0).equals("thai"), "th-TH: Thai coverage first");
-        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.US).equals(List.of("hk", "kr", "thai", "vl", "unknown", "emoji")),
-                "en-US: an emoji font goes last even though its name table says en-US");
+        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.JAPAN).equals(List.of("hk", "kr", "vl", "thai", "metaKR", "unknown", "emoji")),
+                "ja-JP: every kana font matches by cmap and keeps found order; a Korean meta font does not");
+        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.US).equals(List.of("hk", "kr", "thai", "vl", "metaKR", "unknown", "emoji")),
+                "en-US: found order, emoji last");
+        check(FallbackFontPolicy.preferLocale(found, fonts::get, Locale.forLanguageTag("th-TH")).get(0).equals("thai"), "th-TH: Thai first");
+
+        // 区間マップ / interval map
+        var map = new FallbackFontPolicy.IntervalMap<String>();
+        map.fillMissing(0x41, 0x5a, "a");
+        map.fillMissing(0x30, 0x60, "b");
+        check(map.segments().size() == 3 && "b".equals(map.ownerOf(0x30)) && "a".equals(map.ownerOf(0x41)) && "b".equals(map.ownerOf(0x5b)),
+                "fillMissing only fills unowned parts");
+        map.overwrite(0x45, 0x50, "c");
+        check("c".equals(map.ownerOf(0x45)) && "a".equals(map.ownerOf(0x44)) && "a".equals(map.ownerOf(0x51)) && map.segments().size() == 5,
+                "overwrite splits the segment it covers");
+        map.overwrite(0x41, 0x5a, "b");
+        check(map.segments().size() == 1 && "b".equals(map.ownerOf(0x45)), "adjacent segments of one owner merge");
+        var edges = new FallbackFontPolicy.IntervalMap<String>();
+        edges.fillMissing(0xd700, 0xe000, "x");
+        edges.fillMissing(0x10fff0, 0x110010, "z");
+        check(edges.ownerOf(0xd800) == null && "x".equals(edges.ownerOf(0xd7ff)) && "x".equals(edges.ownerOf(0xe000))
+                && "z".equals(edges.ownerOf(0x10ffff)) && edges.ownerOf(0x110000) == null, "surrogates are skipped and U+10FFFF is the last scalar");
+
+        // 区間インデックス / coverage index
+        var index = FallbackFontPolicy.buildCoverageIndex(found, fonts::get, Locale.KOREA);
+        check("metaKR".equals(index.primaryOwner('1')) && "metaKR".equals(index.primaryOwner('A')) && "kr".equals(index.primaryOwner(0xac00))
+                && "emoji".equals(index.primaryOwner(0x1f600)) && "thai".equals(index.primaryOwner(0x0e01)), "owners follow the locale; emoji keeps only what no one else has");
+        List<String> candidates = index.candidatesFor('1');
+        check(candidates.get(0).equals("metaKR") && candidates.get(candidates.size() - 1).equals("emoji") && candidates.contains("unknown"),
+                "candidates: owner first, unknown kept, emoji last: " + candidates);
+        check(index.candidatesFor(0xd800).isEmpty(), "no candidates for a surrogate");
+        var japanese = FallbackFontPolicy.buildCoverageIndex(found, fonts::get, Locale.JAPAN);
+        check("hk".equals(japanese.primaryOwner('1')) && !"emoji".equals(japanese.primaryOwner(' ')), "ja-JP: the emoji font never owns digits or the space");
 
         // 経路は見つけた順のまま、ファイルは読まない / paths stay in found order and no file is read
         Path dir = Files.createDirectories(Path.of("build/fallback-order"));
         try (var old = Files.list(dir)) { for (Path p : old.toList()) Files.delete(p); }
-        for (String name : List.of("c_korean.ttc", "a_latin.ttf", "b_japanese.otf", "d_broken.ttf")) {
-            Files.write(dir.resolve(name), new byte[] { 'a', 'b', 'c' });
+        for (String n : List.of("c_korean.ttc", "a_latin.ttf", "b_japanese.otf", "d_broken.ttf")) {
+            Files.write(dir.resolve(n), new byte[] { 'a', 'b', 'c' });
         }
         Files.write(dir.resolve("notes.txt"), new byte[] { 'x' });
         List<String> all = List.of("a_latin.ttf", "b_japanese.otf", "c_korean.ttc", "d_broken.ttf");

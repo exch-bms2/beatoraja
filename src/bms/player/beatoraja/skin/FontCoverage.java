@@ -1,15 +1,18 @@
 package bms.player.beatoraja.skin;
 
 import java.io.InputStream;
+import java.lang.Character.UnicodeScript;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.HexFormat;
-import java.util.Locale;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -22,57 +25,80 @@ import com.badlogic.gdx.files.FileHandle;
  * <p>ネイティブライブラリがどの cmap を選んだか推測せず、対応する Unicode cmap をすべて合わせる。含まれることは候補の目安にすぎず、
  * ラスタ化や shaping ができる証明ではない。異体字シーケンスは通常の検索・shaping に任せる。</p>
  *
+ * <p>ロケールとの照合に使う情報も同じバイトから一度だけ読む: OpenType meta 表の dlng・slng(BCP 47 に正規化)と、
+ * cmap が各文字体系(Unicode Script)をどれだけ収録するか。name 表の言語 ID は照合の根拠にしないので読まない。</p>
+ *
  * A read-only, CPU-only absence filter for an OpenType face. Built when the face is opened,
  * never during drawing. Unknown encodings retain the normal FreeType lookup path.
  *
  * <p>We union supported Unicode cmaps rather than guessing which one the native library
  * selected. Membership is only a candidate hint, not proof of rasterization or shaping.
  * Variation sequences are deliberately left to the normal lookup/shaping path.</p>
+ *
+ * <p>The locale evidence is read once from the same bytes: the meta table's dlng and slng (normalized to BCP 47) and
+ * how much of each Unicode script the cmap holds. Name table language IDs are not locale evidence and are not read.</p>
  */
 final class FontCoverage {
     enum State { READY, EMPTY, UNKNOWN }
 
+    /** 圧縮された [startInclusive, endInclusive] 区間を受け取る読み取り専用コールバック。 / Read-only callback for compressed [startInclusive, endInclusive] ranges. */
+    @FunctionalInterface
+    interface RangeConsumer {
+        void accept(int startInclusive, int endInclusive);
+    }
+
     static final FontCoverage UNKNOWN = new FontCoverage(State.UNKNOWN, new int[0], "unknown");
+    /**
+     * 文字体系を「収録している」とみなす割合(BMP 内の割り当て済みコードポイントに対する収録数、調整用)。
+     * Share of a script's assigned BMP code points a font must hold to count as providing that script (tuning knob).
+     */
+    static final double SCRIPT_COVERAGE_RATIO = 0.5;
     private static final int MAX_FONT_BYTES = 128 * 1024 * 1024;
     private static final int MAX_CODE_POINT = 0x10ffff;
-    private static final int CMAP = 0x636d6170;
-    private static final int NAME = 0x6e616d65; // 'name'
+    private static final int BMP_END = 0xffff;
+    private static final int SURROGATE_START = 0xd800, SURROGATE_END = 0xdfff;
+    private static final int CMAP = 0x636d6170; // 'cmap'
+    private static final int META = 0x6d657461; // 'meta'
+    private static final int META_DLNG = 0x646c6e67; // 'dlng'
+    private static final int META_SLNG = 0x736c6e67; // 'slng'
     private static final int COLLECTION = 0x74746366; // 'ttcf'
     private static final int TRUETYPE_OUTLINES = 0x00010000, CFF_OUTLINES = 0x4f54544f /* 'OTTO' */,
             APPLE_TRUETYPE = 0x74727565 /* 'true' */;
     private static final int COLLECTION_FACE_COUNT = 8, COLLECTION_FACE_OFFSETS = 12;
     private static final int TABLE_DIRECTORY_HEADER = 12, TABLE_RECORD = 16;
-    private static final int NAME_HEADER = 6, NAME_RECORD = 12, NAME_RECORD_LANGUAGE = 4, LANGUAGE_TAG_RECORD = 4;
-    private static final int NAME_FORMAT_WITH_LANGUAGE_TAGS = 1;
-    private static final int PLATFORM_WINDOWS = 3;
-    /** Windows の言語 ID。 / Windows language IDs. */
-    static final int LANGUAGE_ENGLISH_US = 0x0409, LANGUAGE_JAPANESE_JAPAN = 0x0411, LANGUAGE_KOREAN_KOREA = 0x0412,
-            LANGUAGE_CHINESE_TAIWAN = 0x0404, LANGUAGE_CHINESE_PRC = 0x0804, LANGUAGE_CHINESE_HONG_KONG = 0x0c04,
-            LANGUAGE_CHINESE_SINGAPORE = 0x1004, LANGUAGE_CHINESE_MACAO = 0x1404;
-    /** Windows の言語 ID に対応する BCP 47 タグ。表にない ID は使わない。 / BCP 47 tags of Windows language IDs; IDs not listed are ignored. */
-    private static final Map<Integer, String> WINDOWS_LANGUAGES = Map.of(
-            LANGUAGE_ENGLISH_US, "en-US",
-            LANGUAGE_JAPANESE_JAPAN, "ja-JP",
-            LANGUAGE_KOREAN_KOREA, "ko-KR",
-            LANGUAGE_CHINESE_TAIWAN, "zh-TW",
-            LANGUAGE_CHINESE_PRC, "zh-CN",
-            LANGUAGE_CHINESE_HONG_KONG, "zh-HK",
-            LANGUAGE_CHINESE_SINGAPORE, "zh-SG",
-            LANGUAGE_CHINESE_MACAO, "zh-MO");
+    private static final int META_VERSION = 1, META_HEADER = 16, META_RECORD = 12, META_COUNT = 12;
+    /** BMP 内の文字体系ごとの割り当て済みコードポイント数(JDK の Unicode 版による)。 / Assigned BMP code points per script (per the JDK's Unicode version). */
+    private static Map<UnicodeScript, Integer> assignedBmp;
+
     private final State state;
     private final int[] ranges;
     private final String fingerprint;
-    private final Set<String> languages;
+    private final Set<String> designLanguages;
+    private final Set<String> supportedLanguages;
+    private final Set<UnicodeScript> scripts;
 
     private FontCoverage(State state, int[] ranges, String fingerprint) {
-        this(state, ranges, fingerprint, Set.of());
+        this(state, ranges, fingerprint, Set.of(), Set.of());
     }
 
-    private FontCoverage(State state, int[] ranges, String fingerprint, Set<String> languages) {
+    private FontCoverage(State state, int[] ranges, String fingerprint, Set<String> designLanguages,
+            Set<String> supportedLanguages) {
         this.state = state;
         this.ranges = ranges;
         this.fingerprint = fingerprint;
-        this.languages = languages;
+        this.designLanguages = Set.copyOf(designLanguages);
+        this.supportedLanguages = Set.copyOf(supportedLanguages);
+        this.scripts = state == State.READY ? providedScripts(ranges) : Set.of();
+    }
+
+    /** 区間と meta 言語から直接作る(試験・合成用)。 / Builds a coverage directly from ranges and meta languages (tests and synthesis). */
+    static FontCoverage ofRanges(State state, int[] ranges, String fingerprint, Set<String> designLanguages,
+            Set<String> supportedLanguages) {
+        int[] normalized = normalizeRanges(ranges);
+        State effective = state == State.UNKNOWN ? State.UNKNOWN : normalized.length == 0 ? State.EMPTY : State.READY;
+        return new FontCoverage(effective, effective == State.UNKNOWN ? new int[0] : normalized,
+                fingerprint != null ? fingerprint : "unknown",
+                designLanguages != null ? designLanguages : Set.of(), supportedLanguages != null ? supportedLanguages : Set.of());
     }
 
     static FontCoverage read(FileHandle file, int faceIndex) {
@@ -88,30 +114,33 @@ final class FontCoverage {
     /** パッケージ内のバイト入口。壊れたフォントの試験をネイティブ・GL から切り離す。 / Package-private byte entry point keeps malformed-font tests independent of native/GL. */
     static FontCoverage read(byte[] bytes, int faceIndex) {
         String identity = "unknown";
-        Set<String> languages = Set.of();
+        MetaTags meta = MetaTags.EMPTY;
         try {
-            if (bytes.length > MAX_FONT_BYTES || faceIndex < 0) return UNKNOWN;
+            if (bytes == null || bytes.length > MAX_FONT_BYTES || faceIndex < 0) return UNKNOWN;
             identity = fingerprint(bytes, faceIndex);
             ByteBuffer font = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
-            languages = languageTags(font, faceIndex);
+            meta = metaLanguageTags(font, faceIndex);
             ByteBuffer cmap = table(font, faceIndex, CMAP);
-            if (cmap != null) return parse(cmap, identity).withLanguages(languages);
+            if (cmap != null) return parse(cmap, identity).withLanguages(meta);
         } catch (Exception e) {
             // 壊れた・未対応の cmap を「含まれない」と誤判定してはならない。 / A corrupt/unsupported cmap must not turn into a false negative.
         }
-        return unknown(identity).withLanguages(languages);
+        return unknown(identity).withLanguages(meta);
     }
 
     /** 書体の表。書体番号が範囲外・未対応の形式・表がなければ null。 / The face's table, or null for an out-of-range face, an unsupported format or a missing table. */
     private static ByteBuffer table(ByteBuffer font, int faceIndex, int tag) {
         int directory = 0;
         if (font.getInt(0) == COLLECTION) { // TTC/OTC のディレクトリ位置は絶対値 / TTC/OTC directory offsets are absolute.
+            offset(font, 0, COLLECTION_FACE_OFFSETS);
             long faces = u32(font, COLLECTION_FACE_COUNT);
             if (faceIndex >= faces) return null;
             directory = offset(font, COLLECTION_FACE_OFFSETS + (long) Integer.BYTES * faceIndex, Integer.BYTES);
             directory = offset(font, u32(font, directory), TABLE_DIRECTORY_HEADER);
         } else if (faceIndex != 0) {
             return null;
+        } else {
+            offset(font, 0, TABLE_DIRECTORY_HEADER);
         }
         int signature = font.getInt(directory);
         if (signature != TRUETYPE_OUTLINES && signature != CFF_OUTLINES && signature != APPLE_TRUETYPE) return null;
@@ -127,45 +156,80 @@ final class FontCoverage {
         return null;
     }
 
+    private record MetaTags(Set<String> designLanguages, Set<String> supportedLanguages) {
+        static final MetaTags EMPTY = new MetaTags(Set.of(), Set.of());
+    }
+
     /**
-     * name 表に書かれた言語を BCP 47 タグで返す。Windows の言語 ID は既知のものだけ変換し、format 1 の言語タグはそのまま使う。読めなければ空。
-     * Returns the languages written in the name table as BCP 47 tags: known Windows language IDs are converted and
-     * format 1 language tags are used as written. Empty when the table cannot be read.
+     * meta 表の dlng(設計対象言語)と slng(対応言語)を {@link FallbackFontPolicy#canonicalBcp47(String)} で正規化した BCP 47 で返す。
+     * 読めなければ空。 / Reads meta dlng (design languages) and slng (supported languages) as BCP 47 tags normalized by
+     * {@link FallbackFontPolicy#canonicalBcp47(String)}. Empty when unreadable.
      */
-    private static Set<String> languageTags(ByteBuffer font, int faceIndex) {
+    private static MetaTags metaLanguageTags(ByteBuffer font, int faceIndex) {
         try {
-            ByteBuffer name = table(font, faceIndex, NAME);
-            if (name == null) return Set.of();
-            int format = u16(name, 0), count = u16(name, 2), strings = u16(name, 4);
-            offset(name, NAME_HEADER, (long) NAME_RECORD * count);
-            Set<String> tags = new HashSet<>();
+            ByteBuffer meta = table(font, faceIndex, META);
+            if (meta == null || meta.limit() < META_HEADER || u32(meta, 0) != META_VERSION) return MetaTags.EMPTY;
+            long count = u32(meta, META_COUNT);
+            offset(meta, META_HEADER, META_RECORD * count);
+            Set<String> dlng = new LinkedHashSet<>();
+            Set<String> slng = new LinkedHashSet<>();
             for (int i = 0; i < count; i++) {
-                int record = NAME_HEADER + NAME_RECORD * i;
-                if (u16(name, record) != PLATFORM_WINDOWS) continue;
-                String tag = WINDOWS_LANGUAGES.get(u16(name, record + NAME_RECORD_LANGUAGE));
-                if (tag != null) tags.add(tag);
-            }
-            if (format == NAME_FORMAT_WITH_LANGUAGE_TAGS) {
-                int list = NAME_HEADER + NAME_RECORD * count;
-                int tagCount = u16(name, list);
-                offset(name, list + 2L, (long) LANGUAGE_TAG_RECORD * tagCount);
-                for (int i = 0; i < tagCount; i++) {
-                    int record = list + 2 + LANGUAGE_TAG_RECORD * i;
-                    int length = u16(name, record);
-                    byte[] text = new byte[length];
-                    name.get(offset(name, strings + (long) u16(name, record + 2), length), text);
-                    String tag = Locale.forLanguageTag(new String(text, StandardCharsets.UTF_16BE)).toLanguageTag();
-                    if (!"und".equals(tag)) tags.add(tag);
+                int record = META_HEADER + META_RECORD * i;
+                int tag = meta.getInt(record);
+                if (tag != META_DLNG && tag != META_SLNG) continue;
+                long length = u32(meta, record + 8);
+                int start = offset(meta, u32(meta, record + 4), length);
+                byte[] raw = new byte[(int) length];
+                meta.get(start, raw);
+                for (String part : new String(raw, StandardCharsets.UTF_8).split(",")) {
+                    String canonical = FallbackFontPolicy.canonicalBcp47(part);
+                    if (canonical != null) (tag == META_DLNG ? dlng : slng).add(canonical);
                 }
             }
-            return Set.copyOf(tags);
+            return new MetaTags(Set.copyOf(dlng), Set.copyOf(slng));
         } catch (RuntimeException e) {
-            return Set.of();
+            return MetaTags.EMPTY;
         }
     }
 
-    private FontCoverage withLanguages(Set<String> tags) {
-        return tags.isEmpty() ? this : new FontCoverage(state, ranges, fingerprint, tags);
+    private FontCoverage withLanguages(MetaTags meta) {
+        if (meta.designLanguages.isEmpty() && meta.supportedLanguages.isEmpty()) return this;
+        return new FontCoverage(state, ranges, fingerprint, meta.designLanguages, meta.supportedLanguages);
+    }
+
+    /**
+     * BMP 内の割り当て済みコードポイントの {@link #SCRIPT_COVERAGE_RATIO} 以上を収録する文字体系(共通・継承を除く)。
+     * Scripts (other than Common and Inherited) whose assigned BMP code points the ranges hold at {@link #SCRIPT_COVERAGE_RATIO} or more.
+     */
+    private static Set<UnicodeScript> providedScripts(int[] ranges) {
+        Map<UnicodeScript, Integer> held = new EnumMap<>(UnicodeScript.class);
+        for (int i = 0; i < ranges.length && ranges[i] <= BMP_END; i += 2) {
+            for (int cp = ranges[i], end = Math.min(ranges[i + 1], BMP_END); cp <= end; cp++) {
+                if (Character.getType(cp) != Character.UNASSIGNED) held.merge(UnicodeScript.of(cp), 1, Integer::sum);
+            }
+        }
+        Map<UnicodeScript, Integer> assigned = assignedBmp();
+        Set<UnicodeScript> provided = EnumSet.noneOf(UnicodeScript.class);
+        held.forEach((script, count) -> {
+            if (script != UnicodeScript.COMMON && script != UnicodeScript.INHERITED && script != UnicodeScript.UNKNOWN
+                    && count >= SCRIPT_COVERAGE_RATIO * assigned.get(script)) {
+                provided.add(script);
+            }
+        });
+        return Set.copyOf(provided);
+    }
+
+    private static synchronized Map<UnicodeScript, Integer> assignedBmp() {
+        if (assignedBmp == null) {
+            Map<UnicodeScript, Integer> counts = new EnumMap<>(UnicodeScript.class);
+            for (int cp = 0; cp <= BMP_END; cp++) {
+                if ((cp < SURROGATE_START || cp > SURROGATE_END) && Character.getType(cp) != Character.UNASSIGNED) {
+                    counts.merge(UnicodeScript.of(cp), 1, Integer::sum);
+                }
+            }
+            assignedBmp = counts;
+        }
+        return assignedBmp;
     }
 
     private static FontCoverage parse(ByteBuffer cmap, String identity) {
@@ -194,7 +258,24 @@ final class FontCoverage {
             mapped = true;
         }
         if (!mapped) return unknown(identity);
-        covered.clear(0xd800, 0xe000); // Unicode スカラー値のみ、サロゲート片は含めない / Unicode scalars only; no surrogate halves.
+        int[] ranges = toRanges(covered);
+        return new FontCoverage(ranges.length == 0 ? State.EMPTY : State.READY, ranges, identity);
+    }
+
+    private static int[] normalizeRanges(int[] rawRanges) {
+        BitSet covered = new BitSet();
+        if (rawRanges != null) {
+            for (int i = 0; i + 1 < rawRanges.length; i += 2) {
+                int start = Math.max(0, rawRanges[i]), end = Math.min(MAX_CODE_POINT, rawRanges[i + 1]);
+                if (start <= end) covered.set(start, end + 1);
+            }
+        }
+        return toRanges(covered);
+    }
+
+    /** Unicode スカラー値だけの圧縮区間(サロゲート片は含めない)。 / Compressed ranges of Unicode scalars only (no surrogate halves). */
+    private static int[] toRanges(BitSet covered) {
+        covered.clear(SURROGATE_START, SURROGATE_END + 1);
         int[] ranges = new int[32];
         int used = 0;
         for (int from = covered.nextSetBit(0); from >= 0; ) {
@@ -204,8 +285,7 @@ final class FontCoverage {
             ranges[used++] = end - 1;
             from = covered.nextSetBit(end);
         }
-        return new FontCoverage(used == 0 ? State.EMPTY : State.READY,
-                Arrays.copyOf(ranges, used), identity);
+        return Arrays.copyOf(ranges, used);
     }
 
     private static void readFormat4(ByteBuffer table, BitSet covered) {
@@ -265,7 +345,7 @@ final class FontCoverage {
     }
 
     boolean mayContain(int codePoint) {
-        if (!Character.isValidCodePoint(codePoint) || codePoint >= 0xd800 && codePoint <= 0xdfff) return false;
+        if (!Character.isValidCodePoint(codePoint) || codePoint >= SURROGATE_START && codePoint <= SURROGATE_END) return false;
         if (state == State.UNKNOWN) return true;
         int low = 0, high = ranges.length / 2 - 1;
         while (low <= high) {
@@ -277,8 +357,19 @@ final class FontCoverage {
         return false;
     }
 
+    /** 各圧縮区間 [startInclusive, endInclusive] を昇順に渡す。 / Visits each compressed [startInclusive, endInclusive] interval in ascending order. */
+    void forEachRange(RangeConsumer consumer) {
+        for (int i = 0; i < ranges.length; i += 2) {
+            consumer.accept(ranges[i], ranges[i + 1]);
+        }
+    }
+
     State state() { return state; }
     String fingerprint() { return fingerprint; }
-    /** name 表の言語(BCP 47)。 / Languages of the name table as BCP 47 tags. */
-    Set<String> languages() { return languages; }
+    /** meta 表の dlng(設計対象言語)、正規化済み BCP 47。 / Design languages from meta dlng, as canonical BCP 47. */
+    Set<String> designLanguages() { return designLanguages; }
+    /** meta 表の slng(対応言語)、正規化済み BCP 47。 / Supported languages from meta slng, as canonical BCP 47. */
+    Set<String> supportedLanguages() { return supportedLanguages; }
+    /** cmap が収録する文字体系({@link #SCRIPT_COVERAGE_RATIO} 以上)。 / Scripts the cmap provides (at {@link #SCRIPT_COVERAGE_RATIO} or more). */
+    Set<UnicodeScript> scripts() { return scripts; }
 }

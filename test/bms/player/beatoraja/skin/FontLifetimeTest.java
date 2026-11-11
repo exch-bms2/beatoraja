@@ -49,6 +49,8 @@ public final class FontLifetimeTest {
         rotationBounded(args.length == 0 ? "font/VL-Gothic-Regular.ttf" : args[0]);
         transientBorrowers(args.length == 0 ? "font/VL-Gothic-Regular.ttf" : args[0]);
         coverageLookup();
+        faceIndexLeases();
+        localeReindex();
         generatorLeases();
         samePathReplacement();
         shutdownWithoutApp();
@@ -56,6 +58,67 @@ public final class FontLifetimeTest {
         check(pending.isEmpty(), "no pending cleanup");
         check(Gdx.gl == null, "GL stayed absent");
         System.out.println("FontLifetimeTest PASS checks=" + checks + " (GL NOT_RUN)");
+    }
+
+    /**
+     * TTC の書体番号ごとに別の生成器を共有し、同じ番号は同じ生成器を返す。返し終えたら共有の場から消える。
+     * Each TTC face index gets its own pooled generator, the same index is shared, and released faces leave the pool.
+     */
+    private static void faceIndexLeases() throws Exception {
+        SystemFallbackGlyphs.resetGlobalSource();
+        drain();
+        byte[] font = Files.readAllBytes(Path.of("font/VL-Gothic-Regular.ttf"));
+        Path ttc = Files.createDirectories(Path.of("build/font-lifetime")).resolve("two-faces.ttc");
+        Files.write(ttc, collectionOfTwo(font));
+        String path = ttc.toString().replace('\\', '/');
+        int before = FontGeneratorPool.activeCount();
+        var face0 = FontGeneratorPool.acquire(path, 0);
+        var face1 = FontGeneratorPool.acquire(path, 1);
+        var again1 = FontGeneratorPool.acquire(path, 1);
+        check(face0.generator() != face1.generator() && face1.generator() == again1.generator()
+                && FontGeneratorPool.activeCount() == before + 2, "each TTC face is its own pooled generator; the same face is shared");
+        check(face1.coverage().mayContain('A') && face1.coverage().mayContain(0x3042) && !face1.coverage().mayContain(0xac00),
+                "the second face's coverage is read from its own directory");
+        face0.dispose();
+        face1.dispose();
+        again1.dispose();
+        drain();
+        check(FontGeneratorPool.activeCount() == before, "released faces leave the pool");
+    }
+
+    /** 一つの書体を二つの書体として持つ TTC。TTC では表の位置が絶対位置なのでずらす。 / A TTC holding one face twice; table offsets are absolute in a TTC, so they shift. */
+    private static byte[] collectionOfTwo(byte[] font) {
+        int header = 12 + 2 * Integer.BYTES;
+        java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(header + font.length);
+        out.putInt(0x74746366).putInt(0x00010000).putInt(2).putInt(header).putInt(header);
+        out.put(font);
+        int tables = java.nio.ByteBuffer.wrap(font).getShort(4) & 0xffff;
+        for (int i = 0; i < tables; i++) {
+            int at = header + 12 + 16 * i + 8;
+            out.putInt(at, out.getInt(at) + header);
+        }
+        return out.array();
+    }
+
+    /**
+     * 既定ロケールが変わっても、供給元はフォントを読み直さず並びと区間インデックスだけを作り直す。
+     * A default locale change rebuilds only the order and interval index; the source reloads no font.
+     */
+    private static void localeReindex() {
+        java.util.Locale saved = java.util.Locale.getDefault();
+        try {
+            java.util.Locale.setDefault(java.util.Locale.KOREA);
+            SkinFontSource source = new SkinFontSource((String) null, new String[] { "font/VL-Gothic-Regular.ttf" });
+            FreeTypeFontGenerator main = source.getGenerator();
+            int pooled = FontGeneratorPool.activeCount();
+            java.util.Locale.setDefault(java.util.Locale.JAPAN);
+            check(main != null && source.getGenerator() == main && FontGeneratorPool.activeCount() == pooled
+                    && source.getFallbackCandidates('A').contains(main), "a locale change re-indexes without reloading fonts");
+            source.dispose();
+        } finally {
+            java.util.Locale.setDefault(saved);
+        }
+        drain();
     }
 
     private static void scaleRestore() {

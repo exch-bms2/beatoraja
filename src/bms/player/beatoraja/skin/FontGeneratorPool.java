@@ -1,16 +1,16 @@
 package bms.player.beatoraja.skin;
 
-import java.util.HashMap;
-import java.util.Map;
-
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
-import com.badlogic.gdx.utils.Disposable;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel.MapMode;
+import java.util.HashMap;
+import java.util.Map;
+
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
+import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 
 /**
@@ -84,26 +84,38 @@ public final class FontGeneratorPool {
 
 	/** 最初の貸与でフォントを読み込む。読み込みに失敗しても項目は残らない。 / Loads the font on the first lease; a load failure leaves no entry behind. */
 	public static synchronized Lease acquire(String path) {
+		return acquire(path, 0);
+	}
+
+	/** 書体番号(TTC/OTC 用)を指定して共有ジェネレーターを借りる。 / Acquires a pooled generator for the given path and face index. */
+	static synchronized Lease acquire(String path, int faceIndex) {
 		if (!SkinFontSource.isScalablePath(path)) {
-			throw new com.badlogic.gdx.utils.GdxRuntimeException("Not a scalable font path: " + path);
+			throw new GdxRuntimeException("Not a scalable font path: " + path);
 		}
-		com.badlogic.gdx.files.FileHandle file = SkinFontSource.resolveFontFile(Gdx.files.internal(path));
-		String stamp = file.type() + ":" + normalizePath(file.path()) + "\n" + file.length() + ":" + file.lastModified();
+		if (faceIndex < 0) {
+			throw new GdxRuntimeException("Invalid font face index: " + faceIndex);
+		}
+		FileHandle rawHandle = Gdx.files != null ? Gdx.files.internal(path) : new FileHandle(path);
+		FileHandle file = SkinFontSource.resolveFontFile(rawHandle);
+		String stamp = file.type() + ":" + normalizePath(file.path()) + "#" + faceIndex
+				+ "\n" + file.length() + ":" + file.lastModified();
 		String known = STAMPS.get(stamp);
 		if (known != null && ENTRIES.containsKey(known)) {
 			var entry = ENTRIES.get(known);
 			entry.leases++;
 			return new Lease(known, entry);
 		}
-		FontFileSnapshot snapshot = FontFileSnapshot.capture(file);
+		FontFileSnapshot snapshot = FontFileSnapshot.capture(file, faceIndex);
 		String fingerprint = snapshot.fingerprint();
 		// 実ファイル読み込みに戻った場合は内容の同一性が保証されないので、古いネイティブ書体を再利用しない。
 		// A fallback to the live file has no stable byte identity: never reuse an older native face.
-		String key = file.type() + ":" + normalizePath(file.path()) + "\n" + ("unknown".equals(fingerprint)
-				? "unidentified-" + ++unknownSequence : fingerprint);
+		String key = file.type() + ":" + normalizePath(file.path()) + "#" + faceIndex + "\n"
+				+ ("unknown".equals(fingerprint) ? "unidentified-" + ++unknownSequence : fingerprint);
 		var entry = ENTRIES.get(key);
 		if (entry == null) {
-			FreeTypeFontGenerator generator = new FreeTypeFontGenerator(snapshot.file());
+			FreeTypeFontGenerator generator = faceIndex == 0
+					? new FreeTypeFontGenerator(snapshot.file())
+					: new FreeTypeFontGenerator(snapshot.file(), faceIndex);
 			entry = new Entry(generator, snapshot.coverage());
 			ENTRIES.put(key, entry);
 		}
@@ -126,6 +138,7 @@ public final class FontGeneratorPool {
 		// ネイティブ解放の前に切り離し、失敗しても解放途中のジェネレーターがプールに残らないようにする。
 		// Detach before the native cleanup so a failure cannot leave a half-disposed generator pooled.
 		ENTRIES.remove(key);
+		STAMPS.values().removeIf(k -> k.equals(key));
 		FontRenderRetirement.retire(entry.generator);
 	}
 
@@ -140,6 +153,7 @@ public final class FontGeneratorPool {
 		if (!ENTRIES.isEmpty()) {
 			throw new IllegalStateException("Cannot clear generators with active leases");
 		}
+		STAMPS.clear();
 	}
 
 	/** 再利用できる項目数。退役待ちのネイティブジェネレーターは含まない。 / Number of reusable pooled entries, excluding native generators already queued for retirement. */
@@ -152,25 +166,36 @@ public final class FontGeneratorPool {
 		private static final int MAX_BYTES = 128 * 1024 * 1024;
 		private final FileHandle file;
 		private final byte[] bytes;
+		private final int faceIndex;
 		private final String fingerprint;
 		private FontCoverage coverage;
 
-		private FontFileSnapshot(FileHandle file, byte[] bytes) {
+		private FontFileSnapshot(FileHandle file, byte[] bytes, int faceIndex) {
 			this.file = file;
 			this.bytes = bytes;
-			this.fingerprint = bytes == null ? "unknown" : FontCoverage.fingerprint(bytes, 0);
+			this.faceIndex = faceIndex;
+			this.fingerprint = bytes == null ? "unknown" : FontCoverage.fingerprint(bytes, faceIndex);
 		}
 
 		static FontFileSnapshot capture(FileHandle original) {
+			return capture(original, 0);
+		}
+
+		static FontFileSnapshot capture(FileHandle original, int faceIndex) {
+			if (original == null || faceIndex < 0) {
+				return new FontFileSnapshot(original, null, Math.max(0, faceIndex));
+			}
 			// 大きい・未対応のファイルは従来のローダーを使い、「含まれない」の目安は出さない。 / Large/unsupported files keep their existing loader and never supply negative hints.
-			if (original.length() > MAX_BYTES) return new FontFileSnapshot(original, null);
+			if (original.length() > MAX_BYTES) return new FontFileSnapshot(original, null, faceIndex);
 			try (InputStream input = original.read()) {
 				byte[] bytes = input.readNBytes(MAX_BYTES + 1);
-				if (bytes.length > MAX_BYTES) return new FontFileSnapshot(original, null);
+				if (bytes.length > MAX_BYTES) return new FontFileSnapshot(original, null, faceIndex);
 				FileHandle snapshot = new FileHandle(original.path()) {
 					@Override public InputStream read() { return new ByteArrayInputStream(bytes); }
 					@Override public byte[] readBytes() { return bytes.clone(); }
 					@Override public long length() { return bytes.length; }
+					@Override public boolean exists() { return true; }
+					@Override public FileHandle parent() { return original.parent(); }
 					// FreeType 1.14 は read() より先に map() を試す。実ファイルのパスを map するとこのスナップショットを迂回し、
 					// Windows では差し替え可能なファイルをロックしてしまう。
 					// FreeType 1.14 tries map() before read(). Mapping the live path would
@@ -178,16 +203,16 @@ public final class FontGeneratorPool {
 					@Override public ByteBuffer map() { throw new GdxRuntimeException("In-memory font snapshot cannot be file-mapped"); }
 					@Override public ByteBuffer map(MapMode mode) { return map(); }
 				};
-				return new FontFileSnapshot(snapshot, bytes);
+				return new FontFileSnapshot(snapshot, bytes, faceIndex);
 			} catch (Exception e) {
-				return new FontFileSnapshot(original, null);
+				return new FontFileSnapshot(original, null, faceIndex);
 			}
 		}
 
 		FileHandle file() { return file; }
 		String fingerprint() { return fingerprint; }
 		FontCoverage coverage() {
-			if (coverage == null) coverage = bytes == null ? FontCoverage.UNKNOWN : FontCoverage.read(bytes, 0);
+			if (coverage == null) coverage = bytes == null ? FontCoverage.UNKNOWN : FontCoverage.read(bytes, faceIndex);
 			return coverage;
 		}
 	}

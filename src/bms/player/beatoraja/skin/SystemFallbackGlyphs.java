@@ -1,37 +1,39 @@
 package bms.player.beatoraja.skin;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont.Glyph;
+import com.badlogic.gdx.graphics.g2d.PixmapPacker;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.PixmapPacker;
 import com.badlogic.gdx.utils.IntMap;
+
 import bms.player.beatoraja.skin.BitmapFontLoader.BitmapFontDataCopy;
 import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
 import bms.player.beatoraja.skin.FontSession.FallbackAtlas;
 
 /**
  * プログラム全体の代替フォント(スキンが指定していない FreeType の代替)で、ビットマップ文字に足りないグリフを作る。
- * 供給元の選択とスタイルをここで持ち、ラスタ化・縁取り・ページはスタイルと供給元ごとに共有する {@link SystemFallbackAtlas} から借りる。
+ * 供給元の選択とスタイルをここで持ち、ラスタ化・縁取り・ページはスタイル・供給元・ロケールごとに共有する {@link SystemFallbackAtlas} から借りる。
  * スキン文字に合わせる部分(スタイルの元になる設定・基準線の補正・作ったグリフの破棄)は {@link Owner} が受け持つ。
  * Builds glyphs missing from bitmap skin text with the program-wide fallback fonts (FreeType fallbacks the skin did not specify).
  * Source selection and style live here; rasterization, outlines and pages are borrowed from {@link SystemFallbackAtlas},
- * shared per style and source. The {@link Owner} supplies what depends on the skin text (style inputs, baseline alignment,
+ * shared per style, source, and active locale. The {@link Owner} supplies what depends on the skin text (style inputs, baseline alignment,
  * dropping built glyphs).
  */
 final class SystemFallbackGlyphs {
@@ -46,7 +48,7 @@ final class SystemFallbackGlyphs {
         /** この代替フォントのグリフをスキン文字の基準線にそろえる縦ずれ。 / Vertical offset that aligns this fallback font with the skin text baseline. */
         int baselineOffset(FreeTypeFontGenerator generator, FreeTypeFontParameter style);
 
-        /** ここで作ったグリフをすべて捨てる(供給元・スタイル・アトラスが変わったとき)。 / Drops every glyph built here (source, style or atlas changed). */
+        /** ここで作ったグリフをすべて捨てる(供給元・スタイル・ロケール・アトラスが変わったとき)。 / Drops every glyph built here (source, style, locale or atlas changed). */
         void invalidate();
     }
 
@@ -59,6 +61,9 @@ final class SystemFallbackGlyphs {
 
     private SkinFontSource source;
     private boolean ownsSource;
+    private boolean usesGlobalSource;
+    /** 作ったグリフが前提にしているロケール(正規 BCP 47)。 / Locale (canonical BCP 47) the built glyphs assume. */
+    private String activeLocale;
     private FreeTypeFontParameter style;
     private final FreeTypeFontParameter styleProbe = new FreeTypeFontParameter();
     private GlyphProvider provider;
@@ -68,15 +73,17 @@ final class SystemFallbackGlyphs {
     /** スキン文字のページ表へ最後に写したアトラスの版。 / Atlas version last copied into the skin text's page table. */
     private long attachedVersion = -1;
 
-    /** 共通代替フォントの供給元。プログラム全体で一つだけ持ち、スキンとともには解放しない。 / The global fallback source: one per program, never released with a skin. */
+    /**
+     * 共通代替フォントの供給元。プログラム全体で一つだけ持ち、スキンやロケールが変わっても作り直さない(ロケールが変わったときは
+     * 供給元の中で並びと区間インデックスだけを作り直す)。 / The global fallback source: one for the whole program, never
+     * rebuilt on a skin or locale change (a locale change only rebuilds the order and interval index inside the source).
+     */
     private static SkinFontSource globalSource;
     private static boolean globalSourceResolved;
 
     /**
-     * 共通代替フォント({@link FallbackFontPolicy} の一覧)の供給元を返す。一覧は起動中に変わらないので一度だけ作る。
-     * 主フォントを持たず、生成器はすべて {@link FontGeneratorPool} の共有分を借りる。共通代替フォントがなければ null。
-     * Returns the source for the global fallback fonts ({@link FallbackFontPolicy}). The list does not change while running,
-     * so it is built once. It has no primary font and borrows every generator from {@link FontGeneratorPool}. Null when there are none.
+     * 共通代替フォント({@link FallbackFontPolicy} の一覧)の供給元を返す。最初の呼び出しで作る。共通代替フォントがなければ null。
+     * Returns the source for the global fallback fonts ({@link FallbackFontPolicy}), created on first use. Null when there are none.
      */
     static synchronized SkinFontSource globalSource() {
         if (!globalSourceResolved) {
@@ -96,6 +103,11 @@ final class SystemFallbackGlyphs {
         if (released != null) {
             released.dispose();
         }
+    }
+
+    /** 現在の既定ロケールの正規 BCP 47。 / Canonical BCP 47 of the current default locale. */
+    private static String currentLocale() {
+        return FallbackFontPolicy.canonicalBcp47(Locale.getDefault());
     }
 
     SystemFallbackGlyphs(Owner owner, int pageOffset, float textSize, GlyphProvider.FailureSink failures) {
@@ -118,13 +130,14 @@ final class SystemFallbackGlyphs {
     }
 
     /**
-     * 供給元がなければ共通代替フォントの供給元を借りる(所有しない)。 / Borrows the global fallback source when none is set (not owned).
+     * 供給元がなければ共通代替フォントの供給元を借りる(所有しない)。共通供給元が作り直されていれば(試験のみ)それに合わせる。
+     * Borrows the global fallback source when none is set (not owned), following it if it was recreated (tests only).
      */
     SkinFontSource sourceOrDefault() {
-        if (provider == null) {
+        if (provider == null || usesGlobalSource) {
             SkinFontSource global = globalSource();
-            if (global != null) {
-                setSource(global, false);
+            if (global != null && source != global) {
+                setSourceInternal(global, false, true);
             }
         }
         return source;
@@ -135,18 +148,27 @@ final class SystemFallbackGlyphs {
      * Replaces the fallback source. A different source drops the built glyphs and releases an owned previous source.
      */
     void setSource(SkinFontSource newSource, boolean owns) {
+        boolean isGlobal = !owns && newSource != null && newSource == globalSource;
+        setSourceInternal(newSource, owns, isGlobal);
+    }
+
+    private void setSourceInternal(SkinFontSource newSource, boolean owns, boolean isGlobal) {
         if (source != newSource) {
+            releaseAtlasIfPresent();
             owner.invalidate();
             if (source != null && ownsSource) {
                 source.dispose();
             }
         } else if (newSource != null) {
             ownsSource = owns;
+            usesGlobalSource = isGlobal;
             refresh();
             return;
         }
         source = newSource;
         ownsSource = owns;
+        usesGlobalSource = isGlobal;
+        activeLocale = currentLocale();
         if (newSource != null) {
             style = createStyle();
             provider = new GlyphProvider(newSource, style, failures);
@@ -157,14 +179,25 @@ final class SystemFallbackGlyphs {
     }
 
     /**
-     * アトラスが生きているか、スタイルが変わっていないかを確かめ、変わっていれば作り直す。
-     * Checks that the atlas is live and the style is unchanged, rebuilding when either changed.
+     * アトラスが生きているか、ロケールやスタイルが変わっていないかを確かめ、変わっていれば作り直す。
+     * Checks that the atlas is live and the locale and style are unchanged, rebuilding when any changed.
      */
     void refresh() {
         ensureLive();
+        if (usesGlobalSource) {
+            SkinFontSource global = globalSource();
+            if (global != source) {
+                setSourceInternal(global, false, true);
+                return;
+            }
+        }
         if (source != null) {
+            String nowLocale = currentLocale();
+            boolean localeChanged = !Objects.equals(activeLocale, nowLocale);
             owner.fillStyle(styleProbe);
-            if (isStyleChanged(style, styleProbe)) {
+            if (localeChanged || isStyleChanged(style, styleProbe)) {
+                activeLocale = nowLocale;
+                releaseAtlasIfPresent();
                 owner.invalidate();
                 style = createStyle();
                 provider = new GlyphProvider(source, style, failures);
@@ -172,10 +205,24 @@ final class SystemFallbackGlyphs {
         }
     }
 
-    /** アトラスが捨てられていたら(GL 文脈の喪失など)作ったグリフを捨てる。 / Drops built glyphs when the atlas was dropped (e.g. GL context loss). */
+    /**
+     * アトラスが捨てられていたら(GL 文脈の喪失など)参照を解放し、作ったグリフを捨てる。
+     * Releases the retired atlas reference and drops built glyphs when the atlas was invalidated (e.g. GL context loss).
+     */
     void ensureLive() {
         if (atlas != null && !atlas.isLive()) {
+            releaseAtlasIfPresent();
             owner.invalidate();
+        }
+    }
+
+    private void releaseAtlasIfPresent() {
+        if (atlas != null) {
+            SystemFallbackAtlas previous = atlas;
+            atlas = null;
+            attachedVersion = -1;
+            baselineOffsets.clear();
+            previous.release();
         }
     }
 
@@ -184,13 +231,20 @@ final class SystemFallbackGlyphs {
      * Builds a glyph with the fallback fonts; packed glyphs are addressed to the skin text's page table. Null when none is found.
      */
     Glyph create(int codePoint, int mappedCodePoint, boolean fallbackOnly) {
+        ensureLive();
         sourceOrDefault();
         if (provider == null) {
             return null;
         }
+        if (!Objects.equals(activeLocale, currentLocale())) {
+            refresh();
+            if (provider == null) {
+                return null;
+            }
+        }
         if (atlas == null) {
             // 共通代替フォントの組だけはスキンを替えても残す。 / Only the global fallback pair outlives skin changes.
-            atlas = SystemFallbackAtlas.acquire(style, source, source == globalSource);
+            atlas = SystemFallbackAtlas.acquire(style, source, activeLocale, usesGlobalSource || source == globalSource);
         }
         SystemFallbackAtlas.Cached cached = atlas.glyph(codePoint, provider, fallbackOnly, style);
         if (cached == null) {
@@ -238,8 +292,11 @@ final class SystemFallbackGlyphs {
      * Lets go of the source and returns it for release when owned; detach the atlas with {@link #detach()} first.
      */
     List<Disposable> close() {
+        releaseAtlasIfPresent();
         SkinFontSource ownedSource = ownsSource ? source : null;
         source = null;
+        ownsSource = false;
+        usesGlobalSource = false;
         provider = null;
         List<Disposable> resources = new ArrayList<>();
         if (ownedSource != null) {
@@ -270,7 +327,7 @@ final class SystemFallbackGlyphs {
     }
 
     /**
-     * 代替フォントのグリフを、スタイル(大きさ・縁取り・影など)と供給元の組ごとに一度だけラスタ化して共有するページ置き場。描画スレッド専用。
+     * 代替フォントのグリフを、スタイル(大きさ・縁取り・影など)・供給元・ロケールの組ごとに一度だけラスタ化して共有するページ置き場。描画スレッド専用。
      * <ul>
      * <li>共通代替フォントの組はスキンを替えても消さない。使われていない組は、数かページ数が上限を超えたときに古い順に捨てる。使用中の組は捨てない。</li>
      * <li>スキンが指定した供給元(TTF など)の組は、借り手がいなくなった時点で捨てる。</li>
@@ -279,16 +336,7 @@ final class SystemFallbackGlyphs {
      * グリフは基準線補正前・アトラス内ページ番号のまま持つ。借り手ごとの補正とページ番号の付け替えは {@link Cached#toGlyph} で行う。
      * {@link FallbackAtlas} は FreeType 文字のセッションごとのページで、こちらとは別物。
      *
-     * Shared pages that rasterize each fallback glyph only once per (style, source) pair, where the style is size, outline, shadow
-     * and so on. Render thread only.
-     * <ul>
-     * <li>Pairs for the global fallback fonts survive skin changes. Unused pairs are dropped oldest first once their count or page
-     * total exceeds the cap; pairs in use are never dropped.</li>
-     * <li>Pairs for a skin-specified source (a TTF and so on) are dropped as soon as no borrower is left.</li>
-     * <li>Losing the GL context drops everything; borrowers notice through {@link #isLive()} and rebuild.</li>
-     * </ul>
-     * Glyphs are kept before baseline correction and with atlas-local page numbers; {@link Cached#toGlyph} applies each borrower's
-     * correction and page numbering. {@link FallbackAtlas} holds the per-session pages of FreeType text and is a different thing.
+     * Shared pages that rasterize each fallback glyph only once per (style, source, locale) tuple. Render thread only.
      */
     static final class SystemFallbackAtlas {
         /** 使われていない組を残す数の上限(調整用)。 / Cap on unused pairs kept for reuse (tuning knob). */
@@ -300,8 +348,12 @@ final class SystemFallbackGlyphs {
         /** 使われていない組。古い順。 / Unused pairs, oldest first. */
         private static final LinkedHashMap<Key, SystemFallbackAtlas> IDLE = new LinkedHashMap<>();
 
-        /** 供給元は同一性で比べる。 / The source is compared by identity. */
-        private record Key(FallbackAtlas.Key style, SkinFontSource source) {
+        /**
+         * 供給元は同一性で比べる。ロケール(正規 BCP 47)を含めるので、ロケールが変わっても以前の選択で作ったグリフは混ざらない。
+         * The source is compared by identity. The locale (canonical BCP 47) is part of the key, so glyphs chosen for a
+         * previous locale never mix in.
+         */
+        private record Key(FallbackAtlas.Key style, SkinFontSource source, String localeTag) {
         }
 
         /**
@@ -344,6 +396,7 @@ final class SystemFallbackGlyphs {
         final PixmapPacker packer;
         private final Array<TextureRegion> regions = new Array<>();
         private final IntMap<Cached> glyphs = new IntMap<>();
+        private final IntMap<Cached> fallbackOnlyGlyphs = new IntMap<>();
         private int borrowers;
         private int sequence;
         private boolean dirty;
@@ -358,15 +411,21 @@ final class SystemFallbackGlyphs {
         }
 
         /**
-         * スタイルと供給元の組を借りる。なければ作る。
-         * Borrows the pair for a style and source, creating it when missing.
-         *
-         * @param keepWhenIdle 借り手がいなくなっても残すか(共通代替フォントの組だけ true) / keep it when unused (true only for the global fallback fonts)
+         * スタイルと供給元の組を借りる(現在のデフォルトロケールを使用)。なければ作る。
+         * Borrows the pair for a style and source using the current default locale, creating it when missing.
          */
         static SystemFallbackAtlas acquire(FreeTypeFontParameter style, SkinFontSource source, boolean keepWhenIdle) {
-            Key key = new Key(FallbackAtlas.Key.of(style), source);
+            return acquire(style, source, currentLocale(), keepWhenIdle);
+        }
+
+        /**
+         * スタイル・供給元・ロケール(正規 BCP 47)の組を借りる。なければ作る。
+         * Borrows the tuple for a style, source and locale (canonical BCP 47), creating it when missing.
+         */
+        static SystemFallbackAtlas acquire(FreeTypeFontParameter style, SkinFontSource source, String localeTag, boolean keepWhenIdle) {
+            Key key = new Key(FallbackAtlas.Key.of(style), source, localeTag != null ? localeTag : "");
             SystemFallbackAtlas atlas = LIVE.get(key);
-            if (atlas == null) {
+            if (atlas == null || atlas.retired) {
                 atlas = new SystemFallbackAtlas(key, style, keepWhenIdle);
                 LIVE.put(key, atlas);
             }
@@ -391,20 +450,28 @@ final class SystemFallbackGlyphs {
 
         boolean isLive() { return !retired; }
         int borrowerCount() { return borrowers; }
-        int glyphCount() { return glyphs.size; }
+        int glyphCount() { return glyphs.size + fallbackOnlyGlyphs.size; }
         static int idleCount() { return IDLE.size(); }
 
         /**
          * 文字のグリフを返す。まだなければ provider でラスタ化して詰める。どの代替フォントにもなければ null。
+         * {@code fallbackOnly == true} の場合は主フォント由来のキャッシュと混同しないよう分離する。
          * Returns the glyph for a code point, rasterizing and packing it with the provider when missing. Null when no fallback has it.
          */
         Cached glyph(int codePoint, GlyphProvider provider, boolean fallbackOnly, FreeTypeFontParameter style) {
             if (retired) {
                 return null;
             }
-            Cached cached = glyphs.get(codePoint);
+            IntMap<Cached> targetMap = fallbackOnly ? fallbackOnlyGlyphs : glyphs;
+            Cached cached = targetMap.get(codePoint);
             if (cached != null) {
                 return cached;
+            }
+            if (!fallbackOnly) {
+                Cached fromFallback = fallbackOnlyGlyphs.get(codePoint);
+                if (fromFallback != null && (key.source == null || key.source.getGenerator() == null)) {
+                    return fromFallback;
+                }
             }
             FreeTypeFontGenerator[] used = new FreeTypeFontGenerator[1];
             boolean[] info = new boolean[2]; // [0] packed, [1] hasMetrics
@@ -416,7 +483,10 @@ final class SystemFallbackGlyphs {
                 return null;
             }
             cached = new Cached(res.glyph, used[0], info[0], info[1]);
-            glyphs.put(codePoint, cached);
+            targetMap.put(codePoint, cached);
+            if (!fallbackOnly && (key.source == null || used[0] != key.source.getGenerator())) {
+                fallbackOnlyGlyphs.put(codePoint, cached);
+            }
             return cached;
         }
 
@@ -472,6 +542,7 @@ final class SystemFallbackGlyphs {
             disposed = true;
             retired = true;
             glyphs.clear();
+            fallbackOnlyGlyphs.clear();
             FontRenderRetirement.retire(() -> FontResourceDisposer.disposeAll(FontSession.resources(null, packer), null));
         }
 
@@ -480,6 +551,9 @@ final class SystemFallbackGlyphs {
          * Packs a FreeType raster and returns a glyph before baseline correction with an atlas-local page. Blank glyphs are not packed.
          */
         private Glyph pack(FreeTypeFontGenerator.GlyphAndBitmap raster, FreeTypeFontParameter style, boolean[] info) {
+            if (raster == null) {
+                return null;
+            }
             info[0] = false;
             info[1] = raster.glyph != null;
             if (raster.bitmap == null || raster.bitmap.getWidth() == 0 || raster.bitmap.getRows() == 0) {
@@ -520,9 +594,9 @@ final class SystemFallbackGlyphs {
                 glyph.srcY = packed.getY();
                 glyph.width = packed.getWidth();
                 glyph.height = packed.getHeight();
-                glyph.xoffset = raster.glyph.xoffset - b;
-                glyph.yoffset = raster.glyph.yoffset - b;
-                glyph.xadvance = raster.glyph.xadvance;
+                glyph.xoffset = (raster.glyph != null ? raster.glyph.xoffset : 0) - b;
+                glyph.yoffset = (raster.glyph != null ? raster.glyph.yoffset : 0) - b;
+                glyph.xadvance = raster.glyph != null ? raster.glyph.xadvance : 0;
                 glyph.page = packerPage;
                 return glyph;
             } finally {

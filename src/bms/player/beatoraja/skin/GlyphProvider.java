@@ -66,20 +66,33 @@ final class GlyphProvider {
         return resolvePrepared(codePoint, fallbackOnly, generator -> packer);
     }
 
-    /** ラスタ化が FreeType のグリフ枠を使う前に、フォントごとの詰め込みを準備する。 / Prepares per-font packing before rasterization can occupy the FreeType glyph slot. */
+    /**
+     * ラスタ化が FreeType のグリフ枠を使う前に、フォントごとの詰め込みを準備する。
+     * スキン固有の主フォントがある場合はそれを先に試し、続いて {@link SkinFontSource#getFallbackCandidates(int)} の
+     * 区間インデックス優先順(スキン指定代替 → 共通代替の区間所有者 → 次点候補)で試す。
+     *
+     * Prepares per-font packing before rasterization can occupy the FreeType glyph slot.
+     * Tries the skin's own primary font first (when {@code !fallbackOnly}), then iterates through
+     * {@link SkinFontSource#getFallbackCandidates(int)} so interval-indexed locale winners and failover candidates are respected.
+     */
     Result resolvePrepared(int codePoint, boolean fallbackOnly,
             Function<FreeTypeFontGenerator, GlyphPacker> preparePacker) {
-        FreeTypeFontGenerator generator = source.getGenerator();
+        FreeTypeFontGenerator primary = source.getPrimaryGenerator();
+        // スケーラブル主フォントを持つスキンで fallbackOnly が指定された場合は、FontSession 側で既に試した getGenerator() を除外する。
+        // When fallbackOnly is requested on a scalable-primary source, skip the generator already used by FontSession.
+        FreeTypeFontGenerator excluded = fallbackOnly
+                ? (source.isScalablePrimary() ? source.getGenerator() : primary)
+                : primary;
         boolean failed = false;
-        if (!fallbackOnly && generator != null) {
-            Attempt attempt = attemptPrepared(generator, codePoint, preparePacker);
+        if (!fallbackOnly && primary != null) {
+            Attempt attempt = attemptPrepared(primary, codePoint, preparePacker);
             if (attempt.glyph != null) {
                 return new Result(Kind.FALLBACK_RASTER, attempt.glyph);
             }
             failed |= attempt.failed;
         }
-        for (FreeTypeFontGenerator fallbackGenerator : source.getFallbackGenerators()) {
-            if (fallbackGenerator == generator) {
+        for (FreeTypeFontGenerator fallbackGenerator : source.getFallbackCandidates(codePoint)) {
+            if (fallbackGenerator == excluded) {
                 continue;
             }
             Attempt attempt = attemptPrepared(fallbackGenerator, codePoint, preparePacker);
@@ -96,18 +109,18 @@ final class GlyphProvider {
      * Looks for a box-like marker glyph in the fonts, trying each marker code point in every font before the next one.
      */
     Result resolveMissingMarker(GlyphPacker packer) {
-        FreeTypeFontGenerator generator = source.getGenerator();
+        FreeTypeFontGenerator primary = source.getPrimaryGenerator();
         boolean failed = false;
         for (int candidate : MISSING_GLYPH_CANDIDATES) {
-            if (generator != null) {
-                Attempt attempt = attempt(generator, candidate, packer);
+            if (primary != null) {
+                Attempt attempt = attempt(primary, candidate, packer);
                 if (attempt.glyph != null) {
                     return new Result(Kind.FALLBACK_RASTER, attempt.glyph);
                 }
                 failed |= attempt.failed;
             }
-            for (FreeTypeFontGenerator fallbackGenerator : source.getFallbackGenerators()) {
-                if (fallbackGenerator == generator) {
+            for (FreeTypeFontGenerator fallbackGenerator : source.getFallbackCandidates(candidate)) {
+                if (fallbackGenerator == primary) {
                     continue;
                 }
                 Attempt attempt = attempt(fallbackGenerator, candidate, packer);
@@ -165,12 +178,16 @@ final class GlyphProvider {
             }
             BitmapFont.Glyph glyph = packer.pack(raster, codePoint);
             if (glyph == null) {
-                sink.report(codePoint, new IllegalStateException("Glyph packing failed"));
+                if (sink != null) {
+                    sink.report(codePoint, new IllegalStateException("Glyph packing failed"));
+                }
                 return new Attempt(null, true);
             }
             return new Attempt(glyph, false);
         } catch (Exception e) {
-            sink.report(codePoint, e);
+            if (sink != null) {
+                sink.report(codePoint, e);
+            }
             return new Attempt(null, true);
         }
     }

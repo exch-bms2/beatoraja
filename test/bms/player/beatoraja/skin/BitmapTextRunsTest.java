@@ -366,6 +366,12 @@ public final class BitmapTextRunsTest {
             styles[i].size = 101 + i;
         }
         SystemFallbackAtlas held = SystemFallbackAtlas.acquire(styles[0], global, true);
+        SystemFallbackAtlas korean = SystemFallbackAtlas.acquire(styles[0], global, "ko-Kore-KR", true);
+        SystemFallbackAtlas japanese = SystemFallbackAtlas.acquire(styles[0], global, "ja-Jpan-JP", true);
+        check(korean != japanese && SystemFallbackGlyphs.globalSource() == global,
+                "each locale gets its own atlas while the single global source stays");
+        korean.release();
+        japanese.release();
         SystemFallbackAtlas first = SystemFallbackAtlas.acquire(styles[1], global, true);
         first.release();
         check(first.isLive() && SystemFallbackAtlas.acquire(styles[1], global, true) == first, "an unused global style atlas is kept for reuse");
