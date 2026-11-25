@@ -23,7 +23,6 @@ import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.SkinType;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 
@@ -279,11 +278,8 @@ public final class MusicSelector extends MainState {
 				SongData song = ((SongBar) current).getSongData();
 				if (((SongBar) current).existsSong()) {
 					readChart(song, current);					
-				} else if (song.getIpfs() != null && main.getMusicDownloadProcessor() != null
-						&& main.getMusicDownloadProcessor().isAlive()) {
-					execute(MusicSelectCommand.DOWNLOAD_IPFS);
 				} else {
-	                executeEvent(EventType.open_download_site);
+					execute(MusicSelectCommand.DOWNLOAD_SONG);
 				}
 			} else if (current instanceof ExecutableBar) {
 				readChart(((ExecutableBar) current).getSongData(), current);					

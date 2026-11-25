@@ -13,6 +13,7 @@ import bms.player.beatoraja.external.ScoreDataImporter;
 
 import bms.model.Mode;
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.download.DownloaderManifest;
 import bms.player.beatoraja.input.controller.ControllerBackend;
 import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.play.SecondaryScoringRule;
@@ -31,6 +32,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.*;
 import javafx.stage.FileChooser.ExtensionFilter;
+import javafx.util.StringConverter;
 
 /**
  * Beatorajaの設定ダイアログ
@@ -231,7 +233,7 @@ public class PlayConfigurationView implements Initializable {
 	@FXML
 	private CheckBox enableIpfs;
 	@FXML
-	private TextField ipfsurl;
+	private ComboBox<String> downloader;
 
 	@FXML
 	private VBox skin;
@@ -423,6 +425,36 @@ public class PlayConfigurationView implements Initializable {
 	/**
 	 * ダイアログの項目を更新する
 	 */
+	/** downloader/ 配下のダウンローダーを選択肢にする。空文字列は「使用しない」 */
+	void updateDownloaders(Config config) {
+		final Map<String, String> names = new HashMap<>();
+		final List<String> ids = new ArrayList<>();
+		ids.add("");
+		for (DownloaderManifest manifest : DownloaderManifest.discover(DownloaderManifest.DEFAULT_ROOT)) {
+			ids.add(manifest.id);
+			names.put(manifest.id, manifest.toString());
+		}
+		if (!config.getDownloader().isEmpty() && !ids.contains(config.getDownloader())) {
+			ids.add(config.getDownloader());
+		}
+		downloader.setConverter(new StringConverter<String>() {
+			@Override
+			public String toString(String id) {
+				if (id == null || id.isEmpty()) {
+					return "-";
+				}
+				return names.getOrDefault(id, id + " (not found)");
+			}
+
+			@Override
+			public String fromString(String string) {
+				return string;
+			}
+		});
+		downloader.getItems().setAll(ids);
+		downloader.setValue(config.getDownloader());
+	}
+
 	public void update(Config config) {
 		this.config = config;
 		controllerBackend.setValue(config.getControllerBackend());
@@ -447,7 +479,7 @@ public class PlayConfigurationView implements Initializable {
         clipboardScreenshot.setSelected(config.isSetClipboardWhenScreenshot());
 
 		enableIpfs.setSelected(config.isEnableIpfs());
-		ipfsurl.setText(config.getIpfsUrl());
+		updateDownloaders(config);
 
 		if(players.getItems().contains(config.getPlayername())) {
 			players.setValue(config.getPlayername());
@@ -599,7 +631,7 @@ public class PlayConfigurationView implements Initializable {
         config.setCacheSkinImage(usecim.isSelected());
 
 		config.setEnableIpfs(enableIpfs.isSelected());
-		config.setIpfsUrl(ipfsurl.getText());
+		config.setDownloader(downloader.getValue() != null ? downloader.getValue() : "");
 
 		config.setClipboardWhenScreenshot(clipboardScreenshot.isSelected());
 

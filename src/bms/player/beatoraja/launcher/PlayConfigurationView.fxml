@@ -468,8 +468,8 @@
                     <CheckBox fx:id="enableIpfs" mnemonicParsing="false" prefHeight="18.0" text="%ENABLE_IPFS" />
                     <HBox prefHeight="100.0" prefWidth="300.0">
                         <children>
-                           <Label prefHeight="25.0" prefWidth="60.0" text="IPFS URL" />
-                           <TextField fx:id="ipfsurl" prefHeight="25.0" prefWidth="200.0" />
+                           <Label prefHeight="25.0" prefWidth="160.0" text="%SONG_DOWNLOADER" />
+                           <ComboBox fx:id="downloader" prefHeight="25.0" prefWidth="260.0" />
                         </children>
                      </HBox>
                 </VBox>

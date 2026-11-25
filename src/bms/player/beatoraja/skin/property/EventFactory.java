@@ -446,6 +446,12 @@ public class EventFactory {
 								&& !song.getAppendurl().equals(song.getUrl())) {
 							DesktopActions.openUri(song.getAppendurl());
 						}
+						// 外部ダウンローダーが失敗時に示したURL
+						var download = selector.main.getSongDownloadService();
+						String fallback = download != null ? download.getFallbackUrl(song) : null;
+						if (fallback != null && !fallback.equals(song.getUrl()) && !fallback.equals(song.getAppendurl())) {
+							DesktopActions.openUri(fallback);
+						}
 					}
 				}				
 			}

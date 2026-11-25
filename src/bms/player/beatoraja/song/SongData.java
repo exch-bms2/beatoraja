@@ -10,14 +10,13 @@ import java.util.Map;
 import bms.model.*;
 import bms.player.beatoraja.Validatable;
 import bms.player.beatoraja.play.BMSPlayerRule;
-import bms.tool.mdprocessor.IpfsInformation;
 
 /**
  * 楽曲データ
  * 
  * @author exch
  */
-public class SongData implements Validatable, IpfsInformation {
+public class SongData implements Validatable {
 
 	public static final SongData[] EMPTY = new SongData[0];
 	
