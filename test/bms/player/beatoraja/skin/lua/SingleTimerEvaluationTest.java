@@ -21,7 +21,8 @@ import bms.player.beatoraja.skin.property.TimerProperty;
 public final class SingleTimerEvaluationTest {
     public static void main(String[] args) throws Exception {
         State state = KeyboardQueueTestSupport.allocate(State.class);
-        KeyboardQueueTestSupport.set(state, MainState.class, "timer", new TimerManager());
+        TimerManager timer = new TimerManager();
+        KeyboardQueueTestSupport.set(state, MainState.class, "timer", timer);
         SkinLuaAccessor lua = new SkinLuaAccessor(true);
         try {
             Globals g = JsePlatform.standardGlobals();
@@ -34,18 +35,20 @@ public final class SingleTimerEvaluationTest {
                 @Override public LuaValue call() { calls[0]++; return LuaValue.valueOf(open[0]); }
             });
 
-            // Pure observed function: one evaluation per read, same values as isOff + get.
+            // Pure observed function: one evaluation per frame, same values as isOff + get.
             TimerProperty pure = lua.loadTimerProperty(
                     g.load("return timer_util.timer_observe_boolean(function() return observed() end)").call().checkfunction());
             calls[0] = 0;
             check(pure.getOrOff(state) == Long.MIN_VALUE, "off");
             check(calls[0] == 1, "off read evaluates once: " + calls[0]);
             open[0] = true;
+            nextFrame(timer);
             calls[0] = 0;
             long on = pure.getOrOff(state);
             check(on != Long.MIN_VALUE && on == pure.getMicro(state) / 1000, "on value equals get");
-            check(calls[0] == 2, "one evaluation for getOrOff, one for getMicro: " + calls[0]);
+            check(calls[0] == 1, "evaluated once in the frame (store-free values are shared): " + calls[0]);
             open[0] = false;
+            nextFrame(timer);
             check(pure.getOrOff(state) == Long.MIN_VALUE, "turns off");
 
             // Observed function with side effects: keeps both evaluations.
@@ -72,6 +75,7 @@ public final class SingleTimerEvaluationTest {
 
             // A skin object reads its observer timer once per frame.
             open[0] = true;
+            nextFrame(timer);
             Probe object = new Probe();
             object.setDestination(0, 0, 0, 10, 10, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, pure, new int[0]);
             calls[0] = 0;
@@ -85,6 +89,14 @@ public final class SingleTimerEvaluationTest {
             lua.dispose();
         }
         System.out.println("SingleTimerEvaluationTest passed");
+    }
+
+    private static void nextFrame(TimerManager timer) throws InterruptedException {
+        long before = timer.getNowMicroTime();
+        do {
+            Thread.sleep(1);
+            timer.update();
+        } while (timer.getNowMicroTime() == before);
     }
 
     private static final class Probe extends SkinObject {
