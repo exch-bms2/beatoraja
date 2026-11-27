@@ -39,7 +39,8 @@ public final class LuaTimerValueTest {
         functions.arg(2).call(LuaValue.TRUE); clock.now = 987654321L;
         check(observed.call().tolong() == clock.now, "observer turns on");
         clock.now++; check(observed.call().tolong() == 987654321L, "observer preserves start");
-        functions.arg(2).call(LuaValue.FALSE); check(observed.call() == off, "observer turns off");
+        // Store-free observed values are shared per frame: the change shows in the next frame.
+        functions.arg(2).call(LuaValue.FALSE); clock.now++; check(observed.call() == off, "observer turns off");
         LuaValue passive = util.get("new_passive_timer").call();
         check(passive.get("timer").call() == off, "passive starts off");
         passive.get("turn_on").call(); check(passive.get("timer").call().tolong() == clock.now, "passive on");

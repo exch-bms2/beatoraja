@@ -870,7 +870,8 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 				try {
 					final long luaDiagnostics = LuaCallDiagnostics.begin(site);
 					try {
-						return timerFunction.call().tolong();
+						// Java timers skip boxing the value into a Lua number.
+						return probe != null ? probe.micro() : timerFunction.call().tolong();
 					} finally {
 						LuaCallDiagnostics.end(site, luaDiagnostics);
 					}
@@ -878,6 +879,13 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 					Logger.getGlobal().warning("Lua実行時の例外：" + e.getMessage());
 					return Long.MIN_VALUE;
 				}
+			}
+
+			@Override
+			public long getOrOff(MainState state) {
+				if (probe == null || !probe.isRepeatable()) return TimerProperty.super.getOrOff(state);
+				final long micro = getMicro(state);
+				return micro == Long.MIN_VALUE ? Long.MIN_VALUE : micro / 1000;
 			}
 		};
 	}

@@ -23,6 +23,15 @@ public interface TimerProperty {
 	}
 
 	/**
+	 * The timer value in ms, or {@code Long.MIN_VALUE} if it is off: what callers got from
+	 * {@code isOff} followed by {@code get}. That evaluates the timer twice, and this default
+	 * keeps doing so; timers whose second evaluation cannot differ evaluate once.
+	 */
+	default long getOrOff(MainState state) {
+		return isOff(state) ? Long.MIN_VALUE : get(state);
+	}
+
+	/**
 	 * タイマーIDに依存した処理のためのバックドア
 	 * @return タイマーID (スクリプトによるタイマー定義の場合は {@code Integer.MIN_VALUE})
 	 */

@@ -76,10 +76,11 @@ public final class SkinSourceImage extends SkinSource {
 		}
 
 		if (timer != null) {
-			if (timer.isOff(state)) {
+			final long timerValue = timer.getOrOff(state);
+			if (timerValue == Long.MIN_VALUE) {
 				return 0;
 			}
-			time -= timer.get(state);
+			time -= timerValue;
 		}
 		if (time < 0) {
 			return 0;
