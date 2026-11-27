@@ -24,10 +24,21 @@ public class TimerUtility {
 		table.set("new_passive_timer", this.new new_passive_timer());
 	}
 
-	/** A timer function whose off state can be checked without changing any state. */
+	/** A timer function implemented in Java, readable without Lua number boxing. */
 	abstract static class ProbeableTimer extends ZeroArgFunction {
+		/** The timer value in microseconds, or {@code Long.MIN_VALUE} if off: what call() returns. */
+		abstract long micro();
+
 		/** True only if this timer is off now and calling it would change nothing. */
 		abstract boolean isDefinitelyOff();
+
+		/** True if a second micro() right after the first returns the same value and changes nothing. */
+		abstract boolean isRepeatable();
+
+		@Override
+		public final LuaValue call() {
+			return LuaTimerValue.valueOf(micro());
+		}
 	}
 
 	/**
@@ -80,13 +91,18 @@ public class TimerUtility {
 			final int id = timerId.toint();
 			return new ProbeableTimer() {
 				@Override
-				public LuaValue call() {
-					return LuaTimerValue.valueOf(state.timer.getMicroTimer(id));
+				long micro() {
+					return state.timer.getMicroTimer(id);
 				}
 
 				@Override
 				public boolean isDefinitelyOff() {
 					return !state.timer.isTimerOn(id);
+				}
+
+				@Override
+				boolean isRepeatable() {
+					return true;
 				}
 			};
 		}
@@ -106,20 +122,26 @@ public class TimerUtility {
 			final boolean probeSafe = LuaSideEffects.isStoreFree(f);
 			return new ProbeableTimer() {
 				@Override
-				public LuaValue call() {
+				long micro() {
 					boolean on = f.call().toboolean();
 					if (on && observerState.timerValue == Long.MIN_VALUE) {
 						observerState.timerValue = state.timer.getNowMicroTime();
 					} else if (!on && observerState.timerValue != Long.MIN_VALUE) {
 						observerState.timerValue = Long.MIN_VALUE;
 					}
-					return LuaTimerValue.valueOf(observerState.timerValue);
+					return observerState.timerValue;
 				}
 
 				@Override
 				public boolean isDefinitelyOff() {
 					// Off now and the observed value false: call() would leave the state as it is.
 					return probeSafe && observerState.timerValue == Long.MIN_VALUE && !f.call().toboolean();
+				}
+
+				@Override
+				boolean isRepeatable() {
+					// The first call already moved the state to match f(); a pure f gives the same answer.
+					return probeSafe;
 				}
 			};
 		}
@@ -146,13 +168,18 @@ public class TimerUtility {
 			LuaTable table = new LuaTable();
 			table.set("timer", new ProbeableTimer() {
 				@Override
-				public LuaValue call() {
-					return LuaTimerValue.valueOf(s.timerValue);
+				long micro() {
+					return s.timerValue;
 				}
 
 				@Override
 				public boolean isDefinitelyOff() {
 					return s.timerValue == Long.MIN_VALUE;
+				}
+
+				@Override
+				boolean isRepeatable() {
+					return true;
 				}
 			});
 			table.set("turn_on", new ZeroArgFunction() {

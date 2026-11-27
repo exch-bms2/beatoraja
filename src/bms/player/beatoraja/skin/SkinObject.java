@@ -362,11 +362,12 @@ public abstract class SkinObject extends DisposableObject {
 		final TimerProperty timer = dsttimer;
 
 		if (timer != null) {
-			if (timer.isOff(state)) {
+			final long timerValue = timer.getOrOff(state);
+			if (timerValue == Long.MIN_VALUE) {
 				draw = false;
 				return;
 			}
-			time -= timer.get(state);
+			time -= timerValue;
 		}
 
 		final long lasttime = endtime;
