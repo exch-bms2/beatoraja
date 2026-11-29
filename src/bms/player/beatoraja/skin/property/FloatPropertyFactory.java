@@ -187,6 +187,9 @@ public class FloatPropertyFactory {
 						"ir_player_hard_rate", "ir_player_exhard_rate", "ir_player_fullcombo_rate",
 						"ir_player_perfect_rate", "ir_player_max_rate"});
 
+		// values() は呼ぶたびに配列を複製する。float_number(id) の毎回の確保をなくす。 / values() clones its array on every call.
+		private static final FloatPropertyPattern[] PATTERNS = values();
+
 		private final IntMap<FloatProperty> propertiesById = new IntMap<>();
 		private final Map<String, FloatProperty> propertiesByName = new HashMap<>();
 
@@ -199,7 +202,7 @@ public class FloatPropertyFactory {
 		}
 
 		private static FloatProperty get(int id) {
-			for (FloatPropertyPattern pattern : values()) {
+			for (FloatPropertyPattern pattern : PATTERNS) {
 				FloatProperty property = pattern.propertiesById.get(id);
 				if (property != null) {
 					return property;
@@ -209,7 +212,7 @@ public class FloatPropertyFactory {
 		}
 
 		private static FloatProperty get(String name) {
-			for (FloatPropertyPattern pattern : values()) {
+			for (FloatPropertyPattern pattern : PATTERNS) {
 				FloatProperty property = pattern.propertiesByName.get(name);
 				if (property != null) {
 					return property;
