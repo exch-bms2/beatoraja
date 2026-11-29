@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.GdxRuntimeException;
 import com.badlogic.gdx.utils.Array;
 import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
 import java.util.HashMap;
@@ -76,7 +77,21 @@ final class FontSession {
     /** 前のセッションが貯めた代替ページを再取得せずに、置き換え用の資源を準備する。 / Prepare replacement resources without reacquiring the previous session's accumulated fallback pages. */
     static FontSession open(FreeTypeFontGenerator generator, FreeTypeFontGenerator.FreeTypeFontParameter parameter,
             FontSession previous) {
-        PixmapPacker packer = createPacker(parameter);
+        final int maxPage = FreeTypeFontGenerator.getMaxTextureSize();
+        final int page = sessionPageSize(parameter, maxPage);
+        try {
+            return open(generator, parameter, previous, page);
+        } catch (GdxRuntimeException e) {
+            // 見積もりより大きい字形が 1 枚に入らなかったときだけ、従来の最大ページで作り直す。
+            // Only when a glyph larger than estimated did not fit, rebuild once with the former maximum page.
+            if (page >= maxPage || !isPageTooSmall(e)) throw e;
+            return open(generator, parameter, previous, maxPage);
+        }
+    }
+
+    private static FontSession open(FreeTypeFontGenerator generator, FreeTypeFontGenerator.FreeTypeFontParameter parameter,
+            FontSession previous, int pageSize) {
+        PixmapPacker packer = createPacker(parameter, pageSize);
         PixmapPacker previousPacker = parameter.packer;
         parameter.packer = packer;
         BitmapFont generated = null;
@@ -113,7 +128,45 @@ final class FontSession {
      * Same settings as the library's own incremental packer (page size, padding, strategy, transparent colour).
      */
     static PixmapPacker createPacker(FreeTypeFontGenerator.FreeTypeFontParameter parameter) {
-        int pageSize = FreeTypeFontGenerator.getMaxTextureSize();
+        return createPacker(parameter, FreeTypeFontGenerator.getMaxTextureSize());
+    }
+
+    /**
+     * セッションのページは、事前生成する文字が入る大きさにする(2 の累乗、64 以上・最大テクスチャ以下)。
+     * 増分生成しないセッションのページには、作成時の文字しか入らない。足りなければ PixmapPacker が次のページを足す。
+     * 文字が変わるたびに 1024x1024 RGBA(4 MB)を確保して GPU に送っていたのを、文字数に見合う大きさにする。
+     *
+     * Size a session page to fit its pre-generated characters (a power of two, from 64 up to the maximum texture).
+     * A non-incremental session page only ever holds the characters it was created with; PixmapPacker adds a page
+     * on overflow. Previously every text change allocated and uploaded a 1024x1024 RGBA page (4 MB).
+     */
+    static final int INCREMENTAL_GLYPH_HEADROOM = 128;
+
+    static int sessionPageSize(FreeTypeFontGenerator.FreeTypeFontParameter p, int maxPage) {
+        final String characters = p.characters != null ? p.characters : FreeTypeFontGenerator.DEFAULT_CHARS;
+        // 欠落字形と空白の分を足す。増分生成ではあとから文字が足されるので、最低 128 字分の余裕を取る。
+        // Plus the missing glyph and the space. Incremental fonts gain characters later, so leave room for at least 128.
+        final long glyphs = Math.max(characters.codePoints().distinct().count() + 2, p.incremental ? INCREMENTAL_GLYPH_HEADROOM : 0);
+        // 字形は概ね size 四方以内。アセンダーや斜体の張り出しに 1.5 倍、縁取り・影・余白・packer の間隔を足す。
+        // Glyphs mostly fit in size x size; allow 1.5x for ascenders and italic overhang, plus border, shadow, padding and packer gap.
+        final long cell = (long) Math.ceil(p.size * 1.5f) + 2L * (long) Math.ceil(p.borderWidth)
+                + Math.abs(p.shadowOffsetX) + Math.abs(p.shadowOffsetY)
+                + Math.max(p.padTop, 0) + Math.max(p.padBottom, 0) + Math.max(p.padLeft, 0) + Math.max(p.padRight, 0) + 2;
+        // 配置の無駄を 25% 見込む。 / Allow 25% packing waste.
+        final long area = glyphs * cell * cell * 5 / 4;
+        int side = 64;
+        while (side < maxPage && ((long) side * side < area || side < 2 * cell)) side <<= 1;
+        return Math.min(side, maxPage);
+    }
+
+    private static boolean isPageTooSmall(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t.getMessage() != null && t.getMessage().startsWith("Page size too small")) return true;
+        }
+        return false;
+    }
+
+    static PixmapPacker createPacker(FreeTypeFontGenerator.FreeTypeFontParameter parameter, int pageSize) {
         PixmapPacker packer = new PixmapPacker(pageSize, pageSize, Pixmap.Format.RGBA8888, 1, false,
                 new PixmapPacker.GuillotineStrategy());
         packer.setTransparentColor(parameter.color);
@@ -135,6 +188,21 @@ final class FontSession {
     }
 
     long generation() { return generation; }
+
+    /**
+     * 増分生成のセッションでページの合計面積がこれを超えたら、使い回さずに作り直す(テキスト 1 つあたりの GPU メモリの上限)。
+     * When an incremental session's pages exceed this total area, rebuild it instead of growing it (per-text GPU memory cap).
+     */
+    static final long MAX_INCREMENTAL_PAGE_PIXELS = 2L * 1024 * 1024;
+
+    /** 増分生成で文字を足し続け、ページの合計が上限を超えた。 / Incremental growth pushed the total page area past the cap. */
+    boolean isOvergrown() {
+        long pixels = 0;
+        for (PixmapPacker.Page page : packer.getPages()) {
+            pixels += (long) page.getPixmap().getWidth() * page.getPixmap().getHeight();
+        }
+        return pixels > MAX_INCREMENTAL_PAGE_PIXELS;
+    }
     FallbackAtlas atlas() { return fallbackAtlas; }
     boolean isLive() { return !disposed && fallbackAtlas.isLive(); }
 

@@ -222,6 +222,9 @@ public final class Lwjgl3StateEnduranceTest {
             }
             @Override public void close() {
                 if (skin != null) { skin.dispose(); skin.dispose(); }
+                // フォント資源は描画の区切りで解放される。その区切りを先に通す(増分生成のページもここで解放される)。
+                // Font resources retire at a renderer boundary; pass it first (incremental pages are freed here too).
+                drainFontRetirement();
                 for (Pixmap atlas : fontPixmaps) check(atlas.isDisposed(), "UI font atlas Pixmap disposed");
                 if (fontSource != null) check(!fontSource.isAvailable(), "UI shared font source released");
                 if (play == null) return;
@@ -234,10 +237,21 @@ public final class Lwjgl3StateEnduranceTest {
                     check(get(play.worker, "grabber") == null && get(play.worker, "movieBytes") == null
                             && get(play.worker, "pixmap") == null, "Native movie references cleared");
                 }
+                drainFontRetirement();
                 for (Pixmap atlas : play.fontPixmaps) check(atlas.isDisposed(), "Font atlas Pixmap disposed");
                 if (play.imagePixmap != null) check(play.imagePixmap.isDisposed(), "Image-cache Pixmap disposed");
             }
         }
     }
     private static void check(boolean valid, String message) { if (!valid) throw new AssertionError(message); }
+
+    private static void drainFontRetirement() {
+        try {
+            var drain = bms.player.beatoraja.skin.FontRenderRetirement.class.getDeclaredMethod("drain");
+            drain.setAccessible(true);
+            drain.invoke(null);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
 }
