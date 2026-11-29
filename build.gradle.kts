@@ -407,6 +407,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.property.PropertyIdCacheTest",
     "bms.player.beatoraja.skin.lua.LuaTimerValueTest",
     "bms.player.beatoraja.skin.lua.LuaTextCacheTest",
+    "bms.player.beatoraja.skin.lua.LuaNumberCacheTest",
     "bms.player.beatoraja.skin.lua.LuaStringResultCacheTest"
 )
 val regressionTasks = regressionClasses.map { className ->
