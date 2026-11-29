@@ -507,6 +507,7 @@ public class BMSPlayer extends MainState {
 		final PlayerConfig config = resource.getPlayerConfig();
 
 		final long micronow = timer.getNowMicroTime();
+		drainKeyPressLogs();
 
 		if(micronow > skin.getInput() * 1000){
 			timer.switchTimer(TIMER_STARTINPUT, true);
@@ -1239,6 +1240,27 @@ public class BMSPlayer extends MainState {
 	 * プレイヤーの判定・ゲージ・レーン描画が使えるかどうか。スキン読み込み中(create() で players が登録される前)は false。
 	 * Whether the player's judge, gauge and lane renderer are available; false while the skin loads, before create() registers them.
 	 */
+	/**
+	 * 判定スレッドが記録した打鍵を、スキンの描画前に表示状態へ取り込む。
+	 * Takes the presses the judge thread recorded into the skin-facing state before the skin draws.
+	 */
+	private void drainKeyPressLogs() {
+		final long playTimer = timer.getMicroTimer(TIMER_PLAY);
+		if (playTimer == Long.MIN_VALUE) {
+			return;
+		}
+		for (PlayerProperty player : players) {
+			if (player != null) {
+				player.keyPressLog.drain(playTimer);
+			}
+		}
+	}
+
+	/** 打鍵ログ。プレイヤー登録前は null / Key press log, or null before the player is registered */
+	public KeyPressLog getKeyPressLog(int player) {
+		return isPlayerReady(player) ? players[player].keyPressLog : null;
+	}
+
 	public boolean isPlayerReady(int player) {
 		return player >= 0 && player < players.length && players[player] != null;
 	}
@@ -1371,12 +1393,17 @@ public class BMSPlayer extends MainState {
 		public final  AbstractJudgeManager judge;
 		public AbstractGrooveGauge gauge;
 		public final FloatArray[] gaugelog;
+		/** 打鍵ログ。判定が記録し、描画スレッドが毎フレーム取り込む / Key press log: the judge records it and the render thread takes it in each frame */
+		public final KeyPressLog keyPressLog = new KeyPressLog();
 		
 		public PlayerProperty(LaneRenderer lanerender, AbstractJudgeManager judge, AbstractGrooveGauge gauge, FloatArray[] gaugelog) {
 			this.lanerender = lanerender;
 			this.judge = judge;
 			this.gauge = gauge;
 			this.gaugelog = gaugelog;
+			if (judge != null) {
+				judge.setKeyPressLog(keyPressLog);
+			}
 		}
 	}
 }

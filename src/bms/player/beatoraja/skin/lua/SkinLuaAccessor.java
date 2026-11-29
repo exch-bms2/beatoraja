@@ -725,13 +725,15 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 	}
 
 	private IntegerProperty loadIntegerProperty(LuaFunction function, LuaCallDiagnostics.Site site) {
+		final ProbeableInteger probe = function instanceof ProbeableInteger p ? p : null;
 		return new IntegerProperty() {
 			@Override
 			public int get(MainState state) {
 				try{
 					final long luaDiagnostics = LuaCallDiagnostics.begin(site);
 					try {
-						return function.call().toint();
+						// Java integers skip boxing the value into a Lua number.
+						return probe != null ? probe.value() : function.call().toint();
 					} finally {
 						LuaCallDiagnostics.end(site, luaDiagnostics);
 					}
@@ -758,13 +760,15 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 	}
 
 	private FloatProperty loadFloatProperty(LuaFunction function, LuaCallDiagnostics.Site site) {
+		final ProbeableFloat probe = function instanceof ProbeableFloat p ? p : null;
 		return new FloatProperty() {
 			@Override
 			public float get(MainState state) {
 				try{
 					final long luaDiagnostics = LuaCallDiagnostics.begin(site);
 					try {
-						return function.call().tofloat();
+						// Java floats skip boxing the value into a Lua number.
+						return probe != null ? probe.value() : function.call().tofloat();
 					} finally {
 						LuaCallDiagnostics.end(site, luaDiagnostics);
 					}

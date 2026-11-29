@@ -95,6 +95,12 @@ public abstract class AbstractJudgeManager {
 	 * 判定差時間のヘッド
 	 */
 	private int recentJudgesIndex = 0;
+	/** 打鍵ログ(表示用の判定だけが持つ) / Key press log, held only by the displayed judge */
+	private KeyPressLog keyPressLog;
+	/** 処理中の押下のレーン。押下で出た判定を打鍵ログに付けるのに使う / Lane of the press being processed, for tagging its judgement */
+	private int pendingPressLane = -1;
+	private int pendingPressJudge = KeyPressLog.JUDGE_NONE;
+	private long pendingPressFast;
 	AbstractJudgeManager(BMSPlayer main) {
 		this(main, null);
 	}
@@ -157,6 +163,16 @@ public abstract class AbstractJudgeManager {
 		auto_presstime = new long[keyassign.length];
 		Arrays.fill(auto_presstime, Long.MIN_VALUE);
 		states = initLanes(lanes, model.getLanes());
+		if (keyPressLog != null) {
+			final int[] players = new int[states.length];
+			final int[] offsets = new int[states.length];
+			for (int i = 0; i < states.length; i++) {
+				players[i] = states[i].player;
+				offsets[i] = states[i].offset;
+			}
+			keyPressLog.configure(players, offsets);
+		}
+		pendingPressLane = -1;
 		final int judgerank = usesChartJudgeRank() ? model.getJudgerank() : 100;
 		final PlayerConfig config = resource.getScoringConfig();
 		final int[] keyJudgeWindowRate = usesChartJudgeRank() && config.isCustomJudge()
@@ -233,7 +249,7 @@ public abstract class AbstractJudgeManager {
 			long pmtime = input.getKeyChangedTime(key);
 			if (pmtime == Long.MIN_VALUE || keyassign[key] == -1) continue;
 			boolean pressed = input.getKeyState(key);
-			processKeyEvent(key, pmtime, pressed, mtime);
+			dispatchKeyEvent(key, pmtime, pressed, mtime);
 			if (secondary != null) secondary.addLegacyEvent(key, pmtime, pressed);
 			input.resetKeyChangedTime(key);
 		}
@@ -255,7 +271,7 @@ public abstract class AbstractJudgeManager {
 			advancePassing(checkpoint);
 			for (int i = from; i < to; i++) {
 				if (input != null) batch.traceKeyboardDispatch(i);
-				processKeyEvent(batch.keys[i], batch.times[i], batch.pressed[i], checkpoint);
+				dispatchKeyEvent(batch.keys[i], batch.times[i], batch.pressed[i], checkpoint);
 				if (input != null) input.clearQueuedInputTime(batch.keys[i], batch.times[i], batch.pressed[i]);
 			}
 			finishTime(checkpoint);
@@ -271,6 +287,76 @@ public abstract class AbstractJudgeManager {
 	}
 
 	abstract void processKeyEvent(int key, long pmtime, boolean pressed, long mtime);
+
+	/**
+	 * 打鍵ログを付けて {@link #processKeyEvent} を呼ぶ。入力イベントはすべてここを通す。
+	 * Calls {@link #processKeyEvent} and records it in the key press log. Every input event goes through here.
+	 */
+	final void dispatchKeyEvent(int key, long pmtime, boolean pressed, long mtime) {
+		beginKeyLog(key, pressed);
+		processKeyEvent(key, pmtime, pressed, mtime);
+		endKeyLog(key, pmtime, pressed);
+	}
+
+	/** 入力イベントの処理前に呼ぶ / Call before processing an input event */
+	final void beginKeyLog(int key, boolean pressed) {
+		pendingPressLane = keyPressLog != null && pressed ? laneOfKey(key) : -1;
+		pendingPressJudge = KeyPressLog.JUDGE_NONE;
+		pendingPressFast = 0;
+	}
+
+	/** 入力イベントの処理後に呼ぶ / Call after processing an input event */
+	final void endKeyLog(int key, long pmtime, boolean pressed) {
+		if (keyPressLog == null) {
+			return;
+		}
+		final int lane = laneOfKey(key);
+		if (lane >= 0) {
+			if (pressed) {
+				keyPressLog.recordPress(lane, key, pmtime, pendingPressJudge, pendingPressFast);
+			} else {
+				keyPressLog.recordRelease(lane, key, pmtime);
+			}
+		}
+		pendingPressLane = -1;
+	}
+
+	/**
+	 * オートプレイの押下を記録する。 Records an autoplay press.
+	 *
+	 * @param judgement 押下で出た判定、無ければ {@link KeyPressLog#JUDGE_NONE} / The judgement, or {@link KeyPressLog#JUDGE_NONE}
+	 */
+	final void recordAutoPress(LaneState state, long mtime, int judgement) {
+		if (keyPressLog != null) {
+			keyPressLog.recordPress(state.lane, -1, mtime, judgement, 0);
+		}
+	}
+
+	/**
+	 * 押下の処理後に判定エンジンが出した判定を、そのレーンの最新の押下に付ける。
+	 * Attaches a judgement the engine made after handling the press to the lane's latest press.
+	 */
+	final void recordDeferredPressJudge(LaneState state, int judgement, long fastMicro) {
+		if (keyPressLog != null) {
+			keyPressLog.recordDeferredJudge(state.lane, judgement, fastMicro);
+		}
+	}
+
+	private int laneOfKey(int key) {
+		return keyassign != null && key >= 0 && key < keyassign.length ? keyassign[key] : -1;
+	}
+
+	/**
+	 * 打鍵ログを設定する。表示用の判定だけに設定し、副判定には設定しない。
+	 * Sets the key press log. Only the displayed judge gets one, never a secondary judge.
+	 */
+	public final void setKeyPressLog(KeyPressLog log) {
+		keyPressLog = isHeadless() ? null : log;
+	}
+
+	public final KeyPressLog getKeyPressLog() {
+		return keyPressLog;
+	}
 	abstract void finishTime(long mtime);
 
 	enum PlayEnd { UNSYNCHRONIZED, PLAYING, FAILED, FINISHED }
@@ -325,6 +411,10 @@ public abstract class AbstractJudgeManager {
 		}
 		n.setMicroPlayTime(mfast);
 		score.addJudgeCount(judge, mfast >= 0, 1);
+		if (state.lane == pendingPressLane && pendingPressJudge == KeyPressLog.JUDGE_NONE) {
+			pendingPressJudge = judge;
+			pendingPressFast = mfast;
+		}
 
 		if (judge < 4) {
 			timingHistory.add((int) (mfast / 1000));

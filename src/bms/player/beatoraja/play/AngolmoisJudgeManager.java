@@ -36,12 +36,12 @@ final class AngolmoisJudgeManager extends AbstractJudgeManager implements Angolm
         for (int i = 0; i < eventBatch.size; i++) {
             int key = eventBatch.keys[i];
             queue.apply(key, eventBatch.pressed[i]);
-            processKeyEvent(key, eventBatch.times[i], eventBatch.pressed[i], time);
+            dispatchKeyEvent(key, eventBatch.times[i], eventBatch.pressed[i], time);
             input.clearQueuedInputTime(key, eventBatch.times[i], eventBatch.pressed[i]);
         }
         for (int key = 0; key < keyassign.length; key++) {
             if (queue.isQueued(key) || input.getKeyChangedTime(key) == Long.MIN_VALUE) continue;
-            processKeyEvent(key, input.getKeyChangedTime(key), input.getKeyState(key), time);
+            dispatchKeyEvent(key, input.getKeyChangedTime(key), input.getKeyState(key), time);
             input.resetKeyChangedTime(key);
         }
         finishTime(time);
@@ -71,6 +71,9 @@ final class AngolmoisJudgeManager extends AbstractJudgeManager implements Angolm
         if (object.type == AngolmoisEngine.HEAD && grade != 0) lane.processing = (LongNote) object.note;
         if (grade == 0) lane.processing = null;
         updateMicro(lane, object.note, Math.max(0, frameUs - offsetUs), 4 - grade, (long) (signedMs * 1000), vanish);
+        // エンジンは押下を後でまとめて判定するので、当たった判定(grade > 0)は直前の押下に付ける
+        // The engine judges presses later in a batch, so a hit (grade > 0) is attached to the latest press
+        if (grade > 0) recordDeferredPressJudge(lane, 4 - grade, (long) (signedMs * 1000));
     }
     @Override public void release(AngolmoisEngine.ChartObject object) {
         if (object.note != null) object.note.setState(1);

@@ -174,7 +174,9 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 					if (keyassign[key] != lane.lane) continue;
 					boolean pressed = queued ? batch.pressed[index] : lr2LegacyPressed[key];
 					if (queued && queue != null) queue.apply(key, pressed);
+					beginKeyLog(key, pressed);
 					processLunaticRave2Event(lane, key, pressed, tick * 1_000, tick * 1_000, volume);
+					endKeyLog(key, tick * 1_000, pressed);
 					if (input != null) input.clearQueuedInputTime(key, queued ? batch.times[index] : lr2LegacyTimes[key], pressed);
 				}
 				finishLunaticRave2Lane(lane, tick, tick * 1_000, volume);
