@@ -391,6 +391,8 @@ public final class MainController {
 		bms.player.beatoraja.input.WindowDiagnostics.describeSkinProjection(sprite,
 				config.getResolution().width, config.getResolution().height);
 		SkinLoader.initPixmapResourcePool(config.getSkinPixmapGen());
+		// ビットマップフォントも画像と同じ世代数だけ残す(既定の 0 はテスト等で従来どおりすぐ解放)。 / Bitmap fonts are kept for the same generations as images (the default 0 frees at once, e.g. in tests).
+		bms.player.beatoraja.skin.BitmapFontCache.setMaxIdleGenerations(config.getSkinPixmapGen());
 
 		try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.SYSTEM_FONT)) {
 			FreeTypeFontParameter parameter = new FreeTypeFontParameter();

@@ -184,6 +184,7 @@ tasks.named<JavaExec>("run") {
     providers.gradleProperty("skinImageDecodeThreads").orNull?.let {
         systemProperty("beatoraja.skinImageDecodeThreads", it)
     }
+    providers.gradleProperty("skinLoadJfrSamplePeriod").orNull?.let { systemProperty("beatoraja.skinLoadJfr.samplePeriod", it) }
     providers.gradleProperty("skinLoadJfr").orNull?.let {
         systemProperty("beatoraja.skinLoadJfr", file(it).absolutePath)
     }
