@@ -108,6 +108,9 @@ final class FontSession {
                 finally { transparent.dispose(); }
             }
             generated = generator.generateFont(parameter);
+            if (bms.player.beatoraja.DrawDiagnostics.enabled()) {
+                for (PixmapPacker.Page page : packer.getPages()) bms.player.beatoraja.DrawDiagnostics.label(page.getTexture(), "font page");
+            }
             acquired = FallbackAtlas.acquire(parameter, previous != null ? previous.fallbackAtlas : null);
             return new FontSession(parameter, generated, packer, acquired);
         } catch (RuntimeException e) {

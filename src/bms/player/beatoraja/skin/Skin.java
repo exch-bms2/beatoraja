@@ -542,6 +542,14 @@ public class Skin {
 		
 		private int type;
 		private int textureWidth, textureHeight;
+		/**
+		 * bilinear シェーダーに最後に渡したテクスチャ寸法。シェーダーは ShaderManager が全描画器で共有し、uniform の値は
+		 * プログラムが持つので、描画器ごとではなくプログラムごとに覚える(描画スレッド専用)。
+		 * Texture size last given to the bilinear shader. ShaderManager shares the program across renderers and uniform
+		 * values belong to the program, so this is tracked per program, not per renderer (render thread only).
+		 */
+		private static ShaderProgram bilinearProgram;
+		private static int bilinearWidth, bilinearHeight;
 		
 		public static final int TYPE_NORMAL = 0;
 		public static final int TYPE_LINEAR = 1;
@@ -718,10 +726,16 @@ public class Skin {
 				current = type;
 			}
 
-			if (type == TYPE_BILINEAR && shaders[type] != null) {
+			if (type == TYPE_BILINEAR && shaders[type] != null && (shaders[type] != bilinearProgram
+					|| textureWidth != bilinearWidth || textureHeight != bilinearHeight)) {
 				// GLSL 1.20 has no textureSize(); flush before changing per-texture uniforms.
+				// 寸法が変わるときだけ切る。以前は毎回切っていて、WMII のリザルトで 1 フレーム約 160 回の描画命令になっていた。
+				// Only when the size changes; flushing on every draw cost ~160 draw calls per frame on the WMII result screen.
 				sprite.flush();
 				shaders[type].setUniformf("u_textureSize", textureWidth, textureHeight);
+				bilinearProgram = shaders[type];
+				bilinearWidth = textureWidth;
+				bilinearHeight = textureHeight;
 			}
 
 			if (shaders[type] != null && shaderVariableSetter != null) {

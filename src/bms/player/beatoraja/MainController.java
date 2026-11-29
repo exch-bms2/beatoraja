@@ -385,7 +385,7 @@ public final class MainController {
 
 	public void create() {
 		final long t = System.currentTimeMillis();
-		sprite = new SpriteBatch();
+		sprite = DrawDiagnostics.createBatch();
 		windowMode = WindowModeController.create((Lwjgl3Graphics) Gdx.graphics, config.getResolution(), config.getStartupMonitor());
 		sprite.setProjectionMatrix(skinProjection(config.getResolution().width, config.getResolution().height));
 		bms.player.beatoraja.input.WindowDiagnostics.describeSkinProjection(sprite,
@@ -595,6 +595,7 @@ public final class MainController {
 			}
 		}
 		sprite.end();
+		if (current == drawnState) DrawDiagnostics.frameRendered(current.type.name());
 
 		if (current == drawnState && current instanceof MusicSelector && current.getSkin() != null && StartupDiagnostics.enabled()) {
 			StartupDiagnostics.selectionFrame(timer.isTimerOn(bms.player.beatoraja.skin.SkinProperty.TIMER_STARTINPUT));
@@ -701,6 +702,7 @@ public final class MainController {
 
 	public void dispose() {
 		bms.player.beatoraja.skin.lua.LuaCallDiagnostics.shutdown();
+		DrawDiagnostics.shutdown();
 		finishSkinAdjustment(false);
 		disposeInput();
 		if (obs != null) obs.close();
