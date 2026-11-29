@@ -181,6 +181,7 @@ tasks.named<JavaExec>("run") {
     }
     providers.gradleProperty("luaDiagnostics").orNull?.let { systemProperty("beatoraja.luaDiagnostics", it) }
     providers.gradleProperty("drawDiagnostics").orNull?.let { systemProperty("beatoraja.drawDiagnostics", it) }
+    providers.gradleProperty("videoWarmup").orNull?.let { systemProperty("beatoraja.videoWarmup", it) }
     providers.gradleProperty("skinImageDecodeThreads").orNull?.let {
         systemProperty("beatoraja.skinImageDecodeThreads", it)
     }
@@ -255,6 +256,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.FontCoverageTest",
     "bms.player.beatoraja.skin.FontSnapshotIdentityTest",
     "bms.player.beatoraja.skin.FontSessionPageSizeTest",
+    "bms.player.beatoraja.video.VideoClassWarmupTest",
     "bms.player.beatoraja.skin.property.AssignedLanePropertyTest",
     "bms.player.beatoraja.skin.FallbackOrderTest",
     "bms.player.beatoraja.skin.BitmapTextRunsTest",
