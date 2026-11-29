@@ -68,6 +68,7 @@ public final class KeyPressLog {
 	private long[][] slotInterval = new long[0][];
 	private long[][] counts = new long[0][];
 	private final long[] history = new long[HISTORY];
+	private final int[] historyLane = new int[HISTORY];
 	private long totalPressCount;
 	private long changeCount;
 	private int layoutVersion;
@@ -242,6 +243,7 @@ public final class KeyPressLog {
 				counts[lane][COUNT_PRESS]++;
 				countJudge(lane, eventJudge[i], eventFast[i], 1);
 				history[(int) (totalPressCount % HISTORY)] = time;
+				historyLane[(int) (totalPressCount % HISTORY)] = lane;
 				totalPressCount++;
 			} else if (pressCount[lane] > 0) {
 				final int slot = (int) ((pressCount[lane] - 1) % SLOTS);
@@ -298,6 +300,25 @@ public final class KeyPressLog {
 	/** スロットの押下と、その1つ前の押下との間隔(us)。無ければ Long.MIN_VALUE / Interval from the previous press to the slot's press (us), or Long.MIN_VALUE */
 	public long getSlotInterval(int lane, int slot) {
 		return validSlot(lane, slot) ? slotInterval[lane][slot] : OFF;
+	}
+
+	/**
+	 * 通し番号 seq の押下の時刻。履歴に残っていなければ Long.MIN_VALUE。
+	 * seq は 0 から {@link #getTotalPressCount()} - 1 で、直近 {@link #HISTORY} 件まで読める。
+	 * Time of press number seq, or Long.MIN_VALUE once it has left the history. seq runs from 0 to
+	 * {@link #getTotalPressCount()} - 1, and the last {@link #HISTORY} presses can be read.
+	 */
+	public long getHistoryTime(long seq) {
+		return inHistory(seq) ? history[(int) (seq % HISTORY)] : OFF;
+	}
+
+	/** 通し番号 seq の押下のレーン。履歴に残っていなければ -1 / Lane of press number seq, or -1 once it has left the history */
+	public int getHistoryLane(long seq) {
+		return inHistory(seq) ? historyLane[(int) (seq % HISTORY)] : -1;
+	}
+
+	private boolean inHistory(long seq) {
+		return seq >= 0 && seq < totalPressCount && seq >= totalPressCount - HISTORY;
 	}
 
 	/**
