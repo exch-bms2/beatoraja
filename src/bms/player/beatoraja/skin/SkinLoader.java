@@ -155,6 +155,7 @@ public abstract class SkinLoader {
             if (ageCache) {
                 var phase = SkinLoadEvents.begin("dispose-old");
                 SkinLoader.resource.disposeOld();
+                BitmapFontCache.ageIdle();
                 SkinLoadEvents.end(phase, null);
             }
             return skin;

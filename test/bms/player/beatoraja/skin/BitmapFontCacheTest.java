@@ -40,6 +40,7 @@ public final class BitmapFontCacheTest {
                 assertSharedFontReleased(0);
                 assertSharedFontReleased(1);
             }
+            assertIdleFontsKeptForGenerations();
             System.out.println("BitmapFontCacheTest passed");
         } finally {
             Gdx.gl = previousGL;
@@ -69,6 +70,45 @@ public final class BitmapFontCacheTest {
         assertDeletions(cached, 1);
         BitmapFontCache.release(path, type);
         assertDeletions(cached, 1);
+        check(BitmapFontCache.getStatistics().entryCount() == 0, "Cache must return to empty");
+    }
+
+    /** With retention, an unreferenced font survives N skin loads, is reused if acquired again, and is freed after. */
+    private static void assertIdleFontsKeptForGenerations() {
+        Path path = Path.of("bitmap-font-cache-idle.fnt");
+        BitmapFontCache.setMaxIdleGenerations(2);
+        try {
+            var font = BitmapFontCache.acquire(path, 0, BitmapFontCacheTest::createFont);
+            BitmapFontCache.release(path, 0);
+            check(BitmapFontCache.Has(path, 0), "Unreferenced font is kept while retention is on");
+            assertDeletions(font, 0);
+            BitmapFontCache.ageIdle();
+            BitmapFontCache.ageIdle();
+            check(BitmapFontCache.Has(path, 0), "Font survives two skin loads");
+            var again = BitmapFontCache.acquire(path, 0, () -> {
+                throw new AssertionError("Idle font must be reused, not reloaded");
+            });
+            check(again == font, "Reacquired idle font is the same object");
+            BitmapFontCache.ageIdle();
+            BitmapFontCache.ageIdle();
+            BitmapFontCache.ageIdle();
+            check(BitmapFontCache.Has(path, 0), "Referenced fonts never age");
+            BitmapFontCache.release(path, 0);
+            BitmapFontCache.ageIdle();
+            BitmapFontCache.ageIdle();
+            assertDeletions(font, 0);
+            BitmapFontCache.ageIdle();
+            check(!BitmapFontCache.Has(path, 0), "Font is freed on the third load after its last release");
+            assertDeletions(font, 1);
+
+            var second = BitmapFontCache.acquire(path, 0, BitmapFontCacheTest::createFont);
+            BitmapFontCache.release(path, 0);
+            BitmapFontCache.setMaxIdleGenerations(0);
+            check(!BitmapFontCache.Has(path, 0), "Turning retention off frees idle fonts at once");
+            assertDeletions(second, 1);
+        } finally {
+            BitmapFontCache.setMaxIdleGenerations(0);
+        }
         check(BitmapFontCache.getStatistics().entryCount() == 0, "Cache must return to empty");
     }
 
