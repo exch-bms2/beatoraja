@@ -192,6 +192,11 @@ tasks.named<JavaExec>("run") {
     providers.gradleProperty("skipDrawWhenTimerOff").orNull?.let {
         systemProperty("beatoraja.skin.skipDrawWhenTimerOff", it)
     }
+    // -PgameJfr=delay=90s,duration=45s,filename=luadiag/play.jfr records the game process from launch.
+    providers.gradleProperty("gameJfr").orNull?.let {
+        val options = if ("settings=" in it) it else "$it,settings=${file("scripts/lua-profile.jfc").absolutePath}"
+        systemProperty("beatoraja.gameJfr", options)
+    }
     providers.gradleProperty("shareObservedValues").orNull?.let {
         systemProperty("beatoraja.skin.shareObservedValues", it)
     }
@@ -258,6 +263,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.FontSessionPageSizeTest",
     "bms.player.beatoraja.video.VideoClassWarmupTest",
     "bms.player.beatoraja.skin.property.AssignedLanePropertyTest",
+    "bms.player.beatoraja.skin.property.PlayerNotReadyPropertyTest",
     "bms.player.beatoraja.skin.FallbackOrderTest",
     "bms.player.beatoraja.skin.BitmapTextRunsTest",
     "bms.player.beatoraja.skin.FontLifetimeTest",

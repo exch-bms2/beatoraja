@@ -132,7 +132,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 
 	private LuaValue getGauge() {
 		if (state instanceof bms.player.beatoraja.result.AbstractResult result) return LuaDouble.valueOf(result.getDisplayGaugeValue());
-		if(state instanceof BMSPlayer player) {
+		if(state instanceof BMSPlayer player && player.isPlayerReady()) {
 			return LuaDouble.valueOf(player.getGauge().getValue());
 		}
 		return LuaInteger.ZERO;
@@ -140,7 +140,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 
 	private LuaValue getGaugeType() {
 		if (state instanceof bms.player.beatoraja.result.AbstractResult result) return LuaInteger.valueOf(result.getGaugeType());
-		if(state instanceof BMSPlayer player) {
+		if(state instanceof BMSPlayer player && player.isPlayerReady()) {
 			return LuaDouble.valueOf(player.getGauge().getType());
 		}
 		return LuaInteger.ZERO;
