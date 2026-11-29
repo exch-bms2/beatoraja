@@ -278,7 +278,14 @@ public class Skin {
 
 	public void drawAllObjects(SpriteBatch sprite, MainState state) {
 		ensureRenderer(sprite, state);
-		
+		try {
+			drawAllObjectsInBatch(state);
+		} finally {
+			renderer.restoreNormalBlend();
+		}
+	}
+
+	private void drawAllObjectsInBatch(MainState state) {
 		final long microtime = state.timer.getNowMicroTime();
 
 		if (MainController.debug) {
@@ -335,7 +342,14 @@ public class Skin {
 
 	public void drawAllObjectsSafely(SpriteBatch sprite, MainState state) {
 		ensureRenderer(sprite, state);
+		try {
+			drawAllObjectsSafelyInBatch(state);
+		} finally {
+			renderer.restoreNormalBlend();
+		}
+	}
 
+	private void drawAllObjectsSafelyInBatch(MainState state) {
 		final long microtime = state.timer.getNowMicroTime();
 		if (nextpreparetime <= microtime) {
 			final long time = state.timer.getNowTime();
@@ -755,6 +769,10 @@ public class Skin {
 			}
 			case 4 -> sprite.setBlendFunction(GL20.GL_ZERO, GL20.GL_SRC_COLOR);
 			case 9 -> sprite.setBlendFunction(GL20.GL_ONE_MINUS_DST_COLOR, GL20.GL_ZERO);
+			// 通常の合成も毎回指定する(同じ値なら SpriteBatch は何もしない)。描画後に戻さないので、ここで決める。
+			// Normal blending is requested explicitly too (SpriteBatch ignores an unchanged value); it is no longer
+			// restored after each draw, so it is decided here.
+			default -> sprite.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 			}
 
 			if(color != null) {
@@ -777,15 +795,21 @@ public class Skin {
 				sprite.setColor(orgcolor);				
 			}
 
-			if (blend >= 2) {
-				sprite.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-			}
+			// 合成方法は描画ごとには戻さない。加算などが続く部分で、戻すたびに起きていた描画命令をなくす(リザルトで 1 フレーム約 30 回)。
+			// スキン全体を描き終えたら restoreNormalBlend で戻す。
+			// Blending is not restored after each draw: runs of additive objects no longer flush on every restore
+			// (~30 draw calls per frame on the result screen). restoreNormalBlend resets it after the whole skin.
 
 			if (type == TYPE_DISTANCE_FIELD || type == TYPE_LINEAR) {
 				sprite.setShader(null);
 				current = TYPE_NORMAL;
 				type = TYPE_NORMAL;
 			}
+		}
+
+		/** スキンを描き終えたら通常の合成へ戻す(後続のメッセージ表示などのため)。 / Back to normal blending after the skin (for the message overlay and other later drawing). */
+		void restoreNormalBlend() {
+			sprite.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 		}
 
 		public int getType() {
