@@ -31,8 +31,19 @@ public final class SkinLoadRecording {
 		try {
 			Map<String, String> settings = new java.util.HashMap<>(Configuration.getConfiguration("profile").getSettings());
 			// Loads take a few hundred ms, so sample often. Image decoding runs in native code, so sample native threads too.
-			settings.put("jdk.ExecutionSample#period", "1 ms");
-			settings.put("jdk.NativeMethodSample#period", "1 ms");
+			// -Dbeatoraja.skinLoadJfr.samplePeriod=20ms などで間隔を変えられる。Rosetta 上の x86_64 JDK では 1 ms の
+			// サンプリング中に JVM 内部エラー(safepoint polling)で落ちることがあった。
+			// Override with e.g. -Dbeatoraja.skinLoadJfr.samplePeriod=20ms; with 1 ms sampling the x86_64 JDK under
+			// Rosetta sometimes died with an internal error (safepoint polling).
+			final String period = System.getProperty(PROPERTY + ".samplePeriod", "1 ms").replaceAll("(\\d)(ms)$", "$1 $2");
+			if (period.equalsIgnoreCase("off")) {
+				// 読み込み時間のイベントだけ取る(スレッドを止めるサンプリングをしない)。 / Load-timing events only, no thread sampling.
+				settings.put("jdk.ExecutionSample#enabled", "false");
+				settings.put("jdk.NativeMethodSample#enabled", "false");
+			} else {
+				settings.put("jdk.ExecutionSample#period", period);
+				settings.put("jdk.NativeMethodSample#period", period);
+			}
 			settings.put("beatoraja.SkinLoad#enabled", "true");
 			settings.put("beatoraja.SkinLoad#threshold", "0 ms");
 			settings.put("beatoraja.SkinLoadPhase#enabled", "true");

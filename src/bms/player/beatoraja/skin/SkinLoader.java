@@ -155,6 +155,7 @@ public abstract class SkinLoader {
             if (ageCache) {
                 var phase = SkinLoadEvents.begin("dispose-old");
                 SkinLoader.resource.disposeOld();
+                BitmapFontCache.ageIdle();
                 SkinLoadEvents.end(phase, null);
             }
             return skin;
@@ -237,6 +238,7 @@ public abstract class SkinLoader {
         try {
             var upload = SkinLoadEvents.begin("texture-upload");
             Texture texture = new Texture(pixmap, useMipMaps);
+            bms.player.beatoraja.DrawDiagnostics.label(texture, path);
             SkinLoadEvents.end(upload, path, (long) pixmap.getWidth() * pixmap.getHeight() * 4);
             return texture;
         } catch (Throwable e) {

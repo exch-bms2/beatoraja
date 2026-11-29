@@ -23,9 +23,11 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 	private static final long TIMER_OFF_VALUE = Long.MIN_VALUE;
 	private final MainState state;
 	private final PropertyNameCache<BooleanProperty> booleanPropertiesByName = new PropertyNameCache<>();
-	private final PropertyNameCache<IntegerProperty> integerPropertiesByName = new PropertyNameCache<>();
-	private final PropertyNameCache<FloatProperty> floatPropertiesByName = new PropertyNameCache<>();
 	private final PropertyNameCache<StringProperty> stringPropertiesByName = new PropertyNameCache<>();
+	private final com.badlogic.gdx.utils.IntMap<LuaNumberCache.IntegerSlot> integerSlotsById = new com.badlogic.gdx.utils.IntMap<>();
+	private final PropertyNameCache<LuaNumberCache.IntegerSlot> integerSlotsByName = new PropertyNameCache<>();
+	private final com.badlogic.gdx.utils.IntMap<LuaNumberCache.FloatSlot> floatSlotsById = new com.badlogic.gdx.utils.IntMap<>();
+	private final PropertyNameCache<LuaNumberCache.FloatSlot> floatSlotsByName = new PropertyNameCache<>();
 
 	MainStatePropertyLuaApiExporter(MainState state) {
 		this.state = state;
@@ -160,24 +162,61 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 				BooleanPropertyFactory::getBooleanProperty, booleanPropertiesByName);
 	}
 
-	private IntegerProperty getIntegerProperty(LuaValue value) {
-		return getProperty(value, IntegerPropertyFactory::getIntegerProperty,
-				IntegerPropertyFactory::getIntegerProperty, integerPropertiesByName);
-	}
-
-	private FloatProperty getFloatProperty(LuaValue value) {
-		return getProperty(value, FloatPropertyFactory::getFloatProperty,
-				FloatPropertyFactory::getFloatProperty, floatPropertiesByName);
-	}
-
 	private StringProperty getStringProperty(LuaValue value) {
 		return getProperty(value, StringPropertyFactory::getStringProperty,
 				StringPropertyFactory::getStringProperty, stringPropertiesByName);
 	}
 
 	private LuaValue getNumberValue(LuaValue value) {
-		IntegerProperty property = getIntegerProperty(value);
-		return LuaInteger.valueOf(property != null ? property.get(state) : 0);
+		LuaNumberCache.IntegerSlot slot = integerSlot(value);
+		return slot != null ? slot.valueOf(slot.property.get(state)) : LuaInteger.ZERO;
+	}
+
+	/** getProperty と同じ順(数値なら ID、文字列なら名前)で引く。見つからないプロパティは枠を作らない。 / Same order as getProperty (number = id, string = name); missing properties get no slot. */
+	private LuaNumberCache.IntegerSlot integerSlot(LuaValue value) {
+		if (value.isnumber()) {
+			final int id = value.toint();
+			LuaNumberCache.IntegerSlot slot = integerSlotsById.get(id);
+			if (slot == null) {
+				final IntegerProperty property = IntegerPropertyFactory.getIntegerProperty(id);
+				if (property == null) {
+					return null;
+				}
+				slot = new LuaNumberCache.IntegerSlot(property);
+				integerSlotsById.put(id, slot);
+			}
+			return slot;
+		}
+		if (value.isstring()) {
+			return integerSlotsByName.resolve(value, name -> {
+				final IntegerProperty property = IntegerPropertyFactory.getIntegerProperty(name);
+				return property != null ? new LuaNumberCache.IntegerSlot(property) : null;
+			});
+		}
+		return null;
+	}
+
+	private LuaNumberCache.FloatSlot floatSlot(LuaValue value) {
+		if (value.isnumber()) {
+			final int id = value.toint();
+			LuaNumberCache.FloatSlot slot = floatSlotsById.get(id);
+			if (slot == null) {
+				final FloatProperty property = FloatPropertyFactory.getFloatProperty(id);
+				if (property == null) {
+					return null;
+				}
+				slot = new LuaNumberCache.FloatSlot(property);
+				floatSlotsById.put(id, slot);
+			}
+			return slot;
+		}
+		if (value.isstring()) {
+			return floatSlotsByName.resolve(value, name -> {
+				final FloatProperty property = FloatPropertyFactory.getFloatProperty(name);
+				return property != null ? new LuaNumberCache.FloatSlot(property) : null;
+			});
+		}
+		return null;
 	}
 
 	private class OptionFunction extends OneArgFunction {
@@ -198,8 +237,8 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 	private class FloatNumberFunction extends OneArgFunction {
 		@Override
 		public LuaValue call(LuaValue luaValue) {
-			FloatProperty property = getFloatProperty(luaValue);
-			return LuaDouble.valueOf(property != null ? property.get(state) : 0f);
+			LuaNumberCache.FloatSlot slot = floatSlot(luaValue);
+			return slot != null ? slot.valueOf(slot.property.get(state)) : LuaDouble.valueOf(0f);
 		}
 	}
 

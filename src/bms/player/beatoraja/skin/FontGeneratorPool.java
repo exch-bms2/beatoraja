@@ -171,6 +171,7 @@ public final class FontGeneratorPool {
 			throw new IllegalStateException("Cannot clear generators with active leases");
 		}
 		STAMPS.clear();
+		FontFileSnapshot.clearIdentities();
 	}
 
 	/** 再利用できる項目数。退役待ちのネイティブジェネレーターは含まない。 / Number of reusable pooled entries, excluding native generators already queued for retirement. */
@@ -181,17 +182,61 @@ public final class FontGeneratorPool {
 	/** ネイティブ書体と CPU 側の判定に、同じ不変のファイル内容を渡す。 / Feeds the native face and its CPU coverage filter the same immutable file contents. */
 	static final class FontFileSnapshot {
 		private static final int MAX_BYTES = 128 * 1024 * 1024;
+		/**
+		 * 種別・経路・書体番号・大きさ・更新時刻ごとの指紋と収録範囲。共有が切れた後も残し、スキンを替えるたびに
+		 * フォント全体の SHA-256 と cmap 解析をやり直さない(STAMPS と同じく、大きさと更新時刻が同じなら内容も同じとみなす)。
+		 * Fingerprint and coverage per type/path/face/size/modified time. Kept after the last lease so a skin change does
+		 * not hash the whole font and parse its cmap again (like STAMPS, same size and time are taken as same contents).
+		 */
+		private static final int MAX_IDENTITIES = 64;
+		private static final Map<String, Identity> IDENTITIES = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+			@Override protected boolean removeEldestEntry(Map.Entry<String, Identity> eldest) {
+				return size() > MAX_IDENTITIES;
+			}
+		};
+
+		private record Identity(String fingerprint, FontCoverage coverage) {
+		}
+
 		private final FileHandle file;
 		private final byte[] bytes;
 		private final int faceIndex;
+		private final String stamp;
 		private final String fingerprint;
 		private FontCoverage coverage;
 
 		private FontFileSnapshot(FileHandle file, byte[] bytes, int faceIndex) {
+			this(file, bytes, faceIndex, null);
+		}
+
+		private FontFileSnapshot(FileHandle file, byte[] bytes, int faceIndex, String stamp) {
 			this.file = file;
 			this.bytes = bytes;
 			this.faceIndex = faceIndex;
-			this.fingerprint = bytes == null ? "unknown" : FontCoverage.fingerprint(bytes, faceIndex);
+			this.stamp = bytes == null ? null : stamp;
+			final Identity known = this.stamp != null ? identity(this.stamp) : null;
+			if (known != null) {
+				this.fingerprint = known.fingerprint;
+				this.coverage = known.coverage;
+			} else {
+				this.fingerprint = bytes == null ? "unknown" : FontCoverage.fingerprint(bytes, faceIndex);
+			}
+		}
+
+		private static synchronized Identity identity(String stamp) {
+			return IDENTITIES.get(stamp);
+		}
+
+		private static synchronized void remember(String stamp, Identity identity) {
+			IDENTITIES.put(stamp, identity);
+		}
+
+		static synchronized void clearIdentities() {
+			IDENTITIES.clear();
+		}
+
+		static String stamp(FileHandle file, int faceIndex) {
+			return file.type() + ":" + normalizePath(file.path()) + "#" + faceIndex + "\n" + file.length() + ":" + file.lastModified();
 		}
 
 		static FontFileSnapshot capture(FileHandle original) {
@@ -204,6 +249,9 @@ public final class FontGeneratorPool {
 			}
 			// 大きい・未対応のファイルは従来のローダーを使い、「含まれない」の目安は出さない。 / Large/unsupported files keep their existing loader and never supply negative hints.
 			if (original.length() > MAX_BYTES) return new FontFileSnapshot(original, null, faceIndex);
+			// 読む前に刻印を取る。読んでいる間に差し替わっても、古い刻印に新しい内容の指紋が結び付くだけで、逆にはならない。
+			// Take the stamp before reading: a replacement during the read can only tie new contents to an older stamp.
+			final String stamp = stamp(original, faceIndex);
 			try (InputStream input = original.read()) {
 				byte[] bytes = input.readNBytes(MAX_BYTES + 1);
 				if (bytes.length > MAX_BYTES) return new FontFileSnapshot(original, null, faceIndex);
@@ -220,7 +268,7 @@ public final class FontGeneratorPool {
 					@Override public ByteBuffer map() { throw new GdxRuntimeException("In-memory font snapshot cannot be file-mapped"); }
 					@Override public ByteBuffer map(MapMode mode) { return map(); }
 				};
-				return new FontFileSnapshot(snapshot, bytes, faceIndex);
+				return new FontFileSnapshot(snapshot, bytes, faceIndex, stamp);
 			} catch (Exception e) {
 				return new FontFileSnapshot(original, null, faceIndex);
 			}
@@ -229,7 +277,10 @@ public final class FontGeneratorPool {
 		FileHandle file() { return file; }
 		String fingerprint() { return fingerprint; }
 		FontCoverage coverage() {
-			if (coverage == null) coverage = bytes == null ? FontCoverage.UNKNOWN : FontCoverage.read(bytes, faceIndex);
+			if (coverage == null) {
+				coverage = bytes == null ? FontCoverage.UNKNOWN : FontCoverage.read(bytes, faceIndex, fingerprint);
+				if (stamp != null) remember(stamp, new Identity(fingerprint, coverage));
+			}
 			return coverage;
 		}
 	}

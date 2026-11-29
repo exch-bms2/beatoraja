@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.Json;
 /** Non-JavaFX entry point; keeps the GLFW event loop out of the Launcher JVM. */
 public final class DesktopLauncher {
     static final String GAME_PROCESS = "beatoraja.gameProcess";
+    static final String GAME_JFR = "beatoraja.gameJfr";
     private static final String NVIDIA_THREADED_OPTIMIZATIONS = "__GL_THREADED_OPTIMIZATIONS";
 
     private DesktopLauncher() { }
@@ -136,6 +137,10 @@ public final class DesktopLauncher {
             }
         }
         if (os.startsWith("Mac")) command.add("-XstartOnFirstThread");
+        // -Dbeatoraja.gameJfr=<StartFlightRecording options>: record the game process from its start,
+        // for when attaching jcmd later is not possible.
+        String gameJfr = System.getProperty(GAME_JFR, "");
+        if (!gameJfr.isBlank()) command.add("-XX:StartFlightRecording=" + gameJfr);
         command.add("-D" + GAME_PROCESS + "=true");
         command.add("-cp");
         command.add(classpath);

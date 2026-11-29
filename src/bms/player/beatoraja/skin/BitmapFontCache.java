@@ -11,6 +11,15 @@ import com.badlogic.gdx.utils.Array;
 
 public class BitmapFontCache {
     static private final Map<CacheKey, CacheableBitmapFont> _cacheStore = new HashMap<>();
+    /**
+     * 参照が 0 になったフォントを、スキンの読み込み何回分まで残すか(0 なら従来どおりすぐ解放)。画像の
+     * PixmapResourcePool と同じ世代数を使い、選曲→決定→プレイ→リザルトと回っても .fnt の解析・ページの転送・
+     * ミップマップ生成をやり直さない(WMII のリザルトで 1 回約 50 ms)。描画スレッド専用。
+     * How many skin loads a font with no references survives (0 = free at once, as before). Uses the same
+     * generation count as the image PixmapResourcePool, so going select, decide, play and result does not parse
+     * the .fnt, upload its pages and build mipmaps again (~50 ms per WMII result load). Render thread only.
+     */
+    static private int maxIdleGenerations;
 
     /** Point-in-time estimate for bitmap-font texture pages owned by the cache. */
     public record Statistics(int entryCount, int referenceCount, long estimatedTextureBytes) {
@@ -28,6 +37,42 @@ public class BitmapFontCache {
         public int glyphYOffset;
         public Map<Integer, BitmapFont.Glyph> supplementaryGlyphs;
         private int references;
+        /** 参照が 0 になってからのスキン読み込み回数。 / Skin loads since references reached 0. */
+        private int idleGenerations;
+    }
+
+    /** 0 以下で、参照のなくなったフォントをすぐ解放する。 / 0 or less frees unreferenced fonts at once. */
+    static public void setMaxIdleGenerations(int generations) {
+        maxIdleGenerations = Math.max(0, generations);
+        if (maxIdleGenerations == 0) {
+            disposeIdle(0);
+        }
+    }
+
+    /**
+     * スキンを読み込むたびに呼ぶ。参照のないフォントの世代を進め、上限を過ぎたものを解放する(PixmapResourcePool.disposeOld と同じ規則)。
+     * Call after every skin load: ages unreferenced fonts and frees those past the limit (same rule as PixmapResourcePool.disposeOld).
+     */
+    static public void ageIdle() {
+        disposeIdle(maxIdleGenerations);
+    }
+
+    private static void disposeIdle(int keepGenerations) {
+        var iterator = _cacheStore.values().iterator();
+        while (iterator.hasNext()) {
+            CacheableBitmapFont font = iterator.next();
+            if (font.references > 0) {
+                continue;
+            }
+            if (font.idleGenerations >= keepGenerations) {
+                iterator.remove();
+                if (font.font != null) {
+                    font.font.dispose();
+                }
+            } else {
+                font.idleGenerations++;
+            }
+        }
     }
 
     static public boolean Has(Path path) {
@@ -61,6 +106,7 @@ public class BitmapFontCache {
             _cacheStore.put(key, font);
         }
         font.references++;
+        font.idleGenerations = 0;
         return font;
     }
 
@@ -68,6 +114,12 @@ public class BitmapFontCache {
         CacheKey key = new CacheKey(path, type);
         CacheableBitmapFont font = _cacheStore.get(key);
         if (font == null || --font.references > 0) {
+            return;
+        }
+        if (maxIdleGenerations > 0) {
+            // 次に読み込むスキンが使うかもしれないので残す。ageIdle が世代を数えて解放する。
+            // Keep it for a skin loaded soon after; ageIdle counts generations and frees it.
+            font.idleGenerations = 0;
             return;
         }
         _cacheStore.remove(key);

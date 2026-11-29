@@ -385,12 +385,17 @@ public final class MainController {
 
 	public void create() {
 		final long t = System.currentTimeMillis();
-		sprite = new SpriteBatch();
+		sprite = DrawDiagnostics.createBatch();
 		windowMode = WindowModeController.create((Lwjgl3Graphics) Gdx.graphics, config.getResolution(), config.getStartupMonitor());
 		sprite.setProjectionMatrix(skinProjection(config.getResolution().width, config.getResolution().height));
 		bms.player.beatoraja.input.WindowDiagnostics.describeSkinProjection(sprite,
 				config.getResolution().width, config.getResolution().height);
 		SkinLoader.initPixmapResourcePool(config.getSkinPixmapGen());
+		// ビットマップフォントも画像と同じ世代数だけ残す(既定の 0 はテスト等で従来どおりすぐ解放)。 / Bitmap fonts are kept for the same generations as images (the default 0 frees at once, e.g. in tests).
+		bms.player.beatoraja.skin.BitmapFontCache.setMaxIdleGenerations(config.getSkinPixmapGen());
+		// 初めて動画付きのスキンを読み込むときに描画スレッドで行っていた FFmpeg のクラス読み込みを、先に別スレッドで済ませる。
+		// Load the FFmpeg classes in the background instead of on the render thread during the first skin with a movie.
+		bms.player.beatoraja.video.VideoClassWarmup.startInBackground();
 
 		try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.SYSTEM_FONT)) {
 			FreeTypeFontParameter parameter = new FreeTypeFontParameter();
@@ -595,6 +600,7 @@ public final class MainController {
 			}
 		}
 		sprite.end();
+		if (current == drawnState) DrawDiagnostics.frameRendered(current.type.name());
 
 		if (current == drawnState && current instanceof MusicSelector && current.getSkin() != null && StartupDiagnostics.enabled()) {
 			StartupDiagnostics.selectionFrame(timer.isTimerOn(bms.player.beatoraja.skin.SkinProperty.TIMER_STARTINPUT));
@@ -701,6 +707,7 @@ public final class MainController {
 
 	public void dispose() {
 		bms.player.beatoraja.skin.lua.LuaCallDiagnostics.shutdown();
+		DrawDiagnostics.shutdown();
 		finishSkinAdjustment(false);
 		disposeInput();
 		if (obs != null) obs.close();

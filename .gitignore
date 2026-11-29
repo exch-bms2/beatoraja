@@ -1,4 +1,6 @@
 /build/*
+/.gradle/
+/build-gradle/
 /player/*
 /skin/*
 !/skin/default/
