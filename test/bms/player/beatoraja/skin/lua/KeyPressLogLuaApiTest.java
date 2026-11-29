@@ -80,7 +80,7 @@ public final class KeyPressLogLuaApiTest {
                     "Unknown slots and lanes are always off: " + bad);
         }
 
-        totals(lua, player, property.keyPressLog);
+        totals(lua, player, property);
 
         players[0] = null;
         check(timer.getMicro(player) == OFF && judge.get(player) == 0, "Reads fall back to off once the player is gone");
@@ -104,7 +104,8 @@ public final class KeyPressLogLuaApiTest {
         KeyboardQueueTestSupport.set(player.timer, TimerManager.class, "nowmicrotime", micro);
     }
 
-    private static void totals(SkinLuaAccessor lua, BMSPlayer player, KeyPressLog log) throws Exception {
+    private static void totals(SkinLuaAccessor lua, BMSPlayer player, BMSPlayer.PlayerProperty property) throws Exception {
+        var log = property.keyPressLog;
         KeyboardQueueTestSupport.set(player, bms.player.beatoraja.MainState.class, "timer", new TimerManager());
         // 1P: 皿(offset 0) と 鍵盤1 (offset 1)、2P: 鍵盤1 / 1P scratch and key 1, 2P key 1
         log.configure(new int[]{0, 0, 1}, new int[]{0, 1, 1});
@@ -158,7 +159,14 @@ public final class KeyPressLogLuaApiTest {
         check(Math.abs(badRate.get(player) - 1f / 4) < 1e-6, "The cached rate is recomputed after new presses");
         check(chatter.getMicro(player) == 1_320_000, "A later normal press keeps the alert time");
 
-        for (String bad : new String[]{"main_state.key_log_count(0, 1, 'cool')", "main_state.key_log_count(0, 1, {})",
+        // 保存される打鍵数: データベースなしなら、このプレイの押下だけ / saved presses: without a database, this play's alone
+        var total = integer(lua, "main_state.key_log_total(0, 1)");
+        var today = integer(lua, "main_state.key_log_total(0, 1, 'today')");
+        check(total.get(player) == 0, "A play that does not count shows the saved count alone");
+        property.keyPressStats.load(null, true);
+        check(total.get(player) == 5 && today.get(player) == 5, "A counting play adds its presses, got " + total.get(player));
+
+        for (String bad : new String[]{"main_state.key_log_count(0, 1, 'cool')", "main_state.key_log_total(0, 1, 'week')", "main_state.key_log_count(0, 1, {})",
                 "main_state.key_log_rate{offset = 1, kinds = 'pg', scale = 'all'}", "main_state.key_log_rate{kinds = 'pg'}"}) {
             boolean failed;
             try {

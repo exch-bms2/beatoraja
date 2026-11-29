@@ -71,6 +71,7 @@ public final class KeyPressLog {
 	private long totalPressCount;
 	private long changeCount;
 	private int layoutVersion;
+	private int epoch;
 
 	/**
 	 * レーン構成を設定し、記録を空にする。判定スレッドが止まっている間に描画スレッドから呼ぶ
@@ -134,6 +135,7 @@ public final class KeyPressLog {
 		Arrays.fill(lastPressKey, -1);
 		totalPressCount = 0;
 		changeCount++;
+		epoch++;
 		readSeq = writeSeq;
 		droppedEvents = 0;
 	}
@@ -331,6 +333,19 @@ public final class KeyPressLog {
 			}
 		}
 		return -1;
+	}
+
+	/**
+	 * 記録の世代。記録が空になるたび({@link #configure} と {@link #reset})に増える。
+	 * Generation of the log, bumped whenever it is cleared ({@link #configure} and {@link #reset}).
+	 */
+	public int getEpoch() {
+		return epoch;
+	}
+
+	/** レーンのスキンオフセット。無ければ -1 / Skin offset of the lane, or -1 */
+	public int getLaneOffset(int lane) {
+		return validLane(lane) ? laneOffset[lane] : -1;
 	}
 
 	/** レーンのプレイヤー側(1P/2P)。無ければ -1 / Player side of the lane, or -1 */

@@ -458,6 +458,9 @@ public class BMSPlayer extends MainState {
 		}
 		
 		players[0] = new PlayerProperty(lanerender, judge, gauge, gaugelog);
+		// 手で入力するプレイだけ打鍵数を数える / only plays input by hand count key presses
+		players[0].keyPressStats.load(main.getPlayDataAccessor(),
+				autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.PRACTICE);
 
 		judge.init(model, resource);
 		keyinput.setSecondaryJudging(SecondaryJudgingGroup.create(this, model, resource, playtime * 1_000L,
@@ -1108,6 +1111,7 @@ public class BMSPlayer extends MainState {
 	private void stopJudging() {
 		if (keyinput == null) return;
 		var results = keyinput.stopJudge(state == STATE_FINISHED);
+		saveKeyPressStats();
 		if (results.isEmpty()) return;
 		var display = new ArrayList<PlayerResource.AlternateResultScore>(results.size());
 		for (var result : results) {
@@ -1256,6 +1260,20 @@ public class BMSPlayer extends MainState {
 		}
 	}
 
+	/** 判定スレッドを止めた後、このプレイの打鍵数を保存する / Saves this play's key presses after the judge thread stops */
+	private void saveKeyPressStats() {
+		for (PlayerProperty player : players) {
+			if (player != null) {
+				player.keyPressStats.save(player.keyPressLog, timer.getMicroTimer(TIMER_PLAY));
+			}
+		}
+	}
+
+	/** 打鍵数の累計と今日の分。プレイヤー登録前は null / Total and today's key presses, or null before the player is registered */
+	public KeyPressStats getKeyPressStats(int player) {
+		return isPlayerReady(player) ? players[player].keyPressStats : null;
+	}
+
 	/** 打鍵ログ。プレイヤー登録前は null / Key press log, or null before the player is registered */
 	public KeyPressLog getKeyPressLog(int player) {
 		return isPlayerReady(player) ? players[player].keyPressLog : null;
@@ -1395,6 +1413,8 @@ public class BMSPlayer extends MainState {
 		public final FloatArray[] gaugelog;
 		/** 打鍵ログ。判定が記録し、描画スレッドが毎フレーム取り込む / Key press log: the judge records it and the render thread takes it in each frame */
 		public final KeyPressLog keyPressLog = new KeyPressLog();
+		/** 打鍵数の累計と今日の分 / Total and today's key presses */
+		public final KeyPressStats keyPressStats = new KeyPressStats();
 		
 		public PlayerProperty(LaneRenderer lanerender, AbstractJudgeManager judge, AbstractGrooveGauge gauge, FloatArray[] gaugelog) {
 			this.lanerender = lanerender;

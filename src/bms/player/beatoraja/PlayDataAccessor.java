@@ -213,6 +213,22 @@ public final class PlayDataAccessor {
 		}
 	}
 
+	/**
+	 * レーン毎の打鍵数を読む。 Reads the presses per lane.
+	 *
+	 * @param todayOnly 今日の分だけ(0時区切り) / today only (midnight boundary)
+	 */
+	public List<ScoreDatabaseAccessor.KeyPressCount> readKeyPressCounts(boolean todayOnly) {
+		return scoredb != null ? scoredb.getKeyPressCounts(todayOnly ? ScoreDatabaseAccessor.today() : -1) : List.of();
+	}
+
+	/** 今日の打鍵数に加算する / Adds presses to today's counts */
+	public void addKeyPressCounts(List<ScoreDatabaseAccessor.KeyPressCount> counts) {
+		if (scoredb != null) {
+			scoredb.addKeyPressCounts(ScoreDatabaseAccessor.today(), counts);
+		}
+	}
+
 	public PlayerData readPlayerData() {
 		return scoredb.getPlayerData();
 	}

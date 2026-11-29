@@ -3,6 +3,7 @@ package bms.player.beatoraja.skin.lua;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.KeyPressLog;
+import bms.player.beatoraja.play.KeyPressStats;
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
@@ -27,7 +28,15 @@ import org.luaj.vm2.lib.TwoArgFunction;
  * main_state.key_log_hits(window_ms [, update_ms])      -- 直近の全レーン押下数 (整数) / recent presses on all lanes (integer)
  * main_state.key_log_interval(side, offset)             -- 直前の押下間隔 ms (整数) / last press interval in ms (integer)
  * main_state.key_log_chatter_timer(side, offset, threshold_ms)  -- チャタリング警告のタイマー / chattering alert timer
+ * -- 保存される打鍵数 / saved key presses
+ * main_state.key_log_total(side, offset [, "today"])    -- 累計(または今日の分)に、このプレイの押下を足した数 (整数) /
+ *                                                        -- all-time (or today's) presses plus this play's (integer)
  * </pre>
+ * key_log_total は手で入力したプレイ(PLAY/PRACTICE)の押下だけを数え、プレイの終わりにスコアデータベースへ保存する。
+ * 今日の区切りはローカル時刻の0時(プレイヤーの統計と同じ)。オートプレイやリプレイ中は保存済みの値だけを返す。
+ * key_log_total counts only presses from plays input by hand (PLAY/PRACTICE) and saves them to the score database
+ * when the play ends. "Today" starts at local midnight, as the player statistics do. During autoplay or a replay it
+ * returns the saved count alone.
  * <ul>
  * <li>side: レーンの 1P/2P 側 (0, 1)。KEYON タイマーと同じ / lane side (0, 1), as the KEYON timers use it</li>
  * <li>offset: スキンオフセット (0: 皿, 1-9: 鍵盤, 10-99)。KEYON タイマーと同じ / skin offset, as the KEYON timers use it</li>
@@ -114,6 +123,20 @@ final class KeyPressLogLuaFunctions {
 			@Override
 			public LuaValue call(LuaValue side, LuaValue offset) {
 				return new LaneInterval(new LaneRef(state, side.checkint(), offset.checkint()));
+			}
+		});
+		table.set("key_log_total", new ThreeArgFunction() {
+			@Override
+			public LuaValue call(LuaValue side, LuaValue offset, LuaValue scope) {
+				final boolean today;
+				if (scope.isnil() || scope.tojstring().equals("total")) {
+					today = false;
+				} else if (scope.tojstring().equals("today")) {
+					today = true;
+				} else {
+					throw new LuaError("key_log_total: scope must be \"total\" or \"today\": " + scope.tojstring());
+				}
+				return new SavedTotal(state, side.checkint(), offset.checkint(), today);
 			}
 		});
 		table.set("key_log_chatter_timer", new ThreeArgFunction() {
@@ -401,6 +424,32 @@ final class KeyPressLogLuaFunctions {
 			}
 			final long interval = log.getLastInterval(ref.lane(log));
 			return interval == Long.MIN_VALUE ? Integer.MIN_VALUE : (int) Math.min(Integer.MAX_VALUE, interval / 1000);
+		}
+	}
+
+	private static final class SavedTotal extends ProbeableInteger {
+		private final MainState state;
+		private final int side;
+		private final int offset;
+		private final boolean today;
+
+		SavedTotal(MainState state, int side, int offset, boolean today) {
+			this.state = state;
+			this.side = side;
+			this.offset = offset;
+			this.today = today;
+		}
+
+		@Override
+		int value() {
+			if (!(state instanceof BMSPlayer player)) {
+				return 0;
+			}
+			final KeyPressStats stats = player.getKeyPressStats(0);
+			if (stats == null) {
+				return 0;
+			}
+			return (int) Math.min(Integer.MAX_VALUE, stats.getCount(player.getKeyPressLog(0), side, offset, today));
 		}
 	}
 
