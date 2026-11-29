@@ -138,7 +138,7 @@ public class FloatPropertyFactory {
 
 	private static FloatProperty createLanecover() {
 		return (state) -> {
-			if (state instanceof BMSPlayer player) {
+			if (state instanceof BMSPlayer player && player.isPlayerReady()) {
 				final PlayConfig pc = player.getLanerender().getPlayConfig();
 				if (pc.isEnablelanecover()) {
 					float lane = pc.getLanecover();
@@ -436,8 +436,8 @@ public class FloatPropertyFactory {
 		target_rate2(157, FloatType.rival_rate.property),
 
 		hispeed(310, (state) -> {
-			if (state instanceof BMSPlayer) {
-				return ((BMSPlayer) state).getLanerender().getHispeed();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				return bp.getLanerender().getHispeed();
 			} else if (state.main.getPlayerResource().getSongdata() != null) {
 				var song = state.main.getPlayerResource().getSongdata();
 				var pc = state.main.getPlayerResource().getPlayerConfig().getPlayConfig(song.getMode())
@@ -447,8 +447,8 @@ public class FloatPropertyFactory {
 			return Float.MIN_VALUE;
 		}),
 		groovegauge_1p(1107, (state) -> {
-			if (state instanceof BMSPlayer) {
-				return ((BMSPlayer) state).getGauge().getValue();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				return bp.getGauge().getValue();
 			}
 			if (state instanceof AbstractResult result) {
 				return result.getDisplayGaugeValue();

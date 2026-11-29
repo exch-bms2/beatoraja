@@ -391,6 +391,7 @@ public final class KeyboardJudgeCompatibilityTest {
         @Override public AbstractGrooveGauge getGauge() { return gauge; }
         @Override public KeyInputProccessor getKeyinput() { return input; }
         @Override public AbstractJudgeManager getJudgeManager() { return judge; }
+        @Override public boolean isPlayerReady(int player) { return player == 0 && judge != null && gauge != null; }
     }
 
     private static final class TestKeyInput extends KeyInputProccessor {

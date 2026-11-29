@@ -238,8 +238,8 @@ public class BooleanPropertyFactory {
 	
 	private static DrawProperty createNowJudge(final int player, final int type) {
 		return new DrawProperty(DrawConditionProperty.TYPE_NO_STATIC, (state) -> {
-			if (state instanceof BMSPlayer) {
-				AbstractJudgeManager judge = ((BMSPlayer) state).getJudgeManager();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				AbstractJudgeManager judge = bp.getJudgeManager();
 				if (type == 0) {
 					return judge.getNowJudge(player) == 1;
 				} else if (type == 1) {
@@ -255,7 +255,7 @@ public class BooleanPropertyFactory {
 
 	private static DrawProperty createSplitNowJudge(int region, boolean scratch, boolean early) {
 		return new DrawProperty(DrawConditionProperty.TYPE_NO_STATIC, state -> {
-			if (state instanceof BMSPlayer player) {
+			if (state instanceof BMSPlayer player && player.isPlayerReady()) {
 				var judgement = player.getJudgeManager().getSplitJudgement(region, scratch);
 				return judgement != null && judgement.rank() > 1
 						&& (early ? judgement.timingMs() > 0 : judgement.timingMs() < 0);
@@ -326,8 +326,8 @@ public class BooleanPropertyFactory {
 
 		@Override
 		public boolean get(MainState state) {
-			if (state instanceof BMSPlayer) {
-				final Gauge gauge = ((BMSPlayer) state).getGauge().getGauge();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				final Gauge gauge = bp.getGauge().getGauge();
 				return gauge.getValue() >= low * gauge.getProperty().max
 						&& gauge.getValue() < high * gauge.getProperty().max;
 			}
@@ -412,8 +412,8 @@ public class BooleanPropertyFactory {
 			bgaon(41, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT, state -> (state.resource.getBMSResource().isBGAOn())),
 		gauge_groove(42, DrawProperty.TYPE_NO_STATIC, (state) -> {
 			int type = Integer.MIN_VALUE;
-			if (state instanceof BMSPlayer) {
-				type = ((BMSPlayer) state).getGauge().getType();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				type = bp.getGauge().getType();
 			} else if (state instanceof AbstractResult) {
 				type = ((AbstractResult) state).getGaugeType();
 			}
@@ -423,8 +423,8 @@ public class BooleanPropertyFactory {
 		}),
 		gauge_hard(43, DrawProperty.TYPE_NO_STATIC, (state) -> {
 			int type = Integer.MIN_VALUE;
-			if (state instanceof BMSPlayer) {
-				type = ((BMSPlayer) state).getGauge().getType();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				type = bp.getGauge().getType();
 			} else if (state instanceof AbstractResult) {
 				type = ((AbstractResult) state).getGaugeType();
 			}
@@ -596,13 +596,13 @@ public class BooleanPropertyFactory {
 		lanecover1_changing(OPTION_LANECOVER1_CHANGING, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
 				(state) -> (state.main.getInputProcessor().startPressed() || state.main.getInputProcessor().isSelectPressed()))),
 		lanecover1_on(OPTION_LANECOVER1_ON, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> ((state instanceof BMSPlayer) ? ((BMSPlayer) state).getLanerender().getPlayConfig().isEnablelanecover() : false))),
+				(state) -> ((state instanceof BMSPlayer bp && bp.isPlayerReady()) ? bp.getLanerender().getPlayConfig().isEnablelanecover() : false))),
 		lift1_on(OPTION_LIFT1_ON, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> ((state instanceof BMSPlayer) ? ((BMSPlayer) state).getLanerender().getPlayConfig().isEnablelift() : false))),
+				(state) -> ((state instanceof BMSPlayer bp && bp.isPlayerReady()) ? bp.getLanerender().getPlayConfig().isEnablelift() : false))),
 		hidden1_on(OPTION_HIDDEN1_ON, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> ((state instanceof BMSPlayer) ? ((BMSPlayer) state).getLanerender().getPlayConfig().isEnablehidden() : false))),
+				(state) -> ((state instanceof BMSPlayer bp && bp.isPlayerReady()) ? bp.getLanerender().getPlayConfig().isEnablehidden() : false))),
 		border_or_more_1p(OPTION_1P_BORDER_OR_MORE, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> ((state instanceof BMSPlayer) ? ((BMSPlayer) state).getGauge().getGauge().isQualified() : false))),
+				(state) -> ((state instanceof BMSPlayer bp && bp.isPlayerReady()) ? bp.getGauge().getGauge().isQualified() : false))),
 
 		gauge_1p_0_10(OPTION_1P_0_9, new GaugeDrawCondition(0)),
 		gauge_1p_10_20(OPTION_1P_10_19, new GaugeDrawCondition(1)),
@@ -730,8 +730,8 @@ public class BooleanPropertyFactory {
 			@Override
 			public boolean get(MainState state) {
 				int type = Integer.MIN_VALUE;
-				if (state instanceof BMSPlayer) {
-					type = ((BMSPlayer) state).getGauge().getType();
+				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+					type = bp.getGauge().getType();
 				} else if (state instanceof AbstractResult) {
 					type = ((AbstractResult) state).getGaugeType();
 				}

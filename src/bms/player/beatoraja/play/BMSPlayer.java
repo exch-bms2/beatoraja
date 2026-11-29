@@ -1235,6 +1235,18 @@ public class BMSPlayer extends MainState {
 		return players[player].judge.getJudgeCount(judge, fast);
 	}
 
+	/**
+	 * プレイヤーの判定・ゲージ・レーン描画が使えるかどうか。スキン読み込み中(create() で players が登録される前)は false。
+	 * Whether the player's judge, gauge and lane renderer are available; false while the skin loads, before create() registers them.
+	 */
+	public boolean isPlayerReady(int player) {
+		return player >= 0 && player < players.length && players[player] != null;
+	}
+
+	public boolean isPlayerReady() {
+		return isPlayerReady(0);
+	}
+
 	// TODO 廃止予定
 	public AbstractJudgeManager getJudgeManager() {
 		return getJudgeManager(0);
