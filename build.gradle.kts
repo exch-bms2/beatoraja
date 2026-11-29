@@ -180,6 +180,7 @@ tasks.named<JavaExec>("run") {
         systemProperty("beatoraja.inputDiagnostics.intervalMillis", it)
     }
     providers.gradleProperty("luaDiagnostics").orNull?.let { systemProperty("beatoraja.luaDiagnostics", it) }
+    providers.gradleProperty("drawDiagnostics").orNull?.let { systemProperty("beatoraja.drawDiagnostics", it) }
     providers.gradleProperty("skinImageDecodeThreads").orNull?.let {
         systemProperty("beatoraja.skinImageDecodeThreads", it)
     }
