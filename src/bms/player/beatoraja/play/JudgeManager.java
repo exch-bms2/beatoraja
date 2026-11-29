@@ -200,6 +200,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 						setAutoPresstime(state.laneassign[0], now);
 						playNote(note, config);
 						this.updateMicro(state, note, mtime, 0, 0, true);
+						recordAutoPress(state, mtime, 0);
 					}
 					if (note instanceof LongNote ln) {
 						if (!ln.isEnd() && ln.getState() == 0 && state.processing == null) {
@@ -213,8 +214,10 @@ public final class JudgeManager extends AbstractJudgeManager {
 								}
 								//LN時のレーザー色変更処理
 								setLaneJudgement(state, 8);
+								recordAutoPress(state, mtime, KeyPressLog.JUDGE_NONE);
 							} else {
 								this.updateMicro(state, ln, mtime, 0, 0, true);
+								recordAutoPress(state, mtime, 0);
 							}
 							state.processing = ln.getPair();
 						}

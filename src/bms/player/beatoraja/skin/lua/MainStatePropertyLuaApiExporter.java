@@ -87,6 +87,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		table.set("volume_bg", zeroArg(() -> LuaDouble.valueOf(state.main.getConfig().getAudioConfig().getBgvolume())));
 		table.set("gauge", zeroArg(this::getGauge));
 		table.set("gauge_type", zeroArg(this::getGaugeType));
+		KeyPressLogLuaFunctions.export(table, state);
 
 		table.set("set_volume_sys", new OneArgFunction() {
 			@Override
