@@ -393,6 +393,9 @@ public final class MainController {
 		SkinLoader.initPixmapResourcePool(config.getSkinPixmapGen());
 		// ビットマップフォントも画像と同じ世代数だけ残す(既定の 0 はテスト等で従来どおりすぐ解放)。 / Bitmap fonts are kept for the same generations as images (the default 0 frees at once, e.g. in tests).
 		bms.player.beatoraja.skin.BitmapFontCache.setMaxIdleGenerations(config.getSkinPixmapGen());
+		// 初めて動画付きのスキンを読み込むときに描画スレッドで行っていた FFmpeg のクラス読み込みを、先に別スレッドで済ませる。
+		// Load the FFmpeg classes in the background instead of on the render thread during the first skin with a movie.
+		bms.player.beatoraja.video.VideoClassWarmup.startInBackground();
 
 		try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.SYSTEM_FONT)) {
 			FreeTypeFontParameter parameter = new FreeTypeFontParameter();
