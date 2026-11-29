@@ -37,6 +37,8 @@ public class BMSPlayer extends MainState {
 	private BMSModel model;
 
 	private final PlayerProperty[] players = new PlayerProperty[1];
+	/** 打鍵密度などの計算。スキンが読み込み時に登録するので、プレイヤー登録より前から使える / density computations, registered by the skin while it loads, so it exists before the players */
+	private final KeyDensityRegistry keyDensity = new KeyDensityRegistry();
 	private LaneProperty laneProperty;
 
 	private BGAProcessor bga;
@@ -1258,6 +1260,14 @@ public class BMSPlayer extends MainState {
 				player.keyPressLog.drain(playTimer);
 			}
 		}
+		if (players[0] != null) {
+			keyDensity.update(players[0].keyPressLog, timer.getNowMicroTime());
+		}
+	}
+
+	/** 打鍵密度などの計算(1P)。スキンの読み込み中から使える / density computations (1P), usable while the skin loads */
+	public KeyDensityRegistry getKeyDensity() {
+		return keyDensity;
 	}
 
 	/** 判定スレッドを止めた後、このプレイの打鍵数を保存する / Saves this play's key presses after the judge thread stops */

@@ -88,6 +88,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		table.set("gauge", zeroArg(this::getGauge));
 		table.set("gauge_type", zeroArg(this::getGaugeType));
 		KeyPressLogLuaFunctions.export(table, state);
+		KeyDensityLuaFunctions.export(table, state);
 
 		table.set("set_volume_sys", new OneArgFunction() {
 			@Override
