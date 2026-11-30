@@ -138,22 +138,26 @@ public final class GrooveGauge extends AbstractGrooveGauge {
 		 */
 		public static final GaugeModifier MODIFY_DAMAGE = (f, model) -> {			
 			if(f < 0) {
-				float fix2=1.0f;
 				final double[] fix1total = {240.0, 230.0, 210.0, 200.0, 180.0, 160.0, 150.0, 130.0, 120.0, 0};
 				final float[] fix1table = {1.0f, 1.11f, 1.25f, 1.5f, 1.666f, 2.0f, 2.5f, 3.333f, 5.0f, 10.0f};
 				int i = 0;
 				for(;i < fix1total.length - 1 && model.getTotal() < fix1total[i];i++);
-				int note=1000;
-				float mod=0.002f;
-				while(note>model.getTotalNotes()||note>1){
-					fix2 += mod * (float)(note - Math.max(model.getTotalNotes(), note/2));
-					note/=2;
-					mod*=2.0f;
-				}
-				f *= Math.max(fix1table[i], fix2);
+				f *= Math.max(fix1table[i], lr2NoteDamageMultiplier(model.getTotalNotes()));
 			}
 			return f;
 		};
+
+		// Short-chart damage measured in LR2 (PR #628).
+		private static float lr2NoteDamageMultiplier(int notes) {
+			if (notes >= 1000) return 1f;
+			if (notes >= 500) return 1f + (1000 - notes) * 0.002f;
+			if (notes >= 250) return 2f + (500 - notes) * 0.004f;
+			if (notes >= 125) return 3f + (250 - notes) * 0.008f;
+			if (notes >= 60) return 4f + (125 - notes) / 65f;
+			if (notes >= 30) return 5f + (60 - notes) / 15f;
+			if (notes >= 20) return 8f + (30 - notes) * 0.2f;
+			return 10f;
+		}
 		
 		public abstract float modify(float f, BMSModel model);		
 	}
