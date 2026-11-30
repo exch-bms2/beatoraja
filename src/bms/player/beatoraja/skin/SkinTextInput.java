@@ -39,6 +39,8 @@ class SkinTextInput {
 	private TextField.TextFieldStyle style;
 	private BitmapFont font;
 	private int fontSize;
+	/** 入力欄のフォントの元。null ならシステムフォント / Where the field's font comes from; null for the system font */
+	private SkinFontSource fontSource;
 	private Texture cursorTexture;
 	private Texture selectionTexture;
 	private boolean committing;
@@ -78,9 +80,10 @@ class SkinTextInput {
 		commitRequested = false;
 
 		Stage stage = ensureStage(state);
-		ensureTextField(state, stage, Math.max(1, Math.round(target.region.height)));
+		ensureTextField(state, stage, target);
 		updateBounds(target);
 		style.fontColor = target.color;
+		textField.setAlignment(SkinText.ALIGN[Math.max(0, Math.min(SkinText.ALIGN.length - 1, target.getAlign()))]);
 		textField.setText(target.getInputText(state));
 		textField.setVisible(true);
 		stage.setKeyboardFocus(textField);
@@ -256,6 +259,7 @@ class SkinTextInput {
 		if (font != null) {
 			font.dispose();
 			font = null;
+			fontSource = null;
 		}
 		if (cursorTexture != null) {
 			cursorTexture.dispose();
@@ -280,25 +284,59 @@ class SkinTextInput {
 		return stage;
 	}
 
-	private void ensureTextField(MainState state, Stage stage, int size) {
-		if (font == null || fontSize != size) {
+	private void ensureTextField(MainState state, Stage stage, SkinText target) {
+		final int height = Math.max(1, Math.round(target.region.height));
+		// TTF で表示する文字は、確定後と同じフォント・同じ代替フォント・同じサイズで入力させる。
+		// それ以外(ビットマップ・画像フォント)はシステムフォントで入力させる。
+		// Text shown with a TTF font is edited with the same font, fallbacks and size as after the commit;
+		// anything else (bitmap or image fonts) is edited with the system font.
+		SkinFontSource source = null;
+		int size = height;
+		if (target instanceof SkinTextFont ttf && ttf.getFontSource() != null && ttf.getFontSource().isAvailable()
+				&& ttf.getFontSize() > 0) {
+			source = ttf.getFontSource();
+			size = ttf.getFontSize();
+		}
+		if (font == null || fontSize != size || fontSource != source) {
 			FreeTypeFontGenerator.FreeTypeFontParameter parameter = new FreeTypeFontGenerator.FreeTypeFontParameter();
 			parameter.size = size;
 			parameter.incremental = true;
-			// システムフォントにない文字は共通代替フォントで描く。 / Characters missing from the system font use the global fallback fonts.
-			String systemFont = state.main.getConfig().getSystemfontpath();
-			BitmapFont replacement = SystemFontFactory.createFont(systemFont, parameter);
+			BitmapFont replacement = null;
+			if (source != null) {
+				try {
+					// スキンの供給元を借りる。入力欄はスキンより先に解放される / borrows the skin's source; the field is disposed before the skin
+					replacement = SystemFontFactory.createFont(source, parameter);
+				} catch (RuntimeException e) {
+					java.util.logging.Logger.getGlobal().warning("入力欄にスキンのフォントを使えません: " + e.getMessage());
+				}
+				if (replacement == null) {
+					source = null;
+					size = height;
+					parameter.size = size;
+				}
+			}
 			if (replacement == null) {
-				throw new com.badlogic.gdx.utils.GdxRuntimeException("System font unavailable: " + systemFont);
+				// システムフォントにない文字は共通代替フォントで描く。 / Characters missing from the system font use the global fallback fonts.
+				String systemFont = state.main.getConfig().getSystemfontpath();
+				replacement = SystemFontFactory.createFont(systemFont, parameter);
+				if (replacement == null) {
+					throw new com.badlogic.gdx.utils.GdxRuntimeException("System font unavailable: " + systemFont);
+				}
 			}
 			if (font != null) font.dispose();
 			font = replacement;
 			fontSize = size;
+			fontSource = source;
+		}
+		// 確定後の表示と同じく、文字欄の高さに合わせて拡大縮小する / scaled to the box height, as the committed text is
+		final float scale = fontSource != null ? target.region.height / fontSize : 1f;
+		if (scale > 0 && font.getData().scaleY != scale) {
+			font.getData().setScale(scale);
 		}
 		if (style == null) {
 			style = new TextField.TextFieldStyle();
-			style.cursor = new TextureRegionDrawable(new TextureRegion(createTexture(2, Math.max(8, size), Color.WHITE, true)));
-			style.selection = new TextureRegionDrawable(new TextureRegion(createTexture(2, Math.max(8, size), Color.WHITE, false)));
+			style.cursor = new TextureRegionDrawable(new TextureRegion(createTexture(2, Math.max(8, height), Color.WHITE, true)));
+			style.selection = new TextureRegionDrawable(new TextureRegion(createTexture(2, Math.max(8, height), Color.WHITE, false)));
 			style.messageFontColor = Color.GRAY;
 		}
 		style.font = font;

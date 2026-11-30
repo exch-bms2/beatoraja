@@ -139,12 +139,49 @@ public final class Lwjgl3TextInputTest {
             key(handle, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_PRESS); source.update(); input.getKeyBoardInputProcesseor().poll(200000);
             check(input.getControlKeyState(KeyBoardInputProcesseor.ControlKeys.DOWN), "Gameplay controls restored after failure");
             key(handle, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_RELEASE); source.update();
+            skinFont(state, editor, field);
             mockIme(state, source, handle);
             windowsIme(state);
             x11Ime(state, source, handle, input);
             if (Boolean.getBoolean("beatoraja.test.macosIme")) macIme(state);
             resultEnter(main, input, source, handle);
         } finally { editor.dispose(); state.dispose(); }
+    }
+
+    /**
+     * TTF で表示する文字は、確定後と同じフォント・サイズ・揃えで入力させる。それ以外はシステムフォント。
+     * Text shown with a TTF font is edited with the same font, size and alignment; anything else uses the system font.
+     */
+    private static void skinFont(MainState state, SkinTextInput editor, TextField field) throws Exception {
+        var committed = new AtomicReference<String>();
+        var ttf = new SkinTextFont("font/VL-Gothic-Regular.ttf", 0, 24, 0, (bms.player.beatoraja.skin.property.StringProperty) null);
+        ttf.region.set(80, 60, 200, 36);
+        ttf.color.set(com.badlogic.gdx.graphics.Color.WHITE);
+        ttf.setAlign(SkinText.ALIGN_RIGHT);
+        ttf.setText("ttf");
+        ttf.setEditable(true);
+        ttf.setWriter((s, value) -> committed.set(value));
+        var plain = text("plain", 32, (s, value) -> { });
+        var sourceField = SkinTextInput.class.getDeclaredField("fontSource");
+        sourceField.setAccessible(true);
+        try {
+            check(editor.focus(state, ttf), "A TTF text opens the editor");
+            var font = field.getStyle().font;
+            check(sourceField.get(editor) == ttf.getFontSource(), "The editor borrows the text's own font source");
+            check(Math.abs(font.getData().scaleY - 36f / 24f) < 1e-4, "The editor font is scaled like the committed text: " + font.getData().scaleY);
+            check(field.getAlignment() == com.badlogic.gdx.utils.Align.right, "The editor uses the text's alignment");
+            check(font.getData().getGlyph('\u3042') != null, "Japanese not yet generated still resolves through the fallback chain");
+            field.setText("\u65b0\u3057\u3044");
+            editor.commit();
+            check("\u65b0\u3057\u3044".equals(committed.get()), "The TTF text commits as before");
+
+            check(editor.focus(state, plain), "A text without a TTF font opens the editor");
+            check(sourceField.get(editor) == null && field.getStyle().font.getData().scaleY == 1f
+                    && field.getAlignment() == com.badlogic.gdx.utils.Align.left, "Other texts keep the system font, unscaled and left aligned");
+            editor.commit();
+        } finally {
+            ttf.dispose();
+        }
     }
 
     private static void resultEnter(MainController main, BMSPlayerInputProcessor input, PollingLwjgl3Input source,
