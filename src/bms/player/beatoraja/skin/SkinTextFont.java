@@ -468,6 +468,11 @@ public final class SkinTextFont extends SkinText {
         return source;
     }
 
+    /** スキンが指定したフォントサイズ(拡大縮小前) / The font size the skin set, before scaling */
+    int getFontSize() {
+        return parameter.size;
+    }
+
     BitmapFont getFont() {
         return font;
     }
