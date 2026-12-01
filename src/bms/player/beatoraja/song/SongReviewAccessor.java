@@ -16,6 +16,7 @@ import org.apache.commons.dbutils.ResultSetHandler;
 import org.apache.commons.dbutils.handlers.BeanListHandler;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
+import bms.player.beatoraja.PooledSQLiteDataSource;
 import org.sqlite.SQLiteConfig.SynchronousMode;
 
 import bms.player.beatoraja.SQLiteDatabaseAccessor;
@@ -28,7 +29,7 @@ import bms.player.beatoraja.SQLiteDatabaseAccessor;
  */
 public class SongReviewAccessor extends SQLiteDatabaseAccessor {
 
-	private final SQLiteDataSource ds;
+	private final javax.sql.DataSource ds;
 
 	private final ResultSetHandler<List<SongReview>> songhandler = new BeanListHandler<SongReview>(
 			SongReview.class);
@@ -56,8 +57,9 @@ public class SongReviewAccessor extends SQLiteDatabaseAccessor {
 		conf.setSharedCache(true);
 		conf.setSynchronous(SynchronousMode.OFF);
 		// conf.setJournalMode(JournalMode.MEMORY);
-		ds = new SQLiteDataSource(conf);
-		ds.setUrl("jdbc:sqlite:" + filepath);
+		SQLiteDataSource source = new SQLiteDataSource(conf);
+		source.setUrl("jdbc:sqlite:" + filepath);
+		ds = new PooledSQLiteDataSource(source);
 		qr = new QueryRunner(ds);
 		try {
 			validate(qr);

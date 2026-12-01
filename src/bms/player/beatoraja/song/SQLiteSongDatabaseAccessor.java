@@ -32,6 +32,7 @@ import org.apache.commons.dbutils.handlers.ScalarHandler;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteConfig.SynchronousMode;
 import org.sqlite.SQLiteDataSource;
+import bms.player.beatoraja.PooledSQLiteDataSource;
 
 import bms.model.*;
 
@@ -47,7 +48,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		LEGACY
 	}
 
-	private SQLiteDataSource ds;
+	private javax.sql.DataSource ds;
 
 	private final Path root;
 
@@ -153,8 +154,9 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		conf.setSharedCache(true);
 		conf.setSynchronous(SynchronousMode.OFF);
 		// conf.setJournalMode(JournalMode.MEMORY);
-		ds = new SQLiteDataSource(conf);
-		ds.setUrl("jdbc:sqlite:" + filepath);
+		SQLiteDataSource source = new SQLiteDataSource(conf);
+		source.setUrl("jdbc:sqlite:" + filepath);
+		ds = new PooledSQLiteDataSource(source);
 		qr = new QueryRunner(ds);
 		this.reviewpath = reviewpath;
 		this.songUpdaterType = Objects.requireNonNullElse(songUpdaterType, SongUpdaterType.BATCHED);
