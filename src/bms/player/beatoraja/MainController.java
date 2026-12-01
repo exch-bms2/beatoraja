@@ -425,7 +425,9 @@ public final class MainController {
 		}
 
 		resource = new PlayerResource(audio, config, player);
+		resource.setSongDatabase(getSongDatabase());
 		selector = new MusicSelector(this, songUpdated);
+		startResourceBackfill();
 		if(player.getRequestEnable()) {
 		    streamController = new StreamController(selector, (player.getRequestNotify() ? messageRenderer : null));
 	        streamController.run();
@@ -706,6 +708,9 @@ public final class MainController {
 	}
 
 	public void dispose() {
+		if (resourceBackfill != null) {
+			resourceBackfill.shutdown();
+		}
 		bms.player.beatoraja.skin.lua.LuaCallDiagnostics.shutdown();
 		DrawDiagnostics.shutdown();
 		finishSkinAdjustment(false);
@@ -898,6 +903,19 @@ public final class MainController {
 
 	private UpdateThread updateSong;
 
+	private ResourceBackfill resourceBackfill;
+
+	/** Checks charts registered before the resource check existed; idles during play and song updates. */
+	private void startResourceBackfill() {
+		if (getSongDatabase() == null || (resourceBackfill != null && resourceBackfill.isAlive())) {
+			return;
+		}
+		resourceBackfill = new ResourceBackfill(getSongDatabase(),
+				() -> getCurrentState() instanceof BMSPlayer || (updateSong != null && updateSong.isAlive()),
+				text -> messageRenderer.addMessage(text, 5000, Color.CYAN, 1));
+		resourceBackfill.start();
+	}
+
 	public void updateSong(String path) {
 		if (updateSong == null || !updateSong.isAlive()) {
 			updateSong = new SongUpdateThread(path);
@@ -956,6 +974,7 @@ public final class MainController {
 			Message message = messageRenderer.addMessage(this.message, Color.CYAN, 1);
 			getSongDatabase().updateSongDatas(path, config.getBmsroot(), false, getInfoDatabase());
 			message.stop();
+			startResourceBackfill();
 		}
 	}
 

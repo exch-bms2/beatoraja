@@ -22,6 +22,10 @@
 	"sql":"favorite & 8 != 0",
 	"showall" : true
 },
+{
+	"name":"MISSING RESOURCES",
+	"sql":"content & 24 != 0"
+},
 
 {
 	"name":"CLEAR TYPE",

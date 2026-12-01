@@ -24,6 +24,8 @@ import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.Bar;
 import bms.player.beatoraja.select.bar.DirectoryBar;
 import bms.player.beatoraja.skin.*;
+import bms.player.beatoraja.song.ResourceCheck;
+import bms.player.beatoraja.song.ResourceCheckTask;
 import bms.player.beatoraja.song.SongData;
 
 public class IntegerPropertyFactory {
@@ -69,6 +71,26 @@ public class IntegerPropertyFactory {
 		return null;
 	}
 	
+	/**
+	 * Sound / BGA availability of the current chart in percent, or its first
+	 * decimal. Unchecked charts and missing details give Integer.MIN_VALUE.
+	 */
+	private static int resourceRate(MainState state, boolean sound, boolean afterdot) {
+		final SongData song = state.resource.getSongdata();
+		if (song == null || !song.isResourceChecked()) {
+			return Integer.MIN_VALUE;
+		}
+		int permille = 1000;
+		if (sound ? song.hasMissingSound() : song.hasMissingBGA()) {
+			final ResourceCheck check = ResourceCheckTask.details(song, state.main.getSongDatabase());
+			if (check == null) {
+				return Integer.MIN_VALUE;
+			}
+			permille = sound ? check.getSoundRatePermille() : check.getBgaRatePermille();
+		}
+		return afterdot ? permille % 10 : permille / 10;
+	}
+
 	public enum ValueType {
 		
 		hispeed_lr2(NUMBER_HISPEED_LR2, createHispeedProperty(true, false)),
@@ -397,6 +419,23 @@ public class IntegerPropertyFactory {
 				return ((int) (song.getInformation().getPeakdensity() * 100)) % 100;
 			}
 			return Integer.MIN_VALUE;
+		}),
+		chart_resource_soundrate(NUMBER_RESOURCE_SOUND_RATE, state -> resourceRate(state, true, false)),
+		chart_resource_soundrate_afterdot(NUMBER_RESOURCE_SOUND_RATE_AFTERDOT, state -> resourceRate(state, true, true)),
+		chart_resource_bgarate(NUMBER_RESOURCE_BGA_RATE, state -> resourceRate(state, false, false)),
+		chart_resource_bgarate_afterdot(NUMBER_RESOURCE_BGA_RATE_AFTERDOT, state -> resourceRate(state, false, true)),
+		chart_resource_missingfiles(NUMBER_RESOURCE_MISSING_FILES, state -> {
+			final SongData song = state.resource.getSongdata();
+			if (song == null || !song.isResourceChecked()) {
+				return Integer.MIN_VALUE;
+			}
+			if ((song.getContent() & SongData.CONTENT_MISSING_RESOURCE) == 0) {
+				return 0;
+			}
+			final ResourceCheck check = ResourceCheckTask.details(song, state.main.getSongDatabase());
+			return check != null ? (int) check.getMissing().stream()
+					.filter(m -> m.type() == ResourceCheck.Type.WAV || m.type() == ResourceCheck.Type.BMP).count()
+					: Integer.MIN_VALUE;
 		}),
 		chart_totalgauge(368, (state) -> {
 			final SongData song = state.resource.getSongdata();

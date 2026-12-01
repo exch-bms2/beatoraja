@@ -458,6 +458,24 @@ public class BooleanPropertyFactory {
 		chart_no_bpmchange(176, new SongDataBooleanProperty(model -> model.getMinbpm() == model.getMaxbpm())),
 		chart_bpmchange(177, new SongDataBooleanProperty(model -> model.getMinbpm() < model.getMaxbpm())),
 		chart_bpmstop(1177, new SongDataBooleanProperty(model -> model.isBpmstop())),
+		// Not static: the play-time check may update the flags after the screen starts.
+		chart_resource_complete(OPTION_RESOURCE_COMPLETE, DrawConditionProperty.TYPE_NO_STATIC, state -> {
+			final SongData song = state.resource.getSongdata();
+			return song != null && song.isResourceChecked()
+					&& (song.getContent() & SongData.CONTENT_MISSING_RESOURCE) == 0;
+		}),
+		chart_resource_missing(OPTION_RESOURCE_MISSING, DrawConditionProperty.TYPE_NO_STATIC, state -> {
+			final SongData song = state.resource.getSongdata();
+			return song != null && (song.getContent() & SongData.CONTENT_MISSING_RESOURCE) != 0;
+		}),
+		chart_resource_sound_missing(OPTION_RESOURCE_SOUND_MISSING, DrawConditionProperty.TYPE_NO_STATIC, state -> {
+			final SongData song = state.resource.getSongdata();
+			return song != null && song.hasMissingSound();
+		}),
+		chart_resource_bga_missing(OPTION_RESOURCE_BGA_MISSING, DrawConditionProperty.TYPE_NO_STATIC, state -> {
+			final SongData song = state.resource.getSongdata();
+			return song != null && song.hasMissingBGA();
+		}),
 		chart_difficulty_0(150, new SongDataBooleanProperty(model -> model.getDifficulty() <= 0 || model.getDifficulty() > 5)),
 		chart_difficulty_1(151, new SongDataBooleanProperty(model -> model.getDifficulty() == 1)),
 		chart_difficulty_2(152, new SongDataBooleanProperty(model -> model.getDifficulty() == 2)),

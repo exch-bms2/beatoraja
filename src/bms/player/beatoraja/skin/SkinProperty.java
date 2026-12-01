@@ -526,6 +526,15 @@ public class SkinProperty {
 	public static final int NUMBER_DENSITY_AVERAGE = 364;
 	public static final int NUMBER_DENSITY_AVERAGE_AFTERDOT = 365;
 
+	/** Sound availability of the chart in percent (sound events whose #WAV exists). */
+	public static final int NUMBER_RESOURCE_SOUND_RATE = 355;
+	public static final int NUMBER_RESOURCE_SOUND_RATE_AFTERDOT = 356;
+	/** BGA availability of the chart in percent (referenced #BMP definitions). */
+	public static final int NUMBER_RESOURCE_BGA_RATE = 357;
+	public static final int NUMBER_RESOURCE_BGA_RATE_AFTERDOT = 358;
+	/** Number of missing #WAV / #BMP files of the chart. */
+	public static final int NUMBER_RESOURCE_MISSING_FILES = 359;
+
 	public static final int NUMBER_SONGGAUGE_TOTAL = 368;
 
 	public static final int NUMBER_RANKING1_EXSCORE = 380;
@@ -773,6 +782,15 @@ public class SkinProperty {
 	public static final int OPTION_NO_BPMCHANGE = 176;
 	public static final int OPTION_BPMCHANGE = 177;
 	public static final int OPTION_BPMSTOP = 1177;
+
+	/** Resources checked and no #WAV / #BMP file is missing. */
+	public static final int OPTION_RESOURCE_COMPLETE = 1185;
+	/** A #WAV or #BMP file is missing. */
+	public static final int OPTION_RESOURCE_MISSING = 1186;
+	/** A #WAV file is missing. */
+	public static final int OPTION_RESOURCE_SOUND_MISSING = 1187;
+	/** A #BMP file is missing. */
+	public static final int OPTION_RESOURCE_BGA_MISSING = 1188;
 	public static final int OPTION_NO_RANDOMSEQUENCE = 178;
 	public static final int OPTION_RANDOMSEQUENCE = 179;
 
