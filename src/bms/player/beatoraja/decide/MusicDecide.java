@@ -1,9 +1,18 @@
 package bms.player.beatoraja.decide;
 
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+
+import com.badlogic.gdx.graphics.Color;
+
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.skin.*;
+import bms.player.beatoraja.song.ResourceCheck;
+import bms.player.beatoraja.song.ResourceCheckTask;
+import bms.player.beatoraja.song.SongData;
 
 import static bms.player.beatoraja.skin.SkinProperty.*;
 import static bms.player.beatoraja.SystemSoundManager.SoundType.*;
@@ -17,6 +26,9 @@ public class MusicDecide extends MainState {
 
 	private boolean cancel;
 
+	/** Charts already warned about in this session. */
+	private final Set<String> missingResourceNotified = new HashSet<>();
+
 	public MusicDecide(MainController main) {
 		super(main, MainStateType.DECIDE);
 	}
@@ -27,6 +39,32 @@ public class MusicDecide extends MainState {
 		loadSkin(SkinType.DECIDE);
 
 		resource.setOrgGaugeOption(resource.getPlayerConfig().getGauge());
+		noticeMissingResources();
+	}
+
+	/**
+	 * Warns before play when a noticeable share of key sounds will not sound.
+	 * Missing BGA only is left to skins (OPTION_RESOURCE_BGA_MISSING).
+	 */
+	private void noticeMissingResources() {
+		final Config config = resource.getConfig();
+		final SongData song = resource.getSongdata();
+		if (!config.isMissingResourceNotice() || song == null || !song.hasMissingSound()
+				|| !missingResourceNotified.add(song.getPath() + "|" + song.getSha256())) {
+			return;
+		}
+		final ResourceCheck check = ResourceCheckTask.details(song, main.getSongDatabase());
+		if (check == null) {
+			return;
+		}
+		final int missingPermille = 1000 - check.getSoundRatePermille();
+		if (missingPermille < config.getMissingResourceNoticeThreshold() * 10) {
+			return;
+		}
+		final long files = check.getMissing().stream().filter(m -> m.type() == ResourceCheck.Type.WAV).count();
+		main.getMessageRenderer().addMessage(String.format(Locale.ROOT,
+				"キー音ファイルが %d 個不足しています (ノーツの %.1f%%)", files, missingPermille / 10.0), 5000,
+				Color.ORANGE, 0);
 	}
 
 	public void prepare() {

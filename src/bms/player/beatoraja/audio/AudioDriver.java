@@ -2,6 +2,7 @@ package bms.player.beatoraja.audio;
 
 import bms.model.BMSModel;
 import bms.model.Note;
+import bms.player.beatoraja.song.ResourceResolver;
 import bms.player.beatoraja.song.SongResource;
 
 import java.nio.file.Files;
@@ -205,23 +206,14 @@ public interface AudioDriver extends Disposable {
 	 * extension fallback used by BMS #WAV definitions.
 	 */
 	public static SongResource[] getResources(SongResource resource) {
-		final String[] extensions = { ".wav", ".flac", ".ogg", ".mp3" };
 		List<SongResource> result = new ArrayList<>();
 		try {
-			if (resource.exists()) {
-				result.add(resource);
-			}
-			String filename = resource.name();
-			int index = filename.lastIndexOf('.');
-			String name = index < 0 ? filename : filename.substring(0, index);
-			String extension = index < 0 ? "" : filename.substring(index);
-			for (String candidateExtension : extensions) {
-				if (candidateExtension.equalsIgnoreCase(extension)) {
-					continue;
-				}
-				SongResource candidate = resource.parent().resolve(name + candidateExtension);
-				if (candidate.exists()) {
-					result.add(candidate);
+			final String filename = resource.name();
+			for (String candidate : ResourceResolver.soundCandidates(filename)) {
+				final SongResource candidateResource = candidate.equals(filename) ? resource
+						: resource.parent().resolve(candidate);
+				if (candidateResource.exists()) {
+					result.add(candidateResource);
 				}
 			}
 		} catch (Exception ignored) {

@@ -33,7 +33,17 @@ public class SongData implements Validatable, IpfsInformation {
 	public static final int CONTENT_TEXT = 1;
 	public static final int CONTENT_BGA = 2;
 	public static final int CONTENT_PREVIEW = 4;
+	/** A referenced #WAV file is missing. */
+	public static final int CONTENT_MISSING_SOUND = 8;
+	/** A referenced #BMP file is missing. */
+	public static final int CONTENT_MISSING_BGA = 16;
+	/** #STAGEFILE, #BANNER or #BACKBMP is missing. */
+	public static final int CONTENT_MISSING_IMAGE = 32;
+	/** Resource existence has been checked (distinguishes unchecked rows of older databases). */
+	public static final int CONTENT_RESOURCE_CHECKED = 64;
 	public static final int CONTENT_NOKEYSOUND = 128;
+	/** Any missing resource that affects play (sound or BGA). */
+	public static final int CONTENT_MISSING_RESOURCE = CONTENT_MISSING_SOUND | CONTENT_MISSING_BGA;
 
 	public static final int FAVORITE_SONG = 1;
 	public static final int FAVORITE_CHART = 2;
@@ -121,6 +131,8 @@ public class SongData implements Validatable, IpfsInformation {
 
 	private String charthash;
 	private List<String> org_md5;
+	private transient volatile ResourceCheck resourceCheck;
+	private transient volatile boolean resourceCheckLoaded;
 
 	public SongData() {
 		
@@ -398,6 +410,43 @@ public class SongData implements Validatable, IpfsInformation {
 
 	public boolean hasPreview() {
 		return (content & CONTENT_PREVIEW) != 0;
+	}
+
+	public boolean isResourceChecked() {
+		return (content & CONTENT_RESOURCE_CHECKED) != 0;
+	}
+
+	public boolean hasMissingSound() {
+		return (content & CONTENT_MISSING_SOUND) != 0;
+	}
+
+	public boolean hasMissingBGA() {
+		return (content & CONTENT_MISSING_BGA) != 0;
+	}
+
+	public boolean hasMissingImage() {
+		return (content & CONTENT_MISSING_IMAGE) != 0;
+	}
+
+	/**
+	 * Details of missing resources, loaded on demand. Null until loaded or when
+	 * nothing is missing.
+	 */
+	public ResourceCheck getResourceCheck() {
+		return resourceCheck;
+	}
+
+	public void setResourceCheck(ResourceCheck resourceCheck) {
+		this.resourceCheck = resourceCheck;
+	}
+
+	/** Whether {@link #getResourceCheck()} has been loaded (or computed). */
+	public boolean isResourceCheckLoaded() {
+		return resourceCheckLoaded;
+	}
+
+	public void setResourceCheckLoaded(boolean loaded) {
+		this.resourceCheckLoaded = loaded;
 	}
 
 	public boolean hasRandomSequence() {

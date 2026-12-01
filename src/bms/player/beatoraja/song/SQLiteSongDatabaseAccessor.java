@@ -26,7 +26,9 @@ import bms.player.beatoraja.song.archive.SongArchives;
 import org.apache.commons.dbutils.QueryRunner;
 import org.apache.commons.dbutils.ResultSetHandler;
 import org.apache.commons.dbutils.handlers.BeanListHandler;
+import org.apache.commons.dbutils.handlers.ColumnListHandler;
 import org.apache.commons.dbutils.handlers.MapListHandler;
+import org.apache.commons.dbutils.handlers.ScalarHandler;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteConfig.SynchronousMode;
 import org.sqlite.SQLiteDataSource;
@@ -134,6 +136,16 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 						new Column("adddate", "INTEGER"),
 						new Column("notes", "INTEGER"),
 						new Column("charthash", "TEXT")
+						),
+				new Table("song_resource",
+						new Column("path", "TEXT", 1, 1),
+						new Column("version", "INTEGER"),
+						new Column("checkdate", "INTEGER"),
+						new Column("sound_events", "INTEGER"),
+						new Column("sound_missing_events", "INTEGER"),
+						new Column("bga_refs", "INTEGER"),
+						new Column("bga_missing", "INTEGER"),
+						new Column("files", "TEXT")
 						));
 		
 		Class.forName("org.sqlite.JDBC");
@@ -155,6 +167,182 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		migrateLegacySongReviews();
 	}
 		
+	/** A chart to (re)process; previousContent is -1 for a chart new to the database. */
+	private record UpdateTarget(Path path, String pathname, long lastModifiedTime, int previousContent) {
+	}
+
+	/** song.content bits owned by the resource check. */
+	static final int RESOURCE_CONTENT_MASK = SongData.CONTENT_MISSING_SOUND | SongData.CONTENT_MISSING_BGA
+			| SongData.CONTENT_MISSING_IMAGE | SongData.CONTENT_RESOURCE_CHECKED;
+
+	private static final String RESOURCE_COLUMNS = "sound_events, sound_missing_events, bga_refs, bga_missing, files";
+
+	private static final ResultSetHandler<ResourceCheck> resourcehandler = rs -> {
+		if (!rs.next()) {
+			return null;
+		}
+		return new ResourceCheck(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4),
+				ResourceCheck.parseMissing(rs.getString(5)));
+	};
+
+	@Override
+	public ResourceCheck getResourceCheck(String path) {
+		try {
+			return qr.query("SELECT " + RESOURCE_COLUMNS + " FROM song_resource WHERE path = ?", resourcehandler, path);
+		} catch (SQLException e) {
+			Logger.getGlobal().warning("リソースチェック結果の読み込み失敗 : " + e.getMessage());
+			return null;
+		}
+	}
+
+	private static ResourceCheck getResourceCheck(QueryRunner qr, Connection conn, String path) throws SQLException {
+		return qr.query(conn, "SELECT " + RESOURCE_COLUMNS + " FROM song_resource WHERE path = ?", resourcehandler, path);
+	}
+
+	@Override
+	public void setResourceCheck(String path, ResourceCheck check) {
+		try (Connection conn = ds.getConnection()) {
+			conn.setAutoCommit(false);
+			writeResourceCheck(qr, conn, path, check, Calendar.getInstance().getTimeInMillis() / 1000);
+			qr.update(conn, "UPDATE song SET content = (content & ?) | ? WHERE path = ?", ~RESOURCE_CONTENT_MASK,
+					check.applyContent(0), path);
+			conn.commit();
+		} catch (SQLException e) {
+			Logger.getGlobal().warning("リソースチェック結果の書き込み失敗 : " + e.getMessage());
+		}
+	}
+
+	private static void writeResourceCheck(QueryRunner qr, Connection conn, String path, ResourceCheck check, long time)
+			throws SQLException {
+		if (check.isComplete()) {
+			qr.update(conn, "DELETE FROM song_resource WHERE path = ?", path);
+		} else {
+			qr.update(conn, "INSERT OR REPLACE INTO song_resource "
+					+ "(path, version, checkdate, sound_events, sound_missing_events, bga_refs, bga_missing, files) "
+					+ "VALUES(?,?,?,?,?,?,?,?)", path, ResourceCheck.VERSION, time, check.getSoundEvents(),
+					check.getSoundMissingEvents(), check.getBgaRefs(), check.getBgaMissing(), check.toJson());
+		}
+	}
+
+	/** Drops details of charts no longer in the song table and logs a summary. */
+	private void finishResourceUpdate(Connection conn) throws SQLException {
+		qr.update(conn, "DELETE FROM song_resource WHERE path NOT IN (SELECT path FROM song)");
+		final Number missing = qr.query(conn, "SELECT COUNT(*) FROM song WHERE (content & ?) != 0",
+				new ScalarHandler<Number>(), SongData.CONTENT_MISSING_RESOURCE);
+		final Number unchecked = qr.query(conn, "SELECT COUNT(*) FROM song WHERE (content & ?) = 0",
+				new ScalarHandler<Number>(), SongData.CONTENT_RESOURCE_CHECKED);
+		Logger.getGlobal().info("リソース不足の譜面 : " + (missing != null ? missing.intValue() : 0)
+				+ " / 未チェック : " + (unchecked != null ? unchecked.intValue() : 0));
+	}
+
+	@Override
+	public List<String> getResourceUncheckedPaths(int limit) {
+		try {
+			return qr.query("SELECT path FROM song WHERE (content & ?) = 0 LIMIT ?", new ColumnListHandler<String>(1),
+					SongData.CONTENT_RESOURCE_CHECKED, limit);
+		} catch (SQLException e) {
+			Logger.getGlobal().warning("未チェック楽曲の取得失敗 : " + e.getMessage());
+			return Collections.emptyList();
+		}
+	}
+
+	@Override
+	public int checkUncheckedResources(int limit) {
+		final List<String> paths = getResourceUncheckedPaths(limit);
+		if (paths.isEmpty()) {
+			return 0;
+		}
+		final long now = Calendar.getInstance().getTimeInMillis() / 1000;
+		Map<String, ResourceCheck> results = new LinkedHashMap<>();
+		for (String pathname : paths) {
+			final Path chartPath = Paths.get(pathname);
+			final BMSModel model = decodeChart(chartPath, pathname);
+			ResourceCheck check = model != null ? checkResources(model, chartPath, new FolderLookup[1], pathname) : null;
+			if (check == null) {
+				// Unreadable charts are marked checked so that they are not retried forever.
+				check = new ResourceCheck(0, 0, 0, 0, List.of());
+			}
+			results.put(pathname, check);
+		}
+		try (Connection conn = ds.getConnection()) {
+			conn.setAutoCommit(false);
+			for (Map.Entry<String, ResourceCheck> entry : results.entrySet()) {
+				writeResourceCheck(qr, conn, entry.getKey(), entry.getValue(), now);
+				qr.update(conn, "UPDATE song SET content = (content & ?) | ? WHERE path = ?", ~RESOURCE_CONTENT_MASK,
+						entry.getValue().applyContent(0), entry.getKey());
+			}
+			conn.commit();
+		} catch (SQLException e) {
+			Logger.getGlobal().warning("リソースチェック結果の書き込み失敗 : " + e.getMessage());
+			return 0;
+		}
+		return results.size();
+	}
+
+	@Override
+	public int countMissingResourceSongs() {
+		try {
+			final Number count = qr.query("SELECT COUNT(*) FROM song WHERE (content & ?) != 0",
+					new ScalarHandler<Number>(), SongData.CONTENT_MISSING_RESOURCE);
+			return count != null ? count.intValue() : 0;
+		} catch (SQLException e) {
+			return 0;
+		}
+	}
+
+	/**
+	 * Lookup for the charts of one folder while updating. Plain folders share one
+	 * listing; archive charts resolve through their song resource.
+	 */
+	private static ResourceResolver.Lookup resourceLookup(Path chartPath, FolderLookup[] shared) {
+		if (SongArchives.isVirtualPath(chartPath)) {
+			return ResourceResolver.Lookup.of(SongResources.fromPath(chartPath).parent());
+		}
+		synchronized (shared) {
+			if (shared[0] == null) {
+				shared[0] = new FolderLookup(chartPath.getParent());
+			}
+			return shared[0];
+		}
+	}
+
+	private static ResourceCheck checkResources(BMSModel model, Path chartPath, FolderLookup[] shared, String pathname) {
+		try {
+			return ResourceChecker.check(model, resourceLookup(chartPath, shared));
+		} catch (IOException | RuntimeException e) {
+			Logger.getGlobal().warning("リソースチェック失敗 : " + pathname + " : " + e.getMessage());
+			return null;
+		}
+	}
+
+	static BMSModel decodeChart(Path path, String pathname) {
+		try {
+			if (pathname.toLowerCase(Locale.ROOT).endsWith(".bmson")) {
+				SongResource resource = SongResources.fromPath(path);
+				ChartSource source = new ChartSource() {
+					@Override
+					public String location() {
+						return resource.displayPath();
+					}
+
+					@Override
+					public java.io.InputStream openStream() throws IOException {
+						return resource.openStream();
+					}
+				};
+				return new BMSONDecoder(BMSModel.LNTYPE_LONGNOTE)
+						.decode(new ChartInformation(source, BMSModel.LNTYPE_LONGNOTE, null));
+			}
+			if (SongArchives.isVirtualPath(path)) {
+				return new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(SongArchives.readEntry(path), false, null);
+			}
+			return new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(path);
+		} catch (Exception | LinkageError e) {
+			Logger.getGlobal().severe("Error while decoding chart at path: " + pathname + e.getMessage());
+			return null;
+		}
+	}
+
 	public void addPlugin(SongDatabaseAccessorPlugin plugin) {
 		plugins.add(plugin);
 	}
@@ -637,6 +825,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				if(updateAll) {
 					qr.update(conn, "DELETE FROM folder");					
 					qr.update(conn, "DELETE FROM song");
+					qr.update(conn, "DELETE FROM song_resource");
 				} else {
 					// ルートディレクトリに含まれないフォルダの削除
 					StringBuilder dsql = new StringBuilder();
@@ -667,6 +856,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 					}
 				});
 				property.flush();
+				finishResourceUpdate(conn);
 				conn.commit();
 			} catch (Exception e) {
 				Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
@@ -834,6 +1024,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 						Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
 					}
 				});
+				finishResourceUpdate(conn);
 				conn.commit();
 			} catch (Exception e) {
 				Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
@@ -854,6 +1045,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			private boolean updateFolder = true;
 			private boolean txt;
 			private final List<Path> bmsfiles = new ArrayList<>();
+			private final FolderLookup[] sharedLookup = new FolderLookup[1];
 			private final List<LegacyBMSFolder> dirs = new ArrayList<>();
 			private String previewpath;
 
@@ -863,7 +1055,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 
 			private void processDirectory(SongDatabaseUpdaterProperty property)
 					throws IOException, SQLException, ReflectiveOperationException, IntrospectionException {
-				List<SongData> records = qr.query(property.conn, "SELECT path, date, preview FROM song WHERE folder = ?",
+				List<SongData> records = qr.query(property.conn, "SELECT path, date, preview, content FROM song WHERE folder = ?",
 						songhandler, SongUtils.crc32(path.toString(), bmsroot, root.toString()));
 				List<FolderData> folders = qr.query(property.conn, "SELECT path,date FROM folder WHERE parent = ?",
 						folderhandler, SongUtils.crc32(path.toString(), bmsroot, root.toString()));
@@ -991,7 +1183,8 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 						deleteSong(pathname, property);
 						continue;
 					}
-					updateSong(song, model, chartPath, pathname, lastModifiedTime, property);
+					updateSong(song, model, chartPath, pathname, lastModifiedTime,
+							record != null ? record.getContent() : -1, property);
 					count++;
 				}
 				for (SongData record : records) {
@@ -1026,7 +1219,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			}
 
 			private void updateSong(SongData song, BMSModel model, Path chartPath, String pathname, long lastModifiedTime,
-					SongDatabaseUpdaterProperty property) {
+					int previousContent, SongDatabaseUpdaterProperty property) {
 				assignDifficulty(song);
 				song.setPreview(resolvePreview(chartPath, song.getPreview()));
 				for (SongDatabaseAccessorPlugin plugin : plugins) {
@@ -1039,6 +1232,15 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				song.setDate((int) lastModifiedTime);
 				song.setFavorite(property.favorites.getOrDefault(song.getSha256(), 0));
 				song.setAdddate((int) property.updatetime);
+				final ResourceCheck check = checkResources(model, chartPath, sharedLookup, pathname);
+				if (check != null) {
+					song.setContent(check.applyContent(song.getContent()));
+					try {
+						property.writeResource(pathname, check, previousContent);
+					} catch (SQLException e) {
+						Logger.getGlobal().warning("リソースチェック結果の書き込み失敗 : " + pathname + " : " + e.getMessage());
+					}
+				}
 				try {
 					SQLiteSongDatabaseAccessor.this.insert(qr, property.conn, "song", song);
 				} catch (SQLException e) {
@@ -1139,6 +1341,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			if (updateAll) {
 				qr.update(conn, "DELETE FROM folder");
 				qr.update(conn, "DELETE FROM song");
+				qr.update(conn, "DELETE FROM song_resource");
 				return;
 			}
 			StringBuilder sql = new StringBuilder();
@@ -1233,10 +1436,10 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				String archiveName = archive.startsWith(root) ? root.relativize(archive).toString() : archive.toString();
 				// Include old nested records using an indexed, case-sensitive prefix range.
 				// '"' immediately follows the virtual-path marker '!' in binary order.
-				records = qr.query(property.conn, "SELECT path, date, preview FROM song WHERE path >= ? AND path < ?", songhandler,
+				records = qr.query(property.conn, "SELECT path, date, preview, content FROM song WHERE path >= ? AND path < ?", songhandler,
 						archiveName + "!", archiveName + "\"");
 			} else {
-				records = qr.query(property.conn, "SELECT path, date, preview FROM song WHERE folder = ?", songhandler,
+				records = qr.query(property.conn, "SELECT path, date, preview, content FROM song WHERE folder = ?", songhandler,
 						SongUtils.crc32(path.toString(), bmsroot, root.toString()));
 			}
 			final List<FolderData> folders = qr.query(property.conn, "SELECT path,date FROM folder WHERE parent = ?",
@@ -1308,22 +1511,36 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		}
 		
 		private int processBMSFolder(List<SongData> records, SongDatabaseUpdaterProperty property) {
-			record UpdateTarget(Path path, String pathname, long lastModifiedTime) {}
-			record DecodedSong(UpdateTarget target, BMSModel model, SongData song) {}
+			record DecodedSong(UpdateTarget target, BMSModel model, SongData song, ResourceCheck check) {}
 
+			final FolderLookup[] sharedLookup = new FolderLookup[1];
 			List<UpdateTarget> targets = new ArrayList<>();
+			// Unchanged charts whose resources must be checked again.
+			List<UpdateTarget> fullRechecks = new ArrayList<>();
+			List<UpdateTarget> storedRechecks = new ArrayList<>();
 			final int len = records.size();
 			for (ChartFile chart : bmsfiles) {
 				Path chartPath = chart.path();
 				long lastModifiedTime = chart.lastModifiedTime();
 				boolean update = true;
+				int previousContent = -1;
 				final String pathname = (chartPath.startsWith(root) ? root.relativize(chartPath).toString() : chartPath.toString());
 				for (int i = 0;i < len;i++) {
 					final SongData record = records.get(i);
 					if (record != null && record.getPath().equals(pathname)) {
 						records.set(i, null);
+						previousContent = record.getContent();
 						if (record.getDate() == lastModifiedTime) {
 							update = false;
+							final UpdateTarget unchanged = new UpdateTarget(chartPath, pathname, lastModifiedTime, previousContent);
+							if (updateFolder) {
+								// Files were added, removed or renamed in this folder.
+								fullRechecks.add(unchanged);
+							} else if ((record.getContent() & (SongData.CONTENT_MISSING_RESOURCE
+									| SongData.CONTENT_MISSING_IMAGE)) != 0) {
+								// Missing files may have been added to a subfolder.
+								storedRechecks.add(unchanged);
+							}
 
 							String oldpp = record.getPreview() == null ? "" : record.getPreview();
 							String newpp = resolvePreview(chartPath, oldpp);
@@ -1341,19 +1558,20 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				if (!update) {
 					continue;
 				}
-				targets.add(new UpdateTarget(chartPath, pathname, lastModifiedTime));
+				targets.add(new UpdateTarget(chartPath, pathname, lastModifiedTime, previousContent));
 			}
 
 			List<DecodedSong> decodedSongs = targets.parallelStream().map(target -> {
 				BMSModel model = decode(target.path(), target.pathname());
 				if (model == null) {
-					return new DecodedSong(target, null, null);
+					return new DecodedSong(target, null, null, null);
 				}
 				try {
-					return new DecodedSong(target, model, new SongData(model, txt, false));
+					return new DecodedSong(target, model, new SongData(model, txt, false),
+							checkResources(model, target.path(), sharedLookup, target.pathname()));
 				} catch (RuntimeException e) {
 					Logger.getGlobal().warning("Error while reading chart metadata at " + target.pathname() + ": " + e.getMessage());
-					return new DecodedSong(target, model, null);
+					return new DecodedSong(target, model, null, null);
 				}
 			}).collect(Collectors.toList());
 
@@ -1419,6 +1637,17 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 					sd.setDate((int) decoded.target().lastModifiedTime());
 					sd.setFavorite(favorite != null ? favorite.intValue() : 0);
 					sd.setAdddate((int) property.updatetime);
+					final ResourceCheck check = decoded.check();
+					if (check != null) {
+						sd.setContent(check.applyContent(sd.getContent()));
+						try {
+							property.writeResource(decoded.target().pathname(), check,
+									decoded.target().previousContent());
+						} catch (SQLException e) {
+							Logger.getGlobal().warning("リソースチェック結果の書き込み失敗 : " + decoded.target().pathname()
+									+ " : " + e.getMessage());
+						}
+					}
 					try {
 						property.addSong(sd);
 					} catch (SQLException e) {
@@ -1448,35 +1677,49 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				}
 			}
 
+			recheckResources(fullRechecks, storedRechecks, sharedLookup, property);
 			return count;
 		}
 
-		private BMSModel decode(Path path, String pathname) {
-			try {
-				if (pathname.toLowerCase(Locale.ROOT).endsWith(".bmson")) {
-					SongResource resource = SongResources.fromPath(path);
-					ChartSource source = new ChartSource() {
-						@Override
-						public String location() {
-							return resource.displayPath();
-						}
-
-						@Override
-						public java.io.InputStream openStream() throws IOException {
-							return resource.openStream();
-						}
-					};
-					return new BMSONDecoder(BMSModel.LNTYPE_LONGNOTE)
-							.decode(new ChartInformation(source, BMSModel.LNTYPE_LONGNOTE, null));
+		/**
+		 * Rechecks unchanged charts without rewriting their song rows (which would
+		 * reset adddate). Charts recorded as missing files are re-resolved from the
+		 * stored names; charts in a changed folder are decoded again.
+		 */
+		private void recheckResources(List<UpdateTarget> fullTargets, List<UpdateTarget> storedTargets,
+				FolderLookup[] sharedLookup, SongDatabaseUpdaterProperty property) {
+			record Recheck(UpdateTarget target, ResourceCheck check) {}
+			List<UpdateTarget> full = new ArrayList<>(fullTargets);
+			for (UpdateTarget target : storedTargets) {
+				try {
+					final ResourceCheck stored = getResourceCheck(qr, property.conn, target.pathname());
+					if (stored == null) {
+						full.add(target);
+						continue;
+					}
+					final ResourceCheck check = stored.recheck(resourceLookup(target.path(), sharedLookup));
+					property.updateResource(target.pathname(), check, target.previousContent());
+				} catch (SQLException | IOException | RuntimeException e) {
+					Logger.getGlobal().warning("リソース再チェック失敗 : " + target.pathname() + " : " + e.getMessage());
 				}
-				if (SongArchives.isVirtualPath(path)) {
-					return new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(SongArchives.readEntry(path), false, null);
-				}
-				return new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(path);
-			} catch (Exception | LinkageError e) {
-				Logger.getGlobal().severe("Error while decoding chart at path: " + pathname + e.getMessage());
-				return null;
 			}
+			List<Recheck> results = full.parallelStream().map(target -> {
+				final BMSModel model = decode(target.path(), target.pathname());
+				return model == null ? null
+						: new Recheck(target, checkResources(model, target.path(), sharedLookup, target.pathname()));
+			}).filter(r -> r != null && r.check() != null).collect(Collectors.toList());
+			for (Recheck result : results) {
+				final String pathname = result.target().pathname();
+				try {
+					property.updateResource(pathname, result.check(), result.target().previousContent());
+				} catch (SQLException e) {
+					Logger.getGlobal().warning("リソース再チェック結果の書き込み失敗 : " + pathname + " : " + e.getMessage());
+				}
+			}
+		}
+
+		private BMSModel decode(Path path, String pathname) {
+			return decodeChart(path, pathname);
 		}
 
 		private long getLastModifiedTime() {
@@ -1550,6 +1793,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		private final SongInformationAccessor info;
 		private final long updatetime;
 		private final AtomicInteger count = new AtomicInteger();
+		private final QueryRunner resourceRunner = new QueryRunner();
 		private Connection conn;
 		private PreparedStatement folderInsertStatement;
 		private PreparedStatement songInsertStatement;
@@ -1621,6 +1865,29 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			songInsertStatement.addBatch();
 			if (++songBatchCount >= BATCH_SIZE) {
 				flushSongs();
+			}
+		}
+
+		/**
+		 * Writes the details row of a freshly checked chart. Rows of charts that
+		 * had no missing files before are absent, so complete results only delete
+		 * when something was recorded.
+		 */
+		private void writeResource(String path, ResourceCheck check, int previousContent) throws SQLException {
+			final boolean hadRow = previousContent >= 0 && (previousContent
+					& (SongData.CONTENT_MISSING_RESOURCE | SongData.CONTENT_MISSING_IMAGE)) != 0;
+			if (!check.isComplete() || hadRow) {
+				writeResourceCheck(resourceRunner, conn, path, check, updatetime);
+			}
+		}
+
+		/** Stores a recheck of an unchanged chart: details row and content flags. */
+		private void updateResource(String path, ResourceCheck check, int previousContent) throws SQLException {
+			writeResource(path, check, previousContent);
+			final int bits = check.applyContent(0);
+			if (previousContent < 0 || (previousContent & RESOURCE_CONTENT_MASK) != bits) {
+				resourceRunner.update(conn, "UPDATE song SET content = (content & ?) | ? WHERE path = ?",
+						~RESOURCE_CONTENT_MASK, bits, path);
 			}
 		}
 

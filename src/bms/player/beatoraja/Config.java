@@ -223,6 +223,18 @@ public class Config implements Validatable {
 	private boolean updatesong = false;
 
 	/**
+	 * Shows a message on the decide screen when key sound files of the chart are
+	 * missing.
+	 */
+	private boolean missingResourceNotice = true;
+
+	/**
+	 * Minimum share of sound events (percent) whose #WAV file is missing before
+	 * the decide-screen message is shown. 0 shows it for any missing key sound.
+	 */
+	private int missingResourceNoticeThreshold = 1;
+
+	/**
 	 * Whether song database updates also scan charts stored in ZIP or RAR archives.
 	 */
 	private boolean scanSongArchives = false;
@@ -526,6 +538,22 @@ public class Config implements Validatable {
 		return updatesong;
 	}
 
+	public boolean isMissingResourceNotice() {
+		return missingResourceNotice;
+	}
+
+	public void setMissingResourceNotice(boolean missingResourceNotice) {
+		this.missingResourceNotice = missingResourceNotice;
+	}
+
+	public int getMissingResourceNoticeThreshold() {
+		return missingResourceNoticeThreshold;
+	}
+
+	public void setMissingResourceNoticeThreshold(int missingResourceNoticeThreshold) {
+		this.missingResourceNoticeThreshold = missingResourceNoticeThreshold;
+	}
+
 	public void setUpdatesong(boolean updatesong) {
 		this.updatesong = updatesong;
 	}
@@ -717,6 +745,7 @@ public class Config implements Validatable {
 		stagefilePixmapGen = MathUtils.clamp(stagefilePixmapGen, 0, 100);
 		bannerPixmapGen = MathUtils.clamp(bannerPixmapGen, 0, 100);
 		songResourceGen = MathUtils.clamp(songResourceGen, 0, 100);
+		missingResourceNoticeThreshold = MathUtils.clamp(missingResourceNoticeThreshold, 0, 100);
 
 		bmsroot = sanitizePathList(bmsroot);
 		tableURL = sanitizeTextList(tableURL, DEFAULT_TABLEURL);

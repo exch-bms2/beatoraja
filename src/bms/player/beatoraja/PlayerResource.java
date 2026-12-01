@@ -15,7 +15,9 @@ import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.AbstractGrooveGauge;
 import bms.player.beatoraja.play.bga.BGAProcessor;
+import bms.player.beatoraja.song.ResourceCheckTask;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
 
@@ -179,6 +181,13 @@ public final class PlayerResource {
 	private String tablelevel = "";
 	private String tablefull;
 
+	/** Receives play-time resource check corrections; may be null. */
+	private SongDatabaseAccessor songDatabase;
+
+	public void setSongDatabase(SongDatabaseAccessor songDatabase) {
+		this.songDatabase = songDatabase;
+	}
+
 	public PlayerResource(AudioDriver audio, Config config, PlayerConfig pconfig) {
 		this.config = config;
 		this.pconfig = pconfig;
@@ -228,11 +237,13 @@ public final class PlayerResource {
 
 		orgmode = model.getMode();
 		bmsresource.setBMSFile(model, chartResource, config, mode);
+		final boolean registered = songdata != null;
 		if(songdata != null) {
 			songdata.setBMSModel(model);
 		} else {
 			songdata = new SongData(model, false);			
 		}
+		ResourceCheckTask.start(songdata, model, chartResource, registered ? songDatabase : null);
 		// TODO 選曲の時点で表名、フォルダ名を補完しておきたい
 		if(tablename.length() == 0 || courseindex != 0){
 			setTableinfo();
