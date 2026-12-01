@@ -118,7 +118,7 @@ public class LaneRenderer implements Disposable {
 		double cscr = 1.0;
 		double cspd = 1.0;
 		for (TimeLine tl : model.getAllTimeLines()) {
-			if (cbpm != tl.getBPM() || tl.getStop() > 0 || cscr != tl.getScroll() || cspd != tl.getSpeed() || tl.hasSpeedObj() || tl.getSectionLine()) {
+			if (cbpm != tl.getBPM() || tl.getMicroStop() > 0 || cscr != tl.getScroll() || cspd != tl.getSpeed() || tl.hasSpeedObj() || tl.getSectionLine()) {
 				tls.add(tl);
 			} else if (tl.existNote() || tl.existHiddenNote()) {
 				tls.add(tl);
@@ -270,12 +270,13 @@ public class LaneRenderer implements Disposable {
 	}
 
 	/**
-	 * 前後のSPEED値と時間の差から現在時間のSPEED値を計算する
+	 * 前後のSPEED値を現在の拍位置で補間する
 	 * 
 	 * @param microtime
+	 * @param nextTimeline 現在時刻より後にある最初のタイムラインのインデックス
 	 * @return speed value
 	 */
-	private double getCurrentSpeed(long microtime) {
+	private double getCurrentSpeed(long microtime, int nextTimeline) {
 		double speed = 1.0;
 		TimeLine prev = null;
 		TimeLine next = null;
@@ -297,12 +298,20 @@ public class LaneRenderer implements Disposable {
 		if (prev == null) {
 			return next.getSpeed();
 		}
-		final long start = prev.getMicroTime();
-		final long end = next.getMicroTime();
+		final double start = prev.getSection();
+		final double end = next.getSection();
 		if (end <= start) {
 			return next.getSpeed();
 		}
-		double progress = (double)(microtime - start) / (end - start);
+		final TimeLine current = timelines[nextTimeline - 1];
+		final TimeLine following = timelines[nextTimeline];
+		final long scrollStart = current.getMicroTime() + current.getMicroStop();
+		double section = current.getSection();
+		if (microtime > scrollStart) {
+			section += (following.getSection() - section) * (microtime - scrollStart)
+					/ (following.getMicroTime() - scrollStart);
+		}
+		double progress = (section - start) / (end - start);
 		progress = Math.max(0, Math.min(1, progress));
 		return speed + (next.getSpeed() - speed) * progress;
 	}
@@ -380,7 +389,7 @@ public class LaneRenderer implements Disposable {
 		}
 		nowbpm = nbpm;
 		final boolean enableConstant = playconfig.isEnableConstant() && (main.getState() != BMSPlayer.STATE_PRACTICE);
-		final double speed = enableConstant? 1.0 : getCurrentSpeed(microtime);
+		final double speed = enableConstant? 1.0 : getCurrentSpeed(microtime, nextTimeline);
 		final double region = nscroll > 0 ? (240000 / nbpm / hispeed / speed) / nscroll : 0;
 		// double sect = (bpm / 60) * 4 * 1000;
 		// TODO hu,hlをレーン毎に変更
