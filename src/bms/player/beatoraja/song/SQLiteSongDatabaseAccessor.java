@@ -493,6 +493,11 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			StringBuilder md5str = new StringBuilder();
 			StringBuilder sha256str = new StringBuilder();
 			for (String hash : hashes) {
+				if (!isHexHash(hash)) {
+					// 16 進以外は保存済みのハッシュと一致し得ないので、SQL に入れない(難易度表など外部の値をそのまま埋め込まない)。
+					// Non-hex strings can never match a stored hash; keep them (e.g. from external tables) out of the SQL.
+					continue;
+				}
 				if (hash.length() > 32) {
 					if (sha256str.length() > 0) {
 						sha256str.append(',');
@@ -508,19 +513,12 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			List<SongData> m = qr.query("SELECT * FROM song WHERE md5 IN (" + md5str.toString() + ") OR sha256 IN ("
 					+ sha256str.toString() + ")", songhandler);
 			
-			// 検索並び順保持
-			List<SongData> sorted = m.stream().sorted((a, b) -> {
-				int aIndexSha256 = -1,aIndexMd5 = -1,bIndexSha256 = -1,bIndexMd5 = -1;
-				for(int i = 0;i < hashes.length;i++) {
-					if(hashes[i].equals(a.getSha256())) aIndexSha256 = i;
-					if(hashes[i].equals(a.getMd5())) aIndexMd5 = i;
-					if(hashes[i].equals(b.getSha256())) bIndexSha256 = i;
-					if(hashes[i].equals(b.getMd5())) bIndexMd5 = i;
-				}
-			    int aIndex = Math.min((aIndexSha256 == -1 ? Integer.MAX_VALUE : aIndexSha256), (aIndexMd5 == -1 ? Integer.MAX_VALUE : aIndexMd5));
-			    int bIndex = Math.min((bIndexSha256 == -1 ? Integer.MAX_VALUE : bIndexSha256), (bIndexMd5 == -1 ? Integer.MAX_VALUE : bIndexMd5));
-			    return bIndex - aIndex;
-            }).collect(Collectors.toList());
+			// 検索並び順保持。以前は比較のたびに hashes 全体を走査していた(曲数の二乗 × log)。位置の表を一度だけ作る。
+			// 規則は従来どおり: 重複したハッシュは最後の位置、SHA-256 と MD5 の位置の小さい方、安定な降順。
+			// Keep the search order. Comparisons used to scan all hashes (n^2 log n); build the position table once.
+			// Same rules as before: a repeated hash counts at its last position, the smaller of the SHA-256 and MD5
+			// positions is used, and the sort is stable and descending.
+			List<SongData> sorted = sortByHashPosition(m, hashes);
 
 			return toSongDataArray(sorted);
 		} catch (Exception e) {
@@ -529,6 +527,35 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		}
 
 		return SongData.EMPTY;
+	}
+
+	public static boolean isHexHash(String hash) {
+		if (hash == null || hash.isEmpty() || hash.length() > 64) {
+			return false;
+		}
+		for (int i = 0; i < hash.length(); i++) {
+			char c = hash.charAt(i);
+			if (!(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F')) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	static List<SongData> sortByHashPosition(List<SongData> songs, String[] hashes) {
+		final Map<String, Integer> lastPosition = new HashMap<>(hashes.length * 2);
+		for (int i = 0; i < hashes.length; i++) {
+			lastPosition.put(hashes[i], i);
+		}
+		final Map<SongData, Integer> rank = new IdentityHashMap<>(songs.size() * 2);
+		for (SongData song : songs) {
+			Integer sha256 = lastPosition.get(song.getSha256());
+			Integer md5 = lastPosition.get(song.getMd5());
+			rank.put(song, Math.min(sha256 != null ? sha256 : Integer.MAX_VALUE, md5 != null ? md5 : Integer.MAX_VALUE));
+		}
+		final List<SongData> sorted = new ArrayList<>(songs);
+		sorted.sort((a, b) -> Integer.compare(rank.get(b), rank.get(a)));
+		return sorted;
 	}
 
 	public SongData[] getSongDatas(String sql, String score, String scorelog, String info) {
