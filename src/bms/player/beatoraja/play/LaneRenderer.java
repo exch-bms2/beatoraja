@@ -294,7 +294,10 @@ public class LaneRenderer implements Disposable {
 		if (next == null) {
 			return speed;
 		}
-		final long start = prev != null ? prev.getMicroTime() : 0;
+		if (prev == null) {
+			return next.getSpeed();
+		}
+		final long start = prev.getMicroTime();
 		final long end = next.getMicroTime();
 		if (end <= start) {
 			return next.getSpeed();
