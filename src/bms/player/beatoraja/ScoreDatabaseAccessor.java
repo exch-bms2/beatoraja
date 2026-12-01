@@ -101,7 +101,7 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 		// conf.setJournalMode(JournalMode.MEMORY);
 		SQLiteDataSource ds = new SQLiteDataSource(conf);
 		ds.setUrl("jdbc:sqlite:" + path);
-		qr = new QueryRunner(ds);
+		qr = new QueryRunner(new PooledSQLiteDataSource(ds));
 	}
 
 	public void createTable() {

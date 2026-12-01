@@ -67,7 +67,7 @@ public class ScoreDataLogDatabaseAccessor extends SQLiteDatabaseAccessor {
 		// conf.setJournalMode(JournalMode.MEMORY);
 		ds = new SQLiteDataSource(conf);
 		ds.setUrl("jdbc:sqlite:" + path);
-		qr = new QueryRunner(ds);
+		qr = new QueryRunner(new PooledSQLiteDataSource(ds));
 		
 		try {
 			migrateLegacyPrimaryKey();
