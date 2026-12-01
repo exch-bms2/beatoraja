@@ -140,7 +140,7 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 	public ScoreData getScoreData(String hash, int mode) {
 		ScoreData result = null;
 		try {
-			List<ScoreData> score = Validatable.removeInvalidElements(qr.query("SELECT * FROM score WHERE sha256 = '" + hash + "' AND mode = " + mode, scoreHandler));
+			List<ScoreData> score = Validatable.removeInvalidElements(qr.query("SELECT * FROM score WHERE sha256 = ? AND mode = ?", scoreHandler, hash, mode));
 			if (score.size() > 0) {
 				ScoreData sc = null;
 				for (ScoreData s : score) {
@@ -184,6 +184,10 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 		try {
 			for (SongData song : songs) {
 				if((hasln && song.hasUndefinedLongNote()) || (!hasln && !song.hasUndefinedLongNote())) {
+					if (!bms.player.beatoraja.song.SQLiteSongDatabaseAccessor.isHexHash(song.getSha256())) {
+						// 16 進以外は一致し得ない。SQL に入れずに「スコアなし」で返す。 / Cannot match; reported below as no score.
+						continue;
+					}
 					if (str.length() > 0) {
 						str.append(',');
 					}
@@ -193,19 +197,15 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 
 			List<ScoreData> scores = Validatable.removeInvalidElements(qr
 					.query("SELECT * FROM score WHERE sha256 IN (" + str.toString() + ") AND mode = " + mode, scoreHandler));
+			// 以前は曲ごとにスコア一覧を先頭から探していた(曲数 × スコア数)。最初に見つかったものを使う規則は同じ。
+			// Each song used to scan the whole score list (songs x scores); the first match still wins.
+			final java.util.Map<String, ScoreData> bySha256 = new java.util.HashMap<>(scores.size() * 2);
+			for (ScoreData score : scores) {
+				bySha256.putIfAbsent(score.getSha256(), score);
+			}
 			for(SongData song : songs) {
 				if((hasln && song.hasUndefinedLongNote()) || (!hasln && !song.hasUndefinedLongNote())) {
-					boolean b = true;
-					for (ScoreData score : scores) {
-						if(song.getSha256().equals(score.getSha256())) {
-							collector.collect(song, score);
-							b = false;
-							break;
-						}
-					}
-					if(b) {
-						collector.collect(song, null);					
-					}					
+					collector.collect(song, bySha256.get(song.getSha256()));
 				}
 			}
 		} catch (Exception e) {
