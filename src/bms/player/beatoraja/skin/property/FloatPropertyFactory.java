@@ -165,7 +165,7 @@ public class FloatPropertyFactory {
 				final Bar selected = selector.getBarManager().getSelected();
 				if (selected instanceof SongBar songbar) {
 					ScoreData score = selected.getScore();
-					return score != null
+					return score != null && songbar.getSongData().getNotes() > 0
 							? ((float) scoreValue.applyAsInt(score)) / songbar.getSongData().getNotes() / (divideSongNotesByTwo ? 2 : 1)
 							: 0;
 				}
@@ -176,7 +176,7 @@ public class FloatPropertyFactory {
 					for (SongData songData : gradebar.getSongDatas()) {
 						notes += songData.getNotes();
 					}
-					return ((float) scoreValue.applyAsInt(score)) / notes;
+					return notes > 0 ? ((float) scoreValue.applyAsInt(score)) / notes / (divideSongNotesByTwo ? 2 : 1) : 0;
 				}
 			}
 			return 0;
@@ -403,35 +403,35 @@ public class FloatPropertyFactory {
 			return Float.MIN_VALUE;
 		}),
 		rival_perfect_rate(285, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(PG) / score.getNotes();
 			}
 			return Float.MIN_VALUE;
 		}),
 		rival_great_rate(286, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(GR) / score.getNotes();
 			}
 			return Float.MIN_VALUE;
 		}),
 		rival_good_rate(287, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(GD) / score.getNotes();
 			}
 			return Float.MIN_VALUE;
 		}),
 		rival_bad_rate(288, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(BD) / score.getNotes();
 			}
 			return Float.MIN_VALUE;
 		}),
 		rival_poor_rate(289, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(PR) / score.getNotes();
 			}
@@ -443,15 +443,8 @@ public class FloatPropertyFactory {
 		target_rate2(157, FloatType.rival_rate.property),
 
 		hispeed(310, (state) -> {
-			if (state instanceof BMSPlayer) {
-				return ((BMSPlayer) state).getLanerender().getHispeed();
-			} else if (state.main.getPlayerResource().getSongdata() != null) {
-				var song = state.main.getPlayerResource().getSongdata();
-				var pc = state.main.getPlayerResource().getPlayerConfig().getPlayConfig(song.getMode())
-						.getPlayconfig();
-				return pc.getHispeed();
-			}
-			return Float.MIN_VALUE;
+			final PlayConfig pc = PlayConfigPropertyResolver.getForHispeed(state);
+			return pc != null ? pc.getHispeed() : Float.MIN_VALUE;
 		}),
 		groovegauge_1p(1107, (state) -> {
 			if (state instanceof BMSPlayer) {

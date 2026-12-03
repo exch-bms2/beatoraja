@@ -10,6 +10,14 @@ import bms.player.beatoraja.select.MusicSelector;
 final class PlayConfigPropertyResolver {
     private PlayConfigPropertyResolver() {}
 
+    static PlayConfig getForHispeed(MainState state) {
+        if (state instanceof MusicSelector || state instanceof BMSPlayer) {
+            return get(state);
+        }
+        var song = state.resource.getSongdata();
+        return song != null ? state.resource.getPlayerConfig().getPlayConfig(song.getMode()).getPlayconfig() : null;
+    }
+
     static PlayConfig get(MainState state) {
         if (state instanceof MusicSelector selector) {
             return selector.getSelectedBarPlayConfig();

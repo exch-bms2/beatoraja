@@ -50,6 +50,8 @@ public class ScoreDataProperty {
     }
 
     public void update(ScoreData score, ScoreData rival) {
+        setTargetScore(score != null ? score.getExscore() : 0, rival != null ? rival.getExscore() : 0,
+                score != null ? score.getNotes() : 0);
         update(score);
         this.rival = rival;
         final int exscore = rival != null ? rival.getExscore() : 0;
@@ -158,10 +160,10 @@ public class ScoreDataProperty {
         this.rivalscore = rivalscore;
         this.rivalGhost = rivalGhost;
         this.totalnotes = totalnotes;
-        bestscorerate= ((float)bestscore)  / (totalnotes * 2);
+        bestscorerate= totalnotes > 0 ? ((float)bestscore) / (totalnotes * 2) : 0;
         bestrateInt = (int)(bestscorerate * 100);
         bestrateAfterDot = ((int)(bestscorerate * 10000)) % 100;
-        rivalscorerate= ((float)rivalscore)  / (totalnotes * 2);
+        rivalscorerate= totalnotes > 0 ? ((float)rivalscore) / (totalnotes * 2) : 0;
         for(int i = 0;i < bestrank.length;i++) {
             bestrank[i] = bestscorerate >= 1f * i / bestrank.length;
         }

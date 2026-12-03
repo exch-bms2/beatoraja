@@ -157,6 +157,19 @@ public final class MusicSelector extends MainState {
 		return rival;
 	}
 
+	@Override
+	public ScoreDataProperty getScoreDataProperty() {
+		final ScoreDataProperty properties = super.getScoreDataProperty();
+		final Bar selected = manager != null ? manager.getSelected() : null;
+		final ScoreData score = selected != null ? selected.getScore() : null;
+		final ScoreData rival = selected != null ? selected.getRivalScore() : null;
+		// Background loading publishes scores on the bar; update derived values on the reading thread.
+		if (properties.getScoreData() != score || properties.getRivalScoreData() != rival) {
+			properties.update(score, rival);
+		}
+		return properties;
+	}
+
 	public ScoreDataCache getScoreDataCache() {
 		return scorecache;
 	}

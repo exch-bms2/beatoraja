@@ -5,6 +5,9 @@ import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.LaneRenderer;
+import bms.player.beatoraja.play.AbstractJudgeManager;
+import bms.player.beatoraja.play.JudgeManager;
+import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
@@ -60,13 +63,18 @@ public final class MainStatePropertyLuaApiTest {
         configure(chartConfig, false);
         var lane = allocate(LaneRenderer.class);
         var liveConfig = new PlayConfig();
+        var judge = allocate(JudgeManager.class);
+        var liveScore = new ScoreData();
+        set(judge, AbstractJudgeManager.class, "score", liveScore);
         set(lane, LaneRenderer.class, "playconfig", liveConfig);
         set(player, BMSPlayer.class, "players", new BMSPlayer.PlayerProperty[]{
-                new BMSPlayer.PlayerProperty(lane, null, null, null)});
+                new BMSPlayer.PlayerProperty(lane, judge, null, null)});
         configure(liveConfig, true);
+        liveScore.setJudgeAlgorithm(JudgeAlgorithm.Lowest);
         verifySettings(api(player), true, "play uses live settings instead of saved OFF");
         configure(chartConfig, true);
         configure(liveConfig, false);
+        liveScore.setJudgeAlgorithm(JudgeAlgorithm.Combo);
         verifySettings(api(player), false, "play uses live OFF instead of saved ON");
 
         for (AbstractResult result : new AbstractResult[]{new MusicResult(main), new CourseResult(main)}) {

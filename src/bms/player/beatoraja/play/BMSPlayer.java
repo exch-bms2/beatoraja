@@ -1199,6 +1199,18 @@ public class BMSPlayer extends MainState {
 	public AbstractJudgeManager getJudgeManager(int player) {
 		return players[player].judge;
 	}
+
+	public JudgeAlgorithm getJudgeAlgorithm() {
+		final AbstractJudgeManager judge = players[0] != null ? players[0].judge : null;
+		if (judge != null && judge.getScoreData() != null && judge.getScoreData().getJudgeAlgorithm() != null) {
+			return judge.getScoreData().getJudgeAlgorithm();
+		}
+		if (playRule == BMSPlayerRule.LunaticRave2) {
+			return JudgeAlgorithm.Lowest;
+		}
+		final Mode originalMode = resource.getOriginalMode() != null ? resource.getOriginalMode() : getMode();
+		return JudgeAlgorithm.valueOf(resource.getPlayerConfig().getPlayConfig(originalMode).getPlayconfig().getJudgetype());
+	}
 	
 	public ReplayData getOptionInformation() {
 		return playinfo;

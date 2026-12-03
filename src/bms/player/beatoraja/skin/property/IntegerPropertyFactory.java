@@ -529,13 +529,15 @@ public class IntegerPropertyFactory {
 			}
 			if (id >= NUMBER_RIVAL_PERFECT && id <= NUMBER_RIVAL_POOR) {
 				final int index = id - NUMBER_RIVAL_PERFECT;
-				return (state) -> (state.getScoreDataProperty().getRivalScoreData() != null ?
-						state.getScoreDataProperty().getRivalScoreData().getJudgeCount(index) : Integer.MIN_VALUE);
+				return (state) -> {
+					final ScoreData rival = ScoreDataPropertyResolver.getRivalScore(state);
+					return rival != null ? rival.getJudgeCount(index) : Integer.MIN_VALUE;
+				};
 			}
 			if (id >= NUMBER_RIVAL_PERFECT_RATE && id <= NUMBER_RIVAL_POOR_RATE) {
 				final int index = id - NUMBER_RIVAL_PERFECT_RATE;
 				return (state) -> {
-					final ScoreData rival = state.getScoreDataProperty().getRivalScoreData();
+					final ScoreData rival = ScoreDataPropertyResolver.getRivalScore(state);
 					return rival != null && rival.getNotes() > 0 ? rival.getJudgeCount(index) * 100 / rival.getNotes() : Integer.MIN_VALUE;
 				};
 			}
@@ -594,17 +596,9 @@ public class IntegerPropertyFactory {
 
 		private static IntegerProperty createHispeedProperty(boolean lr2, boolean afterdot) {
 			return (state) -> {
-				float hispeed;
-				if (state instanceof BMSPlayer) {
-					hispeed = ((BMSPlayer) state).getLanerender().getHispeed();
-				} else if (state.main.getPlayerResource().getSongdata() != null) {
-					SongData song = state.main.getPlayerResource().getSongdata();
-					PlayConfig pc = state.main.getPlayerResource().getPlayerConfig().getPlayConfig(song.getMode())
-							.getPlayconfig();
-					hispeed = pc.getHispeed();
-				} else {
-					return Integer.MIN_VALUE;
-				}
+				final PlayConfig pc = PlayConfigPropertyResolver.getForHispeed(state);
+				if (pc == null) return Integer.MIN_VALUE;
+				final float hispeed = pc.getHispeed();
 				if (lr2) {
 					return (int) (hispeed * 100);
 				}
@@ -1293,6 +1287,10 @@ public class IntegerPropertyFactory {
 		}),
 
 		judgealgorithm(340, (state) -> {
+			if (state instanceof BMSPlayer player) {
+				final int index = JudgeAlgorithm.getIndex(player.getJudgeAlgorithm().name());
+				return index >= 0 ? index : Integer.MIN_VALUE;
+			}
 			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				final String[] algorithms = {JudgeAlgorithm.Combo.name(), JudgeAlgorithm.Duration.name(), JudgeAlgorithm.Lowest.name()};

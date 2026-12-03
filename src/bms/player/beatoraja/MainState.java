@@ -194,7 +194,7 @@ public abstract class MainState {
 	}
 
 	public int getJudgeCount(int judge, boolean fast) {
-		ScoreData sd = score.getScoreData();
+		ScoreData sd = getScoreDataProperty().getScoreData();
 		return sd != null ? sd.getJudgeCount(judge, fast) : 0;
 	}
 

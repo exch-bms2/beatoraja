@@ -12,11 +12,11 @@ public abstract class Bar {
 	/**
 	 * プレイヤースコア
 	 */
-    private ScoreData score;
+    private volatile ScoreData score;
 	/**
 	 * ライバルスコア
 	 */
-    private ScoreData rscore;
+    private volatile ScoreData rscore;
 
     /**
      * バーのタイトルを取得する

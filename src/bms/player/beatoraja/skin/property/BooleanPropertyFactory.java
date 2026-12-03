@@ -710,7 +710,7 @@ public class BooleanPropertyFactory {
 		ir_busy(OPTION_IR_BUSY, new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
 			if(state instanceof MusicSelector) {
 				final RankingData irc = ((MusicSelector)state).getCurrentRankingData();
-				return irc != null && irc.getState() == RankingData.FAIL;
+				return irc != null && irc.getState() == RankingData.ACCESS;
 			}
 			return false;
 		})),
