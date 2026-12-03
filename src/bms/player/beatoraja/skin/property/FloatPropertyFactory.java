@@ -47,6 +47,7 @@ public class FloatPropertyFactory {
 			FLOAT_TYPES_BY_ID.put(type.id, type);
 			FLOAT_TYPES_BY_NAME.put(type.name(), type);
 		}
+		FLOAT_TYPES_BY_NAME.put("timing_stddev", FloatType.timign_stddev);
 	}
 
 	/**
@@ -350,7 +351,7 @@ public class FloatPropertyFactory {
 		}),
 		timing_average(374, (state) ->{
 			if (state instanceof AbstractResult) {
-				return ((AbstractResult) state).getTimingDistribution().getArrayCenter() / 1000.0f;
+				return ((AbstractResult) state).getTimingDistribution().getAverage();
 			}
 			return Float.MIN_VALUE;
 		}),
@@ -569,20 +570,13 @@ public class FloatPropertyFactory {
 					if (difficulty >= 0 && sd.getDifficulty() != difficulty) {
 						return 0;
 					}
-					int maxLevel = 0;
-					switch (sd.getMode()) {
-					case 5:
-					case 10:
-						maxLevel = 9;
-					case 7:
-					case 14:
-						maxLevel = 12;
-					case 9:
-						maxLevel = 50;
-					case 25:
-					case 50:
-						maxLevel = 10;
-					}
+					int maxLevel = switch (sd.getMode()) {
+						case 5, 10 -> 9;
+						case 7, 14 -> 12;
+						case 9 -> 50;
+						case 25, 50 -> 10;
+						default -> 0;
+					};
 					if (maxLevel > 0) {
 						return 1.0f * sd.getLevel() / maxLevel;
 					}

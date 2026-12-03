@@ -938,7 +938,7 @@ public class BMSPlayer extends MainState {
 	}
 
 	public LaneRenderer getLanerender(int player) {
-		return players[player].lanerender;
+		return players[player] != null ? players[player].lanerender : null;
 	}
 
 	public LaneProperty getLaneProperty() {

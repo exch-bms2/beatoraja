@@ -2,6 +2,14 @@ package bms.player.beatoraja.skin.lua;
 
 import java.lang.reflect.Proxy;
 
+import bms.model.Mode;
+import bms.player.beatoraja.*;
+import bms.player.beatoraja.result.CourseResult;
+import bms.player.beatoraja.result.MusicResult;
+import bms.player.beatoraja.song.SongData;
+import static bms.player.beatoraja.input.KeyboardQueueTestSupport.allocate;
+import static bms.player.beatoraja.input.KeyboardQueueTestSupport.set;
+
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Input;
@@ -11,7 +19,8 @@ import org.luaj.vm2.LuaValue;
 /** Input API checks without a native window or controller. */
 public final class MainStateInputLuaApiTest {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        verifyResultConstant();
         Input oldInput = Gdx.input;
         Graphics oldGraphics = Gdx.graphics;
         try {
@@ -56,6 +65,43 @@ public final class MainStateInputLuaApiTest {
         } finally {
             Gdx.input = oldInput;
             Gdx.graphics = oldGraphics;
+        }
+    }
+
+    private static void verifyResultConstant() throws Exception {
+        var resource = allocate(PlayerResource.class);
+        var config = new PlayerConfig();
+        set(resource, PlayerResource.class, "pconfig", config);
+        var song = new SongData();
+        song.setMode(Mode.BEAT_7K.id);
+        resource.setSongdata(song);
+        var main = allocate(MainController.class);
+        set(main, MainController.class, "resource", resource);
+        for (MainState result : new MainState[]{new MusicResult(main), new CourseResult(main)}) {
+            var api = new LuaTable();
+            new MainStatePropertyLuaApiExporter(result).export(api);
+            var event = api.get("event_index");
+            var id = LuaValue.valueOf(400);
+            var playConfig = config.getPlayConfig(Mode.BEAT_7K).getPlayconfig();
+            resource.setSongdata(song);
+            resource.setReplayData(null);
+            playConfig.setEnableConstant(true);
+            check(event.call(id).toint() == 1, "Result CONSTANT uses the chart mode's configuration");
+            playConfig.setEnableConstant(false);
+            check(event.call(id).toint() == 0, "Result CONSTANT OFF");
+            var replay = new ReplayData();
+            resource.setReplayData(replay);
+            check(event.call(id).toint() == 0, "Replay without configuration falls back to chart configuration");
+            replay.config = new PlayConfig();
+            replay.config.setEnableConstant(true);
+            check(event.call(id).toint() == 1, "Result uses the recorded CONSTANT setting");
+            playConfig.setEnableConstant(true);
+            replay.config.setEnableConstant(false);
+            check(event.call(id).toint() == 0, "Recorded OFF takes precedence over current ON");
+            resource.setSongdata(null);
+            check(event.call(id).toint() == 0, "Recorded setting is available without song data");
+            resource.setReplayData(null);
+            check(event.call(id).toint() == -1, "Missing result context retains the unavailable value");
         }
     }
 

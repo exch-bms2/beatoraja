@@ -355,6 +355,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.input.controller.SdlGamepadCompatibilityTest",
     "bms.player.beatoraja.input.controller.SdlHotplugTest",
     "bms.player.beatoraja.skin.lua.MainStateInputLuaApiTest",
+    "bms.player.beatoraja.skin.lua.MainStatePropertyLuaApiTest",
     "bms.player.beatoraja.skin.lua.SkinLuaIoSymlinkTest",
     "bms.player.beatoraja.skin.lua.SkinCompatibilityApiTest",
     "bms.player.beatoraja.skin.lua.SkinHttpLimitsTest",

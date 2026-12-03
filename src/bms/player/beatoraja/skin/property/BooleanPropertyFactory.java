@@ -750,18 +750,13 @@ public class BooleanPropertyFactory {
 		trophy_option_exsrandom(OPTION_CLEAR_EXSRANDOM, new TrophyDrawCondition(SongTrophy.EX_S_RANDOM)),
 
 		constant(OPTION_CONSTANT, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state -> {
-					if (state instanceof MusicSelector selector) {
-						final PlayConfig playConfig = selector.getSelectedBarPlayConfig();
-						if (playConfig != null) {
-							return playConfig.isEnableConstant();
-						}
-					} else if (state instanceof BMSPlayer player) {
-						return player.resource.getPlayerConfig().getPlayConfig(player.getMode()).getPlayconfig().isEnableConstant();
+				state -> {
+					if (state instanceof MusicSelector || state instanceof BMSPlayer || state instanceof AbstractResult) {
+						final PlayConfig pc = PlayConfigPropertyResolver.get(state);
+						return pc != null && pc.isEnableConstant();
 					}
 					return false;
-				})
-		)),
+				})),
 
 		;
 		/**

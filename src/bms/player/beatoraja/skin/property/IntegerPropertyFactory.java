@@ -49,6 +49,9 @@ public class IntegerPropertyFactory {
 	}
 	
 	public static IntegerProperty getIntegerProperty(String name) {
+		if ("timing_stddev_afterdot".equals(name)) {
+			return ValueType.timing_atddev_afterdot.property;
+		}
 		IntegerProperty property = IntegerPropertyPattern.get(PropertyScope.VALUE, name);
 		if (property != null) {
 			return property;
@@ -1228,12 +1231,7 @@ public class IntegerPropertyFactory {
 		// TODO 64-69はtarget2, target3に割り当てたい
 
 		hispeedautoadjust(342, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
-			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				return pc.isEnableHispeedAutoAdjust() ? 1 : 0;
 			}
@@ -1273,36 +1271,21 @@ public class IntegerPropertyFactory {
 		autosave_replay4(324, (state) -> (state.resource.getPlayerConfig().getAutoSaveReplay()[3])),
 
 		lanecover(330, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
-			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				return pc.isEnablelanecover() ? 1 : 0;
 			}
 			return Integer.MIN_VALUE;
 		}),
 		lift(331, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
-			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				return pc.isEnablelift() ? 1 : 0;
 			}
 			return Integer.MIN_VALUE;
 		}),
 		hidden(332, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
-			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				return pc.isEnablehidden() ? 1 : 0;
 			}
@@ -1310,12 +1293,7 @@ public class IntegerPropertyFactory {
 		}),
 
 		judgealgorithm(340, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
-			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				final String[] algorithms = {JudgeAlgorithm.Combo.name(), JudgeAlgorithm.Duration.name(), JudgeAlgorithm.Lowest.name()};
 				final String jt = pc.getJudgetype();
@@ -1360,13 +1338,9 @@ public class IntegerPropertyFactory {
 			return Integer.MIN_VALUE;
 		}),
 		constant(400, (state) -> {
-			if (state instanceof MusicSelector selector) {
-				final PlayConfig playConfig = selector.getSelectedBarPlayConfig();
-				if (playConfig != null) {
-					return playConfig.isEnableConstant() ? 1 : 0;
-				}
-			} else if (state instanceof BMSPlayer player) {
-				return player.getLanerender().getPlayConfig().isEnableConstant() ? 1 : 0;
+			if (state instanceof MusicSelector || state instanceof BMSPlayer || state instanceof AbstractResult) {
+				final PlayConfig pc = PlayConfigPropertyResolver.get(state);
+				return pc != null ? (pc.isEnableConstant() ? 1 : 0) : -1;
 			}
 			return -1;
 		}),
