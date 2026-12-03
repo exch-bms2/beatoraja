@@ -155,6 +155,12 @@ public class FloatPropertyFactory {
 
 	private static FloatProperty createSelectedScoreRate(ToIntFunction<ScoreData> scoreValue, boolean divideSongNotesByTwo) {
 		return (state) -> {
+			if (state instanceof AbstractResult result) {
+				final ScoreData score = result.getDisplayScore();
+				return score != null && score.getNotes() > 0
+						? ((float) scoreValue.applyAsInt(score)) / score.getNotes() / (divideSongNotesByTwo ? 2 : 1)
+						: 0;
+			}
 			if (state instanceof MusicSelector selector) {
 				final Bar selected = selector.getBarManager().getSelected();
 				if (selected instanceof SongBar songbar) {
@@ -540,25 +546,7 @@ public class FloatPropertyFactory {
 	}
 
 	private static FloatProperty createJudgeRate(final int judge) {
-		return (state) -> {
-			if (state instanceof MusicSelector) {
-				final Bar selected = ((MusicSelector) state).getBarManager().getSelected();
-				if (selected instanceof SongBar) {
-					ScoreData score = selected.getScore();
-					return score != null ? ((float) (score.getJudgeCount(judge))) / ((SongBar) selected).getSongData().getNotes() : 0;
-				}
-				if (selected instanceof GradeBar) {
-					ScoreData score = selected.getScore();
-					if (score == null) return 0;
-					int notes = 0;
-					for (SongData songData : ((GradeBar) selected).getSongDatas()) {
-						notes += songData.getNotes();
-					}
-					return ((float) score.getJudgeCount(judge)) / notes;
-				}
-			}
-			return 0;
-		};
+		return createSelectedScoreRate(score -> score.getJudgeCount(judge), false);
 	}
 
 	private static FloatProperty getLevelRate(final int difficulty) {

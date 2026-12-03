@@ -97,6 +97,7 @@ public final class MainStatePropertyLuaApiTest {
             check(!api.get("option").call(LuaValue.valueOf(400)).toboolean(), "unavailable CONSTANT");
             verifyTiming(result, api);
         }
+        verifyResultRates(main, resource);
         verifyLevels(selector, song);
         System.out.println("MainStatePropertyLuaApiTest passed");
     }
@@ -173,6 +174,72 @@ public final class MainStatePropertyLuaApiTest {
         }
         song.setMode(-1);
         near(api.get("float_number").call(LuaValue.valueOf(103)).todouble(), 0, "unsupported mode");
+    }
+
+    private static void verifyResultRates(MainController main, PlayerResource resource) {
+        var single = rateScore(100, 1, 64);
+        var course = rateScore(250, 2, 150);
+        resource.setScoreData(single);
+        resource.setCourseScoreData(course);
+        // Result ratios must use the displayed score's note count, even without chart metadata.
+        resource.setSongdata(null);
+        var music = new MusicResult(main);
+        var courseResult = new CourseResult(main);
+        verifyRates(music, api(music), new double[]{0.5, 0.25, 0.12, 0.05, 0.08, 0.64, 0.625});
+        verifyRates(courseResult, api(courseResult), new double[]{0.4, 0.2, 0.096, 0.04, 0.064, 0.6, 0.5});
+
+        for (AbstractResult result : new AbstractResult[]{music, courseResult}) {
+            var api = api(result);
+            boolean isCourse = result instanceof CourseResult;
+            var partial = rateScore(200, 1, 64);
+            setResultScore(resource, isCourse, partial);
+            verifyRates(result, api, new double[]{0.25, 0.125, 0.06, 0.025, 0.04, 0.32, 0.3125});
+
+            var perfect = new ScoreData();
+            perfect.setNotes(100);
+            perfect.setEpg(100);
+            perfect.setCombo(100);
+            setResultScore(resource, isCourse, perfect);
+            verifyRates(result, api, new double[]{1, 0, 0, 0, 0, 1, 1});
+
+            // Nonzero numerators with zero notes must still return finite zeros.
+            perfect.setNotes(0);
+            verifyRates(result, api, new double[7]);
+            setResultScore(resource, isCourse, null);
+            verifyRates(result, api, new double[7]);
+        }
+    }
+
+    private static void setResultScore(PlayerResource resource, boolean course, ScoreData score) {
+        if (course) resource.setCourseScoreData(score);
+        else resource.setScoreData(score);
+    }
+
+    private static ScoreData rateScore(int notes, int multiplier, int combo) {
+        var score = new ScoreData();
+        score.setNotes(notes);
+        score.setEpg(30 * multiplier);
+        score.setLpg(20 * multiplier);
+        score.setEgr(10 * multiplier);
+        score.setLgr(15 * multiplier);
+        score.setEgd(5 * multiplier);
+        score.setLgd(7 * multiplier);
+        score.setEbd(2 * multiplier);
+        score.setLbd(3 * multiplier);
+        score.setEpr(3 * multiplier);
+        score.setLpr(5 * multiplier);
+        score.setCombo(combo);
+        return score;
+    }
+
+    private static void verifyRates(MainState result, LuaTable api, double[] expected) {
+        int[] ids = {140, 141, 142, 143, 144, 145, 147};
+        String[] names = {"rate_pgreat", "rate_great", "rate_good", "rate_bad", "rate_poor", "rate_maxcombo", "rate_exscore"};
+        for (int i = 0; i < ids.length; i++) {
+            near(api.get("float_number").call(LuaValue.valueOf(ids[i])).todouble(), expected[i], names[i] + " by ID");
+            near(api.get("float_number").call(LuaValue.valueOf(names[i])).todouble(), expected[i], names[i] + " by name");
+            near(FloatPropertyFactory.getRateProperty(ids[i]).get(result), expected[i], names[i] + " as slider rate");
+        }
     }
 
     private static void near(double actual, double expected, String message) {
