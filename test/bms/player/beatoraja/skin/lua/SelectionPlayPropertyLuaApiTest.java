@@ -8,6 +8,7 @@ import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.select.*;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.skin.property.FloatPropertyFactory;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 
@@ -19,6 +20,7 @@ public final class SelectionPlayPropertyLuaApiTest {
     public static void main(String[] args) throws Exception {
         verifySelection();
         verifyPlay();
+        verifyPlayRates();
         System.out.println("SelectionPlayPropertyLuaApiTest passed");
     }
 
@@ -179,6 +181,59 @@ public final class SelectionPlayPropertyLuaApiTest {
         eq(number(api, 10), (int) (speed * 100), "legacy LR2 hispeed");
         near(floating(api, 310), speed, "float hispeed ID");
         near(floating(api, "hispeed"), speed, "float hispeed name");
+    }
+
+    private static void verifyPlayRates() throws Exception {
+        for (Mode mode : new Mode[]{Mode.BEAT_5K, Mode.BEAT_7K, Mode.BEAT_10K, Mode.BEAT_14K,
+                Mode.POPN_9K, Mode.KEYBOARD_24K, Mode.KEYBOARD_24K_DOUBLE}) {
+            var player = allocate(BMSPlayer.class);
+            var properties = new ScoreDataProperty();
+            set(player, MainState.class, "score", properties);
+            var resource = allocate(PlayerResource.class);
+            set(player, MainState.class, "resource", resource);
+            // Results and targets from other plays must not supply live rates.
+            resource.setScoreData(score(100, 100, 0));
+            resource.setCourseScoreData(score(100, 100, 0));
+            resource.setTargetScoreData(score(100, 100, 0));
+            var api = api(player);
+            verifyRates(player, api, new double[7]); // Before any lane or judgment data exists.
+            var live = new ScoreData(mode);
+            live.setNotes(200);
+            live.setEpg(30); live.setLpg(20);
+            live.setEgr(10); live.setLgr(15);
+            live.setEgd(5); live.setLgd(7);
+            live.setEbd(2); live.setLbd(3);
+            live.setEpr(3); live.setLpr(5);
+            live.setCombo(64);
+            properties.update(live, 100);
+            verifyRates(player, api, new double[]{0.25, 0.125, 0.06, 0.025, 0.04, 0.32, 0.3125});
+            near(floating(api, "score_rate"), 0.625, "existing processed-note score rate is unchanged");
+
+            live.setEpg(35); live.setLpg(25); live.setCombo(74);
+            properties.update(live, 110);
+            verifyRates(player, api, new double[]{0.3, 0.125, 0.06, 0.025, 0.04, 0.37, 0.3625});
+
+            var perfect = new ScoreData(mode);
+            perfect.setNotes(200); perfect.setEpg(200); perfect.setCombo(200);
+            properties.update(perfect, 200);
+            verifyRates(player, api, new double[]{1, 0, 0, 0, 0, 1, 1});
+            perfect.setNotes(0); // Nonzero numerators must not yield infinity or NaN.
+            verifyRates(player, api, new double[7]);
+            properties.update((ScoreData) null);
+            verifyRates(player, api, new double[7]);
+        }
+    }
+
+    private static void verifyRates(BMSPlayer player, LuaTable api, double[] expected) {
+        int[] ids = {140, 141, 142, 143, 144, 145, 147};
+        String[] names = {"rate_pgreat", "rate_great", "rate_good", "rate_bad", "rate_poor", "rate_maxcombo", "rate_exscore"};
+        for (int i = 0; i < ids.length; i++) {
+            near(floating(api, ids[i]), expected[i], names[i] + " by Lua ID");
+            near(floating(api, names[i]), expected[i], names[i] + " by Lua name");
+            near(FloatPropertyFactory.getRateProperty(ids[i]).get(player), expected[i], names[i] + " as slider rate");
+            check(FloatPropertyFactory.getRateProperty(ids[i]) == FloatPropertyFactory.getRateProperty(names[i]),
+                    "legacy slider ID and name share the same property");
+        }
     }
 
     private static void verifyTitle(LuaTable api, String expected) {

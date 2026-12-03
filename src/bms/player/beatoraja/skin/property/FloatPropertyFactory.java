@@ -155,8 +155,9 @@ public class FloatPropertyFactory {
 
 	private static FloatProperty createSelectedScoreRate(ToIntFunction<ScoreData> scoreValue, boolean divideSongNotesByTwo) {
 		return (state) -> {
-			if (state instanceof AbstractResult result) {
-				final ScoreData score = result.getDisplayScore();
+			if (state instanceof BMSPlayer || state instanceof AbstractResult) {
+				final ScoreData score = state instanceof AbstractResult result ? result.getDisplayScore()
+						: state.getScoreDataProperty().getScoreData();
 				return score != null && score.getNotes() > 0
 						? ((float) scoreValue.applyAsInt(score)) / score.getNotes() / (divideSongNotesByTwo ? 2 : 1)
 						: 0;
