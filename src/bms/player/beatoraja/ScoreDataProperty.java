@@ -145,7 +145,7 @@ public class ScoreDataProperty {
     
     public void updateTargetScore(int rivalscore) {
     	this.rivalscore = rivalscore;
-        rivalscorerate = ((float)rivalscore)  / (totalnotes * 2);
+        rivalscorerate = totalnotes > 0 ? ((float)rivalscore) / (totalnotes * 2) : 0;
         rivalrateInt = (int)(rivalscorerate * 100);
         rivalrateAfterDot = ((int)(rivalscorerate * 10000)) % 100;
     }

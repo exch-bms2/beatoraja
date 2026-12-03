@@ -7,6 +7,7 @@ import java.util.Calendar;
 import java.util.function.IntFunction;
 
 import bms.model.Mode;
+import bms.player.beatoraja.decide.MusicDecide;
 import bms.player.beatoraja.pattern.Random;
 import bms.player.beatoraja.result.MusicResult;
 import com.badlogic.gdx.Gdx;
@@ -1104,9 +1105,9 @@ public class IntegerPropertyFactory {
 
 		customjudge(301, (state) -> (state.resource.getPlayerConfig().isCustomJudge() ? 1 : 0)),
 		lnmode(308, (state) -> {
-			if (state instanceof BMSPlayer || state instanceof MusicResult) {
+			if (state instanceof BMSPlayer || state instanceof MusicResult || state instanceof MusicDecide) {
 				SongData model = state.resource.getSongdata();
-				if (model.hasAnyLongNote() && !model.hasUndefinedLongNote()) { // #LNMODE defined
+				if (model != null && model.hasAnyLongNote() && !model.hasUndefinedLongNote()) { // #LNMODE defined
 					if (model.hasLongNote()) {
 						return 0;
 					} else if (model.hasChargeNote()) {
@@ -1150,6 +1151,9 @@ public class IntegerPropertyFactory {
 			} else if(state instanceof AbstractResult) {
 				return state.resource.getReplayData().randomoption;
 			}
+			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
+				return state.resource.getChartOption().randomoption;
+			}
 			return state.resource.getPlayerConfig().getRandom();
 		}),
 		option_2p(43, (state) -> {
@@ -1158,6 +1162,9 @@ public class IntegerPropertyFactory {
 			} else if(state instanceof AbstractResult) {
 				return state.resource.getReplayData().randomoption2;
 			}
+			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
+				return state.resource.getChartOption().randomoption2;
+			}
 			return state.resource.getPlayerConfig().getRandom2();
 		}),
 		option_dp(54, (state) -> {
@@ -1165,6 +1172,9 @@ public class IntegerPropertyFactory {
 				return ((BMSPlayer)state).getOptionInformation().doubleoption;
 			} else if(state instanceof AbstractResult) {
 				return state.resource.getReplayData().doubleoption;
+			}
+			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
+				return state.resource.getChartOption().doubleoption;
 			}
 			return state.resource.getPlayerConfig().getDoubleoption();
 		}),
@@ -1336,7 +1346,7 @@ public class IntegerPropertyFactory {
 			return Integer.MIN_VALUE;
 		}),
 		constant(400, (state) -> {
-			if (state instanceof MusicSelector || state instanceof BMSPlayer || state instanceof AbstractResult) {
+			if (state instanceof MusicSelector || state instanceof MusicDecide || state instanceof BMSPlayer || state instanceof AbstractResult) {
 				final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 				return pc != null ? (pc.isEnableConstant() ? 1 : 0) : -1;
 			}

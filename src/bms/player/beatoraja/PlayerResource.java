@@ -120,6 +120,7 @@ public final class PlayerResource {
 	 * コーススコア
 	 */
 	private ScoreData cscore;
+	private int[][] courseTimingDistributions;
 	/**
 	 * コンボ数。コースプレイ時の引継ぎに使用
 	 */
@@ -153,6 +154,7 @@ public final class PlayerResource {
 		course = null;
 		courseindex = 0;
 		cscore = null;
+		courseTimingDistributions = null;
 		score = null;
 		alternateResultScores = List.of();
 //		rscore = null;
@@ -449,6 +451,26 @@ public final class PlayerResource {
 
 	public void setCourseScoreData(ScoreData cscore) {
 		this.cscore = cscore;
+	}
+
+	public void setCourseTimingDistribution(int[] distribution) {
+		if (course == null || courseindex < 0 || courseindex >= course.length) return;
+		if (courseTimingDistributions == null || courseTimingDistributions.length != course.length) {
+			courseTimingDistributions = new int[course.length][];
+		}
+		courseTimingDistributions[courseindex] = distribution.clone();
+	}
+
+	public int[] getCourseTimingDistribution() {
+		int[] total = null;
+		if (courseTimingDistributions != null) {
+			for (int[] distribution : courseTimingDistributions) {
+				if (distribution == null) continue;
+				if (total == null) total = new int[distribution.length];
+				for (int i = 0; i < total.length; i++) total[i] += distribution[i];
+			}
+		}
+		return total;
 	}
 
 	public boolean isUpdateScore() {

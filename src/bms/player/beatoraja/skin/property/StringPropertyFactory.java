@@ -229,6 +229,9 @@ public class StringPropertyFactory {
 			if (state instanceof MusicSelector selector) {
 				final PlayerInformation rival = selector.getRival();
 				return rival != null ? rival.getName() : "";
+			} else if (state instanceof MusicDecide) {
+				final ScoreData rival = state.resource.getRivalScoreData();
+				return rival != null ? rival.getPlayer() : "";
 			} else {
 				final ScoreData rival = state.resource.getTargetScoreData();
 				return rival != null ? rival.getPlayer() : "";

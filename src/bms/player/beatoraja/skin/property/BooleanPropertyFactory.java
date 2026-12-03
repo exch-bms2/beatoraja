@@ -4,6 +4,7 @@ import static bms.player.beatoraja.ClearType.*;
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
 import bms.model.Mode;
+import bms.player.beatoraja.decide.MusicDecide;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.ScoreData.SongTrophy;
 import bms.player.beatoraja.ir.RankingData;
@@ -668,11 +669,13 @@ public class BooleanPropertyFactory {
 		draw_scorerank(OPTION_DRAW_SCORERANK, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
 				(state) -> (state.getScoreDataProperty().getNowRate() == state.getScoreDataProperty().getBestScoreRate()))),
 		update_target(OPTION_UPDATE_TARGET, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> state instanceof AbstractResult && !(state instanceof MusicResult result && result.isShowingSecondaryScore())
-						&& state.main.getPlayerResource().getScoreData().getExscore() > state.getScoreDataProperty().getRivalScore())),
+				(state) -> state instanceof AbstractResult result && !(state instanceof MusicResult music && music.isShowingSecondaryScore())
+						&& result.getDisplayScore() != null
+						&& result.getDisplayScore().getExscore() > state.getScoreDataProperty().getRivalScore())),
 		draw_target(OPTION_DRAW_TARGET, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> state instanceof AbstractResult && !(state instanceof MusicResult result && result.isShowingSecondaryScore())
-						&& state.main.getPlayerResource().getScoreData().getExscore() == state.getScoreDataProperty().getRivalScore())),
+				(state) -> state instanceof AbstractResult result && !(state instanceof MusicResult music && music.isShowingSecondaryScore())
+						&& result.getDisplayScore() != null
+						&& result.getDisplayScore().getExscore() == state.getScoreDataProperty().getRivalScore())),
 
 		result_clear(OPTION_RESULT_CLEAR,new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
 			final ScoreData score = state instanceof MusicResult result ? result.getDisplayScore() : state.main.getPlayerResource().getScoreData();
@@ -751,7 +754,7 @@ public class BooleanPropertyFactory {
 
 		constant(OPTION_CONSTANT, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
 				state -> {
-					if (state instanceof MusicSelector || state instanceof BMSPlayer || state instanceof AbstractResult) {
+					if (state instanceof MusicSelector || state instanceof MusicDecide || state instanceof BMSPlayer || state instanceof AbstractResult) {
 						final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 						return pc != null && pc.isEnableConstant();
 					}

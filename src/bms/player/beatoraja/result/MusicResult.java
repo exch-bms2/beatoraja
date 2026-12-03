@@ -530,6 +530,7 @@ public class MusicResult extends AbstractResult {
 
 		// コースモードの場合はコーススコアに加算・累積する
 		if (resource.getCourseBMSModels() != null) {
+			resource.setCourseTimingDistribution(timingDistribution.getTimingDistribution());
 			if (resource.getScoreData().getClear() == Failed.id) {
 				resource.getScoreData().setClear(NoPlay.id);
 			}

@@ -77,6 +77,26 @@ public abstract class TargetProperty {
 
     public abstract String getName(MainController main);
     public abstract ScoreData getTarget(MainController main);    
+
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        return courseScore(main, "NO DATA", 0);
+    }
+
+    protected static int courseNotes(MainController main) {
+        var resource = main.getPlayerResource();
+        if (resource.getCourseScoreData() != null) return resource.getCourseScoreData().getNotes();
+        var models = resource.getCourseBMSModels();
+        return models != null ? Arrays.stream(models).mapToInt(model -> model.getTotalNotes()).sum() : 0;
+    }
+
+    protected static ScoreData courseScore(MainController main, String name, int points) {
+        var score = new ScoreData();
+        score.setNotes(courseNotes(main));
+        score.setPlayer(name);
+        score.setEpg(points / 2);
+        score.setEgr(points % 2);
+        return score;
+    }
 }
 
 /**
@@ -111,6 +131,11 @@ class StaticTargetProperty extends TargetProperty {
 		targetScore.setEpg(rivalscore / 2);
 		targetScore.setEgr(rivalscore % 2);
         return targetScore;
+    }
+
+    @Override
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        return courseScore(main, getName(main), (int) Math.ceil(courseNotes(main) * 2 * rate / 100f));
     }
     
     public static TargetProperty getTargetProperty(String id) {
@@ -260,6 +285,54 @@ class RivalTargetProperty extends TargetProperty {
 		}
 		return scorearray.toArray(ScoreData.class);
     }
+
+    @Override
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        var rivals = main.getRivalDataAccessor();
+        if (rivals == null) return courseScore(main, "NO RIVAL", 0);
+        if (target == Target.INDEX) {
+            var score = aggregateCourseRival(main, rivals, index);
+            return score != null ? score : courseScore(main, "NO DATA", 0);
+        }
+        var scores = new Array<ScoreData>();
+        for (int i = 0; i < rivals.getRivalCount(); i++) {
+            var score = aggregateCourseRival(main, rivals, i);
+            if (score != null) scores.add(score);
+        }
+        if (previousBest != null) scores.add(previousBest);
+        var sorted = scores.toArray(ScoreData.class);
+        Arrays.sort(sorted, (a, b) -> Integer.compare(b.getExscore(), a.getExscore()));
+        if (sorted.length == 0) return courseScore(main, "NO DATA", 0);
+        int rank = Math.min(index, sorted.length - 1);
+        if (target == Target.NEXT) {
+            rank = Math.max(sorted.length - 1 - index, 0);
+            for (int i = 0; i < sorted.length; i++) {
+                if (sorted[i] == previousBest) rank = Math.max(i - index, 0);
+            }
+        }
+        return sorted[rank] == previousBest ? courseScore(main, "", previousBest.getExscore()) : sorted[rank];
+    }
+
+    private ScoreData aggregateCourseRival(MainController main, RivalDataAccessor rivals, int rivalIndex) {
+        var course = main.getPlayerResource().getCourseData();
+        if (course == null || rivalIndex < 0 || rivalIndex >= rivals.getRivalCount()) return null;
+        var cache = rivals.getRivalScoreDataCache(rivalIndex);
+        var info = rivals.getRivalInformation(rivalIndex);
+        if (cache == null || info == null) return null;
+        var total = courseScore(main, info.getName(), 0);
+        boolean first = true;
+        for (var song : course.getSong()) {
+            var score = cache.readScoreData(song, main.getPlayerConfig().getLnmode());
+            if (score == null) return null;
+            for (int judge = 0; judge < 6; judge++) {
+                total.addJudgeCount(judge, true, score.getJudgeCount(judge, true));
+                total.addJudgeCount(judge, false, score.getJudgeCount(judge, false));
+            }
+            total.setOption(first ? score.getOption() : total.getOption() == score.getOption() ? total.getOption() : -1);
+            first = false;
+        }
+        return total;
+    }
     
     public static TargetProperty getTargetProperty(String id) {
     	if(id.startsWith("RIVAL_NEXT_")) {
@@ -328,6 +401,17 @@ class NextRankTargetProperty extends TargetProperty {
 		targetScore.setEgr(targetscore % 2);
         return targetScore;
 
+    }
+
+    @Override
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        int maximum = courseNotes(main) * 2;
+        int best = previousBest != null ? previousBest.getExscore() : 0;
+        for (int rank = 15; rank < 27; rank++) {
+            int points = (int) Math.ceil(maximum * rank / 27f);
+            if (best < points) return courseScore(main, getName(main), points);
+        }
+        return courseScore(main, getName(main), maximum);
     }
 }
 
@@ -414,10 +498,28 @@ class InternetRankingTargetProperty extends TargetProperty {
         return targetScore;
     }
     
+    @Override
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        var cache = main.getRankingDataCache();
+        var course = main.getPlayerResource().getCourseData();
+        var ranking = cache != null && course != null ? cache.get(course, main.getPlayerConfig().getLnmode()) : null;
+        if (ranking == null || ranking.getState() != RankingData.FINISH || ranking.getTotalPlayer() == 0) {
+            return courseScore(main, "NO DATA", 0);
+        }
+        var score = ranking.getScore(getTargetRank(previousBest != null ? previousBest.getExscore() : 0, ranking));
+        var result = courseScore(main, score.player.isEmpty() ? "YOU" : score.player, score.getExscore());
+        result.setOption(score.option);
+        return result;
+    }
+
     private int getTargetRank(MainController main, RankingData ranking) {
         ScoreData now = main.getPlayDataAccessor().readScoreData(main.getPlayerResource().getBMSModel()
                 , main.getPlayerConfig().getLnmode());
         final int nowscore = now != null ? now.getExscore() : 0;
+		return getTargetRank(nowscore, ranking);
+    }
+
+    private int getTargetRank(int nowscore, RankingData ranking) {
 		switch(target) {
 		case NEXT:
 			// n位上のプレイヤー
