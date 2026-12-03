@@ -86,6 +86,7 @@ public final class IRWorkerMain {
 				case METHOD_SEND_PLAY_DATA -> objectResponse(connection.sendPlayData(
 						request.chart != null ? request.chart.toIRChartData() : null,
 						request.score != null ? request.score.toIRScoreData() : null));
+				case METHOD_GET_REVIEW -> reviewStateResponse(connection.getReview(request.reviewSha256, request.reviewLnmode));
 				case METHOD_SET_REVIEW -> reviewResponse(connection.setReview(request.review.toIRReview()));
 				case METHOD_SEND_COURSE_PLAY_DATA -> objectResponse(connection.sendCoursePlayData(
 						request.course != null ? request.course.toIRCourseData() : null,
@@ -140,9 +141,18 @@ public final class IRWorkerMain {
 		return base(irResponse);
 	}
 
+	private static Response reviewStateResponse(IRResponse<IRReviewState> result) {
+		Response response = base(result);
+		response.reviewUnsupported = result == IRReviewState.UNSUPPORTED;
+		response.reviewState = ReviewState.from(result != null ? result.getData() : null);
+		return response;
+	}
+
 	private static Response reviewResponse(IRResponse<Object> irResponse) {
 		Response response = base(irResponse);
 		response.reviewUnsupported = irResponse == IRReview.UNSUPPORTED;
+		if (irResponse != null && irResponse.getData() instanceof IRReviewState state)
+			response.reviewState = ReviewState.from(state);
 		return response;
 	}
 

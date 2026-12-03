@@ -528,6 +528,7 @@ public class EventFactory {
 	            selector.play(OPTION_CHANGE);
 			}
 		}),
+		review_reactions(345, (state) -> state.main.openFavoriteReview()),
 		favorite_chart(90, (state, arg1) -> {
 			final boolean next = arg1 >= 0;
 			final Consumer<SongData> changeFav = (sd) -> {

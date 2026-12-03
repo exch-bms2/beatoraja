@@ -454,6 +454,16 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 	}
 
 	@Override
+	public bms.player.beatoraja.ir.IRReviewState getIRReview(String account, String sha256, int lnmode) {
+		return reviewdb != null ? reviewdb.getIRReview(account, sha256, lnmode) : null;
+	}
+
+	@Override
+	public void setIRReview(String account, bms.player.beatoraja.ir.IRReviewState state) {
+		if (reviewdb != null) reviewdb.setIRReview(account, state);
+	}
+
+	@Override
 	public SongReview getSongReview(String sha256) {
 		return reviewdb != null ? reviewdb.getSongReview(sha256) : null;
 	}

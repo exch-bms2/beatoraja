@@ -27,6 +27,9 @@ public class IRConfig implements Validatable{
 	
 	private boolean importscore = false;
 	private boolean syncReviewLevel;
+	private boolean syncFavorite;
+	public boolean isSyncFavorite() { return syncFavorite; }
+	public void setSyncFavorite(boolean syncFavorite) { this.syncFavorite = syncFavorite; }
 	
 	private boolean importrival = true;
 	

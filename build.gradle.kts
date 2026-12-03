@@ -227,6 +227,7 @@ val fatJar by tasks.registering(Jar::class) {
 
 // The existing regression tests are standalone Java programs, not JUnit tests.
 val regressionClasses = listOf(
+    "bms.player.beatoraja.ir.IRFavoriteTest",
     "bms.player.beatoraja.select.bar.RandomFolderFilterTest",
     "bms.player.beatoraja.RivalDataAccessorTest",
     "bms.player.beatoraja.skin.FontCoverageTest",
@@ -1126,4 +1127,14 @@ tasks.register<JavaExec>("nativeWaylandWindowTest") {
     systemProperty("beatoraja.windowDiagnostics", "true")
     systemProperty("beatoraja.inputDiagnostics", "true")
     timeout.set(Duration.ofMinutes(3))
+}
+
+// Optional UI regression; never opens a desktop window during the ordinary regression suite.
+tasks.register<JavaExec>("favoriteReviewWindowTest") {
+    group = "verification"
+    description = "Verify the chart reaction panel with a fake IR (requires a desktop session)."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.ir.Lwjgl3FavoriteReviewTest")
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }

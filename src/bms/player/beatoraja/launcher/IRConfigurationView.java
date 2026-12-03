@@ -38,6 +38,8 @@ public class IRConfigurationView implements Initializable {
 	private CheckBox importscore;
 	@FXML
 	private CheckBox syncReviewLevel;
+	@FXML
+	private CheckBox syncFavorite;
 	
 	private Map<String, IRConfig> irmap = new HashMap<String, IRConfig>();
 	
@@ -115,10 +117,12 @@ public class IRConfigurationView implements Initializable {
 			currentir.setImportscore(importscore.isSelected());
 			currentir.setImportrival(importrival.isSelected());
 			currentir.setSyncReviewLevel(syncReviewLevel.isSelected());
+			currentir.setSyncFavorite(syncFavorite.isSelected());
 		}
 
 		String selected = irname.getValue();
 		syncReviewLevel.setDisable(selected == null || !selected.equals(primary));
+		syncFavorite.setDisable(selected == null || !selected.equals(primary));
 		
     	String homeurl = IRConnectionManager.getHomeURL(irname.getValue());
 		irhome.setText(homeurl);
@@ -136,6 +140,7 @@ public class IRConfigurationView implements Initializable {
 		importscore.setSelected(currentir.isImportscore());
 		importrival.setSelected(currentir.isImportrival());
 		syncReviewLevel.setSelected(currentir.isSyncReviewLevel());
+		syncFavorite.setSelected(currentir.isSyncFavorite());
 
 		primarybutton.setVisible(selected != null && !selected.equals(primary));
 	}

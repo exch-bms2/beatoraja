@@ -26,6 +26,7 @@ public enum KeyboardShortcut {
     COPY_SONG_MD5_HASH(chord(Keys.F3, MASK_CTRL), "Copy MD5", MUSICSELECT),
     COPY_SONG_SHA256_HASH(chord(Keys.F3, MASK_CTRL | MASK_SHIFT), "Copy SHA-256", MUSICSELECT),
     SWITCH_PLAY_SIDE(Keys.F5, "Switch play side", MUSICSELECT),
+    OPEN_REVIEW_REACTIONS(chord(Keys.F8, MASK_CTRL), "Open chart reactions", MUSICSELECT, RESULT),
     ADD_FAVORITE_SONG(Keys.F8, "Toggle favorite song", MUSICSELECT),
     ADD_FAVORITE_CHART(Keys.F9, "Toggle favorite chart", MUSICSELECT),
     AUTOPLAY_FOLDER(Keys.F10, "Autoplay folder", MUSICSELECT),

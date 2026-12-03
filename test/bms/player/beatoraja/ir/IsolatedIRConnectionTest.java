@@ -138,7 +138,9 @@ public final class IsolatedIRConnectionTest {
         var review = new IRReview(hash, 12.5, null, null, 2);
         try (var f = new Fixture("normal")) {
             check(!f.connection.setReview(review).isSucceeded() && f.processes.isEmpty(), "Review requires prior login");
+            check(!f.connection.getReview(hash, 2).isSucceeded() && f.processes.isEmpty(), "Lookup also requires prior login");
             f.login();
+            check(f.connection.getReview(hash, 2) == IRReviewState.UNSUPPORTED, "Legacy lookup stays explicitly unsupported");
             check(f.connection.setReview(review) == IRReview.UNSUPPORTED, "Legacy plugin inherits the unsupported response");
             check(f.connection.sendPlayData(null, null).isSucceeded(), "Unsupported review does not break existing score uploads");
         }
@@ -147,9 +149,15 @@ public final class IsolatedIRConnectionTest {
             f.processes.get(0).destroyForcibly().waitFor();
             check(f.connection.setReview(review).isSucceeded() && f.count("login:user-a") == 2,
                     "Review is sent after worker reauthentication");
+            var update = new IRReview(hash, null, null, new IRFavoriteUpdate(16, true), 2);
+            check(f.connection.setReview(update).getData() instanceof IRReviewState state && state.favorite() == 16,
+                    "Favorite update and confirmed result cross the worker boundary");
+            check(f.connection.getReview(hash, 2).getData().favorite() == 16, "Lookup state crosses the worker boundary");
+            check(f.connection.setReview(new IRReview(hash, null, null, new IRFavoriteUpdate(16, false), 2)).isSucceeded()
+                    && f.connection.getReview(hash, 2).getData().favorite() == 0, "Explicit false survives child JVM transport");
             check(f.count("review:" + hash + ":12.5:null:null:2") == 1, "Level and score mode survive the worker boundary");
-            check(f.connection.setReview(new IRReview(hash, 0.0, "", false)).isSucceeded()
-                    && f.count("review:" + hash + ":0.0::false:null") == 1, "Explicit clears and optional mode survive the worker boundary");
+            check(f.connection.setReview(new IRReview(hash, 0.0, "", null)).isSucceeded()
+                    && f.count("review:" + hash + ":0.0::null:null") == 1, "Explicit clears and optional mode survive the worker boundary");
         }
         try (var f = new Fixture("review-accept-hang")) {
             f.login();

@@ -73,6 +73,12 @@ public interface IRConnection {
 	 */
 	public IRResponse<Object> sendPlayData(IRChartData model, IRScoreData score);
 
+	/** Reads the authenticated user's review of one chart and score LN mode. */
+	default IRResponse<IRReviewState> getReview(String sha256, int lnmode) {
+		IRReview.validateChart(sha256, lnmode);
+		return IRReviewState.UNSUPPORTED;
+	}
+
 	/** Updates only the supplied review fields for the authenticated user. */
 	default IRResponse<Object> setReview(IRReview review) {
 		return IRReview.UNSUPPORTED;
