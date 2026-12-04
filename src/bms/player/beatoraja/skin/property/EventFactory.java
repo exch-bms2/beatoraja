@@ -830,6 +830,7 @@ public class EventFactory {
 	    	return (state) -> {
 	    		if(state instanceof KeyConfiguration) {
 					final KeyConfiguration keyconfig = (KeyConfiguration) state;
+					keyconfig.setKeyAssignMode(index);
 	    		}
 	    	};
 	    }

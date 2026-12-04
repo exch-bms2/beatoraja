@@ -122,7 +122,7 @@ public class SkinPropertyMapper {
 	}
 
 	public static boolean isSkinCustomizeButton(int id) {
-		return id >= BUTTON_SKIN_CUSTOMIZE1 && id < BUTTON_SKIN_CUSTOMIZE10;
+		return id >= BUTTON_SKIN_CUSTOMIZE1 && id <= BUTTON_SKIN_CUSTOMIZE10;
 	}
 
 	public static int getSkinCustomizeIndex(int id) {

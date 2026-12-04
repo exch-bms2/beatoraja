@@ -199,6 +199,11 @@ public abstract class MainState {
 	}
 
 	public final SkinOffset getOffsetValue(int id) {
+		return resolveOffsetValue(id);
+	}
+
+	/** Allows nested skin rendering to read offsets without modifying the active screen. */
+	protected SkinOffset resolveOffsetValue(int id) {
 		return main.getOffset(id);
 	}
 

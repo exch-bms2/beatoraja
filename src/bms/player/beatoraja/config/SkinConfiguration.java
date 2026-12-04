@@ -11,6 +11,8 @@ import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 import bms.player.beatoraja.skin.*;
+import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import com.badlogic.gdx.utils.IntMap;
 import bms.player.beatoraja.skin.json.JSONSkinLoader;
 import bms.player.beatoraja.skin.lr2.LR2SkinHeaderLoader;
 import bms.player.beatoraja.skin.lua.LuaSkinLoader;
@@ -21,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Logger;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -44,6 +47,8 @@ public class SkinConfiguration extends MainState {
 	private int customOptionOffset;
 	private int customOptionOffsetMax;
 	private Skin selectedSkin;
+	private SkinOffset[] selectedSkinOffsets;
+	private SkinOffset[] previewOffsets;
 	private PlayerConfig player;
 
 	public SkinConfiguration(MainController main, PlayerConfig player) {
@@ -89,11 +94,11 @@ public class SkinConfiguration extends MainState {
 	}
 
 	public float getSkinSelectPosition() {
-		return (float)customOptionOffset / customOptionOffsetMax;		
+		return customOptionOffsetMax > 0 ? (float) customOptionOffset / customOptionOffsetMax : 0;
 	}
 	
 	public void setSkinSelectPosition(float value) {
-		if (value >= 0 && value < 1) {
+		if (value >= 0 && value <= 1) {
 			customOptionOffset = (int) (customOptionOffsetMax * value);
 		}
 	}
@@ -233,6 +238,7 @@ public class SkinConfiguration extends MainState {
 		} else {
 			selectedSkinHeader = null;
 			customOptions = null;
+			customOptionOffset = customOptionOffsetMax = 0;
 			setSelectedSkin(null);
 		}
 	}
@@ -338,6 +344,14 @@ public class SkinConfiguration extends MainState {
 						selection = f.path;
 						break;
 					}
+				}
+				// Older skins also saved only the suffix after a wildcard prefix.
+				if (selection != null && !items.contains(selection)) {
+					int wildcard = name.lastIndexOf('*');
+					String legacy = wildcard >= 0 && !selection.regionMatches(true, 0, name, 0, wildcard)
+							? name.substring(0, wildcard) + selection : selection;
+					selection = items.contains(legacy) ? legacy : null;
+					if (selection != null) setFilePath(file.name, selection);
 				}
 				if (selection == null && file.def != null) {
 					// デフォルト値のファイル名またはそれに拡張子を付けたものが存在すれば使用する
@@ -478,10 +492,16 @@ public class SkinConfiguration extends MainState {
 		previewConfig.validate();
 		Skin preview = null;
 		try {
-			preview = SkinLoader.load(this, type, previewConfig);
-			if (preview != null) {
-				preview.prepare(this);
+			IntMap<SkinConfig.Offset> offsets = new IntMap<>();
+			for (var custom : selectedSkinHeader.getCustomOffsets()) {
+				for (var saved : previewConfig.getProperties().getOffset()) {
+					if (custom.name.equals(saved.name)) offsets.put(custom.id, saved);
+				}
 			}
+			final Skin loaded = withPreviewOffsets(createPreviewOffsets(offsets),
+					() -> SkinLoader.load(this, type, previewConfig));
+			if (loaded != null) withPreviewOffsets(loaded, () -> loaded.prepare(this));
+			preview = loaded;
 		} catch (Throwable e) {
 			preview = null;
 		}
@@ -499,6 +519,41 @@ public class SkinConfiguration extends MainState {
 			selectedSkin.dispose();
 		}
 		selectedSkin = skin;
+		selectedSkinOffsets = skin != null ? createPreviewOffsets(skin.getOffset()) : null;
+	}
+
+	@Override
+	protected SkinOffset resolveOffsetValue(int id) {
+		return previewOffsets != null && id >= 0 && id < previewOffsets.length
+				? previewOffsets[id] : super.resolveOffsetValue(id);
+	}
+
+	// Preview offsets are isolated from the settings screen, including during Lua callbacks.
+	void withPreviewOffsets(Skin preview, Runnable action) {
+		withPreviewOffsets(preview == selectedSkin ? selectedSkinOffsets : createPreviewOffsets(preview.getOffset()), () -> {
+			action.run();
+			return null;
+		});
+	}
+
+	private <T> T withPreviewOffsets(SkinOffset[] offsets, Supplier<T> action) {
+		SkinOffset[] previous = previewOffsets;
+		previewOffsets = offsets;
+		try { return action.get(); }
+		finally { previewOffsets = previous; }
+	}
+
+	private SkinOffset[] createPreviewOffsets(IntMap<SkinConfig.Offset> offsets) {
+		SkinOffset[] values = new SkinOffset[MainController.offsetCount];
+		for (int id = 0; id < values.length; id++) {
+			SkinOffset value = values[id] = new SkinOffset();
+			SkinConfig.Offset saved = offsets.get(id);
+			if (saved != null) {
+				value.x = saved.x; value.y = saved.y; value.w = saved.w;
+				value.h = saved.h; value.r = saved.r; value.a = saved.a;
+			}
+		}
+		return values;
 	}
 
 	private void loadAllSkins() {

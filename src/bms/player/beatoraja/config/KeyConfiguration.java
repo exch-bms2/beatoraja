@@ -534,7 +534,8 @@ public class KeyConfiguration extends MainState {
 	}
 	
 	public void setKeyAssignMode(final int index) {
-		if (deviceSelectionSlot >= 0 || editingShortcuts) return;
+		if (index < 0 || index >= KEYSA[mode].length || input == null || controllers == null || midiinput == null
+				|| deviceSelectionSlot >= 0 || editingShortcuts) return;
 		input.getKeyBoardInputProcesseor().setLastPressedKey(-1);
 		input.getKeyBoardInputProcesseor().getMouseScratchInput().setLastMouseScratch(-1);
 		for (BMControllerInputProcessor bmc : controllers) {

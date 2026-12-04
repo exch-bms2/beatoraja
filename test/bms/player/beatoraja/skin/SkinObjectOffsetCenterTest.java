@@ -93,6 +93,7 @@ public final class SkinObjectOffsetCenterTest {
         KeyboardQueueTestSupport.set(renderer, SkinObjectRenderer.class, "sprite", batch);
         KeyboardQueueTestSupport.set(renderer, SkinObjectRenderer.class, "shaders", new ShaderProgram[6]);
         KeyboardQueueTestSupport.set(renderer, SkinObjectRenderer.class, "color", new Color(Color.WHITE));
+        KeyboardQueueTestSupport.set(renderer, SkinObjectRenderer.class, "orgcolor", new Color(Color.WHITE));
         return renderer;
     }
 

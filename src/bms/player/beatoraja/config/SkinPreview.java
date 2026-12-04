@@ -89,8 +89,10 @@ public class SkinPreview extends SkinObject {
 			previewBatch.setTransformMatrix(identity);
 			try {
 				previewBatch.begin();
-				previewSkin.updateCustomObjects(configuration);
-				previewSkin.drawAllObjectsSafely(previewBatch, configuration);
+				configuration.withPreviewOffsets(previewSkin, () -> {
+					previewSkin.updateCustomObjects(configuration);
+					previewSkin.drawAllObjectsSafely(previewBatch, configuration);
+				});
 			} finally {
 				try { if (previewBatch.isDrawing()) previewBatch.end(); }
 				finally {
