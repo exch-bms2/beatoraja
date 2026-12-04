@@ -1188,7 +1188,8 @@ public class BMSPlayer extends MainState {
 	}
 
 	public int getJudgeCount(int player, int judge, boolean fast) {
-		return players[player].judge.getJudgeCount(judge, fast);
+		final AbstractJudgeManager manager = getJudgeManager(player);
+		return manager != null ? manager.getJudgeCount(judge, fast) : 0;
 	}
 
 	// TODO 廃止予定
@@ -1197,7 +1198,7 @@ public class BMSPlayer extends MainState {
 	}
 	
 	public AbstractJudgeManager getJudgeManager(int player) {
-		return players[player].judge;
+		return players[player] != null ? players[player].judge : null;
 	}
 
 	public JudgeAlgorithm getJudgeAlgorithm() {
@@ -1248,7 +1249,7 @@ public class BMSPlayer extends MainState {
 	}
 
 	public AbstractGrooveGauge getGauge(int player) {
-		return players[player].gauge;
+		return players[player] != null ? players[player].gauge : null;
 	}
 
 	public boolean isNoteEnd() {

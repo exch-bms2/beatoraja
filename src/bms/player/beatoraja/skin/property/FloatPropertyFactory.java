@@ -139,7 +139,7 @@ public class FloatPropertyFactory {
 
 	private static FloatProperty createLanecover() {
 		return (state) -> {
-			if (state instanceof BMSPlayer player) {
+			if (state instanceof BMSPlayer player && player.getLanerender() != null) {
 				final PlayConfig pc = player.getLanerender().getPlayConfig();
 				if (pc.isEnablelanecover()) {
 					float lane = pc.getLanecover();
@@ -175,6 +175,8 @@ public class FloatPropertyFactory {
 					if (score == null) return 0;
 					int notes = 0;
 					for (SongData songData : gradebar.getSongDatas()) {
+						// A course can retain scores after one of its charts has been removed.
+						if (songData == null) return 0;
 						notes += songData.getNotes();
 					}
 					return notes > 0 ? ((float) scoreValue.applyAsInt(score)) / notes / (divideSongNotesByTwo ? 2 : 1) : 0;
@@ -448,8 +450,8 @@ public class FloatPropertyFactory {
 			return pc != null ? pc.getHispeed() : Float.MIN_VALUE;
 		}),
 		groovegauge_1p(1107, (state) -> {
-			if (state instanceof BMSPlayer) {
-				return ((BMSPlayer) state).getGauge().getValue();
+			if (state instanceof BMSPlayer player && player.getGauge() != null) {
+				return player.getGauge().getValue();
 			}
 			if (state instanceof AbstractResult result) {
 				return result.getDisplayGaugeValue();

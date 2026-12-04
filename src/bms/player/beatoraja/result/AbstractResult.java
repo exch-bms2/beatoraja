@@ -211,8 +211,13 @@ public abstract class AbstractResult extends MainState {
 	}
 
 	public float getDisplayGaugeValue() {
-		var values = resource.getGauge()[getGaugeType()];
-		return values.get(values.size - 1);
+		return getGaugeHistoryValue(resource.getGauge(), getGaugeType());
+	}
+
+	protected static float getGaugeHistoryValue(com.badlogic.gdx.utils.FloatArray[] history, int type) {
+		if (history == null || type < 0 || type >= history.length) return 0;
+		var values = history[type];
+		return values != null && values.size > 0 ? values.get(values.size - 1) : 0;
 	}
 	
 	public int getState() {

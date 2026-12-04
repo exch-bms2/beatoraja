@@ -358,6 +358,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.lua.MainStatePropertyLuaApiTest",
     "bms.player.beatoraja.skin.lua.SelectionPlayPropertyLuaApiTest",
     "bms.player.beatoraja.skin.lua.DecideCoursePropertyLuaApiTest",
+    "bms.player.beatoraja.skin.lua.PropertyNullSafetyLuaApiTest",
     "bms.player.beatoraja.skin.lua.SkinLuaIoSymlinkTest",
     "bms.player.beatoraja.skin.lua.SkinCompatibilityApiTest",
     "bms.player.beatoraja.skin.lua.SkinHttpLimitsTest",

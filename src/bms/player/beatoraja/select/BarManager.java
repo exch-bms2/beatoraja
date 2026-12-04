@@ -554,7 +554,8 @@ public final class BarManager {
 	}
 
 	public Bar getSelected() {
-		return currentsongs != null ? currentsongs[selectedindex] : null;
+		return currentsongs != null && selectedindex >= 0 && selectedindex < currentsongs.length
+				? currentsongs[selectedindex] : null;
 	}
 
 	public void setSelected(Bar bar) {
@@ -569,7 +570,7 @@ public final class BarManager {
 	}
 
 	public float getSelectedPosition() {
-		return ((float) selectedindex) / currentsongs.length;
+		return currentsongs != null && currentsongs.length > 0 ? ((float) selectedindex) / currentsongs.length : 0;
 	}
 
 	public void setSelectedPosition(float value) {

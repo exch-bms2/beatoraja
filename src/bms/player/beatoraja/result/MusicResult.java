@@ -145,7 +145,7 @@ public class MusicResult extends AbstractResult {
 	public float getDisplayGaugeValue() {
 		var history = getDisplayGaugeHistory();
 		if (history == null) return super.getDisplayGaugeValue();
-		return history.values()[getGaugeType()].peek();
+		return getGaugeHistoryValue(history.values(), getGaugeType());
 	}
 
 	private void changeGaugeGraph() {

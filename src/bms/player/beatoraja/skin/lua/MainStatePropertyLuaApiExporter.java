@@ -128,14 +128,14 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 
 	private LuaValue getGauge() {
 		if(state instanceof BMSPlayer player) {
-			return LuaDouble.valueOf(player.getGauge().getValue());
+			return LuaDouble.valueOf(player.getGauge() != null ? player.getGauge().getValue() : 0);
 		}
 		return LuaInteger.ZERO;
 	}
 
 	private LuaValue getGaugeType() {
 		if(state instanceof BMSPlayer player) {
-			return LuaDouble.valueOf(player.getGauge().getType());
+			return LuaDouble.valueOf(player.getGauge() != null ? player.getGauge().getType() : 0);
 		}
 		return LuaInteger.ZERO;
 	}
@@ -326,7 +326,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		@Override
 		public LuaValue call(LuaValue luaValue) {
 			IntegerProperty prop = IntegerPropertyFactory.getImageIndexProperty(luaValue.toint());
-			return LuaNumber.valueOf(prop.get(state));
+			return LuaNumber.valueOf(prop != null ? prop.get(state) : 0);
 		}
 	}
 
