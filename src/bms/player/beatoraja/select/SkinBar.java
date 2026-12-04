@@ -367,7 +367,12 @@ public final class SkinBar extends SkinObject {
     
     @Override
 	protected boolean mousePressed(MainState state, int button, int x, int y) {
-        return ((MusicSelector) state).getBarRender().mousePressed(this, button, x, y);
+        final MusicSelector selector = (MusicSelector) state;
+        if (selector.getClickPanel() != 0) {
+            // クリックで開いたパネルの裏にある曲バーは操作させない
+            return false;
+        }
+        return selector.getBarRender().mousePressed(this, button, x, y);
 	}
 
     public SkinImage getLabel(int id) {

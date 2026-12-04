@@ -100,6 +100,7 @@ public final class MusicSelector extends MainState {
 	private PlayerInformation rival;
 	
 	private int panelstate;
+	private int clickPanel;
 
 	private BMSPlayerMode play = null;
 
@@ -610,8 +611,66 @@ public final class MusicSelector extends MainState {
 		stagefiles.dispose();
 	}
 
+	/** LR2スキンのパネル数(1 - 7) */
+	public static final int PANEL_COUNT = 7;
+
+	@Override
 	public int getPanelState() {
 		return panelstate;
+	}
+
+	/**
+	 * クリック(LR2スキンの BUTTON 1 - 7)で開いたパネル。0 なら開いていない。
+	 * キー操作で開くパネルと違い、閉じる操作をするまで開いたままになる。
+	 */
+	public int getClickPanel() {
+		return clickPanel;
+	}
+
+	/**
+	 * パネルをクリック操作で開く。別のパネルが開いていれば切り替える
+	 */
+	public void openPanel(int panel) {
+		if (panel < 1 || panel > PANEL_COUNT || clickPanel == panel) {
+			return;
+		}
+		clickPanel = panel;
+		setPanelState(panel);
+		play(OPTION_OPEN);
+	}
+
+	/**
+	 * クリック操作で開いたパネルを閉じる
+	 */
+	public void closePanel() {
+		if (clickPanel == 0) {
+			return;
+		}
+		clickPanel = 0;
+		setPanelState(0);
+		play(OPTION_CLOSE);
+	}
+
+	/**
+	 * キー操作でパネルを開くとき、クリックで開いたパネルを音を鳴らさずに解除する
+	 */
+	void releaseClickPanel() {
+		clickPanel = 0;
+	}
+
+	/**
+	 * パネルの外をクリックしたら閉じる。パネル内の画像(パネルの表示タイマーで描画中のもの)の上なら閉じない
+	 */
+	@Override
+	public void mousePressedOutside(int button, int x, int y) {
+		if (clickPanel == 0) {
+			return;
+		}
+		final var skin = getSkin();
+		if (button == 0 && skin != null && skin.containsObjectWithTimer(TIMER_PANEL1_ON + clickPanel - 1, x, y)) {
+			return;
+		}
+		closePanel();
 	}
 
 	public void setPanelState(int panelstate) {

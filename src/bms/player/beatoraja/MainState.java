@@ -86,6 +86,19 @@ public abstract class MainState {
 		stage = null;
 	}
 
+	/**
+	 * 現在開いているパネル(LR2スキンの panel 番号)。0 は通常画面。パネルを持たない画面は常に0
+	 */
+	public int getPanelState() {
+		return 0;
+	}
+
+	/**
+	 * スキン上のどのクリック対象にも当たらなかったマウスクリック
+	 */
+	public void mousePressedOutside(int button, int x, int y) {
+	}
+
 	public void executeEvent(int id) {
 		executeEvent(id, 0, 0);
 	}

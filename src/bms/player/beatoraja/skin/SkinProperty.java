@@ -26,12 +26,15 @@ public class SkinProperty {
 	public static final int TIMER_PANEL4_ON = 24;
 	public static final int TIMER_PANEL5_ON = 25;
 	public static final int TIMER_PANEL6_ON = 26;
+	/** LR2互換: パネル7(IR情報)。Seraphic / EndlessCirculation で使用 */
+	public static final int TIMER_PANEL7_ON = 27;
 	public static final int TIMER_PANEL1_OFF = 31;
 	public static final int TIMER_PANEL2_OFF = 32;
 	public static final int TIMER_PANEL3_OFF = 33;
 	public static final int TIMER_PANEL4_OFF = 34;
 	public static final int TIMER_PANEL5_OFF = 35;
 	public static final int TIMER_PANEL6_OFF = 36;
+	public static final int TIMER_PANEL7_OFF = 37;
 
 	public static final int TIMER_READY = 40;
 	public static final int TIMER_PLAY = 41;

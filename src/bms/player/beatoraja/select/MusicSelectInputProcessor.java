@@ -109,13 +109,15 @@ public final class MusicSelectInputProcessor {
         }
 
         if (keyboard.consumeShortcut(KeyboardShortcut.NEXT_REPLAY)
-                || (!input.startPressed() && !input.isSelectPressed() && !keyboard.isShortcutHeld(KeyboardShortcut.OPTIONS) && property.isPressed(input, NEXT_REPLAY, true))) {
+                || (!input.startPressed() && !input.isSelectPressed() && !keyboard.isShortcutHeld(KeyboardShortcut.OPTIONS)
+                        && select.getClickPanel() == 0 && property.isPressed(input, NEXT_REPLAY, true))) {
             // change replay
             select.execute(MusicSelectCommand.NEXT_REPLAY);
         }
         if (input.startPressed() && !input.isSelectPressed()) {
             bar.resetInput();
             // show play option
+            select.releaseClickPanel();
             select.setPanelState(1);
             if(isOptionKeyReleased) {
                 isOptionKeyPressed = true;
@@ -206,6 +208,7 @@ public final class MusicSelectInputProcessor {
         } else if (input.isSelectPressed() && !input.startPressed()) {
             bar.resetInput();
             // show assist option
+            select.releaseClickPanel();
             select.setPanelState(2);
             if(isOptionKeyReleased) {
                 isOptionKeyPressed = true;
@@ -243,6 +246,7 @@ public final class MusicSelectInputProcessor {
         } else if (keyboard.isShortcutHeld(KeyboardShortcut.OPTIONS) || (input.startPressed() && input.isSelectPressed())) {
             bar.resetInput();
             // show detail option
+            select.releaseClickPanel();
             select.setPanelState(3);
             if(isOptionKeyReleased) {
                 isOptionKeyPressed = true;
@@ -287,6 +291,14 @@ public final class MusicSelectInputProcessor {
             }
             if (property.isPressed(input, NOTESDISPLAYTIMING_AUTOADJUST, true)) {
                 select.executeEvent(EventType.notesdisplaytimingautoadjust);
+            }
+        } else if (select.getClickPanel() != 0) {
+            // クリックで開いたパネルを表示中: 曲リストの操作は受け付けず、ESCで閉じる
+            bar.resetInput();
+            input.resetScroll();
+            select.setPanelState(select.getClickPanel());
+            if (input.isControlKeyPressed(ControlKeys.ESCAPE)) {
+                select.closePanel();
             }
         } else {
             bar.input();

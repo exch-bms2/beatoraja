@@ -165,6 +165,16 @@ public class EventFactory {
 		Event create(int index, int eventId);
 	}
 
+	private static void togglePanel(MainState state, int panel) {
+		if (state instanceof MusicSelector selector) {
+			if (selector.getClickPanel() == panel) {
+				selector.closePanel();
+			} else {
+				selector.openPanel(panel);
+			}
+		}
+	}
+
 	public enum EventType {
 
 		/**
@@ -242,6 +252,17 @@ public class EventFactory {
 				((MusicSelector) state).selectSong(BMSPlayerMode.PRACTICE);
 			}						
 		}),
+		/*
+		 * LR2互換: 選曲画面のパネル1 - 7を開く(開いていれば閉じる)。
+		 * 1:プレイオプション 2:システムオプション 3:スコア詳細 4:タグエディタ 5:FX 6:プレイヤー情報 7:IR情報
+		 */
+		panel1(1, (state) -> togglePanel(state, 1)),
+		panel2(2, (state) -> togglePanel(state, 2)),
+		panel3(3, (state) -> togglePanel(state, 3)),
+		panel4(4, (state) -> togglePanel(state, 4)),
+		panel5(5, (state) -> togglePanel(state, 5)),
+		panel6(6, (state) -> togglePanel(state, 6)),
+		panel7(7, (state) -> togglePanel(state, 7)),
 		/**
 		 * MASTERイコライザーのOFF/ON切り替え
 		 */

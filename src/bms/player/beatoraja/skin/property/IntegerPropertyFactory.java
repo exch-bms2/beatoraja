@@ -1126,6 +1126,14 @@ public class IntegerPropertyFactory {
 
 	public enum IndexType {
 		
+		/** LR2互換: 選曲画面のパネル1 - 7 が開いているか(0 = 閉, 1 = 開) */
+		panel1(1, (state) -> state.getPanelState() == 1 ? 1 : 0),
+		panel2(2, (state) -> state.getPanelState() == 2 ? 1 : 0),
+		panel3(3, (state) -> state.getPanelState() == 3 ? 1 : 0),
+		panel4(4, (state) -> state.getPanelState() == 4 ? 1 : 0),
+		panel5(5, (state) -> state.getPanelState() == 5 ? 1 : 0),
+		panel6(6, (state) -> state.getPanelState() == 6 ? 1 : 0),
+		panel7(7, (state) -> state.getPanelState() == 7 ? 1 : 0),
 		/** LR2互換: FX#0 - FX#2 の種類(none/reverb/delay/lpf/hpf/flanger/chorus/dist)・OFF/ON・対象(master/key/bgm) */
 		effect0_type(20, (state) -> state.resource.getConfig().getAudioConfig().getEffectType(0)),
 		effect1_type(21, (state) -> state.resource.getConfig().getAudioConfig().getEffectType(1)),

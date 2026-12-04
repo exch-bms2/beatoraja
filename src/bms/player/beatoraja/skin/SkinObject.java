@@ -74,6 +74,12 @@ public abstract class SkinObject extends DisposableObject {
 	 */
 	private Rectangle mouseRect = null;
 	/**
+	 * クリック・マウスオーバーが有効なパネル(LR2の panel 欄)。{@link #PANEL_ANY} なら常に有効、
+	 * 0 はパネルが開いていないときだけ、1以上はそのパネルが開いているときだけ有効
+	 */
+	private int panel = PANEL_ANY;
+	public static final int PANEL_ANY = -1;
+	/**
 	 * 画像の伸縮方法の指定
 	 */
 	private StretchType stretch = StretchType.STRETCH;
@@ -590,8 +596,8 @@ public abstract class SkinObject extends DisposableObject {
 		region.x += offsetX;
 		region.y += offsetY;
 		prepareClip(offsetX, offsetY);
-		if (mouseRect != null && !mouseRect.contains(state.main.getInputProcessor().getMouseX() -region.x,
-				state.main.getInputProcessor().getMouseY() - region.y)) {
+		if (mouseRect != null && (!isPanelActive(state) || !mouseRect.contains(state.main.getInputProcessor().getMouseX() -region.x,
+				state.main.getInputProcessor().getMouseY() - region.y))) {
 			draw = false;
 			return;
 		}
@@ -858,6 +864,19 @@ public abstract class SkinObject extends DisposableObject {
 
 	public TimerProperty getDestinationTimer() {
 		return dsttimer;
+	}
+
+	public int getPanel() {
+		return panel;
+	}
+
+	public void setPanel(int panel) {
+		this.panel = panel < 0 ? PANEL_ANY : panel;
+	}
+
+	/** 現在のパネルでクリック・マウスオーバーが有効か */
+	public boolean isPanelActive(MainState state) {
+		return panel == PANEL_ANY || panel == state.getPanelState();
 	}
 	
 	public final int getImageType() {
