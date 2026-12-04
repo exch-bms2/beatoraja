@@ -101,6 +101,8 @@ public final class DecideCoursePropertyLuaApiTest {
         eq(number(api, "score"), stages * 4, "course score, not last-song score");
         eq(number(api, "target_score"), 12, "MAX target covers all stages, including unplayed stages");
         near(floating(api, "target_rate"), 1, "course MAX target rate");
+        near(floating(api, "targetscorerate_now"), 1, "course MAX current target rate");
+        eq(number(api, "diff_exscore"), stages * 4 - 12, "course target difference after aggregate target update");
         eq(text(api, "target"), "MAX", "course target label");
         near(floating(api, 372), failedEarly ? 340 : 18.333, "course average absolute timing");
         near(floating(api, 374), failedEarly ? 5 : 15, "combined signed timing mean");
@@ -112,6 +114,8 @@ public final class DecideCoursePropertyLuaApiTest {
             f.player.setTargetid("RATE_75");
             course.updateScoreDatabase();
             eq(number(api, "target_score"), 9, "course percentage target");
+            near(floating(api, "targetscorerate_now"), .75, "changed course current target rate");
+            eq(number(api, "diff_exscore"), 3, "changed course target difference");
             check(api.get("option").call(value(336)).toboolean(), "course target update uses aggregate score");
             check(!api.get("option").call(value(1336)).toboolean(), "final-song score cannot produce a false tie");
         }

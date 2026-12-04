@@ -733,8 +733,9 @@ public class IntegerPropertyFactory {
 			return (state) -> {
 				if (state instanceof AbstractResult) {
 					final ScoreData score = ((AbstractResult) state).getDisplayOldScore();
-					return score.getMinbp() != Integer.MAX_VALUE
-							? ((AbstractResult) state).getDisplayScore().getMinbp() - score.getMinbp()
+					final ScoreData current = ((AbstractResult) state).getDisplayScore();
+					return current != null && score != null && score.getMinbp() != Integer.MAX_VALUE
+							? current.getMinbp() - score.getMinbp()
 							: Integer.MIN_VALUE;
 				}
 				return Integer.MIN_VALUE;
@@ -755,7 +756,8 @@ public class IntegerPropertyFactory {
 			return (state) -> {
 				if (state instanceof AbstractResult) {
 					final ScoreData score = ((AbstractResult) state).getDisplayOldScore();
-					return score.getCombo() > 0 ? ((AbstractResult) state).getDisplayScore().getCombo() - score.getCombo()
+					final ScoreData current = ((AbstractResult) state).getDisplayScore();
+					return current != null && score != null && score.getCombo() > 0 ? current.getCombo() - score.getCombo()
 							: Integer.MIN_VALUE;
 				}
 				return Integer.MIN_VALUE;

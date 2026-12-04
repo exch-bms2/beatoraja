@@ -60,7 +60,8 @@ public class TimerManager {
 		if (id >= 0 && id < timerCount) {
 			return timer[id];
 		} else {
-			return current.getSkin().getMicroCustomTimer(id);
+			var skin = current != null ? current.getSkin() : null;
+			return skin != null ? skin.getMicroCustomTimer(id) : Long.MIN_VALUE;
 		}
 	}
 

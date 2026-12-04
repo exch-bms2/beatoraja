@@ -16,6 +16,8 @@ import bms.player.beatoraja.select.BarManager;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.property.*;
+import bms.player.beatoraja.skin.Skin;
+import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.song.SongData;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
@@ -38,6 +40,9 @@ public final class PropertyNullSafetyLuaApiTest {
             verifySelection(fixture);
             verifyPlay(fixture);
             verifyResults(fixture);
+            verifyRivalProperties(fixture);
+            verifyTargetUpdates(fixture);
+            verifyTimers(fixture);
         } finally {
             Gdx.graphics = previousGraphics;
         }
@@ -158,8 +163,13 @@ public final class PropertyNullSafetyLuaApiTest {
         for (AbstractResult result : new AbstractResult[]{new MusicResult(f.main), new CourseResult(f.main)}) {
             f.resource.setReplayData(null); f.resource.setScoreData(null); f.resource.setCourseScoreData(null);
             f.resource.setGauge(null);
-            scan(result);
+            result.getOldScore().setCombo(2); result.getOldScore().setMinbp(9);
+            scan(result); // A retained previous best must not make missing-current-score differences throw.
             var api = api(result);
+            for (int id : new int[]{175, 178}) eq(read(api, "number", id).toint(), Integer.MIN_VALUE, "missing current difference " + id);
+            for (String name : new String[]{"diff_maxcombo", "diff_misscount"}) {
+                eq(api.get("number").call(LuaValue.valueOf(name)).toint(), Integer.MIN_VALUE, "named missing difference " + name);
+            }
             for (int id : new int[]{42, 43, 54}) {
                 eq(read(api, "event_index", id).toint(), Integer.MIN_VALUE, "missing replay option " + id);
             }
@@ -186,6 +196,8 @@ public final class PropertyNullSafetyLuaApiTest {
             var score = new ScoreData(); score.setEpg(10); score.setCombo(8); score.setMinbp(3);
             f.resource.setScoreData(score); f.resource.setCourseScoreData(score);
             result.getOldScore().setMinbp(9);
+            eq(read(api, "number", 175).toint(), 6, "available combo difference");
+            eq(read(api, "number", 178).toint(), -6, "available miss difference");
             for (int id : new int[]{330, 331, 332}) check(read(api, "option", id).toboolean(), "result update " + id);
             result.getOldScore().setEpg(10); result.getOldScore().setCombo(8); result.getOldScore().setMinbp(3);
             for (int id : new int[]{1330, 1331, 1332}) check(read(api, "option", id).toboolean(), "result tie " + id);
@@ -208,6 +220,98 @@ public final class PropertyNullSafetyLuaApiTest {
         var values = new FloatArray(); values.add(42.5f);
         secondary.history = new PlayerResource.GaugeHistory(null, new FloatArray[]{values}, null, 0);
         near(read(api, "float_number", 1107).todouble(), 42.5, "alternate gauge history");
+    }
+
+    private static void verifyRivalProperties(Fixture f) throws Exception {
+        var selectedRival = new ScoreData(); selectedRival.setNotes(100); selectedRival.setEpg(7);
+        var target = new ScoreData(); target.setNotes(100);
+        target.setEpg(20); target.setEgr(10); target.setEgd(5); target.setEbd(3); target.setEpr(2);
+        var selector = allocate(MusicSelector.class); f.initialize(selector);
+        var manager = new BarManager(selector); set(selector, MusicSelector.class, "manager", manager);
+        var bar = new SongBar(new SongData()); bar.setRivalScore(selectedRival);
+        set(manager, BarManager.class, "currentsongs", new Bar[]{bar});
+        // Decide reads the selected rival; results read the played target, not the selected rival.
+        for (MainState state : new MainState[]{selector, new MusicDecide(f.main), new MusicResult(f.main), new CourseResult(f.main)}) {
+            f.resource.setRivalScoreData(selectedRival); f.resource.setTargetScoreData(target);
+            var api = api(state);
+            int[] counts = state instanceof AbstractResult ? new int[]{20, 10, 5, 3, 2} : new int[]{7, 0, 0, 0, 0};
+            String[] names = {"rival_perfect_rate", "rival_great_rate", "rival_good_rate", "rival_bad_rate", "rival_poor_rate"};
+            for (int i = 0; i < counts.length; i++) {
+                eq(read(api, "number", 280 + i).toint(), counts[i], "rival judgment count " + state.type);
+                eq(read(api, "number", 285 + i).toint(), counts[i], "rival judgment percentage");
+                near(read(api, "float_number", 285 + i).todouble(), counts[i] / 100.0, "rival judgment rate");
+                near(api.get("float_number").call(LuaValue.valueOf(names[i])).todouble(), counts[i] / 100.0, "named rival rate");
+            }
+            selectedRival.setEpg(11); target.setEpg(30);
+            eq(read(api, "number", 280).toint(), state instanceof AbstractResult ? 30 : 11, "rival getters observe score changes");
+            selectedRival.setEpg(7); target.setEpg(20);
+            f.resource.setRivalScoreData(null); f.resource.setTargetScoreData(null); bar.setRivalScore(null);
+            eq(read(api, "number", 280).toint(), Integer.MIN_VALUE, "missing rival count");
+            check(read(api, "float_number", 285).tofloat() == Float.MIN_VALUE, "missing rival rate sentinel");
+            bar.setRivalScore(selectedRival);
+        }
+    }
+
+    private static void verifyTargetUpdates(Fixture f) {
+        var result = new MusicResult(f.main); var properties = result.getScoreDataProperty(); var api = api(result);
+        var score = new ScoreData(); score.setNotes(100); score.setEpg(10);
+        properties.setTargetScore(80, 0, 100); properties.update(score, 25);
+        properties.updateTargetScore(150);
+        eq(read(api, "number", 121).toint(), 150, "updated target score");
+        eq(read(api, "number", 108).toint(), -17, "updated target difference at current progress");
+        near(read(api, "float_number", 114).todouble(), .185, "updated current target ratio");
+        near(read(api, "float_number", 115).todouble(), .75, "updated final target ratio");
+        near(api.get("rate_rival").call().todouble(), .75, "updated Lua target ratio");
+        eq(properties.getNowBestScore(), 20, "target update leaves best-score progress unchanged");
+        properties.updateTargetScore(80);
+        eq(properties.getNowRivalScore(), 20, "second target update replaces prior value");
+        properties.update(score, 50);
+        eq(properties.getNowRivalScore(), 40, "subsequent score updates use new target");
+        var ghost = new ScoreDataProperty(); var shortScore = new ScoreData(); shortScore.setNotes(4);
+        ghost.setTargetScore(0, null, 5, new int[]{0, 1, 2, 0}, 4); ghost.update(shortScore, 2);
+        ghost.updateTargetScore(6);
+        eq(ghost.getNowRivalScore(), 3, "numeric target update preserves ghost progress");
+        ghost.update(shortScore, 4);
+        eq(ghost.getNowRivalScore(), 5, "target update never double-counts ghost notes");
+        var empty = new ScoreDataProperty(); empty.updateTargetScore(100);
+        near(empty.getNowRivalScoreRate(), 0, "target update before score initialization");
+        empty.update(new ScoreData()); empty.updateTargetScore(200);
+        near(empty.getNowRivalScoreRate(), 0, "zero-note target update");
+    }
+
+    private static void verifyTimers(Fixture f) throws Exception {
+        var selector = allocate(MusicSelector.class); f.initialize(selector);
+        var player = allocate(BMSPlayer.class); f.initialize(player);
+        for (MainState state : new MainState[]{selector, player, new MusicDecide(f.main), new MusicResult(f.main),
+                new CourseResult(f.main), new SkinConfiguration(f.main, f.player), new KeyConfiguration(f.main)}) {
+            var timer = state.timer; timer.setMainState(null);
+            var api = api(state); var property = TimerPropertyFactory.getTimerProperty(10000);
+            for (boolean hasCurrent : new boolean[]{false, true}) {
+                if (hasCurrent) timer.setMainState(state);
+                check(property.getMicro(state) == Long.MIN_VALUE && property.get(state) == Long.MIN_VALUE / 1000
+                                && property.getNowTime(state) == 0, "custom timer off before skin initialization");
+                check(property.isOff(state) && !property.isOn(state), "custom timer property flags");
+                check(read(api, "timer", 10000).tolong() == Long.MIN_VALUE, "Lua timer off value");
+                check(!read(api, "timer_is_on", 10000).toboolean() && read(api, "timer_is_off", 10000).toboolean(), "Lua timer flags");
+                for (String function : new String[]{"timer_elapsed", "timer_elapsed_ms", "timer_elapsed_seconds"}) {
+                    near(read(api, function, 10000).todouble(), -1, "off elapsed timer " + function);
+                }
+            }
+            var header = new SkinHeader(); header.setSourceResolution(Resolution.HD); header.setDestinationResolution(Resolution.HD);
+            var skin = new Skin(header); state.setSkin(skin);
+            skin.setMicroCustomTimer(10000, 500_000);
+            set(timer, TimerManager.class, "nowmicrotime", 750_000L);
+            check(property.getMicro(state) == 500_000 && property.get(state) == 500, "loaded custom timer units");
+            check(property.isOn(state) && property.getNowTime(state) == 250, "loaded custom timer progress");
+            check(read(api, "timer", 10000).tolong() == 500_000, "Lua loaded custom timer");
+            near(read(api, "timer_elapsed", 10000).todouble(), 250_000, "microsecond timer progress");
+            near(read(api, "timer_elapsed_ms", 10000).todouble(), 250, "millisecond timer progress");
+            near(read(api, "timer_elapsed_seconds", 10000).todouble(), .25, "second timer progress");
+            timer.setMicroTimer(10, 123_000);
+            check(TimerPropertyFactory.getTimerProperty(10).getMicro(state) == 123_000, "built-in timer unchanged");
+            state.setSkin(null);
+            check(property.getMicro(state) == Long.MIN_VALUE, "custom timer off after skin disposal");
+        }
     }
 
     private static LuaTable api(MainState state) {

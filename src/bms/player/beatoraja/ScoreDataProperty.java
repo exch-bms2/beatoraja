@@ -122,6 +122,11 @@ public class ScoreDataProperty {
             nowbestscore = totalnotes == 0 ? 0 : (int) ((long) bestscore * notes / totalnotes);
             nowbestscorerate = totalnotes == 0 ? 0 : (float) nowbestscore / (totalnotes * 2);
         }
+        updateNowRivalScore(notes, totalnotes);
+        previousNotes = notes;
+    }
+
+    private void updateNowRivalScore(int notes, int totalnotes) {
         if (useRivalGhost) {
             for (int i=previousNotes; i<notes; i++) {
                 nowrivalscore += getExScore(rivalGhost[i]);
@@ -131,7 +136,6 @@ public class ScoreDataProperty {
             nowrivalscore = totalnotes == 0 ? 0 : (int) ((long) rivalscore * notes / totalnotes);
             nowrivalscorerate = totalnotes == 0 ? 0 : (float) nowrivalscore / (totalnotes * 2);
         }
-        previousNotes = notes;
     }
 
     private int getExScore(int judge) {
@@ -148,6 +152,7 @@ public class ScoreDataProperty {
         rivalscorerate = totalnotes > 0 ? ((float)rivalscore) / (totalnotes * 2) : 0;
         rivalrateInt = (int)(rivalscorerate * 100);
         rivalrateAfterDot = ((int)(rivalscorerate * 10000)) % 100;
+        updateNowRivalScore(previousNotes, score != null ? score.getNotes() : 0);
     }
 
     public void setTargetScore(int bestscore, int rivalscore, int totalnotes) {
