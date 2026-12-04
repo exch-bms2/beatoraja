@@ -123,5 +123,14 @@
 			<Insets bottom="10.0" top="5.0" />
 		</VBox.margin>
 	</HBox>
+	<HBox alignment="CENTER_LEFT" spacing="10.0">
+		<Label prefHeight="24.0" prefWidth="150.0" text="%EFFECT" />
+		<Label fx:id="effectNote" text="%EQUALIZER_NOTE" />
+	</HBox>
+	<VBox fx:id="effectSlots" spacing="6.0">
+		<VBox.margin>
+			<Insets bottom="10.0" top="5.0" />
+		</VBox.margin>
+	</VBox>
 </VBox>
 

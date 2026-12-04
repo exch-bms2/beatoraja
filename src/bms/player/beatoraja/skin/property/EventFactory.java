@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.property;
 
+import bms.player.beatoraja.audio.EffectControl;
 import bms.player.beatoraja.audio.EqualizerControl;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.config.KeyConfiguration;
@@ -242,14 +243,44 @@ public class EventFactory {
 			}						
 		}),
 		/**
-		 * 楽曲ファイルのドキュメントをOS既定のドキュメントビューアーで開く
-		 */
-		/**
 		 * MASTERイコライザーのOFF/ON切り替え
 		 */
 		equalizer(29, (state) -> {
 			EqualizerControl.toggle(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor());
 		}),
+		/*
+		 * LR2互換 FX#0 - FX#2: 種類(20 - 22)・OFF/ON(23 - 25)・対象(26 - 28)の切り替え
+		 */
+		effect0_type(20, (state, arg1) -> {
+			EffectControl.cycleType(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 0, arg1);
+		}),
+		effect1_type(21, (state, arg1) -> {
+			EffectControl.cycleType(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 1, arg1);
+		}),
+		effect2_type(22, (state, arg1) -> {
+			EffectControl.cycleType(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 2, arg1);
+		}),
+		effect0(23, (state) -> {
+			EffectControl.toggle(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 0);
+		}),
+		effect1(24, (state) -> {
+			EffectControl.toggle(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 1);
+		}),
+		effect2(25, (state) -> {
+			EffectControl.toggle(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 2);
+		}),
+		effect0_target(26, (state, arg1) -> {
+			EffectControl.cycleTarget(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 0, arg1);
+		}),
+		effect1_target(27, (state, arg1) -> {
+			EffectControl.cycleTarget(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 1, arg1);
+		}),
+		effect2_target(28, (state, arg1) -> {
+			EffectControl.cycleTarget(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 2, arg1);
+		}),
+		/**
+		 * 楽曲ファイルのドキュメントをOS既定のドキュメントビューアーで開く
+		 */
 		open_document(17, (state) -> {
 			if(state instanceof MusicSelector selector && selector.getBarManager().getSelected() instanceof SongBar songbar && songbar.existsSong()) {
 				try (Stream<Path> paths = Files.list(Paths.get(songbar.getSongData().getPath()).getParent())) {

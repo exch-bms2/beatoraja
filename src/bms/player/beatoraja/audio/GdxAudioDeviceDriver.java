@@ -50,6 +50,7 @@ public class GdxAudioDeviceDriver extends AbstractAudioDriver<PCM> implements Ru
 			mixBuffer = new float[buffer.length];
 			inputs = new AudioMixer(audioConfig.getDeviceSimultaneousSources(), channels);
 			inputs.setMasterEqualizer(audioConfig.getEqualizerSettings());
+			inputs.setEffects(audioConfig.getEffectSettings());
 
 			Logger.getGlobal().info("GdxAudioDevice opened"
 					+ " : sampleRate=" + getSampleRate()
@@ -139,6 +140,21 @@ public class GdxAudioDeviceDriver extends AbstractAudioDriver<PCM> implements Ru
 	@Override
 	public EqualizerSettings getEqualizer() {
 		return inputs.getMasterEqualizer();
+	}
+
+	@Override
+	public boolean isEffectSupported() {
+		return true;
+	}
+
+	@Override
+	public void setEffects(EffectSettings settings) {
+		inputs.setEffects(settings);
+	}
+
+	@Override
+	public EffectSettings getEffects() {
+		return inputs.getEffects();
 	}
 
 	@Override

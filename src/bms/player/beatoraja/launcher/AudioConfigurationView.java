@@ -12,6 +12,10 @@ import bms.player.beatoraja.AudioConfig;
 import bms.player.beatoraja.AudioConfig.DriverType;
 import bms.player.beatoraja.AudioConfig.FrequencyType;
 import bms.player.beatoraja.Config;
+import bms.player.beatoraja.audio.EffectParameters;
+import bms.player.beatoraja.audio.EffectSettings;
+import bms.player.beatoraja.audio.EffectTarget;
+import bms.player.beatoraja.audio.EffectType;
 import bms.player.beatoraja.audio.EqualizerControl;
 import bms.player.beatoraja.audio.EqualizerSettings;
 import bms.player.beatoraja.audio.PortAudioDriver;
@@ -64,6 +68,16 @@ public class AudioConfigurationView implements Initializable {
 	@FXML
 	private HBox equalizerBands;
 	private final Slider[] equalizerSliders = new Slider[EqualizerSettings.BANDS];
+	@FXML
+	private Label effectNote;
+	@FXML
+	private VBox effectSlots;
+	private final CheckBox[] effectEnabled = new CheckBox[EffectSettings.SLOTS];
+	private final ComboBox<EffectType>[] effectType = newComboArray(EffectSettings.SLOTS);
+	private final ComboBox<EffectTarget>[] effectTarget = newComboArray(EffectSettings.SLOTS);
+	private final Slider[] effectParams = new Slider[EffectSettings.SLOTS * EffectSettings.PARAMS];
+	private final Label[] effectParamNames = new Label[EffectSettings.SLOTS * EffectSettings.PARAMS];
+	private final Label[] effectParamValues = new Label[EffectSettings.SLOTS * EffectSettings.PARAMS];
 	
 	private AudioConfig config;
 
@@ -74,6 +88,79 @@ public class AudioConfigurationView implements Initializable {
 		audioFreqOption.getItems().setAll(FrequencyType.UNPROCESSED , FrequencyType.FREQUENCY, FrequencyType.SPEED);
 		audioFastForward.getItems().setAll(FrequencyType.UNPROCESSED , FrequencyType.FREQUENCY);
 		createEqualizerSliders();
+		createEffectSlots();
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T> ComboBox<T>[] newComboArray(int size) {
+		return (ComboBox<T>[]) new ComboBox<?>[size];
+	}
+
+	private void createEffectSlots() {
+		effectSlots.getChildren().clear();
+		for (int slot = 0; slot < EffectSettings.SLOTS; slot++) {
+			final int s = slot;
+			CheckBox enabled = new CheckBox("FX#" + slot);
+			enabled.setPrefWidth(70);
+			ComboBox<EffectType> type = new ComboBox<>();
+			type.getItems().setAll(EffectType.values());
+			type.setValue(EffectType.NONE);
+			type.setPrefWidth(120);
+			ComboBox<EffectTarget> target = new ComboBox<>();
+			target.getItems().setAll(EffectTarget.values());
+			target.setValue(EffectTarget.MASTER);
+			target.setPrefWidth(100);
+			HBox row = new HBox(8, enabled, type, target);
+			row.setAlignment(Pos.CENTER_LEFT);
+			for (int param = 0; param < EffectSettings.PARAMS; param++) {
+				final int index = slot * EffectSettings.PARAMS + param;
+				Label name = new Label();
+				name.setMinWidth(70);
+				name.setAlignment(Pos.CENTER_RIGHT);
+				Slider slider = new Slider(0, EffectSettings.PARAM_MAX, EffectSettings.DEFAULT_PARAM);
+				slider.setMajorTickUnit(10);
+				slider.setMinorTickCount(0);
+				slider.setBlockIncrement(1);
+				slider.setPrefWidth(110);
+				Label value = new Label();
+				value.setMinWidth(64);
+				slider.valueProperty().addListener((obs, oldValue, newValue) -> updateEffectLabels(s));
+				effectParams[index] = slider;
+				effectParamNames[index] = name;
+				effectParamValues[index] = value;
+				row.getChildren().addAll(name, slider, value);
+			}
+			enabled.selectedProperty().addListener((obs, old, selected) -> updateEffectDisable());
+			type.valueProperty().addListener((obs, old, value) -> updateEffectLabels(s));
+			effectEnabled[slot] = enabled;
+			effectType[slot] = type;
+			effectTarget[slot] = target;
+			effectSlots.getChildren().add(row);
+			updateEffectLabels(slot);
+		}
+	}
+
+	private void updateEffectLabels(int slot) {
+		EffectType type = effectType[slot].getValue() != null ? effectType[slot].getValue() : EffectType.NONE;
+		for (int param = 0; param < EffectSettings.PARAMS; param++) {
+			final int index = slot * EffectSettings.PARAMS + param;
+			effectParamNames[index].setText(EffectParameters.getName(type, param));
+			effectParamValues[index].setText(EffectParameters.format(type, param, (int) Math.round(effectParams[index].getValue())));
+		}
+	}
+
+	private void updateEffectDisable() {
+		boolean unsupported = audio.getValue() == null || audio.getValue() == DriverType.OpenAL;
+		effectNote.setVisible(unsupported);
+		for (int slot = 0; slot < EffectSettings.SLOTS; slot++) {
+			effectEnabled[slot].setDisable(unsupported);
+			boolean disabled = unsupported || !effectEnabled[slot].isSelected();
+			effectType[slot].setDisable(disabled);
+			effectTarget[slot].setDisable(disabled);
+			for (int param = 0; param < EffectSettings.PARAMS; param++) {
+				effectParams[slot * EffectSettings.PARAMS + param].setDisable(disabled);
+			}
+		}
 	}
 
 	private void createEqualizerSliders() {
@@ -151,6 +238,14 @@ public class AudioConfigurationView implements Initializable {
 		for (int band = 0; band < equalizerSliders.length; band++) {
 			equalizerSliders[band].setValue(config.getEqualizerGain(band));
 		}
+		for (int slot = 0; slot < EffectSettings.SLOTS; slot++) {
+			effectEnabled[slot].setSelected(config.isEffectEnabled(slot));
+			effectType[slot].setValue(EffectType.of(config.getEffectType(slot)));
+			effectTarget[slot].setValue(EffectTarget.of(config.getEffectTarget(slot)));
+			for (int param = 0; param < EffectSettings.PARAMS; param++) {
+				effectParams[slot * EffectSettings.PARAMS + param].setValue(config.getEffectParam(slot, param));
+			}
+		}
 
 		updateAudioDriver();
 	}
@@ -174,6 +269,22 @@ public class AudioConfigurationView implements Initializable {
 			gains[band] = EqualizerControl.roundGain((float) equalizerSliders[band].getValue());
 		}
 		config.setEqualizer(gains);
+		boolean[] enabled = new boolean[EffectSettings.SLOTS];
+		int[] types = new int[EffectSettings.SLOTS];
+		int[] targets = new int[EffectSettings.SLOTS];
+		int[] params = new int[effectParams.length];
+		for (int slot = 0; slot < EffectSettings.SLOTS; slot++) {
+			enabled[slot] = effectEnabled[slot].isSelected();
+			types[slot] = effectType[slot].getValue() != null ? effectType[slot].getValue().ordinal() : 0;
+			targets[slot] = effectTarget[slot].getValue() != null ? effectTarget[slot].getValue().ordinal() : 0;
+		}
+		for (int i = 0; i < params.length; i++) {
+			params[i] = (int) Math.round(effectParams[i].getValue());
+		}
+		config.setEffectEnabled(enabled);
+		config.setEffectType(types);
+		config.setEffectTarget(targets);
+		config.setEffectParam(params);
 	}
 
     @FXML
@@ -215,6 +326,7 @@ public class AudioConfigurationView implements Initializable {
 			break;
 		}
 		updateEqualizerDisable();
+		updateEffectDisable();
 	}
 
 	private static String getSelectedPortAudioDeviceName(DeviceInfo[] devices, List<String> drivers, String driverName) {

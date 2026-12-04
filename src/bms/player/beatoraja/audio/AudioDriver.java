@@ -165,6 +165,26 @@ public interface AudioDriver extends Disposable {
 	default EqualizerSettings getEqualizer() {
 		return EqualizerSettings.FLAT;
 	}
+
+	/**
+	 * FX(LR2 の FX#0 - FX#2)に対応しているか。ソフトウェアミキサーを持つドライバのみ対応する。
+	 */
+	default boolean isEffectSupported() {
+		return false;
+	}
+
+	/**
+	 * FXの設定を反映する。再生中も可能。非対応ドライバでは何もしない。
+	 */
+	default void setEffects(EffectSettings settings) {
+	}
+
+	/**
+	 * 現在のFX設定。非対応ドライバでは {@link EffectSettings#NONE}。
+	 */
+	default EffectSettings getEffects() {
+		return EffectSettings.NONE;
+	}
 	/**
 	 * 指定したNoteの音を止める。nullの場合は再生されている音を全て止める
 	 * 

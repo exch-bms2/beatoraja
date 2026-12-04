@@ -133,6 +133,13 @@ public class IntegerPropertyFactory {
 		volume_system(57, (state) -> ((int)(state.resource.getConfig().getAudioConfig().getSystemvolume() * 100))),
 		volume_key(58, (state) -> ((int)(state.resource.getConfig().getAudioConfig().getKeyvolume() * 100))),
 		volume_background(59, (state) -> ((int)(state.resource.getConfig().getAudioConfig().getBgvolume() * 100))),
+		/** LR2互換: FX#0 - FX#2 のパラメータ(0 - 100) */
+		effect0_param0(60, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(0, 0)),
+		effect0_param1(61, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(0, 1)),
+		effect1_param0(62, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(1, 0)),
+		effect1_param1(63, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(1, 1)),
+		effect2_param0(64, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(2, 0)),
+		effect2_param1(65, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(2, 1)),
 
 		score(NUMBER_SCORE, createScoreProperty()),
 		maxscore(NUMBER_MAXSCORE, (state) -> (state.getScoreDataProperty().getScoreData() != null
@@ -1119,6 +1126,16 @@ public class IntegerPropertyFactory {
 
 	public enum IndexType {
 		
+		/** LR2互換: FX#0 - FX#2 の種類(none/reverb/delay/lpf/hpf/flanger/chorus/dist)・OFF/ON・対象(master/key/bgm) */
+		effect0_type(20, (state) -> state.resource.getConfig().getAudioConfig().getEffectType(0)),
+		effect1_type(21, (state) -> state.resource.getConfig().getAudioConfig().getEffectType(1)),
+		effect2_type(22, (state) -> state.resource.getConfig().getAudioConfig().getEffectType(2)),
+		effect0(23, (state) -> (state.resource.getConfig().getAudioConfig().isEffectEnabled(0) ? 1 : 0)),
+		effect1(24, (state) -> (state.resource.getConfig().getAudioConfig().isEffectEnabled(1) ? 1 : 0)),
+		effect2(25, (state) -> (state.resource.getConfig().getAudioConfig().isEffectEnabled(2) ? 1 : 0)),
+		effect0_target(26, (state) -> state.resource.getConfig().getAudioConfig().getEffectTarget(0)),
+		effect1_target(27, (state) -> state.resource.getConfig().getAudioConfig().getEffectTarget(1)),
+		effect2_target(28, (state) -> state.resource.getConfig().getAudioConfig().getEffectTarget(2)),
 		equalizer(29, (state) -> (state.resource.getConfig().getAudioConfig().isEqualizerEnabled() ? 1 : 0)),
 		showjudgearea(303, (state) -> (state.resource.getPlayerConfig().isShowjudgearea() ? 1 : 0)),
 		markprocessednote(305, (state) -> (state.resource.getPlayerConfig().isMarkprocessednote() ? 1 : 0)),

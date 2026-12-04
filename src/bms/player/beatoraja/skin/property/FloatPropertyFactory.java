@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.property;
 
+import bms.player.beatoraja.audio.EffectControl;
 import bms.player.beatoraja.audio.EqualizerControl;
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
@@ -312,7 +313,32 @@ public class FloatPropertyFactory {
 				(state, value) -> {
 					state.resource.getConfig().getAudioConfig().setBgvolume(value);					
 				}),
-		practice_position(20,
+		/** LR2互換 FX#0 - FX#2 のパラメータ (ID 20 - 25)。 */
+		effect0_param0(20,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(0, 0)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 0, 0, EffectControl.rateToParam(value))),
+		effect0_param1(21,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(0, 1)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 0, 1, EffectControl.rateToParam(value))),
+		effect1_param0(22,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(1, 0)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 1, 0, EffectControl.rateToParam(value))),
+		effect1_param1(23,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(1, 1)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 1, 1, EffectControl.rateToParam(value))),
+		effect2_param0(24,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(2, 0)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 2, 0, EffectControl.rateToParam(value))),
+		effect2_param1(25,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(2, 1)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 2, 1, EffectControl.rateToParam(value))),
+		practice_position(SLIDER_PRACTICE_POSITION,
 				state -> state instanceof BMSPlayer player
 						? player.getPracticeConfiguration().getItemScrollPosition() : 0,
 				(state, value) -> {

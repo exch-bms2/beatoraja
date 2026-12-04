@@ -6,7 +6,8 @@ import java.nio.ByteBuffer;
  * PortAudioDriver / GdxAudioDeviceDriver 共通のソフトウェアミキサー。
  * <p>
  * 各入力は {@link AudioBus} ごとのバッファに足し込まれ、最後に全バスを合算して出力する。
- * バスごとのバッファはエフェクト処理の挿入点になる。合算後の出力には MASTER のイコライザーをかける。
+ * 処理順: KEY/BG 対象のFX → 全バス合算 → MASTER 対象のFX → MASTERイコライザー → リミッター。
+ * FX・EQがすべて無効なら出力はバス合算そのまま(リミッターも通らない)。
  * <p>
  * 入力の管理メソッドは任意のスレッドから呼べる。{@link #mix} はミキサースレッドからのみ呼ぶこと。
  */
@@ -17,6 +18,9 @@ final class AudioMixer {
 	private final int channels;
 	private final float[][] busBuffers = new float[AudioBus.VALUES.length][];
 	private final Equalizer masterEqualizer;
+	private final EffectSlot[] effectSlots = new EffectSlot[EffectSettings.SLOTS];
+	private final OutputLimiter limiter;
+	private volatile EffectSettings effects = EffectSettings.NONE;
 	private long idcount;
 	private boolean closed;
 
@@ -26,6 +30,10 @@ final class AudioMixer {
 		}
 		this.channels = channels;
 		masterEqualizer = new Equalizer(channels);
+		for (int i = 0; i < effectSlots.length; i++) {
+			effectSlots[i] = new EffectSlot(channels);
+		}
+		limiter = new OutputLimiter(channels);
 		inputs = new Input[Math.max(sources, 0)];
 		for (int i = 0; i < inputs.length; i++) {
 			inputs[i] = new Input();
@@ -49,6 +57,27 @@ final class AudioMixer {
 
 	EqualizerSettings getMasterEqualizer() {
 		return masterEqualizer.getSettings();
+	}
+
+	/**
+	 * FXスロットの設定を差し替える。任意のスレッドから呼べる。
+	 */
+	void setEffects(EffectSettings settings) {
+		effects = settings != null ? settings : EffectSettings.NONE;
+	}
+
+	EffectSettings getEffects() {
+		return effects;
+	}
+
+	/** テスト用 */
+	EffectSlot getEffectSlot(int slot) {
+		return effectSlots[slot];
+	}
+
+	/** テスト用 */
+	OutputLimiter getLimiter() {
+		return limiter;
 	}
 
 	/**
@@ -180,13 +209,43 @@ final class AudioMixer {
 			}
 		}
 
+		boolean processed = false;
+		if (sampleRate > 0) {
+			final EffectSettings fx = effects;
+			for (int i = 0; i < effectSlots.length; i++) {
+				effectSlots[i].update(fx, i, sampleRate);
+			}
+			for (EffectSlot slot : effectSlots) {
+				if (slot.isRunning() && slot.getTarget() != EffectTarget.MASTER) {
+					slot.process(busBuffers[busOf(slot.getTarget()).ordinal()], frames);
+					processed = true;
+				}
+			}
+		}
+
 		final float[] system = busBuffers[AudioBus.SYSTEM.ordinal()];
 		final float[] key = busBuffers[AudioBus.KEY.ordinal()];
 		final float[] bg = busBuffers[AudioBus.BG.ordinal()];
 		for (int i = 0; i < length; i++) {
 			out[i] = system[i] + key[i] + bg[i];
 		}
-		masterEqualizer.process(out, frames, sampleRate);
+		if (sampleRate <= 0) {
+			return;
+		}
+		for (EffectSlot slot : effectSlots) {
+			if (slot.isRunning() && slot.getTarget() == EffectTarget.MASTER) {
+				slot.process(out, frames);
+				processed = true;
+			}
+		}
+		processed |= masterEqualizer.process(out, frames, sampleRate);
+		if (processed || !limiter.isIdle()) {
+			limiter.process(out, frames, sampleRate);
+		}
+	}
+
+	private static AudioBus busOf(EffectTarget target) {
+		return target == EffectTarget.BGM ? AudioBus.BG : AudioBus.KEY;
 	}
 
 	/**

@@ -7,6 +7,9 @@ import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.audio.AudioDriver;
+import bms.player.beatoraja.audio.EffectSettings;
+import bms.player.beatoraja.audio.EffectTarget;
+import bms.player.beatoraja.audio.EffectType;
 import bms.player.beatoraja.audio.EqualizerSettings;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.config.SkinConfiguration;
@@ -45,6 +48,7 @@ public final class PropertyNullSafetyLuaApiTest {
             verifyTargetUpdates(fixture);
             verifyTimers(fixture);
             verifyEqualizer(fixture);
+            verifyEffects(fixture);
         } finally {
             Gdx.graphics = previousGraphics;
         }
@@ -358,6 +362,108 @@ public final class PropertyNullSafetyLuaApiTest {
             check(api.get("set_equalizer_enabled").call(LuaValue.FALSE).toboolean() && !audioConfig.isEqualizerEnabled(), "lua disable");
             check(api.get("reset_equalizer").call().toboolean() && audioConfig.getEqualizerSettings().getGain(0) == 0f, "lua reset");
             check(!applied.get(applied.size() - 1).isEnabled() && applied.get(applied.size() - 1).getGain(3) == 0f, "lua changes reach the driver");
+        } finally {
+            set(f.main, MainController.class, "audio", null);
+            f.main.getConfig().setAudioConfig(new AudioConfig());
+        }
+    }
+
+    /** LR2互換のFXボタン(20-28)・スライダー(20-25)・数値(60-65)とLua APIが設定とドライバを更新する */
+    private static void verifyEffects(Fixture f) throws Exception {
+        var applied = new java.util.ArrayList<EffectSettings>();
+        var audio = (AudioDriver) Proxy.newProxyInstance(AudioDriver.class.getClassLoader(),
+                new Class<?>[]{AudioDriver.class}, (proxy, method, arguments) -> {
+                    if (method.getName().equals("setEffects")) applied.add((EffectSettings) arguments[0]);
+                    if (method.getName().equals("isEffectSupported")) return true;
+                    return method.getReturnType() == boolean.class ? false : null;
+                });
+        set(f.main, MainController.class, "audio", audio);
+        try {
+            var state = new SkinConfiguration(f.main, f.player);
+            var audioConfig = f.main.getConfig().getAudioConfig();
+
+            eq(IntegerPropertyFactory.getImageIndexProperty(20).get(state), 0, "FX#0 type none");
+            EventFactory.getEvent(20).exec(state, 1);
+            eq(audioConfig.getEffectType(0), EffectType.REVERB.ordinal(), "event 20 -> reverb");
+            EventFactory.getEvent(21).exec(state, -1);
+            eq(audioConfig.getEffectType(1), EffectType.DISTORTION.ordinal(), "event 21 backwards wraps to dist");
+            eq(IntegerPropertyFactory.getImageIndexProperty(21).get(state), 7, "FX#1 type index");
+            EventFactory.getEvent(25).exec(state);
+            check(audioConfig.isEffectEnabled(2), "event 25 toggles FX#2");
+            eq(IntegerPropertyFactory.getImageIndexProperty(25).get(state), 1, "FX#2 button on");
+            eq(IntegerPropertyFactory.getImageIndexProperty(23).get(state), 0, "FX#0 button off");
+            EventFactory.getEvent(28).exec(state, 1);
+            eq(audioConfig.getEffectTarget(2), EffectTarget.KEY.ordinal(), "event 28 -> key");
+            eq(IntegerPropertyFactory.getImageIndexProperty(28).get(state), 1, "FX#2 target index");
+
+            FloatPropertyFactory.getRateWriter(25).set(state, 0.734f);
+            eq(audioConfig.getEffectParam(2, 1), 73, "slider 25 -> FX#2 p1");
+            eq(IntegerPropertyFactory.getIntegerProperty(65).get(state), 73, "number 65");
+            near(FloatPropertyFactory.getRateProperty(25).get(state), 0.73, "slider 25 reads back");
+            FloatPropertyFactory.getRateWriter(20).set(state, 0.1f);
+            eq(audioConfig.getEffectParam(0, 0), 10, "slider 20 outside play -> FX#0 p0");
+            eq(IntegerPropertyFactory.getIntegerProperty(60).get(state), 10, "number 60");
+            near(FloatPropertyFactory.getRateProperty(20).get(state), 0.1, "slider 20 reads FX#0 p0 outside play");
+            FloatPropertyFactory.getRateWriter("effect0_param1").set(state, 0.2f);
+            eq(audioConfig.getEffectParam(0, 1), 20, "named slider effect0_param1");
+            int count = applied.size();
+            FloatPropertyFactory.getRateWriter(25).set(state, 0.73f);
+            check(applied.size() == count, "unchanged param is not re-applied");
+            var last = applied.get(applied.size() - 1);
+            check(last.getType(0) == EffectType.REVERB && last.isActive(2) == false && last.getParam(0, 1) == 20,
+                    "changes reach the driver: " + last);
+
+            var player = allocate(BMSPlayer.class);
+            f.initialize(player);
+            var practice = new PracticeConfiguration();
+            var model = new BMSModel();
+            model.setMode(Mode.BEAT_7K);
+            set(practice, PracticeConfiguration.class, "model", model);
+            set(practice, PracticeConfiguration.class, "visibleItemCount", 1);
+            set(player, BMSPlayer.class, "practice", practice);
+            eq(bms.player.beatoraja.skin.SkinProperty.SLIDER_PRACTICE_POSITION, 27, "practice slider constant");
+            check(FloatPropertyFactory.getRateProperty(27) == FloatPropertyFactory.getRateProperty("practice_position"),
+                    "practice numeric and named getters match");
+            check(FloatPropertyFactory.getRateWriter(27) == FloatPropertyFactory.getRateWriter("practice_position"),
+                    "practice numeric and named writers match");
+            check(FloatPropertyFactory.getRateProperty(20) == FloatPropertyFactory.getRateProperty("effect0_param0"),
+                    "FX numeric and named getters match");
+            check(FloatPropertyFactory.getRateWriter(20) == FloatPropertyFactory.getRateWriter("effect0_param0"),
+                    "FX numeric and named writers match");
+
+            FloatPropertyFactory.getRateWriter(27).set(player, 1f);
+            near(practice.getItemScrollPosition(), 1, "slider 27 scrolls practice menu");
+            near(FloatPropertyFactory.getFloatProperty(27).get(player), 1, "float getter reads practice slider");
+            eq(audioConfig.getEffectParam(0, 0), 10, "practice slider leaves FX unchanged");
+            FloatPropertyFactory.getRateWriter(20).set(player, 0.4f);
+            eq(audioConfig.getEffectParam(0, 0), 40, "slider 20 controls FX during play");
+            near(FloatPropertyFactory.getRateProperty(20).get(player), 0.4, "slider 20 reads FX during play");
+            near(practice.getItemScrollPosition(), 1, "FX slider leaves practice menu unchanged");
+            FloatPropertyFactory.getRateWriter("practice_position").set(player, 0f);
+            near(practice.getItemScrollPosition(), 0, "named practice writer scrolls menu");
+            near(FloatPropertyFactory.getRateProperty(27).get(player), 0, "numeric getter follows named writer");
+            FloatPropertyFactory.getRateWriter(27).set(state, 1f);
+            FloatPropertyFactory.getRateWriter("practice_position").set(state, 1f);
+            near(FloatPropertyFactory.getRateProperty(27).get(state), 0, "practice slider outside play returns zero");
+            eq(audioConfig.getEffectParam(0, 0), 40, "practice slider outside play leaves FX unchanged");
+
+            var api = api(state);
+            check(api.get("effect_supported").call().toboolean(), "lua supported");
+            eq(api.get("effect_slots").call().toint(), EffectSettings.SLOTS, "lua slots");
+            check(api.get("set_effect_type").call(LuaValue.valueOf(1), LuaValue.valueOf(EffectType.DELAY.ordinal())).toboolean(), "lua set type");
+            eq(api.get("effect_type").call(LuaValue.valueOf(1)).toint(), EffectType.DELAY.ordinal(), "lua type");
+            check(api.get("set_effect_target").call(LuaValue.valueOf(1), LuaValue.valueOf(2)).toboolean(), "lua set target");
+            eq(api.get("effect_target").call(LuaValue.valueOf(1)).toint(), 2, "lua target");
+            check(api.get("set_effect_param").call(LuaValue.valueOf(1), LuaValue.valueOf(0), LuaValue.valueOf(150)).toboolean(), "lua set param");
+            eq(api.get("effect_param").call(LuaValue.valueOf(1), LuaValue.valueOf(0)).toint(), 100, "lua param clamped");
+            check(api.get("set_effect_enabled").call(LuaValue.valueOf(1), LuaValue.TRUE).toboolean(), "lua enable");
+            check(api.get("effect_enabled").call(LuaValue.valueOf(1)).toboolean(), "lua enabled");
+            check(!api.get("set_effect_type").call(LuaValue.valueOf(3), LuaValue.valueOf(1)).toboolean(), "lua rejects bad slot");
+            check(!api.get("set_effect_type").call(LuaValue.valueOf(0), LuaValue.valueOf(8)).toboolean(), "lua rejects bad type");
+            check(api.get("effect_type").call(LuaValue.valueOf(-1)).isnil(), "lua bad slot -> nil");
+            last = applied.get(applied.size() - 1);
+            check(last.isActive(1) && last.getTarget(1) == EffectTarget.BGM && last.getParam(1, 0) == 100,
+                    "lua changes reach the driver: " + last);
         } finally {
             set(f.main, MainController.class, "audio", null);
             f.main.getConfig().setAudioConfig(new AudioConfig());

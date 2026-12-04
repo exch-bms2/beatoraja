@@ -195,7 +195,11 @@ public class SkinProperty {
 	public static final int SLIDER_MASTER_VOLUME = 17;
 	public static final int SLIDER_KEY_VOLUME = 18;
 	public static final int SLIDER_BGM_VOLUME = 19;
-	public static final int SLIDER_PRACTICE_POSITION = 20;
+	/** Practice設定項目のスクロール位置。名前参照は practice_position。 */
+	public static final int SLIDER_PRACTICE_POSITION = 27;
+	/** LR2互換: FX#0 p0, FX#0 p1, FX#1 p0, ..., FX#2 p1 (20 - 25)。スライダー位置0.0-1.0 = 0 - 100 */
+	public static final int SLIDER_EFFECT0_PARAM0 = 20;
+	public static final int SLIDER_EFFECT2_PARAM1 = 25;
 
 	public static final int BARGRAPH_MUSIC_PROGRESS = 101;
 	public static final int BARGRAPH_LOAD_PROGRESS = 102;
@@ -325,6 +329,9 @@ public class SkinProperty {
 	public static final int NUMBER_EQUALIZER0 = 50;
 	public static final int NUMBER_EQUALIZER6 = 56;
 	public static final int NUMBER_MASTER_VOLUME = 57;
+	/** LR2互換: FX#0 p0, FX#0 p1, FX#1 p0, ..., FX#2 p1 の値(0 - 100, 60 - 65) */
+	public static final int NUMBER_EFFECT0_PARAM0 = 60;
+	public static final int NUMBER_EFFECT2_PARAM1 = 65;
 	public static final int NUMBER_KEY_VOLUME = 58;
 	public static final int NUMBER_BGM_VOLUME = 59;
 	public static final int NUMBER_CLEAR = 370;
@@ -1014,6 +1021,15 @@ public class SkinProperty {
 	public static final int BUTTON_PRACTICE = 315;
 	public static final int BUTTON_READTEXT = 17;
 	public static final int BUTTON_REPLAY = 19;
+	/** LR2互換: FX#0 - FX#2 の種類(20 - 22)。none/reverb/delay/lpf/hpf/flanger/chorus/dist */
+	public static final int BUTTON_EFFECT0_TYPE = 20;
+	public static final int BUTTON_EFFECT2_TYPE = 22;
+	/** LR2互換: FX#0 - FX#2 の OFF/ON(23 - 25) */
+	public static final int BUTTON_EFFECT0 = 23;
+	public static final int BUTTON_EFFECT2 = 25;
+	/** LR2互換: FX#0 - FX#2 の対象(26 - 28)。master/key/bgm */
+	public static final int BUTTON_EFFECT0_TARGET = 26;
+	public static final int BUTTON_EFFECT2_TARGET = 28;
 	/** LR2互換: MASTERイコライザー OFF/ON */
 	public static final int BUTTON_EQUALIZER = 29;
 	public static final int BUTTON_REPLAY2 = 316;

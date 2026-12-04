@@ -5,7 +5,7 @@ LR2 の fmod EQ に相当する 7 バンドのグラフィックイコライザ�
 - 対応ドライバ: **PortAudio / AudioDevice**（ソフトウェアミキサーを持つもの）。OpenAL では設定は保存されるが音には反映されない。
 - バンド: 62 / 160 / 400 / 1k / 2.5k / 6.25k / 16kHz（ピーキング biquad, Q=1.05）
 - ゲイン: -12 – +12dB、1dB 刻み。出力サンプルレートのナイキスト周波数の 45% を超えるバンドは無視する。
-- EQ が OFF、または全バンド 0dB のときは処理をスキップし、出力はビット単位で EQ なしと同じ。
+- EQ が OFF、または全バンド 0dB のときは処理をスキップし、出力はビット単位で EQ なしと同じ（FX も無効な場合）。
 - 変更は再生中に即座に反映され、240dB/秒で追従する（クリックノイズ防止）。
 
 ## 設定 (`config_sys.json` の `audio`)
@@ -27,7 +27,7 @@ LR2 の fmod EQ に相当する 7 バンドのグラフィックイコライザ�
 
 JSON スキンでも同じ ID（`equalizer0` – `equalizer6`、ボタンは `equalizer`）で参照できる。
 
-LR2 の FX（BUTTON 20 – 28, NUMBER 60 – 65）と PITCH（BUTTON 32 – 33, NUMBER 66）は未対応。
+LR2 の FX（BUTTON 20 – 28, SLIDER 20 – 25, NUMBER 60 – 65）は [effects.md](effects.md) を参照。PITCH（BUTTON 32 – 33, SLIDER 26, NUMBER 66）は未対応。
 
 ## Lua (`main_state`)
 
@@ -44,6 +44,6 @@ LR2 の FX（BUTTON 20 – 28, NUMBER 60 – 65）と PITCH（BUTTON 32 – 33, 
 | `set_equalizer_gain(band, db)` | 成功時 `true`。1dB 刻みに丸める。範囲外のバンドは `false` |
 | `reset_equalizer()` | 全バンドを 0dB に戻す（ON/OFF は変えない） |
 
-## 注意
+## 音割れ対策
 
-PortAudio は `FLAG_CLIP_OFF` で開いているため、ブーストで ±1.0 を超えた信号の扱いはデバイス依存。
+EQ が動いている間は出力段のピークリミッターを通す（詳細は [effects.md](effects.md#リミッター)）。

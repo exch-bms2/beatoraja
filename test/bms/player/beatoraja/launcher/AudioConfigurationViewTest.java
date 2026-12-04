@@ -5,6 +5,9 @@ import java.util.ResourceBundle;
 
 import bms.player.beatoraja.AudioConfig;
 import bms.player.beatoraja.AudioConfig.DriverType;
+import bms.player.beatoraja.audio.EffectSettings;
+import bms.player.beatoraja.audio.EffectTarget;
+import bms.player.beatoraja.audio.EffectType;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.CheckBox;
@@ -62,9 +65,51 @@ public final class AudioConfigurationViewTest {
             view.resetEqualizer();
             view.commit();
             check(config.getEqualizerSettings().isFlat() && config.isEqualizerEnabled(), "Reset to 0dB");
+
+            verifyEffects(loader, view, config, driver, locale);
         }
-        System.out.println("AudioConfigurationViewTest passed (real FXML, English/Japanese, EQ persistence and driver gating)");
+        System.out.println("AudioConfigurationViewTest passed (real FXML, English/Japanese, EQ/FX persistence and driver gating)");
         return root;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void verifyEffects(FXMLLoader loader, AudioConfigurationView view, AudioConfig config,
+            ComboBox<DriverType> driver, Locale locale) {
+        var slots = (VBox) loader.getNamespace().get("effectSlots");
+        check(slots.getChildren().size() == EffectSettings.SLOTS, "Three FX slots in " + locale);
+        config.setEffectEnabled(1, true);
+        config.setEffectType(1, EffectType.DELAY.ordinal());
+        config.setEffectTarget(1, EffectTarget.BGM.ordinal());
+        config.setEffectParam(1, 0, 0);
+        config.setEffectParam(1, 1, 100);
+        view.update(config);
+        var row = (HBox) slots.getChildren().get(1);
+        var enabled = (CheckBox) row.getChildren().get(0);
+        var type = (ComboBox<EffectType>) row.getChildren().get(1);
+        var target = (ComboBox<EffectTarget>) row.getChildren().get(2);
+        var p0 = (Slider) row.getChildren().get(4);
+        check(enabled.isSelected() && type.getValue() == EffectType.DELAY && target.getValue() == EffectTarget.BGM,
+                "FX slot loaded");
+        check("Time".equals(((Label) row.getChildren().get(3)).getText())
+                && "10ms".equals(((Label) row.getChildren().get(5)).getText())
+                && "90%".equals(((Label) row.getChildren().get(8)).getText()), "FX param labels follow type");
+        type.setValue(EffectType.LOWPASS);
+        check("Cutoff".equals(((Label) row.getChildren().get(3)).getText())
+                && "100Hz".equals(((Label) row.getChildren().get(5)).getText()), "Labels update on type change");
+        p0.setValue(49.6);
+        view.commit();
+        check(config.getEffectType(1) == EffectType.LOWPASS.ordinal() && config.getEffectParam(1, 0) == 50
+                && config.isEffectEnabled(1) && config.getEffectTarget(1) == EffectTarget.BGM.ordinal(), "FX commit");
+
+        var firstRow = (HBox) slots.getChildren().get(0);
+        check(((ComboBox<?>) firstRow.getChildren().get(1)).isDisabled(), "Disabled slot controls are disabled");
+        driver.setValue(DriverType.OpenAL);
+        view.updateAudioDriver();
+        check(enabled.isDisabled() && p0.isDisabled(), "FX unavailable with OpenAL");
+        check(((Label) loader.getNamespace().get("effectNote")).isVisible(), "OpenAL FX note shown");
+        driver.setValue(DriverType.AudioDevice);
+        view.updateAudioDriver();
+        check(!enabled.isDisabled() && !p0.isDisabled(), "FX available again");
     }
 
     private static VBox column(HBox bands, int band) { return (VBox) bands.getChildren().get(band); }

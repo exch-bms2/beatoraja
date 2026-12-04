@@ -101,6 +101,7 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 		mixer.setPriority(Thread.MAX_PRIORITY);
 		inputs = new AudioMixer(audioConfig.getDeviceSimultaneousSources(), channels);
 		inputs.setMasterEqualizer(audioConfig.getEqualizerSettings());
+		inputs.setEffects(audioConfig.getEffectSettings());
 		DeviceInfo[] devices = acquireDevices();
 		try {
 			int deviceId = getDeviceId(audioConfig, devices);
@@ -853,6 +854,21 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 	@Override
 	public EqualizerSettings getEqualizer() {
 		return inputs.getMasterEqualizer();
+	}
+
+	@Override
+	public boolean isEffectSupported() {
+		return true;
+	}
+
+	@Override
+	public void setEffects(EffectSettings settings) {
+		inputs.setEffects(settings);
+	}
+
+	@Override
+	public EffectSettings getEffects() {
+		return inputs.getEffects();
 	}
 
 	@Override
