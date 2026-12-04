@@ -78,7 +78,7 @@ public class MusicResult extends AbstractResult {
 
 		updateScoreDatabase();
 		// リプレイの自動保存
-		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
+		if (resource.getScoreData() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
 			for (int i = 0; i < REPLAY_SIZE; i++) {
 				if (ReplayAutoSaveConstraint.get(resource.getPlayerConfig().getAutoSaveReplay()[i]).isQualified(oldscore,
 						resource.getScoreData())) {
@@ -224,7 +224,7 @@ public class MusicResult extends AbstractResult {
 		rankingOffset = 0;
 		// TODO スコアハッシュがあり、有効期限が切れていないものを送信する？
 		final IRStatus[] ir = main.getIRStatus();
-		if (ir.length > 0 && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
+		if (newscore != null && ir.length > 0 && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
 			state = STATE_IR_PROCESSING;
 			
         	for(IRStatus irc : ir) {
@@ -292,7 +292,7 @@ public class MusicResult extends AbstractResult {
 		}
 
 		final ScoreData cscore = resource.getCourseScoreData();
-		play(newscore.getClear() != Failed.id && (cscore == null || cscore.getClear() != Failed.id) ? RESULT_CLEAR : RESULT_FAIL
+		if (newscore != null) play(newscore.getClear() != Failed.id && (cscore == null || cscore.getClear() != Failed.id) ? RESULT_CLEAR : RESULT_FAIL
 				,resource.getConfig().getAudioConfig().isLoopResultSound());
 	}
 
@@ -491,8 +491,11 @@ public class MusicResult extends AbstractResult {
 	}
 
 	private void updateScoreDatabase() {
+		resetResultScore();
 		ScoreData newscore = resource.getScoreData();
 		if (newscore == null) {
+			scoreDisplayIndex = 0;
+			alternateScores = List.of();
 			if (resource.getCourseScoreData() != null) {
 				resource.getCourseScoreData()
 						.setMinbp(resource.getCourseScoreData().getMinbp() + resource.getBMSModel().getTotalNotes());

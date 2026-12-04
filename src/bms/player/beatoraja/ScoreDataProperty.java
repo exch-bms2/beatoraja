@@ -45,6 +45,20 @@ public class ScoreDataProperty {
     
     private int totalnotes;
 
+    /** Clears derived values without replacing the object held by skins. */
+    public void clear() {
+        score = rival = null;
+        nowpoint = nowscore = bestscore = nowbestscore = rivalscore = nowrivalscore = 0;
+        nowrateInt = nowrateAfterDot = rateInt = rateAfterDot = bestrateInt = bestrateAfterDot = 0;
+        rivalrateInt = rivalrateAfterDot = nextrank = previousNotes = totalnotes = 0;
+        bestscorerate = nowbestscorerate = nowrate = rate = rivalscorerate = nowrivalscorerate = 0;
+        bestGhost = rivalGhost = null;
+        useBestGhost = useRivalGhost = false;
+        java.util.Arrays.fill(rank, false);
+        java.util.Arrays.fill(nowrank, false);
+        java.util.Arrays.fill(bestrank, false);
+    }
+
     public void update(ScoreData score) {
         this.update(score, score != null ? score.getNotes() : 0);
     }

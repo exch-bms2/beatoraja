@@ -68,6 +68,17 @@ public abstract class AbstractResult extends MainState {
 		timingDistribution = new TimingDistribution(distRange);
 	}
 	
+	/** Result screens are reused; absent scores must expose the same values as a fresh screen. */
+	protected final void resetResultScore() {
+		super.getScoreDataProperty().clear();
+		oldscore = new ScoreData();
+		avgduration = 0;
+		timingDistribution.clear();
+		state = STATE_OFFLINE;
+		ranking = null;
+		rankingOffset = 0;
+	}
+
 	public ReplayStatus getReplayStatus(int index) {
 		return saveReplay[index];
 	}
@@ -327,8 +338,13 @@ public abstract class AbstractResult extends MainState {
 			stdDev = (float) Math.sqrt(sumf / count);
 		}
 
-		public void init() {
+		public void clear() {
 			Arrays.fill(dist, 0);
+			average = stdDev = 0;
+		}
+
+		public void init() {
+			clear();
 			average = Float.MAX_VALUE;
 			stdDev = -1.0f;
 		}
