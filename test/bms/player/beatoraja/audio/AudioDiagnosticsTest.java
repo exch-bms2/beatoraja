@@ -113,9 +113,9 @@ public final class AudioDiagnosticsTest {
         var driver = new GdxSoundDriver(config);
         try {
             driver.setGlobalPitch(.5f);
-            driver.play(sound, 1, .7f, 1.5f);
-            driver.play(sound, 1, .7f, 1.5f);
-            try { driver.play(sound, 1, .7f, 1.5f); throw new AssertionError("Exception must propagate"); }
+            driver.play(sound, 1, .7f, 1.5f, AudioBus.KEY);
+            driver.play(sound, 1, .7f, 1.5f, AudioBus.KEY);
+            try { driver.play(sound, 1, .7f, 1.5f, AudioBus.KEY); throw new AssertionError("Exception must propagate"); }
             catch (IllegalStateException e) { check(e == failure, "Preserve original exception"); }
             var diagnostics = (AudioDiagnostics) field(driver, "diagnostics");
             check((diagnostics != null) == enabled, "Opt-in collector only");

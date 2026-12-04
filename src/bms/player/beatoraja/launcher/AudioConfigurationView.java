@@ -12,14 +12,22 @@ import bms.player.beatoraja.AudioConfig;
 import bms.player.beatoraja.AudioConfig.DriverType;
 import bms.player.beatoraja.AudioConfig.FrequencyType;
 import bms.player.beatoraja.Config;
+import bms.player.beatoraja.audio.EqualizerControl;
+import bms.player.beatoraja.audio.EqualizerSettings;
 import bms.player.beatoraja.audio.PortAudioDriver;
 import bms.player.beatoraja.launcher.PlayConfigurationView.OptionListCell;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Slider;
+import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 
 public class AudioConfigurationView implements Initializable {
 
@@ -47,6 +55,15 @@ public class AudioConfigurationView implements Initializable {
 	private CheckBox loopResultSound;
 	@FXML
 	private CheckBox loopCourseResultSound;
+	@FXML
+	private CheckBox equalizerEnabled;
+	@FXML
+	private Button equalizerReset;
+	@FXML
+	private Label equalizerNote;
+	@FXML
+	private HBox equalizerBands;
+	private final Slider[] equalizerSliders = new Slider[EqualizerSettings.BANDS];
 	
 	private AudioConfig config;
 
@@ -56,6 +73,64 @@ public class AudioConfigurationView implements Initializable {
 
 		audioFreqOption.getItems().setAll(FrequencyType.UNPROCESSED , FrequencyType.FREQUENCY, FrequencyType.SPEED);
 		audioFastForward.getItems().setAll(FrequencyType.UNPROCESSED , FrequencyType.FREQUENCY);
+		createEqualizerSliders();
+	}
+
+	private void createEqualizerSliders() {
+		equalizerBands.getChildren().clear();
+		for (int band = 0; band < EqualizerSettings.BANDS; band++) {
+			Slider slider = new Slider(EqualizerSettings.MIN_GAIN_DB, EqualizerSettings.MAX_GAIN_DB, 0);
+			slider.setOrientation(Orientation.VERTICAL);
+			slider.setMajorTickUnit(6);
+			slider.setMinorTickCount(5);
+			slider.setBlockIncrement(EqualizerControl.STEP_DB);
+			slider.setSnapToTicks(true);
+			slider.setShowTickMarks(true);
+			slider.setPrefHeight(120);
+			Label value = new Label();
+			value.setMinWidth(40);
+			value.setAlignment(Pos.CENTER);
+			value.setText(formatGain(0));
+			slider.valueProperty().addListener((obs, oldValue, newValue) -> value.setText(formatGain(newValue.floatValue())));
+			Label frequency = new Label(formatFrequency(EqualizerSettings.getBandFrequency(band)));
+			VBox column = new VBox(4, value, slider, frequency);
+			column.setAlignment(Pos.CENTER);
+			column.setMinWidth(48);
+			equalizerSliders[band] = slider;
+			equalizerBands.getChildren().add(column);
+		}
+		equalizerEnabled.selectedProperty().addListener((obs, old, selected) -> updateEqualizerDisable());
+	}
+
+	private static String formatGain(float gain) {
+		int db = Math.round(EqualizerControl.roundGain(gain));
+		return (db > 0 ? "+" : "") + db + "dB";
+	}
+
+	private static String formatFrequency(float hz) {
+		if (hz >= 1000) {
+			float k = hz / 1000f;
+			return (k == Math.rint(k) ? String.valueOf((int) k) : String.valueOf(k)) + "k";
+		}
+		return String.valueOf((int) hz);
+	}
+
+	@FXML
+	public void resetEqualizer() {
+		for (Slider slider : equalizerSliders) {
+			slider.setValue(0);
+		}
+	}
+
+	private void updateEqualizerDisable() {
+		boolean unsupported = audio.getValue() == null || audio.getValue() == DriverType.OpenAL;
+		equalizerEnabled.setDisable(unsupported);
+		equalizerNote.setVisible(unsupported);
+		boolean slidersDisabled = unsupported || !equalizerEnabled.isSelected();
+		equalizerReset.setDisable(slidersDisabled);
+		for (Slider slider : equalizerSliders) {
+			slider.setDisable(slidersDisabled);
+		}
 	}
 
 	public void update(AudioConfig config) {
@@ -72,6 +147,10 @@ public class AudioConfigurationView implements Initializable {
 		bgvolume.setValue((double)config.getBgvolume());
 		loopResultSound.setSelected(config.isLoopResultSound());
 		loopCourseResultSound.setSelected(config.isLoopCourseResultSound());
+		equalizerEnabled.setSelected(config.isEqualizerEnabled());
+		for (int band = 0; band < equalizerSliders.length; band++) {
+			equalizerSliders[band].setValue(config.getEqualizerGain(band));
+		}
 
 		updateAudioDriver();
 	}
@@ -89,6 +168,12 @@ public class AudioConfigurationView implements Initializable {
 		config.setBgvolume((float) bgvolume.getValue());
 		config.setLoopResultSound(loopResultSound.isSelected());
 		config.setLoopCourseResultSound(loopCourseResultSound.isSelected());
+		config.setEqualizerEnabled(equalizerEnabled.isSelected());
+		float[] gains = new float[equalizerSliders.length];
+		for (int band = 0; band < gains.length; band++) {
+			gains[band] = EqualizerControl.roundGain((float) equalizerSliders[band].getValue());
+		}
+		config.setEqualizer(gains);
 	}
 
     @FXML
@@ -129,6 +214,7 @@ public class AudioConfigurationView implements Initializable {
 			}
 			break;
 		}
+		updateEqualizerDisable();
 	}
 
 	private static String getSelectedPortAudioDeviceName(DeviceInfo[] devices, List<String> drivers, String driverName) {

@@ -28,7 +28,7 @@ public final class Lwjgl3AudioDiagnosticsSmokeTest {
                 sounds = new GdxSoundDriver(config);
                 silence = sounds.getKeySound(new ShortPCM(2, rate, 0, 8820, new short[8820]));
                 check(silence != null, "Zero PCM sound decoded");
-                sounds.play(silence, 0, 1, 1);
+                sounds.play(silence, 0, 1, 1, AudioBus.KEY);
                 check(diagnostics(sounds).snapshot().playRejected() == 0, "Native sound source accepted");
                 device = new GdxAudioDeviceDriver(config);
             }

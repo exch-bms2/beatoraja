@@ -1,6 +1,8 @@
 package bms.player.beatoraja.skin.lua;
 
 import bms.player.beatoraja.MainState;
+import bms.player.beatoraja.audio.EqualizerControl;
+import bms.player.beatoraja.audio.EqualizerSettings;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.play.BMSPlayer;
@@ -108,6 +110,48 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 				return LuaBoolean.TRUE;
 			}
 		});
+		// MASTERイコライザー。バンド番号は0始まり(LR2の EQ#0 - EQ#6 と同じ)、ゲインはdB
+		table.set("equalizer_supported", zeroArg(() -> LuaBoolean.valueOf(
+				state.main.getAudioProcessor() != null && state.main.getAudioProcessor().isEqualizerSupported())));
+		table.set("equalizer_enabled", zeroArg(() -> LuaBoolean.valueOf(
+				state.main.getConfig().getAudioConfig().isEqualizerEnabled())));
+		table.set("equalizer_bands", zeroArg(() -> LuaInteger.valueOf(EqualizerSettings.BANDS)));
+		table.set("equalizer_frequency", new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue band) {
+				int b = band.checkint();
+				return b >= 0 && b < EqualizerSettings.BANDS ? LuaDouble.valueOf(EqualizerSettings.getBandFrequency(b)) : LuaValue.NIL;
+			}
+		});
+		table.set("equalizer_gain", new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue band) {
+				return LuaDouble.valueOf(state.main.getConfig().getAudioConfig().getEqualizerGain(band.checkint()));
+			}
+		});
+		table.set("set_equalizer_enabled", new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue value) {
+				if (preparingPracticePreview()) return LuaBoolean.FALSE;
+				EqualizerControl.setEnabled(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor(), value.toboolean());
+				return LuaBoolean.TRUE;
+			}
+		});
+		table.set("set_equalizer_gain", new TwoArgFunction() {
+			@Override
+			public LuaValue call(LuaValue band, LuaValue gain) {
+				if (preparingPracticePreview()) return LuaBoolean.FALSE;
+				int b = band.checkint();
+				if (b < 0 || b >= EqualizerSettings.BANDS) return LuaBoolean.FALSE;
+				EqualizerControl.setGain(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor(), b, gain.tofloat());
+				return LuaBoolean.TRUE;
+			}
+		});
+		table.set("reset_equalizer", zeroArg(() -> {
+			if (preparingPracticePreview()) return LuaBoolean.FALSE;
+			EqualizerControl.reset(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor());
+			return LuaBoolean.TRUE;
+		}));
 		table.set("judge", new OneArgFunction() {
 			@Override
 			public LuaValue call(LuaValue value) {

@@ -134,7 +134,37 @@ public interface AudioDriver extends Disposable {
 	 */
 	public void play(Note n, float volume, int pitch);
 
+	/**
+	 * 指定したNoteの音を、指定したバスに送って鳴らす。
+	 * バスを扱わないドライバでは {@link #play(Note, float, int)} と同じ。
+	 *
+	 * @param bus 送り先のバス
+	 */
+	default void play(Note n, float volume, int pitch, AudioBus bus) {
+		play(n, volume, pitch);
+	}
+
 	public void play(int judge, boolean fast);
+
+	/**
+	 * MASTERイコライザーに対応しているか。ソフトウェアミキサーを持つドライバのみ対応する。
+	 */
+	default boolean isEqualizerSupported() {
+		return false;
+	}
+
+	/**
+	 * MASTERイコライザーの設定を反映する。再生中も可能。非対応ドライバでは何もしない。
+	 */
+	default void setEqualizer(EqualizerSettings settings) {
+	}
+
+	/**
+	 * 現在のMASTERイコライザー設定。非対応ドライバでは {@link EqualizerSettings#FLAT}。
+	 */
+	default EqualizerSettings getEqualizer() {
+		return EqualizerSettings.FLAT;
+	}
 	/**
 	 * 指定したNoteの音を止める。nullの場合は再生されている音を全て止める
 	 * 

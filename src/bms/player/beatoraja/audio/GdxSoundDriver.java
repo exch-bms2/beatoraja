@@ -126,7 +126,7 @@ public class GdxSoundDriver extends AbstractAudioDriver<Sound> {
 	private Object lock = new Object();
 	
 	@Override
-	protected void play(Sound pcm, int channel, float volume, float pitch) {
+	protected void play(Sound pcm, int channel, float volume, float pitch, AudioBus bus) {
 		if(soundthread) {
 			mixer.put(pcm, channel, volume, getGlobalPitch() * pitch);
 		} else {

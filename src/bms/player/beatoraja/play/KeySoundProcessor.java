@@ -8,6 +8,7 @@ import bms.model.BMSModel;
 import bms.model.Note;
 import bms.model.TimeLine;
 import bms.player.beatoraja.Config;
+import bms.player.beatoraja.audio.AudioBus;
 import bms.player.beatoraja.audio.AudioDriver;
 
 /**
@@ -78,7 +79,7 @@ public class KeySoundProcessor {
 				// BGレーン再生
 				while (p < timelines.length && timelines[p].getMicroTime() <= time) {
 					for (Note n : timelines[p].getBackGroundNotes()) {
-						audio.play(n, config.getAudioConfig().getBgvolume(), 0);
+						audio.play(n, config.getAudioConfig().getBgvolume(), 0, AudioBus.BG);
 					}
 					p++;
 				}

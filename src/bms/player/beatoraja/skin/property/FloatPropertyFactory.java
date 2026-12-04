@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.property;
 
+import bms.player.beatoraja.audio.EqualizerControl;
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
 import bms.player.beatoraja.BMSResource;
@@ -268,6 +269,34 @@ public class FloatPropertyFactory {
 						((AbstractResult) state).setRankingPosition(value);
 					}
 				}),
+		equalizer0(10,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(0)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 0, EqualizerControl.rateToGain(value))),
+		equalizer1(11,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(1)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 1, EqualizerControl.rateToGain(value))),
+		equalizer2(12,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(2)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 2, EqualizerControl.rateToGain(value))),
+		equalizer3(13,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(3)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 3, EqualizerControl.rateToGain(value))),
+		equalizer4(14,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(4)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 4, EqualizerControl.rateToGain(value))),
+		equalizer5(15,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(5)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 5, EqualizerControl.rateToGain(value))),
+		equalizer6(16,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(6)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 6, EqualizerControl.rateToGain(value))),
 		mastervolume(17,
 				(state) -> (state.resource.getConfig().getAudioConfig().getSystemvolume()),
 				(state, value) -> {

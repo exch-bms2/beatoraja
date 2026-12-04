@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.property;
 
+import bms.player.beatoraja.audio.EqualizerControl;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.external.DesktopActions;
@@ -243,6 +244,12 @@ public class EventFactory {
 		/**
 		 * 楽曲ファイルのドキュメントをOS既定のドキュメントビューアーで開く
 		 */
+		/**
+		 * MASTERイコライザーのOFF/ON切り替え
+		 */
+		equalizer(29, (state) -> {
+			EqualizerControl.toggle(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor());
+		}),
 		open_document(17, (state) -> {
 			if(state instanceof MusicSelector selector && selector.getBarManager().getSelected() instanceof SongBar songbar && songbar.existsSong()) {
 				try (Stream<Path> paths = Files.list(Paths.get(songbar.getSongData().getPath()).getParent())) {

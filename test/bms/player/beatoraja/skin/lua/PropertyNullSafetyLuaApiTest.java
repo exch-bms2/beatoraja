@@ -7,6 +7,7 @@ import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.audio.AudioDriver;
+import bms.player.beatoraja.audio.EqualizerSettings;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.decide.MusicDecide;
@@ -43,6 +44,7 @@ public final class PropertyNullSafetyLuaApiTest {
             verifyRivalProperties(fixture);
             verifyTargetUpdates(fixture);
             verifyTimers(fixture);
+            verifyEqualizer(fixture);
         } finally {
             Gdx.graphics = previousGraphics;
         }
@@ -311,6 +313,54 @@ public final class PropertyNullSafetyLuaApiTest {
             check(TimerPropertyFactory.getTimerProperty(10).getMicro(state) == 123_000, "built-in timer unchanged");
             state.setSkin(null);
             check(property.getMicro(state) == Long.MIN_VALUE, "custom timer off after skin disposal");
+        }
+    }
+
+    /** LR2互換のEQスライダー(10-16)・数値(50-56)・ボタン(29)とLua APIが設定とドライバを更新する */
+    private static void verifyEqualizer(Fixture f) throws Exception {
+        var applied = new java.util.ArrayList<EqualizerSettings>();
+        var audio = (AudioDriver) Proxy.newProxyInstance(AudioDriver.class.getClassLoader(),
+                new Class<?>[]{AudioDriver.class}, (proxy, method, arguments) -> {
+                    if (method.getName().equals("setEqualizer")) applied.add((EqualizerSettings) arguments[0]);
+                    if (method.getName().equals("isEqualizerSupported")) return true;
+                    return method.getReturnType() == boolean.class ? false : null;
+                });
+        set(f.main, MainController.class, "audio", audio);
+        try {
+            var state = new SkinConfiguration(f.main, f.player);
+            var audioConfig = f.main.getConfig().getAudioConfig();
+
+            FloatPropertyFactory.getRateWriter(10).set(state, 1f);
+            check(audioConfig.getEqualizerGain(0) == 12f, "slider 10 max -> EQ#0 +12dB");
+            near(FloatPropertyFactory.getRateProperty(10).get(state), 1, "slider 10 reads back");
+            FloatPropertyFactory.getRateWriter(16).set(state, 0.27f);
+            check(audioConfig.getEqualizerGain(6) == -6f, "slider rounds to 1dB: " + audioConfig.getEqualizerGain(6));
+            near(FloatPropertyFactory.getRateProperty(16).get(state), 0.25, "slider snaps to the rounded gain");
+            eq(IntegerPropertyFactory.getIntegerProperty(50).get(state), 12, "number 50");
+            eq(IntegerPropertyFactory.getIntegerProperty(56).get(state), -6, "number 56");
+            check(applied.size() == 2 && applied.get(1).getGain(6) == -6f, "slider changes reach the driver");
+            FloatPropertyFactory.getRateWriter(16).set(state, 0.26f);
+            check(applied.size() == 2, "unchanged rounded gain is not re-applied");
+
+            eq(IntegerPropertyFactory.getImageIndexProperty(29).get(state), 0, "EQ button off");
+            EventFactory.getEvent(29).exec(state);
+            check(audioConfig.isEqualizerEnabled(), "event 29 toggles EQ on");
+            eq(IntegerPropertyFactory.getImageIndexProperty(29).get(state), 1, "EQ button on");
+            check(applied.get(applied.size() - 1).isEnabled(), "toggle reaches the driver");
+
+            var api = api(state);
+            check(api.get("equalizer_supported").call().toboolean(), "lua supported");
+            eq(api.get("equalizer_bands").call().toint(), EqualizerSettings.BANDS, "lua bands");
+            near(api.get("equalizer_frequency").call(LuaValue.valueOf(3)).todouble(), 1000, "lua frequency");
+            check(api.get("set_equalizer_gain").call(LuaValue.valueOf(3), LuaValue.valueOf(-5.4)).toboolean(), "lua set gain");
+            near(api.get("equalizer_gain").call(LuaValue.valueOf(3)).todouble(), -5, "lua gain rounded");
+            check(!api.get("set_equalizer_gain").call(LuaValue.valueOf(7), LuaValue.valueOf(1)).toboolean(), "lua rejects bad band");
+            check(api.get("set_equalizer_enabled").call(LuaValue.FALSE).toboolean() && !audioConfig.isEqualizerEnabled(), "lua disable");
+            check(api.get("reset_equalizer").call().toboolean() && audioConfig.getEqualizerSettings().getGain(0) == 0f, "lua reset");
+            check(!applied.get(applied.size() - 1).isEnabled() && applied.get(applied.size() - 1).getGain(3) == 0f, "lua changes reach the driver");
+        } finally {
+            set(f.main, MainController.class, "audio", null);
+            f.main.getConfig().setAudioConfig(new AudioConfig());
         }
     }
 

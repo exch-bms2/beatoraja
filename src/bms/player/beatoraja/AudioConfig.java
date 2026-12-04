@@ -2,6 +2,8 @@ package bms.player.beatoraja;
 
 import com.badlogic.gdx.math.MathUtils;
 
+import bms.player.beatoraja.audio.EqualizerSettings;
+
 /**
  * オーディオコンフィグ
  * 
@@ -56,6 +58,16 @@ public class AudioConfig implements Validatable {
 	 * BGノート音のボリューム
 	 */
 	private float bgvolume = 0.5f;
+
+	/**
+	 * MASTERイコライザーを有効にするか(PortAudio / AudioDevice のみ)
+	 */
+	private boolean equalizerEnabled = false;
+	/**
+	 * MASTERイコライザーの各バンドのゲイン(dB, -12 - +12)。
+	 * 62Hz, 160Hz, 400Hz, 1kHz, 2.5kHz, 6.25kHz, 16kHz の順
+	 */
+	private float[] equalizer = new float[EqualizerSettings.BANDS];
 
 	/**
 	 * リザルト画面のサウンドをループ再生するか
@@ -163,6 +175,47 @@ public class AudioConfig implements Validatable {
 		isLoopCourseResultSound = loopCourseResultSound;
 	}
 	
+	public boolean isEqualizerEnabled() {
+		return equalizerEnabled;
+	}
+
+	public void setEqualizerEnabled(boolean equalizerEnabled) {
+		this.equalizerEnabled = equalizerEnabled;
+	}
+
+	public float[] getEqualizer() {
+		return equalizer.clone();
+	}
+
+	public void setEqualizer(float[] equalizer) {
+		this.equalizer = EqualizerSettings.sanitize(equalizer);
+	}
+
+	/**
+	 * @param band バンド番号(0 - {@link EqualizerSettings#BANDS}-1)
+	 * @return ゲイン(dB)。範囲外のバンドは0
+	 */
+	public float getEqualizerGain(int band) {
+		return band >= 0 && band < equalizer.length ? equalizer[band] : 0f;
+	}
+
+	/**
+	 * @param band バンド番号(0 - {@link EqualizerSettings#BANDS}-1)。範囲外は無視する
+	 * @param gain ゲイン(dB)。範囲外は丸める
+	 */
+	public void setEqualizerGain(int band, float gain) {
+		if (band < 0 || band >= EqualizerSettings.BANDS) {
+			return;
+		}
+		float[] next = EqualizerSettings.sanitize(equalizer);
+		next[band] = gain;
+		equalizer = EqualizerSettings.sanitize(next);
+	}
+
+	public EqualizerSettings getEqualizerSettings() {
+		return EqualizerSettings.of(equalizerEnabled, equalizer);
+	}
+
 	public boolean validate() {
 		if(driver == null) {
 			driver = DriverType.OpenAL;
@@ -179,6 +232,7 @@ public class AudioConfig implements Validatable {
 		systemvolume = clampVolume(systemvolume);
 		keyvolume = clampVolume(keyvolume);
 		bgvolume = clampVolume(bgvolume);
+		equalizer = EqualizerSettings.sanitize(equalizer);
 		return true;
 	}
 

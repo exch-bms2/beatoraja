@@ -123,6 +123,13 @@ public class IntegerPropertyFactory {
 			return (int) (pd.getJudgeCount(0) + pd.getJudgeCount(1) + pd.getJudgeCount(2) + pd.getJudgeCount(3));
 		}),
 
+		equalizer0(50, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(0))),
+		equalizer1(51, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(1))),
+		equalizer2(52, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(2))),
+		equalizer3(53, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(3))),
+		equalizer4(54, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(4))),
+		equalizer5(55, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(5))),
+		equalizer6(56, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(6))),
 		volume_system(57, (state) -> ((int)(state.resource.getConfig().getAudioConfig().getSystemvolume() * 100))),
 		volume_key(58, (state) -> ((int)(state.resource.getConfig().getAudioConfig().getKeyvolume() * 100))),
 		volume_background(59, (state) -> ((int)(state.resource.getConfig().getAudioConfig().getBgvolume() * 100))),
@@ -1112,6 +1119,7 @@ public class IntegerPropertyFactory {
 
 	public enum IndexType {
 		
+		equalizer(29, (state) -> (state.resource.getConfig().getAudioConfig().isEqualizerEnabled() ? 1 : 0)),
 		showjudgearea(303, (state) -> (state.resource.getPlayerConfig().isShowjudgearea() ? 1 : 0)),
 		markprocessednote(305, (state) -> (state.resource.getPlayerConfig().isMarkprocessednote() ? 1 : 0)),
 		bpmguide(306, (state) -> (state.resource.getPlayerConfig().isBpmguide() ? 1 : 0)),

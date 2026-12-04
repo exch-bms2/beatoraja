@@ -188,6 +188,10 @@ public class SkinProperty {
 
 	public static final int SLIDER_SKINSELECT_POSITION = 7;
 
+	/** LR2互換: MASTERイコライザー EQ#0 - EQ#6 (10 - 16)。スライダー位置0.0-1.0 = -12dB - +12dB */
+	public static final int SLIDER_EQUALIZER0 = 10;
+	public static final int SLIDER_EQUALIZER6 = 16;
+
 	public static final int SLIDER_MASTER_VOLUME = 17;
 	public static final int SLIDER_KEY_VOLUME = 18;
 	public static final int SLIDER_BGM_VOLUME = 19;
@@ -317,6 +321,9 @@ public class SkinProperty {
 	public static final int NUMBER_FOLDER_HYPER = 47;
 	public static final int NUMBER_FOLDER_ANOTHER = 48;
 	public static final int NUMBER_FOLDER_INSANE = 49;
+	/** LR2互換: MASTERイコライザー EQ#0 - EQ#6 のゲイン(dB, 50 - 56) */
+	public static final int NUMBER_EQUALIZER0 = 50;
+	public static final int NUMBER_EQUALIZER6 = 56;
 	public static final int NUMBER_MASTER_VOLUME = 57;
 	public static final int NUMBER_KEY_VOLUME = 58;
 	public static final int NUMBER_BGM_VOLUME = 59;
@@ -1007,6 +1014,8 @@ public class SkinProperty {
 	public static final int BUTTON_PRACTICE = 315;
 	public static final int BUTTON_READTEXT = 17;
 	public static final int BUTTON_REPLAY = 19;
+	/** LR2互換: MASTERイコライザー OFF/ON */
+	public static final int BUTTON_EQUALIZER = 29;
 	public static final int BUTTON_REPLAY2 = 316;
 	public static final int BUTTON_REPLAY3 = 317;
 	public static final int BUTTON_REPLAY4 = 318;
