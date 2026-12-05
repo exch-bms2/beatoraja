@@ -98,6 +98,95 @@ public final class PreviewFixtures {
 		return model;
 	}
 
+	/** プレイ画面のデモの譜面の長さ(ms) */
+	static final int PLAY_LENGTH = 32_000;
+
+	/**
+	 * プレイ画面のデモの譜面。BPM 150、約30秒。通常ノーツ・ロングノーツ・地雷を含み、密度に波がある。
+	 *
+	 * @param mode 鍵盤の種類(スキンの種別に合わせる)
+	 */
+	static BMSModel playChart(Mode mode) {
+		final Random random = new Random(31);
+		final int step = (int) (60_000 / BPM / 4); // 16分
+		final TimeLine[] timelines = new TimeLine[PLAY_LENGTH / step + 1];
+		for (int i = 0; i < timelines.length; i++) {
+			final int time = i * step;
+			final TimeLine tl = timelines[i] = new TimeLine(time / (60_000 / BPM * 4), time * 1000L, mode.key);
+			tl.setBPM(BPM);
+			tl.setSectionLine(i % 16 == 0);
+		}
+		// ロングノーツの終わりまで、そのレーンには置かない
+		final int[] busyUntil = new int[mode.key];
+		for (int i = 0; i < timelines.length; i++) {
+			final int time = i * step;
+			if (time < 1600 || time > PLAY_LENGTH - 2400) {
+				continue;
+			}
+			// 12秒周期の密度の波(0.4〜1.6)
+			final double wave = Math.sin(Math.PI * time / 12_000.0);
+			final double density = 0.4 + 1.2 * wave * wave;
+			for (int lane = 0; lane < mode.key; lane++) {
+				if (i <= busyUntil[lane]) {
+					continue;
+				}
+				final double r = random.nextDouble();
+				final double p = (mode.isScratchKey(lane) ? 0.06 : 0.11) * density;
+				if (r < p * 0.12 && i + 12 < timelines.length) {
+					// ロングノーツ(4〜12 ステップ)
+					final int end = i + 4 + random.nextInt(9);
+					final LongNote start = new LongNote(-1);
+					final LongNote tail = new LongNote(-2);
+					start.setPair(tail);
+					timelines[i].setNote(lane, start);
+					timelines[end].setNote(lane, tail);
+					busyUntil[lane] = end + 1;
+				} else if (r < p) {
+					timelines[i].setNote(lane, new NormalNote(-1));
+				} else if (r < p + 0.004) {
+					timelines[i].setNote(lane, new MineNote(-1, 10));
+				}
+			}
+		}
+		final BMSModel model = new BMSModel();
+		model.setMode(mode);
+		model.setTitle("Skin Preview");
+		model.setSubTitle("[ANOTHER]");
+		model.setArtist("beatoraja");
+		model.setSubArtist("preview chart");
+		model.setGenre("PREVIEW");
+		model.setPlaylevel("12");
+		model.setDifficulty(4);
+		model.setBpm(BPM);
+		model.setJudgerank(100);
+		model.setTotal(300);
+		model.setWavList(new String[0]);
+		model.setBgaList(new String[0]);
+		model.setSHA256(String.format("%064x", 31));
+		model.setMD5(String.format("%032x", 31));
+		model.setAllTimeLine(timelines);
+		BMSPlayerRule.validate(model);
+		return model;
+	}
+
+	/**
+	 * プレイ画面のデータを PlayerResource に入れる(オートプレイ)。自己ベストとターゲットは同じ譜面の疑似プレイ
+	 *
+	 * @return 自己ベストとターゲット
+	 */
+	static ScoreData[] play(PlayerResource resource, Mode mode) {
+		final BMSModel model = playChart(mode);
+		resource.setPlayMode(BMSPlayerMode.AUTOPLAY);
+		resource.setBMSModel(model);
+		resource.setSongdata(song(model));
+		resource.setReplayData(new ReplayData());
+		final ScoreData best = play(model, 41, 0.6, gauge(model, resource, false), false).score();
+		final ScoreData target = play(model, 42, 0.8, gauge(model, resource, false), false).score();
+		resource.setTargetScoreData(target);
+		resource.setRivalScoreData(target);
+		return new ScoreData[] { best, target };
+	}
+
 	/**
 	 * 疑似プレイの結果。
 	 *
@@ -128,7 +217,8 @@ public final class PreviewFixtures {
 			appendGauge(log, gauge, tl.getTime());
 			for (int lane = 0; lane < mode.key; lane++) {
 				final Note note = tl.getNote(lane);
-				if (note == null) {
+				// 地雷とロングノーツの終わりは判定しない(ロングノーツは始まりで1つ)
+				if (note == null || note instanceof MineNote || (note instanceof LongNote ln && ln.isEnd())) {
 					continue;
 				}
 				// 曲の中盤(55〜65%)は難所として判定を悪くする

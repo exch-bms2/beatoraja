@@ -69,6 +69,10 @@ public final class PreviewContext implements Disposable {
 	void attach(MainState demo, Skin skin) {
 		state = demo;
 		demo.setSkin(skin);
+		if (demo instanceof DemoBMSPlayer play) {
+			// レーン・判定はスキンが要る。スキンのプロパティが読む前に用意する
+			play.reset();
+		}
 		skin.prepare(demo);
 		restart();
 	}

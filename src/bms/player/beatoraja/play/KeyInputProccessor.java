@@ -74,6 +74,8 @@ class KeyInputProccessor {
 		final long now = player.timer.getNowTime();
 		final BMSPlayerInputProcessor input = main.getInputProcessor();
 		final long[] auto_presstime = player.getJudgeManager().getAutoPresstime();
+		// オートプレイでは入力を無効にしているので、自動で押したキーだけを見る
+		final boolean autoplay = player.resource.getPlayMode().mode == BMSPlayerMode.Mode.AUTOPLAY;
 
 		final int[] laneoffset = laneProperty.getLaneSkinOffset();
 		for (int lane = 0; lane < laneoffset.length; lane++) {
@@ -83,7 +85,7 @@ class KeyInputProccessor {
 			boolean scratch = false;
 			if(!keyBeamStop) {
 				for (int key : laneProperty.getLaneKeyAssign()[lane]) {
-					if (input.getKeyState(key) || auto_presstime[key] != Long.MIN_VALUE) {
+					if ((!autoplay && input.getKeyState(key)) || auto_presstime[key] != Long.MIN_VALUE) {
 						pressed = true;
 						if(laneProperty.getLaneScratchAssign()[lane] != -1
 								&& scratchKey[laneProperty.getLaneScratchAssign()[lane]] != key) {
@@ -116,14 +118,14 @@ class KeyInputProccessor {
 				scratch[s] += s % 2 == 0 ? 2160 - deltatime : deltatime;
 				final int key0 = laneProperty.getScratchKeyAssign()[s][1];
 				final int key1 = laneProperty.getScratchKeyAssign()[s][0];
-				if (input.getKeyState(key0) || auto_presstime[key0] != Long.MIN_VALUE) {
+				if ((!autoplay && input.getKeyState(key0)) || auto_presstime[key0] != Long.MIN_VALUE) {
 					scratch[s] += deltatime * 2;
-				} else if (input.getKeyState(key1) || auto_presstime[key1] != Long.MIN_VALUE) {
+				} else if ((!autoplay && input.getKeyState(key1)) || auto_presstime[key1] != Long.MIN_VALUE) {
 					scratch[s] += 2160 - deltatime * 2;
 				}
 				scratch[s] %= 2160;
 				
-				main.getOffset(OFFSET_SCRATCHANGLE_1P + s).r = scratch[s] / 6;
+				player.getOffsetValue(OFFSET_SCRATCHANGLE_1P + s).r = scratch[s] / 6;
 			}
 		}
 		prevtime = now;

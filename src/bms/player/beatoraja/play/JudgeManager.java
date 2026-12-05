@@ -159,7 +159,8 @@ public final class JudgeManager extends AbstractJudgeManager {
 			boolean next_inclease = false;
 			boolean pressed = false;
 			for (int key : state.laneassign) {
-				if (isHeadless() ? capturedHeld[key] : input.getJudgeKeyState(key)) {
+				// オートプレイでは入力を無効にしているので、キーは押されていない
+				if (isHeadless() ? capturedHeld[key] : !autoplay && input.getJudgeKeyState(key)) {
 					pressed = true;
 					break;
 				}

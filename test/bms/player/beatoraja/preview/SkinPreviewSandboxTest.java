@@ -10,6 +10,9 @@ import java.util.Comparator;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Files;
+import com.badlogic.gdx.utils.GdxNativesLoader;
 import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.ObjectMap;
 
@@ -18,6 +21,8 @@ import bms.model.BMSModel;
 import bms.model.Note;
 import bms.model.TimeLine;
 import bms.player.beatoraja.decide.MusicDecide;
+import bms.player.beatoraja.play.BMSPlayer;
+import bms.player.beatoraja.play.PlaySkin;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.CourseResultSkin;
@@ -28,12 +33,15 @@ import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.Bar;
 import bms.player.beatoraja.select.bar.DirectoryBar;
 import bms.player.beatoraja.select.bar.SongBar;
+import bms.player.beatoraja.skin.MockTextureEnvironment;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
+import bms.player.beatoraja.skin.SkinPropertyMapper;
+import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
 
 /**
- * スキンプレビュー基盤(段階0)。専用タイマー、副作用の遮断、Lua io の仮想ファイル、決定画面のデモ。描画・音声デバイス不要。
+ * スキンプレビュー基盤。専用タイマー、副作用の遮断、Lua io の仮想ファイル、各画面のデモ。描画・音声デバイス不要。
  */
 public final class SkinPreviewSandboxTest {
 
@@ -48,6 +56,7 @@ public final class SkinPreviewSandboxTest {
 		demoResultLoopsWithoutSaving();
 		demoCourseResultShowsTheWholeCourse();
 		demoSelectBrowsesFixtureBars();
+		demoPlayRunsTheChartSilently();
 		System.out.println("SkinPreviewSandboxTest: OK");
 	}
 
@@ -379,6 +388,98 @@ public final class SkinPreviewSandboxTest {
 			select.selectSong(BMSPlayerMode.PLAY);
 		});
 		eq(context.sandbox().blockedCount(null), 2, "selection does not change state");
+	}
+
+	private static void demoPlayRunsTheChartSilently() throws Exception {
+		GdxNativesLoader.load();
+		final var oldFiles = Gdx.files;
+		Gdx.files = new Lwjgl3Files();
+		try (var gl = new MockTextureEnvironment()) { // レーンの文字のテクスチャ
+			final AtomicLong nanos = new AtomicLong(1_000_000_000L);
+			// 設定以外は空。音・入力・スコア DB・本体のオフセットに触れると NPE になる
+			final MainController main = allocate(MainController.class);
+			final Config config = new Config();
+			set(main, MainController.class, "config", config);
+			final Config resourceConfig = new Config();
+			resourceConfig.setAudioConfig(new AudioConfig()); // 音量だけ読む
+			final PreviewContext context = new PreviewContext(new TimerManager(nanos::get),
+					new PlayerResource(null, resourceConfig, new PlayerConfig()), new IntMap<>());
+			final TimerManager timer = context.timer();
+			check(PreviewStates.supports(SkinType.PLAY_7KEYS) && PreviewStates.supports(SkinType.PLAY_14KEYS),
+					"play skins have a demo");
+			check(!PreviewStates.supports(SkinType.PLAY_7KEYS_BATTLE), "battle stays on the old preview");
+			final MainState demo = PreviewStates.create(main, context, SkinType.PLAY_7KEYS);
+			check(demo instanceof BMSPlayer, "demo is a real BMSPlayer: " + demo.getClass().getSimpleName());
+			final BMSPlayer player = (BMSPlayer) demo;
+			final BMSModel model = context.resource().getBMSModel();
+			eq(context.resource().getPlayMode().mode.ordinal(), BMSPlayerMode.Mode.AUTOPLAY.ordinal(), "autoplay");
+			check(model.getTotalNotes() > 100, "a chart to play: " + model.getTotalNotes());
+			check(hasLongNote(model), "the chart has long notes");
+
+			final PlaySkin skin = new PlaySkin(header());
+			skin.setInput(500);
+			skin.setLoadend(1000);
+			skin.setPlaystart(1000);
+			skin.setFinishMargin(1000);
+			skin.setFadeout(500);
+			context.attach(demo, skin);
+			eq(timer.getNowTime(), 0, "starts at Timer=0");
+			advance(nanos, context, 100);
+			eq(player.getState(), BMSPlayer.STATE_PRELOAD, "loading first");
+			check(player.getLanerender() != null && player.getJudgeManager() != null, "lanes and judge ready");
+			advance(nanos, context, 1000);
+			eq(player.getState(), BMSPlayer.STATE_READY, "READY after the skin's load time");
+			check(timer.isTimerOn(TIMER_READY), "READY timer");
+			advance(nanos, context, 1100);
+			eq(player.getState(), BMSPlayer.STATE_PLAY, "playing after the skin's play start");
+
+			final int keyOn = SkinPropertyMapper.keyOnTimerId(0, 1);
+			boolean beam = false, bomb = false;
+			while (player.getState() == BMSPlayer.STATE_PLAY && timer.getNowTime() < 60_000) {
+				advance(nanos, context, 20);
+				beam |= timer.isTimerOn(keyOn);
+				bomb |= timer.isTimerOn(TIMER_BOMB_1P_KEY1);
+			}
+			eq(player.getState(), BMSPlayer.STATE_FINISHED, "plays to the end");
+			eq(player.getPastNotes(), model.getTotalNotes(), "every note judged");
+			eq(player.getJudgeCount(0, true) + player.getJudgeCount(0, false), model.getTotalNotes(), "autoplay: all PGREAT");
+			eq(player.getJudgeManager().getCourseCombo(), model.getTotalNotes(), "full combo");
+			eq(player.getScoreDataProperty().getNowEXScore(), model.getTotalNotes() * 2, "score properties follow the play");
+			check(player.getGauge().getGauge().isMax(), "gauge filled");
+			check(beam && bomb, "key beams and bombs shown");
+			check(context.offset(OFFSET_SCRATCHANGLE_1P).r != 0, "turntable turns on the preview's own offsets");
+			check(player.getScoreDataProperty().getBestScore() > 0 && player.getScoreDataProperty().getRivalScore() > 0,
+					"best and target scores for the pacemaker");
+
+			advance(nanos, context, 1100);
+			check(timer.isTimerOn(TIMER_FADEOUT), "fades out after the finish margin");
+			advance(nanos, context, 600);
+			eq(timer.getNowTime(), 0, "loops back to Timer=0");
+			eq(player.getState(), BMSPlayer.STATE_PRELOAD, "loading again");
+			eq(player.getPastNotes(), 0, "judge reset");
+			eq(countJudgedNotes(model), 0, "notes reset");
+			check(!timer.isTimerOn(TIMER_PLAY), "play timer reset");
+
+			PreviewGuard.run(context.sandbox(), () -> {
+				player.stopPlay();
+				player.executeEvent(15, 0, 0);
+			});
+			eq(context.sandbox().blockedCount(null), 2, "stop and skin events do nothing in the demo");
+			context.dispose();
+		} finally {
+			Gdx.files = oldFiles;
+		}
+	}
+
+	private static boolean hasLongNote(BMSModel model) {
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int lane = 0; lane < model.getMode().key; lane++) {
+				if (tl.getNote(lane) instanceof bms.model.LongNote) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	// ---- helpers ----

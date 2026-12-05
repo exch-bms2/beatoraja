@@ -16,7 +16,8 @@ public final class PreviewStates {
 	public static boolean supports(SkinType type) {
 		return switch (type) {
 			case MUSIC_SELECT, DECIDE, RESULT, COURSE_RESULT -> true;
-			default -> false;
+			// バトルはプレイ中に譜面を2人分に作り替えるので、従来どおり
+			default -> type.isPlay() && !type.isBattle() && type.getMode() != null;
 		};
 	}
 
@@ -26,7 +27,12 @@ public final class PreviewStates {
 			case DECIDE -> new DemoMusicDecide(main, context);
 			case RESULT -> new DemoMusicResult(main, context, PreviewFixtures.result(context.resource()));
 			case COURSE_RESULT -> new DemoCourseResult(main, context, PreviewFixtures.courseResult(context.resource()));
-			default -> throw new IllegalArgumentException("No preview state for " + type);
+			default -> {
+				if (!supports(type)) {
+					throw new IllegalArgumentException("No preview state for " + type);
+				}
+				yield new DemoBMSPlayer(main, context, type.getMode());
+			}
 		};
 	}
 }

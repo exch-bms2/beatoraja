@@ -398,10 +398,10 @@ public class LaneRenderer implements Disposable {
 		final float lanecover = playconfig.isEnablelanecover() ? playconfig.getLanecover() : 0;
 		currentduration = (int) Math.round(region * (1 - lanecover));
 		
-		main.main.getOffset(OFFSET_LIFT).y = (float) (hl - lanes[0].region.y);
-		main.main.getOffset(OFFSET_LANECOVER).y = (float) ((hl - hu) * lanecover);
+		main.getOffsetValue(OFFSET_LIFT).y = (float) (hl - lanes[0].region.y);
+		main.getOffsetValue(OFFSET_LANECOVER).y = (float) ((hl - hu) * lanecover);
 		// TODO HIDDENとLIFT混在の必要性とHIDDENの必要性
-		final SkinOffset hidden = main.main.getOffset(OFFSET_HIDDEN_COVER);
+		final SkinOffset hidden = main.getOffsetValue(OFFSET_HIDDEN_COVER);
 		if (playconfig.isEnablehidden()) {
 			hidden.a = 0;
 			if (playconfig.isEnablelift()) {
