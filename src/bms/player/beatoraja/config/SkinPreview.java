@@ -3,6 +3,7 @@ package bms.player.beatoraja.config;
 import java.util.logging.Logger;
 
 import bms.player.beatoraja.MainState;
+import bms.player.beatoraja.preview.PreviewContext;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.skin.SkinObject;
@@ -89,10 +90,16 @@ public class SkinPreview extends SkinObject {
 			previewBatch.setTransformMatrix(identity);
 			try {
 				previewBatch.begin();
-				configuration.withPreviewOffsets(previewSkin, () -> {
-					previewSkin.updateCustomObjects(configuration);
-					previewSkin.drawAllObjectsSafely(previewBatch, configuration);
-				});
+				final PreviewContext context = configuration.getPreviewContext();
+				if (context != null && context.skin() == previewSkin) {
+					// デモ画面の上で、専用のタイマーで動かす
+					context.renderFrame(previewBatch);
+				} else {
+					configuration.withPreviewOffsets(previewSkin, () -> {
+						previewSkin.updateCustomObjects(configuration);
+						previewSkin.drawAllObjectsSafely(previewBatch, configuration);
+					});
+				}
 			} finally {
 				try { if (previewBatch.isDrawing()) previewBatch.end(); }
 				finally {

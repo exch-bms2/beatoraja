@@ -38,10 +38,18 @@ public abstract class MainState {
 	private final ScoreDataProperty score = new ScoreDataProperty();
 
 	public MainState(MainController main, MainStateType type) {
+		this(main, type, main.getTimer(), main.getPlayerResource());
+	}
+
+	/**
+	 * タイマーと PlayerResource を指定して作る。スキンプレビューのデモ画面が、本体と共有しない
+	 * タイマー(Timer=0 から開始)と PlayerResource を使うためのもの。
+	 */
+	protected MainState(MainController main, MainStateType type, TimerManager timer, PlayerResource resource) {
 		this.main = main;
 		this.type = type;
-		timer = main.getTimer();
-		resource = main.getPlayerResource();
+		this.timer = timer;
+		this.resource = resource;
 	}
 
 	public abstract void create();
@@ -144,7 +152,7 @@ public abstract class MainState {
 	private void applySkinOffsets(Skin skin) {
 		if (skin != null) {
 			for (IntMap.Entry<Offset> e : skin.getOffset().entries()) {
-				SkinOffset offset = main.getOffset(e.key);
+				SkinOffset offset = resolveOffsetValue(e.key);
 				if(offset == null || e.value == null) {
 					continue;
 				}

@@ -41,8 +41,10 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		return slot >= 0 && slot < EffectSettings.SLOTS;
 	}
 
+	/** 練習画面のスキンプレビュー準備中、またはスキンプレビュー中は、設定の変更・イベントの実行をしない */
 	private boolean preparingPracticePreview() {
-		return state instanceof BMSPlayer player && player.isPreparingSkinPreview();
+		return state instanceof BMSPlayer player && player.isPreparingSkinPreview()
+				|| bms.player.beatoraja.preview.PreviewGuard.blocks("lua main_state write");
 	}
 
 	@Override

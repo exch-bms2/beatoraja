@@ -34,6 +34,7 @@ final class SkinAudioLuaApiExporter implements LuaApiExporter {
 		table.set("audio_preload", new OneArgFunction() {
 			@Override
 			public LuaValue call(LuaValue path) {
+				if (blocked()) return LuaBoolean.FALSE;
 				state.main.getAudioProcessor().play(resolve(path), 0f, false);
 				return LuaBoolean.TRUE;
 			}
@@ -41,6 +42,7 @@ final class SkinAudioLuaApiExporter implements LuaApiExporter {
 		table.set("audio_stop", new OneArgFunction() {
 			@Override
 			public LuaValue call(LuaValue path) {
+				if (blocked()) return LuaBoolean.FALSE;
 				state.main.getAudioProcessor().stop(resolve(path));
 				return LuaBoolean.TRUE;
 			}
@@ -48,13 +50,20 @@ final class SkinAudioLuaApiExporter implements LuaApiExporter {
 		table.set("audio_dispose", new OneArgFunction() {
 			@Override
 			public LuaValue call(LuaValue path) {
+				if (blocked()) return LuaBoolean.FALSE;
 				state.main.getAudioProcessor().dispose(resolve(path));
 				return LuaBoolean.TRUE;
 			}
 		});
 	}
 
+	/** スキンプレビュー中は音を扱わない */
+	private static boolean blocked() {
+		return bms.player.beatoraja.preview.PreviewGuard.blocks("lua audio");
+	}
+
 	private void play(String path, LuaValue volume, boolean loop) {
+		if (blocked()) return;
 		float vol = MathUtils.clamp(volume.isnil() ? 1f : volume.tofloat(), 0.0f, 2.0f);
 		state.main.getAudioProcessor().play(resolve(path), state.main.getConfig().getAudioConfig().getSystemvolume() * vol, loop);
 	}

@@ -1,6 +1,7 @@
 package bms.player.beatoraja;
 
 import java.util.Arrays;
+import java.util.function.LongSupplier;
 
 import bms.player.beatoraja.skin.SkinProperty;
 
@@ -21,6 +22,17 @@ public class TimerManager {
 	private final long[] timer = new long[timerCount];
 
 	private MainState current;
+
+	/** ナノ秒の時計。通常は System.nanoTime、スキンプレビューでは専用の時計を使う */
+	private final LongSupplier clock;
+
+	public TimerManager() {
+		this(System::nanoTime);
+	}
+
+	public TimerManager(LongSupplier clock) {
+		this.clock = clock;
+	}
 	
 	public long getStartTime() {
 		return starttime / 1000000;
@@ -103,11 +115,11 @@ public class TimerManager {
 		this.current = current;
 		
 		Arrays.fill(timer, Long.MIN_VALUE);
-		starttime = System.nanoTime();
-		nowmicrotime = ((System.nanoTime() - starttime) / 1000);
+		starttime = clock.getAsLong();
+		nowmicrotime = ((clock.getAsLong() - starttime) / 1000);
 	}
 	
 	public void update() {
-		nowmicrotime = ((System.nanoTime() - starttime) / 1000);
+		nowmicrotime = ((clock.getAsLong() - starttime) / 1000);
 	}
 }

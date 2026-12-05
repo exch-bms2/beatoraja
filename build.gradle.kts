@@ -282,6 +282,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.audio.EqualizerControlTest",
     "bms.player.beatoraja.audio.EffectTest",
     "bms.player.beatoraja.skin.SelectPanelTest",
+    "bms.player.beatoraja.preview.SkinPreviewSandboxTest",
     "bms.player.beatoraja.audio.AudioBackendTestAssetsTest",
     "bms.player.beatoraja.build.AudioTestDistributionTest",
     "bms.player.beatoraja.build.FatJarContentTest",

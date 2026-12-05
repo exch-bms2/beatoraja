@@ -1407,7 +1407,7 @@ public final class PlayerConfig {
 	}
 
 	public static boolean writeWithResult(String playerpath, PlayerConfig player) {
-		if (player == null) {
+		if (player == null || bms.player.beatoraja.preview.PreviewGuard.blocks("player config write")) {
 			return false;
 		}
 		Path directory = getPlayerDirectory(playerpath, player.getId());

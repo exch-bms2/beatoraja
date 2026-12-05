@@ -165,6 +165,7 @@ public final class PlayDataAccessor {
 	}
 
 	public void writeRuleAttempt(SecondaryScoringRule rule, ScoreAttempt attempt, boolean scoreAllowed) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("score write")) return;
 		try {
 			getRuleScores(rule, true).write(attempt, scoreAllowed);
 		} catch (SQLException | ClassNotFoundException e) {
@@ -208,6 +209,7 @@ public final class PlayDataAccessor {
 	 * @param time プレイ時間
 	 */
 	public void updatePlayerData(ScoreData score, long time) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("score write")) return;
 		PlayerData pd = readPlayerData();
 		pd.setEpg(pd.getEpg() + score.getEpg());
 		pd.setLpg(pd.getLpg() + score.getLpg());
@@ -291,6 +293,7 @@ public final class PlayDataAccessor {
 	 *            プレイ回数のみ反映する場合はfalse
 	 */
 	public void writeScoreData(ScoreData newscore, BMSModel model, int lnmode, boolean updateScore) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("score write")) return;
 		String hash = model.getSHA256();
 		if (newscore == null) {
 			return;
@@ -439,6 +442,7 @@ public final class PlayDataAccessor {
 	 */
 	public void writeScoreData(ScoreData newscore, BMSModel[] models, int lnmode, int option,
 			CourseData.CourseDataConstraint[] constraint, boolean updateScore) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("score write")) return;
 		String hash = "";
 		int totalnotes = 0;
 		boolean ln = false;
@@ -557,6 +561,7 @@ public final class PlayDataAccessor {
 	}
 
 	public void deleteScoreData(BMSModel model, int lnmode) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("score write")) return;
 		scoredb.deleteScoreData(model.getSHA256(), model.containsUndefinedLongNote() ? lnmode : 0);
 	}
 
@@ -645,6 +650,7 @@ public final class PlayDataAccessor {
 	 *            LNモード
 	 */
 	public boolean wrireReplayData(ReplayData rd, BMSModel model, int lnmode, int index) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("replay write")) return false;
 		File replaydir = new File(this.getReplayDataFolder());
 		if (!replaydir.exists()) {
 			replaydir.mkdirs();
@@ -706,6 +712,7 @@ public final class PlayDataAccessor {
 
 	public boolean wrireReplayData(ReplayData[] rd, BMSModel[] models, int lnmode, int index,
 			CourseData.CourseDataConstraint[] constraint) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("replay write")) return false;
 		String[] hashes = new String[models.length];
 		boolean ln = false;
 		for (int i = 0; i < models.length; i++) {
@@ -728,6 +735,7 @@ public final class PlayDataAccessor {
 	 */
 	public boolean wrireReplayData(ReplayData[] rd, String[] hash, boolean ln, int lnmode, int index,
 			CourseData.CourseDataConstraint[] constraint) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("replay write")) return false;
 		Json json = new Json();
 		json.setOutputType(OutputType.json);
 		try {
@@ -746,6 +754,7 @@ public final class PlayDataAccessor {
 	}
 
 	public void deleteReplayData(BMSModel model, int lnmode, int index) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("replay write")) return;
 		if (existsReplayData(model, lnmode, index)) {
 			try {
 				Files.deleteIfExists(Paths.get(this.getReplayDataFilePath(model, lnmode, index) + ".brd"));

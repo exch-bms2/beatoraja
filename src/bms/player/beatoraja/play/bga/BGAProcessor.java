@@ -83,12 +83,6 @@ public final class BGAProcessor {
 		this.player = player;
 		this.config = config;
 
-		Pixmap blank = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-		blank.setColor(Color.BLACK);
-		blank.fill();
-		blanktex = new Texture(blank);
-		blank.dispose();
-
 		mpgresource = new ResourcePool<String, VideoProcessor>(Math.max(config.getSongResourceGen(), 1)) {
 			@Override
 			protected VideoProcessor load(String key) {
@@ -331,11 +325,23 @@ public final class BGAProcessor {
 	}
 
 
+	/** BGA がないときに描く黒。最初に描くときに作る(GL のない環境でも PlayerResource を作れるように) */
+	private Texture blankTexture() {
+		if (blanktex == null) {
+			Pixmap blank = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+			blank.setColor(Color.BLACK);
+			blank.fill();
+			blanktex = new Texture(blank);
+			blank.dispose();
+		}
+		return blanktex;
+	}
+
 	public void drawBGA(SkinBGA dst, SkinObjectRenderer sprite, Rectangle r) {
 		sprite.setColor(dst.getColor());
 		sprite.setBlend(dst.getBlend());
 		if (time < 0 || timelines == null) {
-			sprite.draw(blanktex, r.x, r.y, r.width, r.height);
+			sprite.draw(blankTexture(), r.x, r.y, r.width, r.height);
 			return;
 		}
 
@@ -358,7 +364,7 @@ public final class BGAProcessor {
 				sprite.setType(movies[playingbgaid] != null ? SkinObjectRenderer.TYPE_FFMPEG : SkinObjectRenderer.TYPE_LINEAR);
 				drawBGAFixRatio(dst, sprite, r, playingbgatex);
 			} else {
-				sprite.draw(blanktex, r.x, r.y, r.width, r.height);
+				sprite.draw(blankTexture(), r.x, r.y, r.width, r.height);
 			}
 			// draw layer
 			final Texture playinglayertex = getBGAData(time, playinglayerid, rlayer);

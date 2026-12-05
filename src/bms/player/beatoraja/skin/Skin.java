@@ -878,6 +878,17 @@ public class Skin {
 	}
 
 	/**
+	 * タイマーを最初からやり直す(スキンプレビューのループ用)。受動的なカスタムタイマーを止め、
+	 * 次の描画で全オブジェクトを準備し直す。
+	 */
+	public void resetTimers() {
+		for (IntMap.Entry<CustomTimer> timer : customTimers) {
+			timer.value.setMicroTimer(Long.MIN_VALUE);
+		}
+		nextpreparetime = -1;
+	}
+
+	/**
 	 * ユーザー定義のオブジェクトを1フレームに1回ずつ更新する。
 	 * 更新順: タイマー -> イベント
 	 * それぞれ ID が小さい順

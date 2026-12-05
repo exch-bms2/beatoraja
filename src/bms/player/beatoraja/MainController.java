@@ -275,6 +275,7 @@ public final class MainController {
 	}
 
 	public void changeState(MainStateType state) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("state change")) return;
 		final long transitionStart = config.isMemoryDiagnostics() ? System.nanoTime() : 0;
 		final MainState newState = switch (state) {
 			case MUSICSELECT -> {

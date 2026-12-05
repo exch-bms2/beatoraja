@@ -211,6 +211,8 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 	}
 
 	private IRResponse<Object> submit(Request request) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("ir submit"))
+			return new SimpleIRResponse<>(false, "Not sent during skin preview", null);
 		Invocation result = execute(request);
 		Response response = result.response;
 		if (METHOD_SET_REVIEW.equals(request.method) && response.reviewUnsupported)
