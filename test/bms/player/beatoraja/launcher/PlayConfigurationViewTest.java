@@ -91,7 +91,8 @@ public final class PlayConfigurationViewTest {
                 || !((Label) section.getChildren().get(0)).getText().equals(bundle.getString("SECONDARY_SCORING"))
                 || !((Label) section.getChildren().get(1)).getText().contains("beatoraja")
                 || !group.getChildren().stream().map(javafx.scene.Node::getId).toList().equals(
-                        List.of("secondaryScoring-lr2", "secondaryScoring-pulsus", "secondaryScoring-raindrop", "secondaryScoring-bemuse")))
+                        List.of("secondaryScoring-lr2", "secondaryScoring-pulsus", "secondaryScoring-raindrop", "secondaryScoring-bemuse",
+                        "secondaryScoring-angolmois")))
             throw new AssertionError("Scoring settings must list the supported secondary rules: " + locale);
         var lr2 = (CheckBox) group.getChildren().get(0);
         var bemuse = (CheckBox) group.getChildren().get(3);
