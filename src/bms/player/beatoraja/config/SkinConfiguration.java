@@ -55,6 +55,12 @@ public class SkinConfiguration extends MainState {
 	private SkinOffset[] previewOffsets;
 	/** デモ画面でプレビューしているときの環境。デモ画面がない種別では null */
 	private PreviewContext previewContext;
+	/** プレビューを最後に操作した時刻(System.nanoTime)。操作していなければ Long.MIN_VALUE */
+	private long previewControlledAt = Long.MIN_VALUE;
+	/** previewContext を読み込んだときの種別とスキンのパス。同じスキンの読み直しかどうかを見る */
+	private String previewKey;
+	/** プレビューのシーク幅(ms) */
+	public static final long PREVIEW_SEEK_MILLIS = 5000;
 	/** 従来方式のプレビューの仮想ファイルと遮断記録。プレビューを読み込むたびに作り直す */
 	private PreviewSandbox legacySandbox = new PreviewSandbox();
 	private PlayerConfig player;
@@ -89,6 +95,23 @@ public class SkinConfiguration extends MainState {
 		if (player.isIndependentPlaySides() && PlaySide.supports(type) && !getSkin().isTextInputActive()
 				&& input.isActivated(KeyboardShortcut.SWITCH_SKIN_SIDE)) {
 			changeSkinType(type, side.other());
+		}
+		if (previewContext != null && !getSkin().isTextInputActive()) {
+			if (input.isActivated(KeyboardShortcut.PREVIEW_RESTART)) {
+				restartPreview();
+			}
+			if (input.isActivated(KeyboardShortcut.PREVIEW_PAUSE)) {
+				togglePreviewPause();
+			}
+			if (input.isActivated(KeyboardShortcut.PREVIEW_SEEK_BACK)) {
+				seekPreview(-PREVIEW_SEEK_MILLIS);
+			}
+			if (input.isActivated(KeyboardShortcut.PREVIEW_SEEK_FORWARD)) {
+				seekPreview(PREVIEW_SEEK_MILLIS);
+			}
+			if (input.isActivated(KeyboardShortcut.PREVIEW_SCENARIO)) {
+				nextPreviewScenario();
+			}
 		}
 		int mov = -input.getScroll();
 		input.resetScroll();
@@ -513,6 +536,20 @@ public class SkinConfiguration extends MainState {
 				try {
 					final Skin loaded = context.load(main, type, previewConfig);
 					if (loaded != null) {
+						// 同じ種別の読み直し(オプション・オフセットの変更)では、シナリオ・時刻・一時停止を引き継ぐ
+						final PreviewContext previous = previewContext;
+						final String key = type + ":" + config.getPath();
+						if (previous != null && key.equals(previewKey)) {
+							if (previous.scenario() != 0) {
+								context.setScenario(previous.scenario());
+							}
+							final long time = previous.time();
+							if (time > 0) {
+								context.seek(time);
+							}
+							context.setPaused(previous.isPaused());
+						}
+						previewKey = key;
 						setSelectedSkin(loaded, context);
 						return;
 					}
@@ -555,6 +592,53 @@ public class SkinConfiguration extends MainState {
 		selectedSkin = skin;
 		previewContext = context;
 		selectedSkinOffsets = skin != null ? createPreviewOffsets(skin.getOffset()) : null;
+	}
+
+	/** プレビューを Timer=0 から、台本も最初からやり直す */
+	public void restartPreview() {
+		if (previewContext != null) {
+			previewContext.rewind();
+			previewControlled();
+		}
+	}
+
+	/** プレビューを一時停止する・再開する */
+	public void togglePreviewPause() {
+		if (previewContext != null) {
+			previewContext.setPaused(!previewContext.isPaused());
+			previewControlled();
+		}
+	}
+
+	/** プレビューを前後に移動する(ms) */
+	public void seekPreview(long millis) {
+		if (previewContext != null) {
+			previewContext.seek(millis);
+			previewControlled();
+		}
+	}
+
+	/** プレビューを次のシナリオに切り替える(クリア / 失敗など)。シナリオがなければ最初からやり直す */
+	public void nextPreviewScenario() {
+		if (previewContext != null) {
+			final int count = previewContext.scenarios().size();
+			if (count > 1) {
+				previewContext.setScenario((previewContext.scenario() + 1) % count);
+			} else {
+				previewContext.rewind();
+			}
+			previewControlled();
+		}
+	}
+
+	private void previewControlled() {
+		previewControlledAt = System.nanoTime();
+	}
+
+	/** プレビューを最後に操作してからの時間(ms)。操作していなければ Long.MAX_VALUE */
+	public long millisSincePreviewControl() {
+		return previewControlledAt == Long.MIN_VALUE ? Long.MAX_VALUE
+				: (System.nanoTime() - previewControlledAt) / 1_000_000L;
 	}
 
 	/** 選択中スキンをデモ画面で動かしているときの環境。従来方式のプレビューなら null */

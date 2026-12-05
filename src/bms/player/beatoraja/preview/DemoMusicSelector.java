@@ -28,7 +28,7 @@ import bms.player.beatoraja.BMSPlayerMode;
  * オプションパネルの開閉の順に進めて、Timer=0 から繰り返す。
  * 楽曲 DB・スコア DB・難易度表・IR・プレビュー曲・効果音は使わず、画面遷移もしない。
  */
-public final class DemoMusicSelector extends MusicSelector {
+public final class DemoMusicSelector extends MusicSelector implements PreviewDemo {
 
 	/** 入力受付開始から最初にカーソルを動かすまで(ms) */
 	static final long FIRST_MOVE = 2500;
@@ -152,6 +152,11 @@ public final class DemoMusicSelector extends MusicSelector {
 		trophy.setMissrate(missrate);
 		trophy.setScorerate(scorerate);
 		return trophy;
+	}
+
+	@Override
+	public void rewind() {
+		reset();
 	}
 
 	/** 台本の最初の状態(カーソルは先頭、パネルは閉じている) */

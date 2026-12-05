@@ -189,13 +189,13 @@ public final class JudgeManager extends AbstractJudgeManager {
 
 				if (autoplay) {
 					// ここにオートプレイ処理を入れる
-					if (note instanceof NormalNote && note.getState() == 0) {
+					if (note instanceof NormalNote && note.getState() == 0 && main.autoplayPresses(note)) {
 						setAutoPresstime(state.laneassign[0], now);
 						playNote(note, config);
 						this.updateMicro(state, note, mtime, 0, 0, true);
 					}
 					if (note instanceof LongNote ln) {
-						if (!ln.isEnd() && ln.getState() == 0 && state.processing == null) {
+						if (!ln.isEnd() && ln.getState() == 0 && state.processing == null && main.autoplayPresses(ln)) {
 							setAutoPresstime(state.laneassign[0], now);
 							playNote(note, config);
 							if ((lntype == BMSModel.LNTYPE_LONGNOTE && ln.getType() == LongNote.TYPE_UNDEFINED)

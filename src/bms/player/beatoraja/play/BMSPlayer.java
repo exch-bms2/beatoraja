@@ -821,9 +821,10 @@ public class BMSPlayer extends MainState {
 	/**
 	 * スキンプレビューのデモ画面用。譜面の最初から、レーン・判定・ゲージを用意し直す(オートプレイ)。
 	 * 入力・音・BGA・スコアの読み込みは行わない。2回目以降はノーツの判定を消してやり直す
+	 *
+	 * @param gaugeType ゲージの種類
 	 */
-	protected final void prepareDemoPlay() {
-		final PlayerConfig config = resource.getPlayerConfig();
+	protected final void prepareDemoPlay(int gaugeType) {
 		for (TimeLine tl : model.getAllTimeLines()) {
 			for (int lane = 0; lane < model.getMode().key; lane++) {
 				for (Note note : new Note[] { tl.getNote(lane), tl.getHiddenNote(lane) }) {
@@ -835,7 +836,7 @@ public class BMSPlayer extends MainState {
 			}
 		}
 		laneProperty = new LaneProperty(model.getMode());
-		final AbstractGrooveGauge gauge = AbstractGrooveGauge.create(model, config.getGauge(), resource, playRule);
+		final AbstractGrooveGauge gauge = AbstractGrooveGauge.create(model, gaugeType, resource, playRule);
 		final FloatArray[] gaugelog = new FloatArray[gauge.getGaugeTypeLength()];
 		for (int i = 0; i < gaugelog.length; i++) {
 			gaugelog[i] = new FloatArray(playtime / 500 + 2);
@@ -862,10 +863,19 @@ public class BMSPlayer extends MainState {
 	}
 
 	/**
+	 * オートプレイで、このノーツを押すか。スキンプレビューのデモ画面が、ミスや閉店を見せるときに false を返す
+	 * (押さなかったノーツは、本物と同じように見逃し POOR になる)
+	 */
+	protected boolean autoplayPresses(Note note) {
+		return true;
+	}
+
+	/**
 	 * スキンプレビューのデモ画面用。本物のオートプレイと同じ順(ロード → READY → プレイ → 完奏 → フェードアウト)に
-	 * 1フレーム進める。判定はこのスレッドで行い、入力・音・BGA・スコアの保存・画面遷移は行わない。
+	 * 1フレーム進める。ゲージが尽きたら閉店(FAILED)して、スキンの close 時間の後に終わる。
+	 * 判定はこのスレッドで行い、入力・音・BGA・スコアの保存・画面遷移は行わない。
 	 *
-	 * @return フェードアウトが終わったら true
+	 * @return フェードアウト(閉店なら close 時間)が終わったら true
 	 */
 	protected final boolean advanceDemoPlay() {
 		final PlaySkin skin = (PlaySkin) getSkin();
@@ -904,7 +914,10 @@ public class BMSPlayer extends MainState {
 				}
 				timer.switchTimer(TIMER_GAUGE_MAX_1P, p.gauge.getGauge().isMax());
 				skin.pomyu.updateTimer(this);
-				if (ptime > playtime) {
+				if (p.gauge.isFailed()) {
+					state = STATE_FAILED;
+					timer.setTimerOn(TIMER_FAILED);
+				} else if (ptime > playtime) {
 					state = STATE_FINISHED;
 					timer.setTimerOn(TIMER_MUSIC_END);
 					for (int i = TIMER_PM_CHARA_1P_NEUTRAL; i <= TIMER_PM_CHARA_2P_BAD; i++) {
@@ -921,6 +934,7 @@ public class BMSPlayer extends MainState {
 				}
 				finished = timer.getNowTime(TIMER_FADEOUT) > skin.getFadeout();
 			}
+			case STATE_FAILED -> finished = timer.getNowTime(TIMER_FAILED) > skin.getClose();
 			default -> {
 			}
 		}

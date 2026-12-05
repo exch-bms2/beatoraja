@@ -476,7 +476,7 @@ public class KeyConfiguration extends MainState {
 		return editingShortcuts;
 	}
 
-	private static String formatShortcut(int binding) {
+	static String formatShortcut(int binding) {
 		if (binding == KeyboardShortcut.DISABLED) return "Disabled";
 		int mods = KeyboardShortcut.modifiers(binding);
 		return ((mods & KeyBoardInputProcesseor.MASK_CTRL) != 0 ? "Ctrl+" : "")

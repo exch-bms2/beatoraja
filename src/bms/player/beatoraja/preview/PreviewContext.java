@@ -1,5 +1,8 @@
 package bms.player.beatoraja.preview;
 
+import java.util.List;
+import java.util.function.LongSupplier;
+
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinLoader;
@@ -16,10 +19,17 @@ import com.badlogic.gdx.utils.IntMap;
  * <p>デモ画面({@link PreviewStates})に、本体と共有しないタイマー・PlayerResource・スキンオフセット・隔離環境を与える。
  * スキンの読み込みと描画は {@link PreviewGuard} のスコープ内で行うので、音・保存・IR送信などは実行されず、
  * Lua の io の書き込みは {@link PreviewSandbox} に入る。</p>
+ *
+ * <p>プレビューの操作(一時停止・最初から・シーク・シナリオの切り替え)もここで行う。タイマーはプレビュー専用の時計
+ * ({@link PreviewClock})で動くので、一時停止すると止まり、シークすると進む。</p>
  */
 public final class PreviewContext implements Disposable {
 
+	/** シークで時計を進めるときの1フレームの長さ(ms)。台本・判定はこの間隔で進む */
+	static final long SEEK_FRAME = 16;
+
 	private final PreviewSandbox sandbox = new PreviewSandbox();
+	private final PreviewClock clock;
 	private final TimerManager timer;
 	private final PlayerResource resource;
 	private final SkinOffset[] offsets;
@@ -27,12 +37,16 @@ public final class PreviewContext implements Disposable {
 
 	/** 本体の設定を読み取り専用で使い、曲情報はフィクスチャにする */
 	public PreviewContext(MainController main, IntMap<SkinConfig.Offset> savedOffsets) {
-		this(new TimerManager(), new PlayerResource(null, main.getConfig(), main.getPlayerConfig()), savedOffsets);
+		this(System::nanoTime, new PlayerResource(null, main.getConfig(), main.getPlayerConfig()), savedOffsets);
 		resource.setSongdata(PreviewFixtures.song());
 	}
 
-	PreviewContext(TimerManager timer, PlayerResource resource, IntMap<SkinConfig.Offset> savedOffsets) {
-		this.timer = timer;
+	/**
+	 * @param nanos 元の時計(ナノ秒)。テストでは手で進める
+	 */
+	PreviewContext(LongSupplier nanos, PlayerResource resource, IntMap<SkinConfig.Offset> savedOffsets) {
+		this.clock = new PreviewClock(nanos);
+		this.timer = new TimerManager(clock::now);
 		this.resource = resource;
 		this.offsets = createOffsets(savedOffsets);
 	}
@@ -82,6 +96,76 @@ public final class PreviewContext implements Disposable {
 		timer.setMainState(state);
 		if (state != null && state.getSkin() != null) {
 			state.getSkin().resetTimers();
+		}
+	}
+
+	/** Timer=0 からの経過時間(ms) */
+	public long time() {
+		return timer.getNowTime();
+	}
+
+	public boolean isPaused() {
+		return clock.isPaused();
+	}
+
+	/** 一時停止する・再開する。止めている間もスキンは描画する(時間が進まない) */
+	public void setPaused(boolean paused) {
+		clock.setPaused(paused);
+		timer.update();
+	}
+
+	/** Timer=0 から、デモの台本も最初からやり直す */
+	public void rewind() {
+		PreviewGuard.run(sandbox, this::rewindNow);
+	}
+
+	private void rewindNow() {
+		restart();
+		if (state instanceof PreviewDemo demo) {
+			demo.rewind();
+		}
+	}
+
+	/**
+	 * 前後に移動する。進めるときは {@link #SEEK_FRAME} ごとに台本・判定を進め(描画はしない)、
+	 * 戻すときは Timer=0 からやり直して目的の時刻まで進める。デモが一巡したときは、本物と同じように最初に戻る
+	 *
+	 * @param millis 移動する時間(ms)。負なら戻る
+	 */
+	public void seek(long millis) {
+		PreviewGuard.run(sandbox, () -> {
+			timer.update();
+			final long target = Math.max(0, timer.getNowTime() + millis);
+			if (millis < 0) {
+				rewindNow();
+			}
+			long remaining = target - timer.getNowTime();
+			while (remaining > 0 && state != null) {
+				final long step = Math.min(SEEK_FRAME, remaining);
+				clock.skip(step * 1_000_000L);
+				remaining -= step;
+				timer.update();
+				state.render();
+			}
+		});
+	}
+
+	/** 選べるシナリオの名前(デモ画面ごと)。なければ空 */
+	public List<String> scenarios() {
+		return state instanceof PreviewDemo demo ? demo.scenarios() : List.of();
+	}
+
+	public int scenario() {
+		return state instanceof PreviewDemo demo ? demo.scenario() : 0;
+	}
+
+	/** シナリオを切り替えて、最初からやり直す */
+	public void setScenario(int index) {
+		if (state instanceof PreviewDemo demo && index >= 0 && index < demo.scenarios().size()) {
+			PreviewGuard.run(sandbox, () -> {
+				demo.setScenario(index);
+				rewindNow();
+			});
 		}
 	}
 

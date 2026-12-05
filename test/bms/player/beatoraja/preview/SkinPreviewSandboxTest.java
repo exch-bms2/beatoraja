@@ -7,6 +7,7 @@ import static bms.player.beatoraja.skin.SkinProperty.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
@@ -22,6 +23,7 @@ import bms.model.Note;
 import bms.model.TimeLine;
 import bms.player.beatoraja.decide.MusicDecide;
 import bms.player.beatoraja.play.BMSPlayer;
+import bms.player.beatoraja.play.GrooveGauge;
 import bms.player.beatoraja.play.PlaySkin;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.CourseResult;
@@ -57,6 +59,9 @@ public final class SkinPreviewSandboxTest {
 		demoCourseResultShowsTheWholeCourse();
 		demoSelectBrowsesFixtureBars();
 		demoPlayRunsTheChartSilently();
+		previewPausesSeeksAndRewinds();
+		resultScenariosChangeTheScore();
+		courseScenarioFailsMidway();
 		System.out.println("SkinPreviewSandboxTest: OK");
 	}
 
@@ -189,7 +194,6 @@ public final class SkinPreviewSandboxTest {
 
 	private static void demoDecideLoopsFromZero() throws Exception {
 		final AtomicLong nanos = new AtomicLong(42_000_000_000L);
-		final TimerManager timer = new TimerManager(nanos::get);
 		final Config config = new Config();
 		final MainController main = allocate(MainController.class);
 		set(main, MainController.class, "config", config);
@@ -198,7 +202,8 @@ public final class SkinPreviewSandboxTest {
 		final SkinConfig.Offset offset = new SkinConfig.Offset();
 		offset.x = 7;
 		saved.put(OFFSET_ALL, offset);
-		final PreviewContext context = new PreviewContext(timer, resource, saved);
+		final PreviewContext context = new PreviewContext(nanos::get, resource, saved);
+		final TimerManager timer = context.timer();
 		final DemoMusicDecide demo = new DemoMusicDecide(main, context);
 		check(demo instanceof MusicDecide, "demo is a real MusicDecide for skin properties");
 		check(demo.timer == timer && demo.resource == resource, "own timer and resource");
@@ -263,7 +268,7 @@ public final class SkinPreviewSandboxTest {
 		final AtomicLong nanos = new AtomicLong(1_000_000_000L);
 		final MainController main = allocate(MainController.class); // 設定以外は空。スコアの保存などに触れると NPE になる
 		set(main, MainController.class, "config", new Config());
-		final PreviewContext context = new PreviewContext(new TimerManager(nanos::get), newResource(), new IntMap<>());
+		final PreviewContext context = new PreviewContext(nanos::get, newResource(), new IntMap<>());
 		final TimerManager timer = context.timer();
 		final MainState demo = PreviewStates.create(main, context, bms.player.beatoraja.skin.SkinType.RESULT);
 		check(demo instanceof MusicResult, "demo is a real MusicResult: " + demo.getClass().getSimpleName());
@@ -303,7 +308,7 @@ public final class SkinPreviewSandboxTest {
 		final AtomicLong nanos = new AtomicLong(1_000_000_000L);
 		final MainController main = allocate(MainController.class);
 		set(main, MainController.class, "config", new Config());
-		final PreviewContext context = new PreviewContext(new TimerManager(nanos::get), newResource(), new IntMap<>());
+		final PreviewContext context = new PreviewContext(nanos::get, newResource(), new IntMap<>());
 		final MainState demo = PreviewStates.create(main, context, bms.player.beatoraja.skin.SkinType.COURSE_RESULT);
 		check(demo instanceof CourseResult, "demo is a real CourseResult");
 		final CourseResult result = (CourseResult) demo;
@@ -336,7 +341,7 @@ public final class SkinPreviewSandboxTest {
 		final AtomicLong nanos = new AtomicLong(1_000_000_000L);
 		final MainController main = allocate(MainController.class); // 設定以外は空。楽曲 DB・スコア DB・IR に触れると NPE になる
 		set(main, MainController.class, "config", new Config());
-		final PreviewContext context = new PreviewContext(new TimerManager(nanos::get), newResource(), new IntMap<>());
+		final PreviewContext context = new PreviewContext(nanos::get, newResource(), new IntMap<>());
 		final TimerManager timer = context.timer();
 		final MainState demo = PreviewStates.create(main, context, bms.player.beatoraja.skin.SkinType.MUSIC_SELECT);
 		check(demo instanceof MusicSelector, "demo is a real MusicSelector: " + demo.getClass().getSimpleName());
@@ -402,7 +407,7 @@ public final class SkinPreviewSandboxTest {
 			set(main, MainController.class, "config", config);
 			final Config resourceConfig = new Config();
 			resourceConfig.setAudioConfig(new AudioConfig()); // 音量だけ読む
-			final PreviewContext context = new PreviewContext(new TimerManager(nanos::get),
+			final PreviewContext context = new PreviewContext(nanos::get,
 					new PlayerResource(null, resourceConfig, new PlayerConfig()), new IntMap<>());
 			final TimerManager timer = context.timer();
 			check(PreviewStates.supports(SkinType.PLAY_7KEYS) && PreviewStates.supports(SkinType.PLAY_14KEYS),
@@ -465,6 +470,51 @@ public final class SkinPreviewSandboxTest {
 				player.executeEvent(15, 0, 0);
 			});
 			eq(context.sandbox().blockedCount(null), 2, "stop and skin events do nothing in the demo");
+
+			// シナリオ: 中盤で見逃す(クリア) / 見逃し続けて閉店
+			eq(context.scenarios(), List.of("AUTOPLAY", "MISSES", "FAILED"), "play scenarios");
+			context.setScenario(DemoBMSPlayer.MISSES);
+			eq(timer.getNowTime(), 0, "scenario change restarts from Timer=0");
+			eq(player.getState(), BMSPlayer.STATE_PRELOAD, "scenario change restarts the script");
+			while (player.getState() != BMSPlayer.STATE_PLAY && timer.getNowTime() < 5000) {
+				advance(nanos, context, 100);
+			}
+			while (player.getState() == BMSPlayer.STATE_PLAY && timer.getNowTime() < 60_000) {
+				advance(nanos, context, 20);
+			}
+			eq(player.getState(), BMSPlayer.STATE_FINISHED, "MISSES still finishes");
+			final int poor = player.getJudgeCount(4, true) + player.getJudgeCount(4, false);
+			check(poor > 0 && poor < model.getTotalNotes() / 4, "some notes missed: " + poor);
+			check(player.getJudgeManager().getCourseCombo() < model.getTotalNotes(), "combo broken");
+			check(!player.getGauge().isFailed(), "MISSES clears");
+
+			context.setScenario(DemoBMSPlayer.FAILED);
+			check(player.getGauge().getType() == GrooveGauge.HARD, "FAILED plays on a hard gauge");
+			while (player.getState() != BMSPlayer.STATE_PLAY && timer.getNowTime() < 5000) {
+				advance(nanos, context, 100);
+			}
+			while (player.getState() == BMSPlayer.STATE_PLAY && timer.getNowTime() < 60_000) {
+				advance(nanos, context, 20);
+			}
+			eq(player.getState(), BMSPlayer.STATE_FAILED, "FAILED closes the play");
+			check(timer.isTimerOn(TIMER_FAILED), "failed timer");
+			check(player.getPastNotes() < model.getTotalNotes(), "fails before the end");
+			advance(nanos, context, 1000);
+			eq(timer.getNowTime(), 0, "loops back after the close");
+			eq(context.scenario(), DemoBMSPlayer.FAILED, "scenario kept on loop");
+
+			// 前にシークすると判定も進む。戻すと最初からやり直して同じ所まで進める
+			context.setScenario(DemoBMSPlayer.AUTO);
+			context.seek(10_000);
+			eq(timer.getNowTime(), 10_000, "seek forward");
+			eq(player.getState(), BMSPlayer.STATE_PLAY, "playing after the seek");
+			final int judgedAt10 = player.getPastNotes();
+			check(judgedAt10 > 0, "notes judged while seeking: " + judgedAt10);
+			context.seek(-5000);
+			eq(timer.getNowTime(), 5000, "seek back");
+			check(player.getPastNotes() < judgedAt10, "judges rewound");
+			context.seek(5000);
+			eq(player.getPastNotes(), judgedAt10, "same judges at the same time");
 			context.dispose();
 		} finally {
 			Gdx.files = oldFiles;
@@ -508,6 +558,110 @@ public final class SkinPreviewSandboxTest {
 		return count;
 	}
 
+	private static void previewPausesSeeksAndRewinds() throws Exception {
+		final AtomicLong nanos = new AtomicLong(1_000_000_000L);
+		final MainController main = allocate(MainController.class);
+		set(main, MainController.class, "config", new Config());
+		final PreviewContext context = new PreviewContext(nanos::get, newResource(), new IntMap<>());
+		final TimerManager timer = context.timer();
+		final MainState demo = PreviewStates.create(main, context, bms.player.beatoraja.skin.SkinType.RESULT);
+		final MusicResultSkin skin = new MusicResultSkin(header());
+		skin.setInput(500);
+		skin.setScene(60_000);
+		skin.setFadeout(300);
+		skin.setRankTime(1000);
+		context.attach(demo, skin);
+		advance(nanos, context, 300);
+		eq(context.time(), 300, "running");
+
+		context.setPaused(true);
+		check(context.isPaused(), "paused");
+		advance(nanos, context, 5000);
+		eq(context.time(), 300, "time stops while paused");
+		check(!timer.isTimerOn(TIMER_STARTINPUT), "script stops while paused");
+		context.seek(1900);
+		eq(context.time(), 2200, "seek moves a paused preview");
+		check(timer.isTimerOn(TIMER_RESULT_UPDATESCORE), "script follows the seek");
+		advance(nanos, context, 1000);
+		eq(context.time(), 2200, "still paused after the seek");
+		context.setPaused(false);
+		advance(nanos, context, 100);
+		eq(context.time(), 2300, "resumes where it stopped");
+
+		context.seek(-2000);
+		eq(context.time(), 300, "seek back");
+		check(!timer.isTimerOn(TIMER_RESULT_UPDATESCORE) && !timer.isTimerOn(TIMER_STARTINPUT), "earlier timers only");
+		context.seek(-5000);
+		eq(context.time(), 0, "seek back stops at Timer=0");
+		context.seek(1500);
+		context.rewind();
+		eq(context.time(), 0, "rewind");
+		check(!timer.isTimerOn(TIMER_STARTINPUT), "timers reset on rewind");
+		advance(nanos, context, 600);
+		check(timer.isTimerOn(TIMER_STARTINPUT), "runs again after rewind");
+		context.dispose();
+	}
+
+	private static void resultScenariosChangeTheScore() throws Exception {
+		final AtomicLong nanos = new AtomicLong(1_000_000_000L);
+		final MainController main = allocate(MainController.class);
+		set(main, MainController.class, "config", new Config());
+		final PreviewContext context = new PreviewContext(nanos::get, newResource(), new IntMap<>());
+		final MusicResult result = (MusicResult) PreviewStates.create(main, context, bms.player.beatoraja.skin.SkinType.RESULT);
+		final MusicResultSkin skin = new MusicResultSkin(header());
+		skin.setInput(500);
+		skin.setScene(60_000);
+		skin.setFadeout(300);
+		context.attach(result, skin);
+		eq(context.scenarios(), List.of("CLEAR", "FULL COMBO", "FAILED"), "result scenarios");
+		eq(context.scenario(), 0, "CLEAR first");
+		final int clear = result.getNewScore().getClear();
+		check(clear > ClearType.Failed.id && clear < ClearType.FullCombo.id, "cleared: " + clear);
+		check(result.getNewScore().getMinbp() > 0, "with misses");
+
+		advance(nanos, context, 1000);
+		context.setScenario(1);
+		eq(context.time(), 0, "scenario change restarts");
+		check(result.getNewScore() == context.resource().getScoreData(), "result follows the new play");
+		check(result.getNewScore().getClear() >= ClearType.FullCombo.id, "full combo: " + result.getNewScore().getClear());
+		eq(result.getNewScore().getMinbp(), 0, "no miss");
+		eq(result.getScoreDataProperty().getNowEXScore(), result.getNewScore().getExscore(), "score properties follow");
+
+		context.setScenario(2);
+		eq(result.getNewScore().getClear(), ClearType.Failed.id, "failed");
+		check(context.resource().getGrooveGauge().getValue() == 0 || result.getNewScore().getMinbp() > 0,
+				"failed play has misses");
+		context.setScenario(0);
+		eq(result.getNewScore().getClear(), clear, "back to the same clear");
+		context.dispose();
+	}
+
+	private static void courseScenarioFailsMidway() throws Exception {
+		final AtomicLong nanos = new AtomicLong(1_000_000_000L);
+		final MainController main = allocate(MainController.class);
+		set(main, MainController.class, "config", new Config());
+		final PreviewContext context = new PreviewContext(nanos::get, newResource(), new IntMap<>());
+		final CourseResult result = (CourseResult) PreviewStates.create(main, context,
+				bms.player.beatoraja.skin.SkinType.COURSE_RESULT);
+		final CourseResultSkin skin = new CourseResultSkin(header());
+		skin.setInput(500);
+		skin.setScene(60_000);
+		skin.setFadeout(300);
+		context.attach(result, skin);
+		eq(context.scenarios(), List.of("CLEAR", "FAILED"), "course scenarios");
+		check(result.getNewScore().getClear() > ClearType.Failed.id, "course cleared");
+		final int notes = result.getNewScore().getNotes();
+		context.setScenario(1);
+		eq(result.getNewScore().getClear(), ClearType.Failed.id, "course failed");
+		eq(result.getNewScore().getNotes(), notes, "unplayed stages still count their notes");
+		eq(context.resource().getCourseGauge().size, 4, "gauge history for every stage");
+		final var lastStage = context.resource().getCourseGauge().get(3);
+		check(lastStage[0].size == 0 || lastStage[0].get(lastStage[0].size - 1) == 0f, "nothing after the failure");
+		context.setScenario(0);
+		check(result.getNewScore().getClear() > ClearType.Failed.id, "back to clear");
+		context.dispose();
+	}
+
 	private static void advance(AtomicLong nanos, PreviewContext context, long millis) {
 		nanos.addAndGet(millis * 1_000_000L);
 		context.update();
@@ -517,6 +671,10 @@ public final class SkinPreviewSandboxTest {
 		try (Stream<Path> files = Files.walk(dir)) {
 			files.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
 		}
+	}
+
+	private static void eq(Object actual, Object expected, String label) {
+		check(java.util.Objects.equals(actual, expected), label + ": " + actual + " != " + expected);
 	}
 
 	private static void eq(long actual, long expected, String label) {

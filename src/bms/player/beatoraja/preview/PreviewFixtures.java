@@ -203,6 +203,22 @@ public final class PreviewFixtures {
 	 * @param applyToNotes ノーツに判定とズレを書き込むか(リザルトのグラフ用。過去のスコアを作るときは false)
 	 */
 	static Play play(BMSModel model, long seed, double skill, AbstractGrooveGauge gauge, boolean applyToNotes) {
+		return play(model, seed, skill, gauge, applyToNotes, false);
+	}
+
+	/**
+	 * @param noMiss BAD・POOR を出さない(フルコンボ)。ゲージが 0 になったら(閉店)、残りのノーツは判定しない
+	 */
+	static Play play(BMSModel model, long seed, double skill, AbstractGrooveGauge gauge, boolean applyToNotes,
+			boolean noMiss) {
+		return play(model, seed, skill, gauge, applyToNotes, noMiss, 2);
+	}
+
+	/**
+	 * @param collapseAt この位置(譜面の長さに対する割合)から先は全部見逃す(POOR)。失敗のシナリオ用。1 より大きければ崩れない
+	 */
+	static Play play(BMSModel model, long seed, double skill, AbstractGrooveGauge gauge, boolean applyToNotes,
+			boolean noMiss, double collapseAt) {
 		final Random random = new Random(seed);
 		final Mode mode = model.getMode();
 		final ScoreData score = new ScoreData(mode);
@@ -221,9 +237,16 @@ public final class PreviewFixtures {
 				if (note == null || note instanceof MineNote || (note instanceof LongNote ln && ln.isEnd())) {
 					continue;
 				}
+				if (gauge.isFailed()) {
+					// 閉店した後のノーツは判定しない(BP に数える)
+					bp++;
+					continue;
+				}
 				// 曲の中盤(55〜65%)は難所として判定を悪くする
 				final double position = (double) tl.getTime() / lastTime;
-				final int judge = judge(random, position > 0.55 && position < 0.65 ? skill - 0.35 : skill);
+				final int rolled = position >= collapseAt ? 4
+						: judge(random, position > 0.55 && position < 0.65 ? skill - 0.35 : skill);
+				final int judge = noMiss ? Math.min(rolled, 2) : rolled;
 				final long microFast = judge == 4 ? -1_000_000L : timing(random, judge);
 				score.addJudgeCount(judge, microFast >= 0, 1);
 				score.setPassnotes(score.getPassnotes() + 1);
@@ -316,6 +339,17 @@ public final class PreviewFixtures {
 	 * @return 自己ベスト(今回より前のスコア)
 	 */
 	static ScoreData result(PlayerResource resource) {
+		return result(resource, RESULT_CLEAR);
+	}
+
+	/** リザルトのシナリオ: 自己ベスト更新のクリア・フルコンボ・失敗 */
+	static final int RESULT_CLEAR = 0, RESULT_FULL_COMBO = 1, RESULT_FAILED = 2;
+	static final List<String> RESULT_SCENARIOS = List.of("CLEAR", "FULL COMBO", "FAILED");
+
+	/**
+	 * @param scenario {@link #RESULT_CLEAR} など
+	 */
+	static ScoreData result(PlayerResource resource, int scenario) {
 		final BMSModel model = chart("Skin Preview", "[ANOTHER]", 1);
 		resource.setPlayMode(BMSPlayerMode.PLAY);
 		resource.setBMSModel(model);
@@ -324,7 +358,12 @@ public final class PreviewFixtures {
 
 		final Play best = play(model, 11, 0.55, gauge(model, resource, false), false);
 		final Play target = play(model, 12, 0.75, gauge(model, resource, false), false);
-		final Play now = play(model, 13, 0.85, gauge(model, resource, false), true);
+		final Play now = switch (scenario) {
+			case RESULT_FULL_COMBO -> play(model, 14, 0.95, gauge(model, resource, false), true, true);
+			// 後半で崩れて、ゲージが足りずに終わる
+			case RESULT_FAILED -> play(model, 15, 0.4, gauge(model, resource, false), true, false, 0.5);
+			default -> play(model, 13, 0.85, gauge(model, resource, false), true);
+		};
 		resource.setScoreData(now.score());
 		resource.setGrooveGauge(now.gauge());
 		resource.setGauge(now.gaugeLog());
@@ -340,6 +379,17 @@ public final class PreviewFixtures {
 	 * @return 自己ベスト(今回より前のコーススコア)
 	 */
 	static ScoreData courseResult(PlayerResource resource) {
+		return courseResult(resource, COURSE_CLEAR);
+	}
+
+	/** コースリザルトのシナリオ: 合格・3曲目で閉店 */
+	static final int COURSE_CLEAR = 0, COURSE_FAILED = 1;
+	static final List<String> COURSE_SCENARIOS = List.of("CLEAR", "FAILED");
+
+	/**
+	 * @param scenario {@link #COURSE_CLEAR} など
+	 */
+	static ScoreData courseResult(PlayerResource resource, int scenario) {
 		final String[] stages = { "Skin Preview Stage 1", "Skin Preview Stage 2", "Skin Preview Stage 3", "Skin Preview Final" };
 		final BMSModel[] models = new BMSModel[stages.length];
 		for (int i = 0; i < models.length; i++) {
@@ -355,6 +405,7 @@ public final class PreviewFixtures {
 		resource.setCourseData(course);
 		resource.setCourseBMSModels(models);
 		resource.setReplayData(new ReplayData());
+		resource.getCourseGauge().clear();
 
 		final AbstractGrooveGauge gauge = gauge(models[0], resource, true);
 		final ScoreData total = new ScoreData(models[0].getMode());
@@ -362,8 +413,26 @@ public final class PreviewFixtures {
 		int notes = 0, bp = 0, maxcombo = 0;
 		long duration = 0;
 		Play last = null;
+		int played = 0;
 		for (int i = 0; i < models.length; i++) {
-			last = play(models[i], 201 + i, 0.8 - 0.05 * i, gauge, true);
+			if (gauge.isFailed()) {
+				// 閉店した後の曲はプレイしない。ゲージの推移は本物と同じく 0 で埋める
+				notes += models[i].getTotalNotes();
+				bp += models[i].getTotalNotes();
+				final FloatArray[] empty = new FloatArray[gauge.getGaugeTypeLength()];
+				for (int type = 0; type < empty.length; type++) {
+					empty[type] = new FloatArray();
+					for (int t = 0; t < (models[i].getLastNoteTime() + 500) / 500; t++) {
+						empty[type].add(0f);
+					}
+				}
+				resource.addCourseGauge(empty);
+				continue;
+			}
+			// FAILED: 3曲目の途中で崩れて閉店する
+			last = play(models[i], 201 + i, 0.8 - 0.05 * i, gauge, true, false,
+					scenario == COURSE_FAILED && i == 2 ? 0.3 : 2);
+			played = i;
 			final ScoreData s = last.score();
 			for (int judge = 0; judge < 6; judge++) {
 				total.addJudgeCount(judge, true, s.getJudgeCount(judge, true));
@@ -388,8 +457,9 @@ public final class PreviewFixtures {
 		total.setPlaycount(4);
 		total.setClear(clearType(gauge, bp, total).id);
 
-		resource.setBMSModel(models[models.length - 1]);
-		resource.setSongdata(song(models[models.length - 1]));
+		// 最後にプレイした曲(閉店したらその曲)
+		resource.setBMSModel(models[played]);
+		resource.setSongdata(song(models[played]));
 		resource.setScoreData(last.score());
 		resource.setGrooveGauge(gauge);
 		resource.setGauge(last.gaugeLog());

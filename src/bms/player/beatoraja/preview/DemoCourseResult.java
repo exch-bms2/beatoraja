@@ -1,6 +1,7 @@
 package bms.player.beatoraja.preview;
 
 import java.util.Arrays;
+import java.util.List;
 
 import bms.player.beatoraja.MainController;
 import bms.player.beatoraja.ScoreData;
@@ -15,9 +16,10 @@ import bms.player.beatoraja.skin.property.EventFactory.EventType;
  * 本物と同じ順にタイマーを進めて、Timer=0 から繰り返す。
  * スコアの保存・リプレイの保存・IR 送信・効果音・画面遷移は行わない。
  */
-public final class DemoCourseResult extends CourseResult {
+public final class DemoCourseResult extends CourseResult implements PreviewDemo {
 
 	private final PreviewContext context;
+	private int scenario = PreviewFixtures.COURSE_CLEAR;
 
 	/**
 	 * @param best 自己ベスト(今回より前のコーススコア)
@@ -25,6 +27,11 @@ public final class DemoCourseResult extends CourseResult {
 	public DemoCourseResult(MainController main, PreviewContext context, ScoreData best) {
 		super(main, context.timer(), context.resource());
 		this.context = context;
+		load(best);
+	}
+
+	/** PlayerResource に入っている結果を表示する */
+	private void load(ScoreData best) {
 		final ScoreData now = resource.getCourseScoreData();
 		oldscore = best;
 		resource.setTargetScoreData(best);
@@ -41,6 +48,22 @@ public final class DemoCourseResult extends CourseResult {
 		gaugeType = resource.getGrooveGauge().getType();
 		ranking = new RankingData();
 		state = STATE_OFFLINE;
+	}
+
+	@Override
+	public List<String> scenarios() {
+		return PreviewFixtures.COURSE_SCENARIOS;
+	}
+
+	@Override
+	public int scenario() {
+		return scenario;
+	}
+
+	@Override
+	public void setScenario(int index) {
+		scenario = index;
+		load(PreviewFixtures.courseResult(resource, index));
 	}
 
 	@Override
