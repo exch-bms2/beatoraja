@@ -68,7 +68,7 @@ public class IntegerPropertyFactory {
 	public enum ValueType {
 		
 		hispeed_lr2(NUMBER_HISPEED_LR2, createHispeedProperty(true, false)),
-		notesdisplaytiming(12, (state) -> (state.main.getPlayerResource().getPlayerConfig().getJudgetiming())), 
+		notesdisplaytiming(12, (state) -> (state.resource.getPlayerConfig().getJudgetiming())), 
 		lanecover1(NUMBER_LANECOVER1, (state) -> {
 			if (state instanceof BMSPlayer player && player.getLanerender() != null) {
 				return (int) (player.getLanerender().getLanecover() * 1000);
@@ -95,9 +95,9 @@ public class IntegerPropertyFactory {
 			return Integer.MIN_VALUE;
 		}),
 
-		playtime_total_hour(17, (state) -> ((int) (state.main.getPlayerResource().getPlayerData().getPlaytime() / 3600))),
-		playtime_total_minute(18, (state) -> ((int) (state.main.getPlayerResource().getPlayerData().getPlaytime() / 60) % 60)),
-		playtime_totla_saecond(19, (state) -> ((int) (state.main.getPlayerResource().getPlayerData().getPlaytime()) % 60)),
+		playtime_total_hour(17, (state) -> ((int) (state.resource.getPlayerData().getPlaytime() / 3600))),
+		playtime_total_minute(18, (state) -> ((int) (state.resource.getPlayerData().getPlaytime() / 60) % 60)),
+		playtime_totla_saecond(19, (state) -> ((int) (state.resource.getPlayerData().getPlaytime()) % 60)),
 
 		current_fps(20, (state) -> (Gdx.graphics.getFramesPerSecond())),
 		currenttime_year(21, (state) -> (state.main.getCurrnetTime().get(Calendar.YEAR))),
@@ -112,7 +112,7 @@ public class IntegerPropertyFactory {
 		
 		player_playcount(30, (state) -> ((int)state.resource.getPlayerData().getPlaycount())),
 		player_clearcount(31, (state) -> ((int)state.resource.getPlayerData().getClear())),		
-		player_failcount(32, (state) -> ((int)state.resource.getPlayerData().getPlaycount() - (int)state.main.getPlayerResource().getPlayerData().getClear())),
+		player_failcount(32, (state) -> ((int)state.resource.getPlayerData().getPlaycount() - (int)state.resource.getPlayerData().getClear())),
 		player_perfect(33, (state) -> ((int)state.resource.getPlayerData().getJudgeCount(0))),
 		player_great(34, (state) -> ((int)state.resource.getPlayerData().getJudgeCount(1))),
 		player_good(35, (state) -> ((int)state.resource.getPlayerData().getJudgeCount(2))),
@@ -326,7 +326,7 @@ public class IntegerPropertyFactory {
 				return pc != null ? pc.getDuration() * 3 / 5 : Integer.MIN_VALUE;
 			} else if (state instanceof BMSPlayer player) {
 				return player.getLanerender() != null ? player.getLanerender().getCurrentDuration() * 3 / 5 : Integer.MIN_VALUE;
-			} else if (state.main.getPlayerResource().getSongdata() != null) {
+			} else if (state.resource.getSongdata() != null) {
 				SongData song = state.resource.getSongdata();
 				PlayConfig pc = state.resource.getPlayerConfig().getPlayConfig(song.getMode()).getPlayconfig();
 				return pc.getDuration() * 3 / 5;
@@ -611,8 +611,8 @@ public class IntegerPropertyFactory {
 		}
 
 		private static IntegerProperty createPlayLevelProperty() {
-			return (state) -> (state.main.getPlayerResource().getSongdata() != null
-					? state.main.getPlayerResource().getSongdata().getLevel()
+			return (state) -> (state.resource.getSongdata() != null
+					? state.resource.getSongdata().getLevel()
 					: Integer.MIN_VALUE);
 		}
 
@@ -1260,7 +1260,7 @@ public class IntegerPropertyFactory {
 		
 		option_target1_1p(61, (state) -> {
 			final ScoreData rival = (state instanceof BMSPlayer || state instanceof AbstractResult)
-					? state.main.getPlayerResource().getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
+					? state.resource.getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
 			if(rival != null && rival.getOption() >= 0) {
 				return rival.getOption() % 10;
 			}
@@ -1268,7 +1268,7 @@ public class IntegerPropertyFactory {
 		}),
 		option_target1_2p(62, (state) -> {
 			final ScoreData rival = (state instanceof BMSPlayer || state instanceof AbstractResult)
-					? state.main.getPlayerResource().getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
+					? state.resource.getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
 			if(rival != null && rival.getOption() >= 0) {
 				return (rival.getOption() / 10) % 10;
 			}
@@ -1276,7 +1276,7 @@ public class IntegerPropertyFactory {
 		}),
 		option_target1_dp(63, (state) -> {
 			final ScoreData rival = (state instanceof BMSPlayer || state instanceof AbstractResult)
-					? state.main.getPlayerResource().getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
+					? state.resource.getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
 			if(rival != null && rival.getOption() >= 0) {
 				return (rival.getOption() / 100) % 10;
 			}

@@ -35,6 +35,11 @@ public class CourseResult extends AbstractResult {
 		super(main, MainStateType.COURSERESULT);
 	}
 
+	/** タイマーと PlayerResource を指定して作る(スキンプレビューのデモ画面用) */
+	protected CourseResult(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, MainStateType.COURSERESULT, timer, resource);
+	}
+
 	public void create() {
 		for(int i = 0;i < REPLAY_SIZE;i++) {
 			saveReplay[i] = main.getPlayDataAccessor().existsReplayData(resource.getCourseBMSModels(),

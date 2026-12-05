@@ -1,31 +1,339 @@
 package bms.player.beatoraja.preview;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+import com.badlogic.gdx.utils.FloatArray;
+
+import bms.model.*;
+import bms.player.beatoraja.BMSPlayerMode;
+import bms.player.beatoraja.ClearType;
+import bms.player.beatoraja.CourseData;
+import bms.player.beatoraja.PlayerResource;
+import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.ScoreData;
+import bms.player.beatoraja.play.AbstractGrooveGauge;
+import bms.player.beatoraja.play.BMSPlayerRule;
+import bms.player.beatoraja.play.GrooveGauge;
 import bms.player.beatoraja.song.SongData;
 
 /**
- * スキンプレビューで表示する固定のデータ。ユーザーの曲・スコアのデータベースは読まない。
+ * スキンプレビューで表示する固定のデータ。ユーザーの曲・スコアのデータベースや BMS ファイルは読まない。
+ *
+ * <p>譜面はメモリ上で作り、プレイ結果は乱数の種を固定した疑似プレイで作る。毎回同じ内容になる。</p>
  */
 public final class PreviewFixtures {
+
+	/** 曲の長さ(ms) */
+	static final int LENGTH = 120_000;
+	static final double BPM = 150;
+	/** 疑似プレイの日時(2026-01-01 00:00 UTC、秒) */
+	static final long PLAY_DATE = 1_767_225_600L;
 
 	private PreviewFixtures() {
 	}
 
+	/** 決定画面などで表示する曲(譜面付き) */
 	public static SongData song() {
-		final SongData song = new SongData();
-		song.setTitle("Skin Preview");
-		song.setSubtitle("[ANOTHER]");
-		song.setArtist("beatoraja");
-		song.setSubartist("preview chart");
-		song.setGenre("PREVIEW");
-		song.setMode(7);
-		song.setDifficulty(4);
-		song.setLevel(12);
-		song.setMinbpm(150);
-		song.setMaxbpm(150);
-		song.setNotes(1500);
-		song.setLength(120000);
-		song.setJudge(100);
-		song.setSha256("0".repeat(64));
+		return song(chart("Skin Preview", "[ANOTHER]", 1));
+	}
+
+	static SongData song(BMSModel model) {
+		final SongData song = new SongData(model, false);
+		song.setSubartist(model.getSubArtist());
+		song.setDifficulty(model.getDifficulty());
 		return song;
+	}
+
+	/**
+	 * 7鍵の譜面を作る。BPM 150、2分。密度に波があり、ノーツ分布グラフに山と谷ができる。
+	 *
+	 * @param seed ノーツ配置の乱数の種
+	 */
+	static BMSModel chart(String title, String subtitle, long seed) {
+		final Mode mode = Mode.BEAT_7K;
+		final Random random = new Random(seed);
+		final List<TimeLine> timelines = new ArrayList<>();
+		final int step = (int) (60_000 / BPM / 4); // 16分
+		for (int time = 0; time <= LENGTH; time += step) {
+			final TimeLine tl = new TimeLine(time / (60_000 / BPM * 4), time * 1000L, mode.key);
+			tl.setBPM(BPM);
+			tl.setSectionLine(time % (step * 16) == 0);
+			if (time >= 2000 && time <= LENGTH - 4000) {
+				// 30秒周期の密度の波(0.35〜1.65)
+				final double wave = Math.sin(Math.PI * time / 30_000.0);
+				final double density = 0.35 + 1.3 * wave * wave;
+				for (int lane = 0; lane < mode.key; lane++) {
+					final double p = (mode.isScratchKey(lane) ? 0.08 : 0.14) * density;
+					if (random.nextDouble() < p) {
+						tl.setNote(lane, new NormalNote(-1));
+					}
+				}
+			}
+			timelines.add(tl);
+		}
+		final BMSModel model = new BMSModel();
+		model.setMode(mode);
+		model.setTitle(title);
+		model.setSubTitle(subtitle);
+		model.setArtist("beatoraja");
+		model.setSubArtist("preview chart");
+		model.setGenre("PREVIEW");
+		model.setPlaylevel("12");
+		model.setDifficulty(4);
+		model.setBpm(BPM);
+		model.setJudgerank(100);
+		model.setTotal(300);
+		model.setWavList(new String[0]);
+		model.setBgaList(new String[0]);
+		model.setSHA256(String.format("%064x", seed));
+		model.setMD5(String.format("%032x", seed));
+		model.setAllTimeLine(timelines.toArray(TimeLine[]::new));
+		BMSPlayerRule.validate(model);
+		return model;
+	}
+
+	/**
+	 * 疑似プレイの結果。
+	 *
+	 * @param gaugeLog ゲージ種別ごとの 500ms ごとの値(本物のプレイと同じ形式)
+	 */
+	record Play(ScoreData score, AbstractGrooveGauge gauge, FloatArray[] gaugeLog) {
+	}
+
+	/**
+	 * 譜面を疑似プレイする。判定は乱数の種で決まる。
+	 *
+	 * @param skill 0〜1。高いほど PGREAT が多く、BAD・POOR が少ない
+	 * @param gauge 使うゲージ(コースでは曲をまたいで引き継ぐ)
+	 * @param applyToNotes ノーツに判定とズレを書き込むか(リザルトのグラフ用。過去のスコアを作るときは false)
+	 */
+	static Play play(BMSModel model, long seed, double skill, AbstractGrooveGauge gauge, boolean applyToNotes) {
+		final Random random = new Random(seed);
+		final Mode mode = model.getMode();
+		final ScoreData score = new ScoreData(mode);
+		final FloatArray[] log = new FloatArray[gauge.getGaugeTypeLength()];
+		for (int i = 0; i < log.length; i++) {
+			log[i] = new FloatArray();
+		}
+		int combo = 0, maxcombo = 0, bp = 0, judged = 0;
+		long duration = 0;
+		final int lastTime = model.getLastNoteTime();
+		for (TimeLine tl : model.getAllTimeLines()) {
+			appendGauge(log, gauge, tl.getTime());
+			for (int lane = 0; lane < mode.key; lane++) {
+				final Note note = tl.getNote(lane);
+				if (note == null) {
+					continue;
+				}
+				// 曲の中盤(55〜65%)は難所として判定を悪くする
+				final double position = (double) tl.getTime() / lastTime;
+				final int judge = judge(random, position > 0.55 && position < 0.65 ? skill - 0.35 : skill);
+				final long microFast = judge == 4 ? -1_000_000L : timing(random, judge);
+				score.addJudgeCount(judge, microFast >= 0, 1);
+				score.setPassnotes(score.getPassnotes() + 1);
+				gauge.update(judge);
+				if (judge <= 2) {
+					maxcombo = Math.max(maxcombo, ++combo);
+				} else {
+					combo = 0;
+					bp++;
+				}
+				if (judge != 4) {
+					duration += Math.abs(microFast);
+					judged++;
+				}
+				if (applyToNotes) {
+					note.setState(judge + 1);
+					note.setMicroPlayTime(microFast);
+				}
+			}
+		}
+		appendGauge(log, gauge, lastTime + 500);
+
+		score.setSha256(model.getSHA256());
+		score.setMode(mode.id);
+		score.setNotes(model.getTotalNotes());
+		score.setCombo(maxcombo);
+		score.setMinbp(bp);
+		score.setTotalDuration(duration);
+		score.setAvgjudge(judged > 0 ? duration / judged : 0);
+		score.setGauge(gauge.getType());
+		score.setPlaycount(12);
+		score.setClearcount(5);
+		score.setDate(PLAY_DATE);
+		score.setPlaytime(model.getLastTime() / 1000);
+		score.setClear(clearType(gauge, bp, score).id);
+		return new Play(score, gauge, log);
+	}
+
+	private static void appendGauge(FloatArray[] log, AbstractGrooveGauge gauge, int time) {
+		for (int type = 0; type < log.length; type++) {
+			while (log[type].size <= time / 500) {
+				log[type].add(gauge.getValue(type));
+			}
+		}
+	}
+
+	/** 判定(0:PG 1:GR 2:GD 3:BD 4:PR)。skill 0〜1 で割合が変わる */
+	private static int judge(Random random, double skill) {
+		final double s = Math.max(0, Math.min(1, skill));
+		final double[] weight = { 0.45 + 0.35 * s, 0.33 - 0.18 * s, 0.12 - 0.10 * s, 0.05 - 0.035 * s, 0.05 - 0.035 * s };
+		double r = random.nextDouble();
+		for (int judge = 0; judge < weight.length; judge++) {
+			r -= weight[judge];
+			if (r < 0) {
+				return judge;
+			}
+		}
+		return 0;
+	}
+
+	/** 判定に応じたズレ(us)。正が FAST */
+	private static long timing(Random random, int judge) {
+		final int[] from = { 0, 18, 40, 90 };
+		final int[] to = { 18, 40, 90, 140 };
+		final long ms = from[judge] * 1000L + (long) (random.nextDouble() * (to[judge] - from[judge]) * 1000);
+		return random.nextDouble() < 0.55 ? ms : -ms;
+	}
+
+	private static ClearType clearType(AbstractGrooveGauge gauge, int bp, ScoreData score) {
+		if (!gauge.isQualified()) {
+			return ClearType.Failed;
+		}
+		if (bp == 0) {
+			return score.getJudgeCount(2) > 0 ? ClearType.FullCombo
+					: score.getJudgeCount(1) > 0 ? ClearType.Perfect : ClearType.Max;
+		}
+		return gauge.getClearType();
+	}
+
+	/** 本物のプレイと同じゲージ。ゲージの種類はプレイヤー設定のもの */
+	static AbstractGrooveGauge gauge(BMSModel model, PlayerResource resource, boolean course) {
+		final int type = Math.max(0, Math.min(AbstractGrooveGauge.HAZARD, resource.getPlayerConfig().getGauge()));
+		return GrooveGauge.create(model, type, course ? 1 : 0, null);
+	}
+
+	/**
+	 * リザルト画面のデータを PlayerResource に入れる。今回のスコア・自己ベスト・ターゲット・ゲージの推移・
+	 * ノーツごとの判定(ノーツ分布・タイミング分布のグラフ用)。
+	 *
+	 * @return 自己ベスト(今回より前のスコア)
+	 */
+	static ScoreData result(PlayerResource resource) {
+		final BMSModel model = chart("Skin Preview", "[ANOTHER]", 1);
+		resource.setPlayMode(BMSPlayerMode.PLAY);
+		resource.setBMSModel(model);
+		resource.setSongdata(song(model));
+		resource.setReplayData(new ReplayData());
+
+		final Play best = play(model, 11, 0.55, gauge(model, resource, false), false);
+		final Play target = play(model, 12, 0.75, gauge(model, resource, false), false);
+		final Play now = play(model, 13, 0.85, gauge(model, resource, false), true);
+		resource.setScoreData(now.score());
+		resource.setGrooveGauge(now.gauge());
+		resource.setGauge(now.gaugeLog());
+		resource.setMaxcombo(now.score().getCombo());
+		resource.setTargetScoreData(target.score());
+		resource.setRivalScoreData(target.score());
+		return best.score();
+	}
+
+	/**
+	 * コースリザルト画面のデータを PlayerResource に入れる。4曲のコース(段位ゲージ)を通しで疑似プレイする。
+	 *
+	 * @return 自己ベスト(今回より前のコーススコア)
+	 */
+	static ScoreData courseResult(PlayerResource resource) {
+		final String[] stages = { "Skin Preview Stage 1", "Skin Preview Stage 2", "Skin Preview Stage 3", "Skin Preview Final" };
+		final BMSModel[] models = new BMSModel[stages.length];
+		for (int i = 0; i < models.length; i++) {
+			models[i] = chart(stages[i], "[ANOTHER]", 101 + i);
+		}
+		final CourseData course = new CourseData();
+		course.setName("Skin Preview Course");
+		course.setSong(models);
+		course.setConstraint(new CourseData.CourseDataConstraint[] { CourseData.CourseDataConstraint.CLASS });
+		course.setRelease(false);
+
+		resource.setPlayMode(BMSPlayerMode.PLAY);
+		resource.setCourseData(course);
+		resource.setCourseBMSModels(models);
+		resource.setReplayData(new ReplayData());
+
+		final AbstractGrooveGauge gauge = gauge(models[0], resource, true);
+		final ScoreData total = new ScoreData(models[0].getMode());
+		final int[] distribution = new int[301];
+		int notes = 0, bp = 0, maxcombo = 0;
+		long duration = 0;
+		Play last = null;
+		for (int i = 0; i < models.length; i++) {
+			last = play(models[i], 201 + i, 0.8 - 0.05 * i, gauge, true);
+			final ScoreData s = last.score();
+			for (int judge = 0; judge < 6; judge++) {
+				total.addJudgeCount(judge, true, s.getJudgeCount(judge, true));
+				total.addJudgeCount(judge, false, s.getJudgeCount(judge, false));
+			}
+			total.setPassnotes(total.getPassnotes() + s.getPassnotes());
+			notes += s.getNotes();
+			bp += s.getMinbp();
+			duration += s.getTotalDuration();
+			maxcombo = Math.max(maxcombo, s.getCombo());
+			total.addPlaytime(s.getPlaytime());
+			resource.addCourseGauge(last.gaugeLog());
+			addTiming(models[i], distribution);
+		}
+		total.setNotes(notes);
+		total.setMinbp(bp);
+		total.setTotalDuration(duration);
+		total.setCombo(maxcombo);
+		total.setAvgjudge(notes > 0 ? duration / notes : 0);
+		total.setGauge(gauge.getType());
+		total.setDate(PLAY_DATE);
+		total.setPlaycount(4);
+		total.setClear(clearType(gauge, bp, total).id);
+
+		resource.setBMSModel(models[models.length - 1]);
+		resource.setSongdata(song(models[models.length - 1]));
+		resource.setScoreData(last.score());
+		resource.setGrooveGauge(gauge);
+		resource.setGauge(last.gaugeLog());
+		resource.setMaxcombo(maxcombo);
+		resource.setCourseScoreData(total);
+		resource.setCourseTimingDistribution(distribution);
+
+		// 自己ベスト: 同じコースを少し下手に通した結果
+		final AbstractGrooveGauge bestGauge = gauge(models[0], resource, true);
+		final ScoreData best = new ScoreData(models[0].getMode());
+		int bestBp = 0;
+		for (int i = 0; i < models.length; i++) {
+			final ScoreData s = play(models[i], 301 + i, 0.6, bestGauge, false).score();
+			for (int judge = 0; judge < 6; judge++) {
+				best.addJudgeCount(judge, true, s.getJudgeCount(judge, true));
+				best.addJudgeCount(judge, false, s.getJudgeCount(judge, false));
+			}
+			bestBp += s.getMinbp();
+		}
+		best.setNotes(notes);
+		best.setMinbp(bestBp);
+		best.setClear(clearType(bestGauge, bestBp, best).id);
+		return best;
+	}
+
+	/** ノーツに書き込んだズレを、タイミング分布(±150ms、1ms刻み)に足す */
+	static void addTiming(BMSModel model, int[] distribution) {
+		final int center = distribution.length / 2;
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int lane = 0; lane < model.getMode().key; lane++) {
+				final Note n = tl.getNote(lane);
+				if (n != null && n.getState() >= 1) {
+					final int t = n.getPlayTime();
+					if (-center <= t && t <= center) {
+						distribution[t + center]++;
+					}
+				}
+			}
+		}
 	}
 }

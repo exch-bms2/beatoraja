@@ -14,7 +14,15 @@ import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.ObjectMap;
 
 import bms.player.beatoraja.*;
+import bms.model.BMSModel;
+import bms.model.Note;
+import bms.model.TimeLine;
 import bms.player.beatoraja.decide.MusicDecide;
+import bms.player.beatoraja.result.AbstractResult;
+import bms.player.beatoraja.result.CourseResult;
+import bms.player.beatoraja.result.CourseResultSkin;
+import bms.player.beatoraja.result.MusicResult;
+import bms.player.beatoraja.result.MusicResultSkin;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
@@ -31,6 +39,9 @@ public final class SkinPreviewSandboxTest {
 		luaIoWritesStayInMemory();
 		luaMainStateWritesAreBlocked();
 		demoDecideLoopsFromZero();
+		fixturesAreDeterministic();
+		demoResultLoopsWithoutSaving();
+		demoCourseResultShowsTheWholeCourse();
 		System.out.println("SkinPreviewSandboxTest: OK");
 	}
 
@@ -205,7 +216,132 @@ public final class SkinPreviewSandboxTest {
 		eq(context.sandbox().blockedCount("event 15"), 1, "skin events do nothing in the demo");
 	}
 
+	private static void fixturesAreDeterministic() {
+		final BMSModel a = PreviewFixtures.chart("t", "s", 7);
+		final BMSModel b = PreviewFixtures.chart("t", "s", 7);
+		eq(a.getTotalNotes(), b.getTotalNotes(), "same seed, same chart");
+		check(a.getTotalNotes() > 800 && a.getTotalNotes() < 2000, "a plausible note count: " + a.getTotalNotes());
+		check(a.getLastNoteTime() <= PreviewFixtures.LENGTH, "chart fits the song length");
+
+		final PlayerResource first = newResource();
+		final PlayerResource second = newResource();
+		final ScoreData best = PreviewFixtures.result(first);
+		PreviewFixtures.result(second);
+		final ScoreData score = first.getScoreData();
+		eq(score.getExscore(), second.getScoreData().getExscore(), "same play every time");
+		int judged = 0;
+		for (int judge = 0; judge < 5; judge++) {
+			judged += score.getJudgeCount(judge);
+		}
+		eq(judged, first.getBMSModel().getTotalNotes(), "every note judged once");
+		eq(score.getNotes(), first.getBMSModel().getTotalNotes(), "score notes");
+		check(score.getExscore() > best.getExscore(), "this play beats the previous best");
+		check(first.getTargetScoreData() != null, "target score");
+		final int states = countJudgedNotes(first.getBMSModel());
+		eq(states, judged, "judgements are written to the notes for the graphs");
+		final int logSize = first.getGauge()[first.getGrooveGauge().getType()].size;
+		check(logSize >= first.getBMSModel().getLastNoteTime() / 500, "gauge history covers the song: " + logSize);
+		check(first.getSongdata().getBMSModel() == first.getBMSModel(), "song carries the chart for graphs");
+	}
+
+	private static void demoResultLoopsWithoutSaving() throws Exception {
+		final AtomicLong nanos = new AtomicLong(1_000_000_000L);
+		final MainController main = allocate(MainController.class); // 設定以外は空。スコアの保存などに触れると NPE になる
+		set(main, MainController.class, "config", new Config());
+		final PreviewContext context = new PreviewContext(new TimerManager(nanos::get), newResource(), new IntMap<>());
+		final TimerManager timer = context.timer();
+		final MainState demo = PreviewStates.create(main, context, bms.player.beatoraja.skin.SkinType.RESULT);
+		check(demo instanceof MusicResult, "demo is a real MusicResult: " + demo.getClass().getSimpleName());
+		final MusicResult result = (MusicResult) demo;
+		check(result.getNewScore() == context.resource().getScoreData(), "shows the fixture play");
+		check(result.getOldScore().getExscore() > 0 && result.getOldScore().getExscore() < result.getNewScore().getExscore(),
+				"previous best shown");
+		eq(result.getState(), AbstractResult.STATE_OFFLINE, "no IR");
+		eq(result.getReplayStatus(0).ordinal(), AbstractResult.ReplayStatus.NOT_EXIST.ordinal(), "no replay");
+		check(result.getTimingDistribution().getStdDev() > 0, "timing distribution");
+		eq(result.getScoreDataProperty().getNowEXScore(), result.getNewScore().getExscore(), "score properties");
+
+		final MusicResultSkin skin = new MusicResultSkin(header());
+		skin.setInput(500);
+		skin.setScene(60_000); // 本物はキー入力を待つ
+		skin.setFadeout(300);
+		skin.setRankTime(1000);
+		context.attach(demo, skin);
+		eq(timer.getNowTime(), 0, "starts at Timer=0");
+		advance(nanos, context, 100);
+		check(timer.isTimerOn(TIMER_RESULTGRAPH_BEGIN) && !timer.isTimerOn(TIMER_RESULT_UPDATESCORE), "graph first");
+		advance(nanos, context, 500);
+		check(timer.isTimerOn(TIMER_STARTINPUT), "input accepted");
+		advance(nanos, context, 1500);
+		check(timer.isTimerOn(TIMER_RESULT_UPDATESCORE) && !timer.isTimerOn(TIMER_FADEOUT), "score update after a key press");
+		advance(nanos, context, 4000);
+		check(timer.isTimerOn(TIMER_FADEOUT), "closes after another key press");
+		advance(nanos, context, 400);
+		eq(timer.getNowTime(), 0, "loops back to Timer=0");
+		check(!timer.isTimerOn(TIMER_RESULT_UPDATESCORE), "timers reset on loop");
+
+		PreviewGuard.run(context.sandbox(), () -> result.saveReplayData(0));
+		eq(context.sandbox().blockedCount("replay write"), 1, "replay save blocked");
+	}
+
+	private static void demoCourseResultShowsTheWholeCourse() throws Exception {
+		final AtomicLong nanos = new AtomicLong(1_000_000_000L);
+		final MainController main = allocate(MainController.class);
+		set(main, MainController.class, "config", new Config());
+		final PreviewContext context = new PreviewContext(new TimerManager(nanos::get), newResource(), new IntMap<>());
+		final MainState demo = PreviewStates.create(main, context, bms.player.beatoraja.skin.SkinType.COURSE_RESULT);
+		check(demo instanceof CourseResult, "demo is a real CourseResult");
+		final CourseResult result = (CourseResult) demo;
+		final PlayerResource resource = context.resource();
+		eq(resource.getCourseBMSModels().length, 4, "four stages");
+		eq(resource.getCourseGauge().size, 4, "gauge history per stage");
+		int notes = 0;
+		for (BMSModel model : resource.getCourseBMSModels()) {
+			notes += model.getTotalNotes();
+		}
+		eq(result.getNewScore().getNotes(), notes, "course score covers every stage");
+		check(resource.getGrooveGauge().isCourseGauge(), "class gauge");
+		check(result.getTimingDistribution().getStdDev() > 0, "course timing distribution");
+		check(resource.getCoursetitle() != null, "course title");
+
+		final CourseResultSkin skin = new CourseResultSkin(header());
+		skin.setInput(500);
+		skin.setScene(60_000);
+		skin.setFadeout(300);
+		context.attach(demo, skin);
+		advance(nanos, context, 100);
+		check(context.timer().isTimerOn(TIMER_RESULT_UPDATESCORE), "course result shows the update at once");
+		advance(nanos, context, 4500);
+		check(context.timer().isTimerOn(TIMER_FADEOUT), "closes");
+		advance(nanos, context, 400);
+		eq(context.timer().getNowTime(), 0, "loops back to Timer=0");
+	}
+
 	// ---- helpers ----
+
+	private static PlayerResource newResource() {
+		return new PlayerResource(null, new Config(), new PlayerConfig());
+	}
+
+	private static SkinHeader header() {
+		final SkinHeader header = new SkinHeader();
+		header.setSourceResolution(Resolution.HD);
+		header.setDestinationResolution(Resolution.HD);
+		return header;
+	}
+
+	private static int countJudgedNotes(BMSModel model) {
+		int count = 0;
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int lane = 0; lane < model.getMode().key; lane++) {
+				final Note n = tl.getNote(lane);
+				if (n != null && n.getState() >= 1) {
+					count++;
+				}
+			}
+		}
+		return count;
+	}
 
 	private static void advance(AtomicLong nanos, PreviewContext context, long millis) {
 		nanos.addAndGet(millis * 1_000_000L);

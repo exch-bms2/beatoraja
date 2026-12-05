@@ -489,8 +489,9 @@ public class SkinConfiguration extends MainState {
 	}
 
 	private void loadSelectedSkinPreview() {
+		// リザルト画面はスコアなどがないと表示できないので、デモ画面がなければプレビューしない
 		if (selectedSkinHeader == null || config == null || type == SkinType.SKIN_SELECT
-				|| type == SkinType.RESULT || type == SkinType.COURSE_RESULT) {
+				|| ((type == SkinType.RESULT || type == SkinType.COURSE_RESULT) && !PreviewStates.supports(type))) {
 			setSelectedSkin(null);
 			return;
 		}

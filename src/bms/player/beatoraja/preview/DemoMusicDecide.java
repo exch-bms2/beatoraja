@@ -1,7 +1,5 @@
 package bms.player.beatoraja.preview;
 
-import static bms.player.beatoraja.skin.SkinProperty.*;
-
 import bms.player.beatoraja.MainController;
 import bms.player.beatoraja.decide.MusicDecide;
 import bms.player.beatoraja.skin.Skin;
@@ -34,19 +32,8 @@ public final class DemoMusicDecide extends MusicDecide {
 	@Override
 	public void render() {
 		final Skin skin = getSkin();
-		if (skin == null) {
-			return;
-		}
-		final long nowtime = timer.getNowTime();
-		if (nowtime > skin.getInput()) {
-			timer.switchTimer(TIMER_STARTINPUT, true);
-		}
-		if (timer.isTimerOn(TIMER_FADEOUT)) {
-			if (timer.getNowTime(TIMER_FADEOUT) > skin.getFadeout()) {
-				context.restart();
-			}
-		} else if (nowtime > skin.getScene()) {
-			timer.setTimerOn(TIMER_FADEOUT);
+		if (skin != null) {
+			DemoScript.advance(timer, skin, context, 0);
 		}
 	}
 

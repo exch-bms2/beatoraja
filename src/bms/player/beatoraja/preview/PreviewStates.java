@@ -14,12 +14,17 @@ public final class PreviewStates {
 
 	/** デモ画面があるか。ない種別は従来どおりスキン選択画面の上で表示する */
 	public static boolean supports(SkinType type) {
-		return type == SkinType.DECIDE;
+		return switch (type) {
+			case DECIDE, RESULT, COURSE_RESULT -> true;
+			default -> false;
+		};
 	}
 
 	static MainState create(MainController main, PreviewContext context, SkinType type) {
 		return switch (type) {
 			case DECIDE -> new DemoMusicDecide(main, context);
+			case RESULT -> new DemoMusicResult(main, context, PreviewFixtures.result(context.resource()));
+			case COURSE_RESULT -> new DemoCourseResult(main, context, PreviewFixtures.courseResult(context.resource()));
 			default -> throw new IllegalArgumentException("No preview state for " + type);
 		};
 	}

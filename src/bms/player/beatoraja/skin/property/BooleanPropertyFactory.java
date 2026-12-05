@@ -400,13 +400,13 @@ public class BooleanPropertyFactory {
 				}),
 		disable_save_score(OPTION_DISABLE_SAVE_SCORE, DrawProperty.TYPE_NO_STATIC,
 				// TODO select, decide時の実装
-				(state) -> (!state.main.getPlayerResource().isUpdateScore())),
+				(state) -> (!state.resource.isUpdateScore())),
 		enable_save_score(OPTION_ENABLE_SAVE_SCORE, DrawProperty.TYPE_NO_STATIC,
 				// TODO select, decide時の実装
-				(state) -> (state.main.getPlayerResource().isUpdateScore())),
+				(state) -> (state.resource.isUpdateScore())),
 		no_save_clear(OPTION_NO_SAVE_CLEAR, DrawProperty.TYPE_NO_STATIC,
 				// TODO 未実装
-				(state) -> (state.main.getPlayerResource().isUpdateScore())),
+				(state) -> (state.resource.isUpdateScore())),
 
 			bgaoff(40, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT, state -> (!state.resource.getBMSResource().isBGAOn())),
 			bgaon(41, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT, state -> (state.resource.getBMSResource().isBGAOn())),
@@ -553,20 +553,20 @@ public class BooleanPropertyFactory {
 		course_stage4(OPTION_COURSE_STAGE4, createCourseStageProperty(3)),
 		course_stage_final(OPTION_COURSE_STAGE_FINAL, createCourseFinalStageProperty()),
 		mode_course(OPTION_MODE_COURSE, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
-				(state) -> (state.main.getPlayerResource().getCourseData() != null)),
+				(state) -> (state.resource.getCourseData() != null)),
 
 		stagefile(191, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
-				(state) -> (state.main.getPlayerResource().getBMSResource().getStagefile() != null)),
+				(state) -> (state.resource.getBMSResource().getStagefile() != null)),
 		no_stagefile(190, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
-				(state) -> (state.main.getPlayerResource().getBMSResource().getStagefile() == null)),
+				(state) -> (state.resource.getBMSResource().getStagefile() == null)),
 		backbmp(195, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
-				(state) -> (state.main.getPlayerResource().getBMSResource().getBackbmp() != null)),
+				(state) -> (state.resource.getBMSResource().getBackbmp() != null)),
 		no_backbmp(194, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
-				(state) -> (state.main.getPlayerResource().getBMSResource().getBackbmp() == null)),
+				(state) -> (state.resource.getBMSResource().getBackbmp() == null)),
 		banner(193, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
-				(state) -> (state.main.getPlayerResource().getBMSResource().getBanner() != null)),
+				(state) -> (state.resource.getBMSResource().getBanner() != null)),
 		no_banner(192, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
-				(state) -> (state.main.getPlayerResource().getBMSResource().getBanner() == null)),
+				(state) -> (state.resource.getBMSResource().getBanner() == null)),
 
 		judge_1p_perfect(241, createNowJudge(0, 0)),
 		judge_1p_early(1242, createNowJudge(0, 1)),
@@ -703,13 +703,13 @@ public class BooleanPropertyFactory {
 						&& result.getDisplayScore().getExscore() == state.getScoreDataProperty().getRivalScore())),
 
 		result_clear(OPTION_RESULT_CLEAR,new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
-			final ScoreData score = state instanceof MusicResult result ? result.getDisplayScore() : state.main.getPlayerResource().getScoreData();
-			final ScoreData cscore = state.main.getPlayerResource().getCourseScoreData();
+			final ScoreData score = state instanceof MusicResult result ? result.getDisplayScore() : state.resource.getScoreData();
+			final ScoreData cscore = state.resource.getCourseScoreData();
 			return score != null && score.getClear() != Failed.id && (cscore == null || cscore.getClear() != Failed.id);
 		})),
 		result_fail(OPTION_RESULT_FAIL,new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
-			final ScoreData score = state instanceof MusicResult result ? result.getDisplayScore() : state.main.getPlayerResource().getScoreData();
-			final ScoreData cscore = state.main.getPlayerResource().getCourseScoreData();
+			final ScoreData score = state instanceof MusicResult result ? result.getDisplayScore() : state.resource.getScoreData();
+			final ScoreData cscore = state.resource.getCourseScoreData();
 			return (score != null && score.getClear() == Failed.id) || (cscore != null && cscore.getClear() == Failed.id);
 		})),
 		result_1pwin(352,DrawProperty.TYPE_NO_STATIC,

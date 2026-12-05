@@ -272,6 +272,14 @@ public final class PlayerResource {
 		};
 	}
 
+	/**
+	 * ファイルから読み込まずに譜面を設定する。スキンプレビューのデモ画面が、メモリ上で作った譜面を使うためのもの
+	 */
+	public void setBMSModel(BMSModel model) {
+		this.model = model;
+		this.orgmode = model != null ? model.getMode() : null;
+	}
+
 	public BMSModel getBMSModel() {
 		return model;
 	}
@@ -362,6 +370,15 @@ public final class PlayerResource {
 		course = models.toArray(BMSModel.class);
 		updateCourseScore = true;
 		return true;
+	}
+
+	/**
+	 * ファイルから読み込まずにコースの譜面を設定する(スキンプレビュー用)
+	 */
+	public void setCourseBMSModels(BMSModel[] models) {
+		course = models;
+		courseindex = 0;
+		courseTimingDistributions = null;
 	}
 
 	public BMSModel[] getCourseBMSModels() {

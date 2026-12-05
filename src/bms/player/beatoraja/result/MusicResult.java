@@ -64,6 +64,11 @@ public class MusicResult extends AbstractResult {
 		super(main, MainStateType.RESULT);
 	}
 
+	/** タイマーと PlayerResource を指定して作る(スキンプレビューのデモ画面用) */
+	protected MusicResult(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, MainStateType.RESULT, timer, resource);
+	}
+
 	public void create() {
 		prepareScoreDisplay();
 		for(int i = 0;i < REPLAY_SIZE;i++) {
