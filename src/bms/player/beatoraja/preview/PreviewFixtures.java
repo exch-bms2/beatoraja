@@ -12,7 +12,11 @@ import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.CourseData;
 import bms.player.beatoraja.PlayerResource;
 import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.RivalDataAccessor;
 import bms.player.beatoraja.ScoreData;
+import bms.player.beatoraja.ir.IRPlayerData;
+import bms.player.beatoraja.ir.IRScoreData;
+import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.AbstractGrooveGauge;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.GrooveGauge;
@@ -319,6 +323,97 @@ public final class PreviewFixtures {
 		best.setMinbp(bestBp);
 		best.setClear(clearType(bestGauge, bestBp, best).id);
 		return best;
+	}
+
+	/**
+	 * 選曲画面に並べる譜面。所持曲として表示するため、実在しないパスを入れる(ファイルは読まない)。
+	 *
+	 * @param difficulty 1:BEGINNER 〜 5:INSANE
+	 */
+	static SongData selectChart(String title, String subtitle, long seed, int difficulty, int level) {
+		final BMSModel model = chart(title, subtitle, seed);
+		model.setDifficulty(difficulty);
+		model.setPlaylevel(String.valueOf(level));
+		final SongData song = song(model);
+		song.setLevel(level);
+		song.setPath("preview/" + model.getSHA256() + ".bms");
+		song.setAdddate((int) PLAY_DATE);
+		return song;
+	}
+
+	/** 選曲画面の自己ベスト。同じ譜面の疑似プレイの結果に、指定のクリアランプを付ける */
+	static ScoreData selectScore(SongData song, PlayerResource resource, long seed, double skill, ClearType clear) {
+		final BMSModel model = song.getBMSModel();
+		final ScoreData score = play(model, seed, skill, gauge(model, resource, false), false).score();
+		score.setClear(clear.id);
+		if (clear.id >= ClearType.FullCombo.id) {
+			score.setMinbp(0);
+			score.setCombo(model.getTotalNotes());
+		}
+		return score;
+	}
+
+	/**
+	 * 判定の割合だけで作るスコア(IR ランキングの他のプレイヤー・コースの自己ベスト用)
+	 *
+	 * @param rate EX スコアの割合(0〜1)
+	 */
+	static ScoreData scoreOf(String sha256, int notes, double rate, ClearType clear) {
+		final double r = Math.max(0.5, Math.min(1, rate));
+		final int miss = clear.id >= ClearType.FullCombo.id ? 0 : (int) Math.round(notes * (1 - r) * 0.2);
+		final int pg = Math.max(0, Math.min(notes - miss, (int) Math.round(notes * (2 * r - 1))));
+		final int gr = Math.max(0, notes - pg - miss);
+		final ScoreData score = new ScoreData(Mode.BEAT_7K);
+		score.setSha256(sha256);
+		score.setEpg(pg - pg / 2);
+		score.setLpg(pg / 2);
+		score.setEgr(gr / 2);
+		score.setLgr(gr - gr / 2);
+		score.setEbd(miss / 3);
+		score.setLpr(miss - miss / 3);
+		score.setNotes(notes);
+		score.setPassnotes(notes);
+		score.setMinbp(miss + miss / 2);
+		score.setCombo(miss == 0 ? notes : notes / (miss + 1) + miss);
+		score.setClear(clear.id);
+		score.setPlaycount(3 + (int) (r * 20));
+		score.setClearcount(clear.id > ClearType.Failed.id ? 2 + (int) (r * 10) : 0);
+		score.setDate(PLAY_DATE);
+		return score;
+	}
+
+	/** IR ランキングの「自分」の ID */
+	static final String RANKING_PLAYER_ID = "preview-you";
+	private static final RivalDataAccessor NO_RIVALS = new RivalDataAccessor();
+
+	/**
+	 * IR ランキング。他のプレイヤーのスコアは乱数の種で決まる。自分のスコア(mine)があれば順位に入れる
+	 *
+	 * @param players 他のプレイヤーの人数
+	 */
+	static RankingData ranking(String sha256, int notes, ScoreData mine, int players, long seed) {
+		final Random random = new Random(seed);
+		final List<IRScoreData> scores = new ArrayList<>();
+		for (int i = 0; i < players; i++) {
+			final double rate = 0.97 - 0.42 * i / Math.max(1, players - 1) + (random.nextDouble() - 0.5) * 0.02;
+			final ClearType clear = rate > 0.95 ? ClearType.FullCombo : rate > 0.88 ? ClearType.ExHard
+					: rate > 0.8 ? ClearType.Hard : rate > 0.7 ? ClearType.Normal
+					: rate > 0.62 ? ClearType.Easy : rate > 0.58 ? ClearType.AssistEasy : ClearType.Failed;
+			final ScoreData score = scoreOf(sha256, notes, rate, clear);
+			score.setPlayer(String.format("PLAYER %02d", i + 1));
+			score.setID("preview-" + i);
+			scores.add(new IRScoreData(score));
+		}
+		if (mine != null) {
+			// 自己ベストに IR 上の名前を付ける(表示には使わない値)
+			mine.setPlayer("YOU");
+			mine.setID(RANKING_PLAYER_ID);
+			scores.add(new IRScoreData(mine));
+		}
+		final RankingData ranking = new RankingData();
+		ranking.updateScore(new IRPlayerData(RANKING_PLAYER_ID, "YOU", ""), NO_RIVALS,
+				scores.toArray(IRScoreData[]::new), mine);
+		return ranking;
 	}
 
 	/** ノーツに書き込んだズレを、タイミング分布(±150ms、1ms刻み)に足す */

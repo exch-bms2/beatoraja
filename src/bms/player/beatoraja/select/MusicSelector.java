@@ -32,7 +32,7 @@ import bms.player.beatoraja.song.SongDatabaseAccessor;
  *
  * @author exch
  */
-public final class MusicSelector extends MainState {
+public class MusicSelector extends MainState {
 	private PlaySide selectedPlaySide = PlaySide.P1;
 
 	public PlaySide getSelectedPlaySide() {
@@ -91,7 +91,7 @@ public final class MusicSelector extends MainState {
 	private ScoreDataCache scorecache;
 	private ScoreDataCache rivalcache;
 	
-	private RankingData currentir;
+	protected RankingData currentir;
 	/**
 	 * ランキング表示位置
 	 */
@@ -134,6 +134,7 @@ public final class MusicSelector extends MainState {
 		
 		try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.SELECT_BAR_INIT)) {
 			bar = new BarRenderer(this, manager);
+			manager.init();
 			timing.outcome(StartupDiagnostics.Outcome.OK);
 		}
 		banners = new PixmapResourcePool(resource.getConfig().getBannerPixmapGen());
@@ -143,6 +144,29 @@ public final class MusicSelector extends MainState {
 		if (!songUpdated && main.getPlayerResource().getConfig().isUpdatesong()) {
 			main.updateSong(null);
 		}
+	}
+
+	/**
+	 * 本体と共有しないタイマー・PlayerResource で作る(スキンプレビューのデモ画面用)。
+	 * 楽曲 DB・スコア DB・難易度表・IR は使わない。表示するバーは {@link BarManager#setBars} で渡す
+	 */
+	protected MusicSelector(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, MainStateType.MUSICSELECT, timer, resource);
+		this.config = resource.getPlayerConfig();
+		scorecache = new ScoreDataCache() {
+			@Override
+			protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
+				return null;
+			}
+
+			@Override
+			protected void readScoreDatasFromSource(ScoreDataCollector collector, SongData[] songs, int lnmode) {
+			}
+		};
+		bar = new BarRenderer(this, manager);
+		banners = new PixmapResourcePool(resource.getConfig().getBannerPixmapGen());
+		stagefiles = new PixmapResourcePool(resource.getConfig().getStagefilePixmapGen());
+		musicinput = new MusicSelectInputProcessor(this);
 	}
 	
 	public void setRival(PlayerInformation rival) {

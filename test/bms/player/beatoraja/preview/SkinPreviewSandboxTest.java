@@ -23,6 +23,11 @@ import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.CourseResultSkin;
 import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.result.MusicResultSkin;
+import bms.player.beatoraja.select.MusicSelectSkin;
+import bms.player.beatoraja.select.MusicSelector;
+import bms.player.beatoraja.select.bar.Bar;
+import bms.player.beatoraja.select.bar.DirectoryBar;
+import bms.player.beatoraja.select.bar.SongBar;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
@@ -42,6 +47,7 @@ public final class SkinPreviewSandboxTest {
 		fixturesAreDeterministic();
 		demoResultLoopsWithoutSaving();
 		demoCourseResultShowsTheWholeCourse();
+		demoSelectBrowsesFixtureBars();
 		System.out.println("SkinPreviewSandboxTest: OK");
 	}
 
@@ -315,6 +321,64 @@ public final class SkinPreviewSandboxTest {
 		check(context.timer().isTimerOn(TIMER_FADEOUT), "closes");
 		advance(nanos, context, 400);
 		eq(context.timer().getNowTime(), 0, "loops back to Timer=0");
+	}
+
+	private static void demoSelectBrowsesFixtureBars() throws Exception {
+		final AtomicLong nanos = new AtomicLong(1_000_000_000L);
+		final MainController main = allocate(MainController.class); // 設定以外は空。楽曲 DB・スコア DB・IR に触れると NPE になる
+		set(main, MainController.class, "config", new Config());
+		final PreviewContext context = new PreviewContext(new TimerManager(nanos::get), newResource(), new IntMap<>());
+		final TimerManager timer = context.timer();
+		final MainState demo = PreviewStates.create(main, context, bms.player.beatoraja.skin.SkinType.MUSIC_SELECT);
+		check(demo instanceof MusicSelector, "demo is a real MusicSelector: " + demo.getClass().getSimpleName());
+		final DemoMusicSelector select = (DemoMusicSelector) demo;
+		final Bar first = select.getSelectedBar();
+		check(first instanceof SongBar song && song.existsSong() && first.getScore() != null, "starts on an owned, played chart");
+		check(context.resource().getSongdata() == ((SongBar) first).getSongData(), "song information follows the cursor");
+		check(((SongBar) first).getSongData().getInformation() != null, "note distribution information");
+		eq(select.getScoreDataProperty().getNowEXScore(), first.getScore().getExscore(), "score properties follow the cursor");
+		eq(select.getBarManager().getDirectory().size, 1, "inside a folder");
+
+		final MusicSelectSkin skin = new MusicSelectSkin(header());
+		skin.setInput(500);
+		context.attach(demo, skin);
+		eq(timer.getNowTime(), 0, "starts at Timer=0");
+		advance(nanos, context, 100);
+		check(timer.isTimerOn(TIMER_SONGBAR_CHANGE) && !timer.isTimerOn(TIMER_STARTINPUT), "bar shown before input");
+		check(select.getCurrentRankingData() == null, "ranking not loaded yet");
+		advance(nanos, context, 500);
+		check(timer.isTimerOn(TIMER_STARTINPUT) && timer.isTimerOn(TIMER_IR_CONNECT_BEGIN), "input accepted, IR connecting");
+		advance(nanos, context, 800);
+		check(timer.isTimerOn(TIMER_IR_CONNECT_SUCCESS) && !timer.isTimerOn(TIMER_IR_CONNECT_BEGIN), "IR loaded");
+		final var ranking = select.getCurrentRankingData();
+		check(ranking != null && ranking.getTotalPlayer() == 41 && ranking.getRank() >= 1 && ranking.getRank() <= 41,
+				"fixture ranking with the player in it");
+		check(ranking.getScore(0).getExscore() >= ranking.getScore(40).getExscore(), "ranking sorted by score");
+
+		advance(nanos, context, DemoMusicSelector.moveTime(skin, 0) - 1400 + 100);
+		eq(select.moved(), 1, "cursor moved once");
+		check(select.getSelectedBar() != first && select.getCurrentRankingData() == null, "ranking reloads after a move");
+		advance(nanos, context, DemoMusicSelector.moveTime(skin, DemoMusicSelector.MOVES - 1) - timer.getNowTime() + 100);
+		eq(select.moved(), DemoMusicSelector.MOVES, "all moves done");
+		check(select.getSelectedBar() instanceof DirectoryBar, "stops on a folder: " + select.getSelectedBar().getTitle());
+		check(context.resource().getSongdata() == null, "no song information on a folder");
+
+		advance(nanos, context, DemoMusicSelector.panelOpenTime(skin) - timer.getNowTime() + 100);
+		eq(select.getPanelState(), 1, "option panel open");
+		check(timer.isTimerOn(TIMER_PANEL1_ON), "panel timer");
+		advance(nanos, context, DemoMusicSelector.PANEL_HOLD);
+		eq(select.getPanelState(), 0, "option panel closed");
+		check(timer.isTimerOn(TIMER_PANEL1_OFF), "panel close timer");
+		advance(nanos, context, DemoMusicSelector.END_DELAY);
+		eq(timer.getNowTime(), 0, "loops back to Timer=0");
+		eq(select.moved(), 0, "script restarts");
+		check(select.getSelectedBar() == first, "cursor back on the first chart");
+
+		PreviewGuard.run(context.sandbox(), () -> {
+			select.select(first);
+			select.selectSong(BMSPlayerMode.PLAY);
+		});
+		eq(context.sandbox().blockedCount(null), 2, "selection does not change state");
 	}
 
 	// ---- helpers ----
