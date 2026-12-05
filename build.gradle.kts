@@ -347,6 +347,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.BitmapFontCacheTest",
     "bms.player.beatoraja.skin.LibGdxCompatibilityTest",
     "bms.player.beatoraja.skin.lr2.LR2SkinResourceLifecycleTest",
+    "bms.player.beatoraja.skin.lr2.LR2SkinSelectNullClickEventTest",
     "bms.player.beatoraja.skin.json.JSONSkinResourceLifecycleTest",
     "bms.player.beatoraja.skin.json.JSONSkinLoaderTest",
     "bms.player.beatoraja.skin.json.SkinFontSourceCacheTest",
