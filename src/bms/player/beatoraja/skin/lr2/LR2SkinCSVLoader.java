@@ -383,6 +383,8 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 							values[6] * dsth / srch, values[7], values[8], values[9], values[10], values[11],
 							values[12], values[13], values[14], values[15], values[16], values[17], values[18],
 							values[19], values[20], readOffset(str, 21));
+					final var timer = slider.getDestinationTimer();
+					slider.setPanel(timer != null ? panelOfTimer(timer.getTimerId()) : SkinObject.PANEL_ANY);
 				}
 			}
 		});
@@ -490,6 +492,8 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 					if (values[12] == 1) {
 						button.setClickevent(values[11]);
 						button.setClickeventType(values[14] > 0 ? 0 : values[14] < 0 ? 1 : 2);
+						// panel: -1=常に有効, 0=パネルが開いていないとき, 1以上=そのパネルが開いているとき
+						button.setPanel(values[13]);
 					}
 					skin.add(button);
 					// System.out.println("Object Added - " +
@@ -521,6 +525,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 					if (images != null) {
 						onmouse = new SkinImage(images, values[10], values[9]);
 						skin.setMouseRect(onmouse, values[12], values[6] - values[13] - values[15], values[14], values[15]);
+						onmouse.setPanel(values[11]);
 						skin.add(onmouse);
 					}
 				}
@@ -759,6 +764,15 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 	SkinImage onmouse = null;
 	SkinGraph bar = null;
 	SkinSlider slider = null;
+
+	/**
+	 * LR2の #SRC_SLIDER には panel 欄がないため、DST のタイマーがパネル表示タイマー(21 - 27)のスライダーはそのパネル専用とみなす。
+	 * SRC のタイマーは画像アニメーション用で、スキンによっては表示と無関係な値が入っているため使わない。
+	 * それ以外のタイマーは {@link SkinObject#PANEL_ANY}。
+	 */
+	public static int panelOfTimer(int timer) {
+		return timer >= TIMER_PANEL1_ON && timer <= TIMER_PANEL7_ON ? timer - TIMER_PANEL1_ON + 1 : SkinObject.PANEL_ANY;
+	}
 	SkinNumber num = null;
 	SkinText text = null;
 	String line = null;

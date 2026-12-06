@@ -99,6 +99,8 @@ public final class MainController {
 
 	private IRStatus[] ir;
 	private final IRReviewSync reviewSync;
+	private final IRFavoriteSync favoriteSync;
+	private FavoriteReviewOverlay favoriteOverlay;
 
 	private RivalDataAccessor rivals = new RivalDataAccessor();
 
@@ -194,9 +196,11 @@ public final class MainController {
 		}
 
 		IRReviewSync createdReviewSync = null;
+		IRFavoriteSync createdFavoriteSync = null;
 		boolean constructed = false;
 		try {
 			createdReviewSync = IRReviewSync.forPrimary(player.getIrconfig(), ir);
+			createdFavoriteSync = IRFavoriteSync.forPrimary(player.getIrconfig(), ir, songdb);
 
 			rivals.update(this);
 
@@ -231,11 +235,13 @@ public final class MainController {
 		} finally {
 			if (!constructed) {
 				if (createdReviewSync != null) createdReviewSync.close();
+				if (createdFavoriteSync != null) createdFavoriteSync.close();
 				rivals.close();
 				closeIRConnections();
 			}
 		}
 		reviewSync = createdReviewSync;
+		favoriteSync = createdFavoriteSync;
 	}
 
 	public SkinOffset getOffset(int index) {
@@ -279,6 +285,7 @@ public final class MainController {
 	}
 
 	public void changeState(MainStateType state) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("state change")) return;
 		final long transitionStart = config.isMemoryDiagnostics() ? System.nanoTime() : 0;
 		final MainState newState = switch (state) {
 			case MUSICSELECT -> {
@@ -330,7 +337,9 @@ public final class MainController {
 	}
 
 	private void updateInputProcessor() {
-		if (skinAdjustment != null) {
+		if (favoriteOverlay != null) {
+			Gdx.input.setInputProcessor(favoriteOverlay.stage());
+		} else if (skinAdjustment != null) {
 			Gdx.input.setInputProcessor(skinAdjustment.stage());
 		} else if (current.getStage() != null) {
 			Gdx.input.setInputProcessor(new InputMultiplexer(input.getSkinMouseInput(), current.getStage(), input.getKeyBoardInputProcesseor()));
@@ -488,6 +497,7 @@ public final class MainController {
 	}
 
 	public void render() {
+		if (favoriteOverlay != null && favoriteOverlay.owner() != current) closeFavoriteReview();
 		if (windowMode != null && windowMode.isSwitching()) return;
 		final boolean toggleAdjustment = current instanceof BMSPlayer
 				&& input.getKeyBoardInputProcesseor().isOverlayTogglePressed();
@@ -613,6 +623,17 @@ public final class MainController {
 			downloadIpfsMessageRenderer(download.getMessage());
 		}
 
+		if (favoriteOverlay != null) {
+			if (favoriteOverlay.owner() != current || favoriteOverlay.closeRequested() || Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE))
+				closeFavoriteReview();
+			else favoriteOverlay.draw();
+			return;
+		}
+		if (input.isActivated(KeyboardShortcut.OPEN_REVIEW_REACTIONS)
+				&& (current.getStage() == null || current.getStage().getKeyboardFocus() == null)) {
+			openFavoriteReview();
+			if (favoriteOverlay != null) return;
+		}
 		if (skinAdjustment != null) {
 			Boolean save = skinAdjustment.saveRequested();
 			if (save != null || (adjustmentWasOpen && toggleAdjustment) || Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE))
@@ -713,6 +734,8 @@ public final class MainController {
 		}
 		bms.player.beatoraja.skin.lua.LuaCallDiagnostics.shutdown();
 		DrawDiagnostics.shutdown();
+		closeFavoriteReview();
+		if (favoriteSync != null) favoriteSync.close();
 		finishSkinAdjustment(false);
 		disposeInput();
 		if (obs != null) obs.close();
@@ -797,12 +820,34 @@ public final class MainController {
 		return ir;
 	}
 
+	public void openFavoriteReview() {
+		if (favoriteOverlay != null || skinAdjustment != null) return;
+		SongData song = null; int lnmode = 0;
+		if (current instanceof MusicSelector select && select.getSelectedBar() instanceof bms.player.beatoraja.select.bar.SongBar bar
+				&& bar.existsSong()) {
+			song = bar.getSongData(); lnmode = getReviewLnMode(song);
+		} else if (current instanceof MusicResult result) {
+			var target = result.getEditableLevelReview();
+			if (target != null) { song = target.song(); lnmode = target.lnmode(); }
+		}
+		if (song == null || song.getSha256() == null || song.getSha256().isEmpty()) return;
+		favoriteOverlay = new FavoriteReviewOverlay(current, song, lnmode, favoriteSync, config.getSystemfontpath());
+		input.setOverlayInput(true); updateInputProcessor();
+		if (Gdx.input.isCursorCatched()) Gdx.input.setCursorCatched(false);
+	}
+
+	private void closeFavoriteReview() {
+		if (favoriteOverlay == null) return;
+		favoriteOverlay.close(); favoriteOverlay = null;
+		input.setOverlayInput(false); updateInputProcessor();
+	}
+
 	public void syncReviewLevel(String sha256, double level, int lnmode) {
 		if (reviewSync != null) reviewSync.offerLevel(sha256, level, lnmode);
 	}
 
 	public int getReviewLnMode(SongData song) {
-		if (!song.hasUndefinedLongNote() || reviewSync == null) return 0;
+		if (!song.hasUndefinedLongNote()) return 0;
 		int fallback = player.getLnmode();
 		return playdata != null ? playdata.getLastPlayedLnMode(song.getSha256(), fallback) : fallback;
 	}

@@ -7,6 +7,8 @@ import java.util.Calendar;
 import java.util.function.IntFunction;
 
 import bms.model.Mode;
+import bms.player.beatoraja.decide.MusicDecide;
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.pattern.Random;
 import bms.player.beatoraja.result.MusicResult;
 import com.badlogic.gdx.Gdx;
@@ -59,6 +61,9 @@ public class IntegerPropertyFactory {
 	}
 	
 	public static IntegerProperty getIntegerProperty(String name) {
+		if ("timing_stddev_afterdot".equals(name)) {
+			return ValueType.timing_atddev_afterdot.property;
+		}
 		IntegerProperty property = IntegerPropertyPattern.get(PropertyScope.VALUE, name);
 		if (property != null) {
 			return property;
@@ -94,7 +99,7 @@ public class IntegerPropertyFactory {
 	public enum ValueType {
 		
 		hispeed_lr2(NUMBER_HISPEED_LR2, createHispeedProperty(true, false)),
-		notesdisplaytiming(12, (state) -> (state.main.getPlayerResource().getPlayerConfig().getJudgetiming())), 
+		notesdisplaytiming(12, (state) -> (state.resource.getPlayerConfig().getJudgetiming())), 
 		lanecover1(NUMBER_LANECOVER1, (state) -> {
 			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
 				return (int) (bp.getLanerender().getLanecover() * 1000);
@@ -121,9 +126,9 @@ public class IntegerPropertyFactory {
 			return Integer.MIN_VALUE;
 		}),
 
-		playtime_total_hour(17, (state) -> ((int) (state.main.getPlayerResource().getPlayerData().getPlaytime() / 3600))),
-		playtime_total_minute(18, (state) -> ((int) (state.main.getPlayerResource().getPlayerData().getPlaytime() / 60) % 60)),
-		playtime_totla_saecond(19, (state) -> ((int) (state.main.getPlayerResource().getPlayerData().getPlaytime()) % 60)),
+		playtime_total_hour(17, (state) -> ((int) (state.resource.getPlayerData().getPlaytime() / 3600))),
+		playtime_total_minute(18, (state) -> ((int) (state.resource.getPlayerData().getPlaytime() / 60) % 60)),
+		playtime_totla_saecond(19, (state) -> ((int) (state.resource.getPlayerData().getPlaytime()) % 60)),
 
 		current_fps(20, (state) -> (Gdx.graphics.getFramesPerSecond())),
 		currenttime_year(21, (state) -> (state.main.getCurrnetTime().get(Calendar.YEAR))),
@@ -138,7 +143,7 @@ public class IntegerPropertyFactory {
 		
 		player_playcount(30, (state) -> ((int)state.resource.getPlayerData().getPlaycount())),
 		player_clearcount(31, (state) -> ((int)state.resource.getPlayerData().getClear())),		
-		player_failcount(32, (state) -> ((int)state.resource.getPlayerData().getPlaycount() - (int)state.main.getPlayerResource().getPlayerData().getClear())),
+		player_failcount(32, (state) -> ((int)state.resource.getPlayerData().getPlaycount() - (int)state.resource.getPlayerData().getClear())),
 		player_perfect(33, (state) -> ((int)state.resource.getPlayerData().getJudgeCount(0))),
 		player_great(34, (state) -> ((int)state.resource.getPlayerData().getJudgeCount(1))),
 		player_good(35, (state) -> ((int)state.resource.getPlayerData().getJudgeCount(2))),
@@ -149,9 +154,23 @@ public class IntegerPropertyFactory {
 			return (int) (pd.getJudgeCount(0) + pd.getJudgeCount(1) + pd.getJudgeCount(2) + pd.getJudgeCount(3));
 		}),
 
+		equalizer0(50, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(0))),
+		equalizer1(51, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(1))),
+		equalizer2(52, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(2))),
+		equalizer3(53, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(3))),
+		equalizer4(54, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(4))),
+		equalizer5(55, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(5))),
+		equalizer6(56, (state) -> Math.round(state.resource.getConfig().getAudioConfig().getEqualizerGain(6))),
 		volume_system(57, (state) -> ((int)(state.resource.getConfig().getAudioConfig().getSystemvolume() * 100))),
 		volume_key(58, (state) -> ((int)(state.resource.getConfig().getAudioConfig().getKeyvolume() * 100))),
 		volume_background(59, (state) -> ((int)(state.resource.getConfig().getAudioConfig().getBgvolume() * 100))),
+		/** LR2互換: FX#0 - FX#2 のパラメータ(0 - 100) */
+		effect0_param0(60, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(0, 0)),
+		effect0_param1(61, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(0, 1)),
+		effect1_param0(62, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(1, 0)),
+		effect1_param1(63, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(1, 1)),
+		effect2_param0(64, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(2, 0)),
+		effect2_param1(65, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(2, 1)),
 
 		score(NUMBER_SCORE, createScoreProperty()),
 		maxscore(NUMBER_MAXSCORE, (state) -> {
@@ -166,21 +185,21 @@ public class IntegerPropertyFactory {
 		misscount(NUMBER_MISSCOUNT, createMissCountProperty()),
 		playcount(77, (state) -> {
 			if (state instanceof MusicSelector) {
-				final ScoreData score = ((MusicSelector)state).getBarManager().getSelected().getScore();
+				final ScoreData score = ((MusicSelector)state).getScoreDataProperty().getScoreData();
 				return score != null ? score.getPlaycount() : Integer.MIN_VALUE;
 			}
 			return Integer.MIN_VALUE;
 		}),
 		clearcount(78, (state) -> {
 			if (state instanceof MusicSelector) {
-				final ScoreData score = ((MusicSelector)state).getBarManager().getSelected().getScore();
+				final ScoreData score = ((MusicSelector)state).getScoreDataProperty().getScoreData();
 				return score != null ? score.getClearcount() : Integer.MIN_VALUE;
 			}
 			return Integer.MIN_VALUE;
 		}),
 		failcount(79, (state) -> {
 			if (state instanceof MusicSelector) {
-				final ScoreData score = ((MusicSelector)state).getBarManager().getSelected().getScore();
+				final ScoreData score = ((MusicSelector)state).getScoreDataProperty().getScoreData();
 				return score != null ? score.getPlaycount() - score.getClearcount() : Integer.MIN_VALUE;
 			}
 			return Integer.MIN_VALUE;
@@ -579,13 +598,15 @@ public class IntegerPropertyFactory {
 			}
 			if (id >= NUMBER_RIVAL_PERFECT && id <= NUMBER_RIVAL_POOR) {
 				final int index = id - NUMBER_RIVAL_PERFECT;
-				return (state) -> (state.getScoreDataProperty().getRivalScoreData() != null ?
-						state.getScoreDataProperty().getRivalScoreData().getJudgeCount(index) : Integer.MIN_VALUE);
+				return (state) -> {
+					final ScoreData rival = ScoreDataPropertyResolver.getRivalScore(state);
+					return rival != null ? rival.getJudgeCount(index) : Integer.MIN_VALUE;
+				};
 			}
 			if (id >= NUMBER_RIVAL_PERFECT_RATE && id <= NUMBER_RIVAL_POOR_RATE) {
 				final int index = id - NUMBER_RIVAL_PERFECT_RATE;
 				return (state) -> {
-					final ScoreData rival = state.getScoreDataProperty().getRivalScoreData();
+					final ScoreData rival = ScoreDataPropertyResolver.getRivalScore(state);
 					return rival != null && rival.getNotes() > 0 ? rival.getJudgeCount(index) * 100 / rival.getNotes() : Integer.MIN_VALUE;
 				};
 			}
@@ -628,39 +649,37 @@ public class IntegerPropertyFactory {
 					return state.getScoreDataProperty().getScoreData().getNotes();
 				if(state instanceof CourseResult) {
 					int notes = 0;
-					for (BMSModel model : state.main.getPlayerResource().getCourseBMSModels()) {
+					final var models = state.resource.getCourseBMSModels();
+					if (models == null) return Integer.MIN_VALUE;
+					for (BMSModel model : models) {
+						if (model == null) return Integer.MIN_VALUE;
 						notes += model.getTotalNotes();
 					}
 					return notes;
 				}
-				return state.main.getPlayerResource().getSongdata() != null
-						? state.main.getPlayerResource().getSongdata().getNotes()
-						: state.main.getPlayerResource().getCourseData() != null
-							? Arrays.asList(state.main.getPlayerResource().getCourseData().getSong()).stream()
-								.mapToInt(sd -> sd.getNotes()).sum()
-							: Integer.MIN_VALUE;
+				if (state.resource.getSongdata() != null) return state.resource.getSongdata().getNotes();
+				final var course = state.resource.getCourseData();
+				if (course == null) return Integer.MIN_VALUE;
+				int notes = 0;
+				for (SongData song : course.getSong()) {
+					if (song == null) return Integer.MIN_VALUE;
+					notes += song.getNotes();
+				}
+				return notes;
 			};
 		}
 
 		private static IntegerProperty createPlayLevelProperty() {
-			return (state) -> (state.main.getPlayerResource().getSongdata() != null
-					? state.main.getPlayerResource().getSongdata().getLevel()
+			return (state) -> (state.resource.getSongdata() != null
+					? state.resource.getSongdata().getLevel()
 					: Integer.MIN_VALUE);
 		}
 
 		private static IntegerProperty createHispeedProperty(boolean lr2, boolean afterdot) {
 			return (state) -> {
-				float hispeed;
-				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
-					hispeed = bp.getLanerender().getHispeed();
-				} else if (state.main.getPlayerResource().getSongdata() != null) {
-					SongData song = state.main.getPlayerResource().getSongdata();
-					PlayConfig pc = state.main.getPlayerResource().getPlayerConfig().getPlayConfig(song.getMode())
-							.getPlayconfig();
-					hispeed = pc.getHispeed();
-				} else {
-					return Integer.MIN_VALUE;
-				}
+				final PlayConfig pc = PlayConfigPropertyResolver.getForHispeed(state);
+				if (pc == null) return Integer.MIN_VALUE;
+				final float hispeed = pc.getHispeed();
 				if (lr2) {
 					return (int) (hispeed * 100);
 				}
@@ -692,7 +711,7 @@ public class IntegerPropertyFactory {
 		private static IntegerProperty createMaxComboProperty() {
 			return (state) -> {
 				if (state instanceof MusicSelector) {
-					final ScoreData score = ((MusicSelector)state).getBarManager().getSelected().getScore();
+					final ScoreData score = ((MusicSelector)state).getScoreDataProperty().getScoreData();
 					return score != null ? score.getCombo() : Integer.MIN_VALUE;
 				}
 				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
@@ -709,7 +728,7 @@ public class IntegerPropertyFactory {
 		private static IntegerProperty createMissCountProperty() {
 			return (state) -> {
 				if (state instanceof MusicSelector) {
-					final ScoreData score = ((MusicSelector)state).getBarManager().getSelected().getScore();
+					final ScoreData score = ((MusicSelector)state).getScoreDataProperty().getScoreData();
 					return score != null ? score.getMinbp() : Integer.MIN_VALUE;
 				}
 				if (state instanceof AbstractResult) {
@@ -784,8 +803,9 @@ public class IntegerPropertyFactory {
 			return (state) -> {
 				if (state instanceof AbstractResult) {
 					final ScoreData score = ((AbstractResult) state).getDisplayOldScore();
-					return score.getMinbp() != Integer.MAX_VALUE
-							? ((AbstractResult) state).getDisplayScore().getMinbp() - score.getMinbp()
+					final ScoreData current = ((AbstractResult) state).getDisplayScore();
+					return current != null && score != null && score.getMinbp() != Integer.MAX_VALUE
+							? current.getMinbp() - score.getMinbp()
 							: Integer.MIN_VALUE;
 				}
 				return Integer.MIN_VALUE;
@@ -806,7 +826,8 @@ public class IntegerPropertyFactory {
 			return (state) -> {
 				if (state instanceof AbstractResult) {
 					final ScoreData score = ((AbstractResult) state).getDisplayOldScore();
-					return score.getCombo() > 0 ? ((AbstractResult) state).getDisplayScore().getCombo() - score.getCombo()
+					final ScoreData current = ((AbstractResult) state).getDisplayScore();
+					return current != null && score != null && score.getCombo() > 0 ? current.getCombo() - score.getCombo()
 							: Integer.MIN_VALUE;
 				}
 				return Integer.MIN_VALUE;
@@ -1162,15 +1183,34 @@ public class IntegerPropertyFactory {
 
 	public enum IndexType {
 		
+		/** LR2互換: 選曲画面のパネル1 - 7 が開いているか(0 = 閉, 1 = 開) */
+		panel1(1, (state) -> state.getPanelState() == 1 ? 1 : 0),
+		panel2(2, (state) -> state.getPanelState() == 2 ? 1 : 0),
+		panel3(3, (state) -> state.getPanelState() == 3 ? 1 : 0),
+		panel4(4, (state) -> state.getPanelState() == 4 ? 1 : 0),
+		panel5(5, (state) -> state.getPanelState() == 5 ? 1 : 0),
+		panel6(6, (state) -> state.getPanelState() == 6 ? 1 : 0),
+		panel7(7, (state) -> state.getPanelState() == 7 ? 1 : 0),
+		/** LR2互換: FX#0 - FX#2 の種類(none/reverb/delay/lpf/hpf/flanger/chorus/dist)・OFF/ON・対象(master/key/bgm) */
+		effect0_type(20, (state) -> state.resource.getConfig().getAudioConfig().getEffectType(0)),
+		effect1_type(21, (state) -> state.resource.getConfig().getAudioConfig().getEffectType(1)),
+		effect2_type(22, (state) -> state.resource.getConfig().getAudioConfig().getEffectType(2)),
+		effect0(23, (state) -> (state.resource.getConfig().getAudioConfig().isEffectEnabled(0) ? 1 : 0)),
+		effect1(24, (state) -> (state.resource.getConfig().getAudioConfig().isEffectEnabled(1) ? 1 : 0)),
+		effect2(25, (state) -> (state.resource.getConfig().getAudioConfig().isEffectEnabled(2) ? 1 : 0)),
+		effect0_target(26, (state) -> state.resource.getConfig().getAudioConfig().getEffectTarget(0)),
+		effect1_target(27, (state) -> state.resource.getConfig().getAudioConfig().getEffectTarget(1)),
+		effect2_target(28, (state) -> state.resource.getConfig().getAudioConfig().getEffectTarget(2)),
+		equalizer(29, (state) -> (state.resource.getConfig().getAudioConfig().isEqualizerEnabled() ? 1 : 0)),
 		showjudgearea(303, (state) -> (state.resource.getPlayerConfig().isShowjudgearea() ? 1 : 0)),
 		markprocessednote(305, (state) -> (state.resource.getPlayerConfig().isMarkprocessednote() ? 1 : 0)),
 		bpmguide(306, (state) -> (state.resource.getPlayerConfig().isBpmguide() ? 1 : 0)),
 
 		customjudge(301, (state) -> (state.resource.getPlayerConfig().isCustomJudge() ? 1 : 0)),
 		lnmode(308, (state) -> {
-			if (state instanceof BMSPlayer || state instanceof MusicResult) {
+			if (state instanceof BMSPlayer || state instanceof MusicResult || state instanceof MusicDecide) {
 				SongData model = state.resource.getSongdata();
-				if (model.hasAnyLongNote() && !model.hasUndefinedLongNote()) { // #LNMODE defined
+				if (model != null && model.hasAnyLongNote() && !model.hasUndefinedLongNote()) { // #LNMODE defined
 					if (model.hasLongNote()) {
 						return 0;
 					} else if (model.hasChargeNote()) {
@@ -1212,7 +1252,11 @@ public class IntegerPropertyFactory {
 			if(state instanceof BMSPlayer) {
 				return ((BMSPlayer)state).getOptionInformation().randomoption;
 			} else if(state instanceof AbstractResult) {
-				return state.resource.getReplayData().randomoption;
+				final var replay = state.resource.getReplayData();
+				return replay != null ? replay.randomoption : Integer.MIN_VALUE;
+			}
+			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
+				return state.resource.getChartOption().randomoption;
 			}
 			return state.resource.getPlayerConfig().getRandom();
 		}),
@@ -1220,17 +1264,29 @@ public class IntegerPropertyFactory {
 			if(state instanceof BMSPlayer) {
 				return ((BMSPlayer)state).getOptionInformation().randomoption2;
 			} else if(state instanceof AbstractResult) {
-				return state.resource.getReplayData().randomoption2;
+				final var replay = state.resource.getReplayData();
+				return replay != null ? replay.randomoption2 : Integer.MIN_VALUE;
+			}
+			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
+				return state.resource.getChartOption().randomoption2;
 			}
 			return state.resource.getPlayerConfig().getRandom2();
 		}),
 		option_dp(54, (state) -> {
+			// 旧 DP オプション互換: KEY MODE CONVERT の DOUBLE MIRROR は 2(手動)/3(AUTO)
 			if(state instanceof BMSPlayer) {
-				return ((BMSPlayer)state).getOptionInformation().doubleoption;
+				final ReplayData info = ((BMSPlayer)state).getOptionInformation();
+				return keyModeConvert(info, KeyModeConvert.Setting.NONE).legacyDoubleOption(info.doubleoption);
 			} else if(state instanceof AbstractResult) {
-				return state.resource.getReplayData().doubleoption;
+				final var replay = state.resource.getReplayData();
+				return replay != null ? keyModeConvert(replay, KeyModeConvert.Setting.NONE).legacyDoubleOption(replay.doubleoption) : Integer.MIN_VALUE;
 			}
-			return state.resource.getPlayerConfig().getDoubleoption();
+			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
+				final ReplayData option = state.resource.getChartOption();
+				return keyModeConvert(option, KeyModeConvert.Setting.of(state.resource.getPlayerConfig())).legacyDoubleOption(option.doubleoption);
+			}
+			final PlayerConfig config = state.resource.getPlayerConfig();
+			return KeyModeConvert.Setting.of(config).legacyDoubleOption(config.getDoubleoption());
 		}),
 
 		hsfix(55, (state) -> {
@@ -1242,7 +1298,7 @@ public class IntegerPropertyFactory {
 			} else if (state.resource.getCourseData() != null) {
 				PlayConfig pc = null;
 				for (SongData song : state.resource.getCourseData().getSong()) {
-					if (song.getPath() == null) {
+					if (song == null || song.getPath() == null) {
 						pc = null;
 						break;
 					}
@@ -1265,7 +1321,7 @@ public class IntegerPropertyFactory {
 		option_target1_1p(61, (state) -> {
 			if (!TargetProperty.isTargetAvailable(state)) return Integer.MIN_VALUE;
 			final ScoreData rival = (state instanceof BMSPlayer || state instanceof AbstractResult)
-					? state.main.getPlayerResource().getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
+					? state.resource.getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
 			if(rival != null && rival.getOption() >= 0) {
 				return rival.getOption() % 10;
 			}
@@ -1274,7 +1330,7 @@ public class IntegerPropertyFactory {
 		option_target1_2p(62, (state) -> {
 			if (!TargetProperty.isTargetAvailable(state)) return Integer.MIN_VALUE;
 			final ScoreData rival = (state instanceof BMSPlayer || state instanceof AbstractResult)
-					? state.main.getPlayerResource().getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
+					? state.resource.getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
 			if(rival != null && rival.getOption() >= 0) {
 				return (rival.getOption() / 10) % 10;
 			}
@@ -1283,7 +1339,7 @@ public class IntegerPropertyFactory {
 		option_target1_dp(63, (state) -> {
 			if (!TargetProperty.isTargetAvailable(state)) return Integer.MIN_VALUE;
 			final ScoreData rival = (state instanceof BMSPlayer || state instanceof AbstractResult)
-					? state.main.getPlayerResource().getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
+					? state.resource.getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
 			if(rival != null && rival.getOption() >= 0) {
 				return (rival.getOption() / 100) % 10;
 			}
@@ -1292,12 +1348,7 @@ public class IntegerPropertyFactory {
 		// TODO 64-69はtarget2, target3に割り当てたい
 
 		hispeedautoadjust(342, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
-			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				return pc.isEnableHispeedAutoAdjust() ? 1 : 0;
 			}
@@ -1337,36 +1388,21 @@ public class IntegerPropertyFactory {
 		autosave_replay4(324, (state) -> (state.resource.getPlayerConfig().getAutoSaveReplay()[3])),
 
 		lanecover(330, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
-			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				return pc.isEnablelanecover() ? 1 : 0;
 			}
 			return Integer.MIN_VALUE;
 		}),
 		lift(331, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
-			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				return pc.isEnablelift() ? 1 : 0;
 			}
 			return Integer.MIN_VALUE;
 		}),
 		hidden(332, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
-			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				return pc.isEnablehidden() ? 1 : 0;
 			}
@@ -1374,12 +1410,11 @@ public class IntegerPropertyFactory {
 		}),
 
 		judgealgorithm(340, (state) -> {
-			PlayConfig pc = null;
-			if(state instanceof MusicSelector) {
-				pc = ((MusicSelector)state).getSelectedBarPlayConfig();
-			} else {
-				pc = state.resource.getPlayerConfig().getPlayConfig(state.resource.getPlayerConfig().getMode()).getPlayconfig();
+			if (state instanceof BMSPlayer player) {
+				final int index = JudgeAlgorithm.getIndex(player.getJudgeAlgorithm().name());
+				return index >= 0 ? index : Integer.MIN_VALUE;
 			}
+			final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 			if (pc != null) {
 				final String[] algorithms = {JudgeAlgorithm.Combo.name(), JudgeAlgorithm.Duration.name(), JudgeAlgorithm.Lowest.name()};
 				final String jt = pc.getJudgetype();
@@ -1398,13 +1433,25 @@ public class IntegerPropertyFactory {
 		scrollmode(352, (state) -> (state.resource.getPlayerConfig().getScrollMode())),
 		longnotemode(353, (state) -> (state.resource.getPlayerConfig().getLongnoteMode())),
 
-		seventonine_pattern(360, (state) -> (state.resource.getPlayerConfig().getSevenToNinePattern())),
+		keymode_convert(355, (state) -> {
+			final KeyModeConvert.Setting setting = keyModeConvert(state);
+			return setting != null ? setting.convert().id() : Integer.MIN_VALUE;
+		}),
+		double_mirror_scratch(356, (state) -> {
+			final KeyModeConvert.Setting setting = keyModeConvert(state);
+			return setting != null ? setting.doubleMirrorScratch() : Integer.MIN_VALUE;
+		}),
+		// 旧 7to9 皿位置互換: 7to9 以外の変換・OFF は 0
+		seventonine_pattern(360, (state) -> {
+			final KeyModeConvert.Setting setting = keyModeConvert(state);
+			return setting != null ? setting.legacySevenToNinePattern() : Integer.MIN_VALUE;
+		}),
 		seventonine_type(361, (state) -> (state.resource.getPlayerConfig().getSevenToNineType())),
 
 		cleartype(370, (state) -> {
 			if (state instanceof MusicSelector) {
 				final Bar selected = ((MusicSelector) state).getBarManager().getSelected();
-				return selected.getScore() != null ? selected.getScore().getClear() : Integer.MIN_VALUE;
+				return selected != null && selected.getScore() != null ? selected.getScore().getClear() : Integer.MIN_VALUE;
 			} else if (state instanceof AbstractResult) {
 				final ScoreData score = ((AbstractResult) state).getDisplayScore();
 				if (score != null) {
@@ -1417,20 +1464,16 @@ public class IntegerPropertyFactory {
 		cleartype_target(371, (state) -> {
 			if (state instanceof MusicSelector) {
 				final Bar selected = ((MusicSelector) state).getBarManager().getSelected();
-				return selected.getRivalScore() != null ? selected.getRivalScore().getClear() : Integer.MIN_VALUE;
+				return selected != null && selected.getRivalScore() != null ? selected.getRivalScore().getClear() : Integer.MIN_VALUE;
 			} else if (state instanceof AbstractResult) {
 				return ((AbstractResult) state).getDisplayOldScore().getClear();
 			}
 			return Integer.MIN_VALUE;
 		}),
 		constant(400, (state) -> {
-			if (state instanceof MusicSelector selector) {
-				final PlayConfig playConfig = selector.getSelectedBarPlayConfig();
-				if (playConfig != null) {
-					return playConfig.isEnableConstant() ? 1 : 0;
-				}
-			} else if (state instanceof BMSPlayer player && player.isPlayerReady()) {
-				return player.getLanerender().getPlayConfig().isEnableConstant() ? 1 : 0;
+			if (state instanceof MusicSelector || state instanceof MusicDecide || state instanceof BMSPlayer || state instanceof AbstractResult) {
+				final PlayConfig pc = PlayConfigPropertyResolver.get(state);
+				return pc != null ? (pc.isEnableConstant() ? 1 : 0) : -1;
 			}
 			return -1;
 		}),
@@ -1473,6 +1516,28 @@ public class IntegerPropertyFactory {
 		private IndexType(int id, IntegerProperty property) {
 			this.id = id;
 			this.property = property;
+		}
+
+		/**
+		 * 状態に応じた KEY MODE CONVERT の設定。プレイ中・リザルトは実際に掛かった変換、
+		 * 決定画面で譜面再現があればその指定、それ以外はプレイヤー設定。リザルトでリプレイがなければ null
+		 */
+		private static KeyModeConvert.Setting keyModeConvert(MainState state) {
+			if (state instanceof BMSPlayer player) {
+				return keyModeConvert(player.getOptionInformation(), KeyModeConvert.Setting.NONE);
+			} else if (state instanceof AbstractResult) {
+				final var replay = state.resource.getReplayData();
+				return replay != null ? keyModeConvert(replay, KeyModeConvert.Setting.NONE) : null;
+			}
+			final KeyModeConvert.Setting config = KeyModeConvert.Setting.of(state.resource.getPlayerConfig());
+			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
+				return keyModeConvert(state.resource.getChartOption(), config);
+			}
+			return config;
+		}
+
+		private static KeyModeConvert.Setting keyModeConvert(ReplayData data, KeyModeConvert.Setting unspecified) {
+			return KeyModeConvert.Setting.fromReplay(data, unspecified);
 		}
 
 		private static IntegerProperty createRankingPlayertypeProperty(int index) {
@@ -1520,12 +1585,13 @@ public class IntegerPropertyFactory {
 					mode = player.getMode();
 				} else if (state instanceof MusicResult) {
 					rd = state.resource.getReplayData();
-					mode = state.resource.getBMSModel().getMode();
+					final var model = state.resource.getBMSModel();
+					mode = model != null ? model.getMode() : null;
 				} else {
 					return 0;
 				}
 
-				if (rd == null || rd.laneShufflePattern == null) {
+				if (mode == null || rd == null || rd.laneShufflePattern == null) {
 					return 0;
 				}
 				Random type = Random.getRandom(is2PSide? rd.randomoption2: rd.randomoption, mode);

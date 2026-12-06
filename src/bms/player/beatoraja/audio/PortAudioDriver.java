@@ -1,6 +1,5 @@
 package bms.player.beatoraja.audio;
 
-import java.nio.ByteBuffer;
 import java.nio.file.*;
 import java.util.*;
 import java.util.logging.Logger;
@@ -27,9 +26,7 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 	/**
 	 * ミキサー入力
 	 */
-	private final MixerInput[] inputs;
-
-	private long idcount;
+	private final AudioMixer inputs;
 	
 	private volatile boolean stop = false;
 	
@@ -103,10 +100,9 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 
 		mixer = new Thread(this, "PortAudio Mixer");
 		mixer.setPriority(Thread.MAX_PRIORITY);
-		inputs = new MixerInput[audioConfig.getDeviceSimultaneousSources()];
-		for (int i = 0; i < inputs.length; i++) {
-			inputs[i] = new MixerInput();
-		}
+		inputs = new AudioMixer(audioConfig.getDeviceSimultaneousSources(), channels);
+		inputs.setMasterEqualizer(audioConfig.getEqualizerSettings());
+		inputs.setEffects(audioConfig.getEffectSettings());
 		DeviceInfo[] devices = acquireDevices();
 		try {
 			int deviceId = getDeviceId(audioConfig, devices);
@@ -831,93 +827,77 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 	}
 
 	@Override
-	protected void play(PCM pcm, int channel, float volume, float pitch) {
-		put(pcm, channel, volume, pitch, false);
+	protected void play(PCM pcm, int channel, float volume, float pitch, AudioBus bus) {
+		put(pcm, channel, volume, pitch, false, bus);
 	}
 
 	@Override
 	protected void play(AudioElement<PCM> id, float volume, boolean loop) {
-		id.id = put(id.audio, -1, volume, 1.0f, loop);
+		id.id = put(id.audio, -1, volume, 1.0f, loop, AudioBus.SYSTEM);
 	}
 
 	@Override
 	protected void setVolume(AudioElement<PCM> id, float volume) {
-		for (MixerInput input : inputs) {
-			if (input.id == id.id) {
-				input.volume = volume;
-				break;
-			}
-		}
+		inputs.setVolume(id.id, volume);
 	}
 
 	@Override
 	protected void disposeKeySound(PCM pcm) {
 	}
 
-	private long put(PCM pcm, int channel, float volume, float pitch, boolean loop) {
-		synchronized (inputs) {
-			if (stop) return -1;
-			for (MixerInput input : inputs) {
-				if (input.pos == -1) {
-					input.pcm = pcm;
-					input.volume = volume;
-					input.pitch = pitch;
-					input.loop = loop;
-					input.id = idcount++;
-					input.channel = channel;
-					input.pos = 0;
-					input.posf = 0;
-					return input.id;
-				}
-			}
-		}
-		return -1;
+	private long put(PCM pcm, int channel, float volume, float pitch, boolean loop, AudioBus bus) {
+		if (stop) return -1;
+		return inputs.put(pcm, channel, volume, pitch, loop, bus);
+	}
+
+	@Override
+	public boolean isEqualizerSupported() {
+		return true;
+	}
+
+	@Override
+	public void setEqualizer(EqualizerSettings settings) {
+		inputs.setMasterEqualizer(settings);
+	}
+
+	@Override
+	public EqualizerSettings getEqualizer() {
+		return inputs.getMasterEqualizer();
+	}
+
+	@Override
+	public boolean isEffectSupported() {
+		return true;
+	}
+
+	@Override
+	public void setEffects(EffectSettings settings) {
+		inputs.setEffects(settings);
+	}
+
+	@Override
+	public EffectSettings getEffects() {
+		return inputs.getEffects();
 	}
 
 	@Override
 	protected boolean isPlaying(PCM id) {
-		synchronized (inputs) {
-			for (MixerInput input : inputs) {
-				if (input.pcm == id) {
-					return input.pos != -1;
-				}
-			}				
-		}
-		return false;
+		return inputs.isPlaying(id);
 	}
-
 
 	@Override
 	protected void stop(PCM id) {
-		synchronized (inputs) {
-			for (MixerInput input : inputs) {
-				if (input.pcm == id) {
-					input.pos = -1;
-				}
-			}				
-		}
+		inputs.stop(id);
 	}
 
 	@Override
 	protected void stop(PCM id, int channel) {
-		synchronized (inputs) {
-			for (MixerInput input : inputs) {
-				if (input.pcm == id && input.channel == channel) {
-					input.pos = -1;
-				}
-			}
-		}
+		inputs.stop(id, channel);
 	}
 
 	@Override
 	protected void setVolume(PCM id, int channel, float volume) {
-		synchronized (inputs) {
-			for (MixerInput input : inputs) {
-				if (input.pcm == id && input.channel == channel) {
-					input.volume = volume;
-				}
-			}
-		}
+		inputs.setVolume(id, channel, volume);
 	}
 
 	public void run() {
@@ -927,9 +907,7 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 			Logger.getGlobal().log(java.util.logging.Level.WARNING, "PortAudio mixer failed", e);
 		} finally {
 			stop = true;
-			synchronized (inputs) {
-				for (MixerInput input : inputs) { input.pcm = null; input.pos = -1; }
-			}
+			inputs.close();
 			if (diagnostics != null) diagnostics.close();
 		}
 	}
@@ -941,45 +919,12 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 		while(!stop) {
 			long started = diagnostics != null ? System.nanoTime() : 0;
 			final float gpitch = getGlobalPitch();
-			synchronized (inputs) {
-				for (int i = 0; i < buffer.length; i+=2) {
-					float wav_l = 0;
-					float wav_r = 0;
-					for (MixerInput input : inputs) {
-						if (input.pos != -1) {
-							if(input.pcm instanceof FloatPCM floatPCM) {
-								final float[] sample = floatPCM.sample;
-								wav_l += sample[input.pos + floatPCM.start] * input.volume;
-								wav_r += sample[input.pos+1 + floatPCM.start] * input.volume;																
-							} else if(input.pcm instanceof ShortDirectPCM shortPCM) {
-								final ByteBuffer sample = shortPCM.sample;
-								wav_l += ((float) sample.getShort((input.pos + shortPCM.start) * 2)) * input.volume / Short.MAX_VALUE;
-								wav_r += ((float) sample.getShort((input.pos+1 + shortPCM.start) * 2)) * input.volume / Short.MAX_VALUE;																
-							} else if(input.pcm instanceof ShortPCM shortPCM) {
-								final short[] sample = shortPCM.sample;
-								wav_l += ((float) sample[input.pos + shortPCM.start]) * input.volume / Short.MAX_VALUE;
-								wav_r += ((float) sample[input.pos+1 + shortPCM.start]) * input.volume / Short.MAX_VALUE;																
-							} else if(input.pcm instanceof BytePCM bytePCM) {
-								final byte[] sample = bytePCM.sample;
-								wav_l += ((float) sample[input.pos + bytePCM.start]) * input.volume / 128f;
-								wav_r += ((float) sample[input.pos+1 + bytePCM.start]) * input.volume / 128f;
-							}
-							input.posf += gpitch * input.pitch;
-							int inc = (int)input.posf;
-							if (inc > 0) {
-								input.pos += 2 * inc;
-								input.posf -= (float)inc;
-							}
-							if (input.pos + 1 >= input.pcm.len) {
-								input.pos = input.loop ? 0 : -1;
-							}
-						}
-					}
-					buffer[i] = clampSample(wav_l);
-					buffer[i+1] = clampSample(wav_r);
-				}						
+			inputs.mix(buffer, frames, gpitch, getSampleRate());
+			// The limiter only runs while effects are active, so clamp before integer host formats wrap (#903).
+			for (int i = 0; i < buffer.length; i++) {
+				buffer[i] = clampSample(buffer[i]);
 			}
-			
+
 			long writeStarted = System.nanoTime();
 			int outcome = AudioDiagnostics.FAILED;
 			try {
@@ -1041,16 +986,5 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 			}
 		}
 		super.dispose();
-	}
-
-	static class MixerInput {
-		public PCM pcm;
-		public float volume;
-		public float pitch;
-		public int pos = -1;
-		public float posf = 0.0f;
-		public boolean loop;
-		public long id;
-		public int channel = -1;
 	}
 }

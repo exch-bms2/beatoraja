@@ -1,6 +1,12 @@
 package bms.player.beatoraja.skin.lua;
 
 import bms.player.beatoraja.MainState;
+import bms.player.beatoraja.audio.EffectControl;
+import bms.player.beatoraja.audio.EffectSettings;
+import bms.player.beatoraja.audio.EffectTarget;
+import bms.player.beatoraja.audio.EffectType;
+import bms.player.beatoraja.audio.EqualizerControl;
+import bms.player.beatoraja.audio.EqualizerSettings;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.play.BMSPlayer;
@@ -33,8 +39,14 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		this.state = state;
 	}
 
+	private static boolean validEffectSlot(int slot) {
+		return slot >= 0 && slot < EffectSettings.SLOTS;
+	}
+
+	/** 練習画面のスキンプレビュー準備中、またはスキンプレビュー中は、設定の変更・イベントの実行をしない */
 	private boolean preparingPracticePreview() {
-		return state instanceof BMSPlayer player && player.isPreparingSkinPreview();
+		return state instanceof BMSPlayer player && player.isPreparingSkinPreview()
+				|| bms.player.beatoraja.preview.PreviewGuard.blocks("lua main_state write");
 	}
 
 	@Override
@@ -114,6 +126,124 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 				return LuaBoolean.TRUE;
 			}
 		});
+		// MASTERイコライザー。バンド番号は0始まり(LR2の EQ#0 - EQ#6 と同じ)、ゲインはdB
+		table.set("equalizer_supported", zeroArg(() -> LuaBoolean.valueOf(
+				state.main.getAudioProcessor() != null && state.main.getAudioProcessor().isEqualizerSupported())));
+		table.set("equalizer_enabled", zeroArg(() -> LuaBoolean.valueOf(
+				state.main.getConfig().getAudioConfig().isEqualizerEnabled())));
+		table.set("equalizer_bands", zeroArg(() -> LuaInteger.valueOf(EqualizerSettings.BANDS)));
+		table.set("equalizer_frequency", new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue band) {
+				int b = band.checkint();
+				return b >= 0 && b < EqualizerSettings.BANDS ? LuaDouble.valueOf(EqualizerSettings.getBandFrequency(b)) : LuaValue.NIL;
+			}
+		});
+		table.set("equalizer_gain", new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue band) {
+				return LuaDouble.valueOf(state.main.getConfig().getAudioConfig().getEqualizerGain(band.checkint()));
+			}
+		});
+		table.set("set_equalizer_enabled", new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue value) {
+				if (preparingPracticePreview()) return LuaBoolean.FALSE;
+				EqualizerControl.setEnabled(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor(), value.toboolean());
+				return LuaBoolean.TRUE;
+			}
+		});
+		table.set("set_equalizer_gain", new TwoArgFunction() {
+			@Override
+			public LuaValue call(LuaValue band, LuaValue gain) {
+				if (preparingPracticePreview()) return LuaBoolean.FALSE;
+				int b = band.checkint();
+				if (b < 0 || b >= EqualizerSettings.BANDS) return LuaBoolean.FALSE;
+				EqualizerControl.setGain(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor(), b, gain.tofloat());
+				return LuaBoolean.TRUE;
+			}
+		});
+		table.set("reset_equalizer", zeroArg(() -> {
+			if (preparingPracticePreview()) return LuaBoolean.FALSE;
+			EqualizerControl.reset(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor());
+			return LuaBoolean.TRUE;
+		}));
+		// FX#0 - FX#2。スロット番号は0始まり。種類・対象は LR2 のボタンと同じ序数、パラメータは 0 - 100
+		table.set("effect_supported", zeroArg(() -> LuaBoolean.valueOf(
+				state.main.getAudioProcessor() != null && state.main.getAudioProcessor().isEffectSupported())));
+		table.set("effect_slots", zeroArg(() -> LuaInteger.valueOf(EffectSettings.SLOTS)));
+		table.set("effect_enabled", new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue slot) {
+				return LuaBoolean.valueOf(state.main.getConfig().getAudioConfig().isEffectEnabled(slot.checkint()));
+			}
+		});
+		table.set("effect_type", new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue slot) {
+				int s = slot.checkint();
+				return validEffectSlot(s) ? LuaInteger.valueOf(state.main.getConfig().getAudioConfig().getEffectType(s)) : LuaValue.NIL;
+			}
+		});
+		table.set("effect_target", new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue slot) {
+				int s = slot.checkint();
+				return validEffectSlot(s) ? LuaInteger.valueOf(state.main.getConfig().getAudioConfig().getEffectTarget(s)) : LuaValue.NIL;
+			}
+		});
+		table.set("effect_param", new TwoArgFunction() {
+			@Override
+			public LuaValue call(LuaValue slot, LuaValue param) {
+				int s = slot.checkint();
+				int p = param.checkint();
+				return validEffectSlot(s) && p >= 0 && p < EffectSettings.PARAMS
+						? LuaInteger.valueOf(state.main.getConfig().getAudioConfig().getEffectParam(s, p)) : LuaValue.NIL;
+			}
+		});
+		table.set("set_effect_enabled", new TwoArgFunction() {
+			@Override
+			public LuaValue call(LuaValue slot, LuaValue value) {
+				if (preparingPracticePreview()) return LuaBoolean.FALSE;
+				int s = slot.checkint();
+				if (!validEffectSlot(s)) return LuaBoolean.FALSE;
+				EffectControl.setEnabled(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor(), s, value.toboolean());
+				return LuaBoolean.TRUE;
+			}
+		});
+		table.set("set_effect_type", new TwoArgFunction() {
+			@Override
+			public LuaValue call(LuaValue slot, LuaValue type) {
+				if (preparingPracticePreview()) return LuaBoolean.FALSE;
+				int s = slot.checkint();
+				int t = type.checkint();
+				if (!validEffectSlot(s) || t < 0 || t >= EffectType.values().length) return LuaBoolean.FALSE;
+				EffectControl.setType(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor(), s, t);
+				return LuaBoolean.TRUE;
+			}
+		});
+		table.set("set_effect_target", new TwoArgFunction() {
+			@Override
+			public LuaValue call(LuaValue slot, LuaValue target) {
+				if (preparingPracticePreview()) return LuaBoolean.FALSE;
+				int s = slot.checkint();
+				int t = target.checkint();
+				if (!validEffectSlot(s) || t < 0 || t >= EffectTarget.values().length) return LuaBoolean.FALSE;
+				EffectControl.setTarget(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor(), s, t);
+				return LuaBoolean.TRUE;
+			}
+		});
+		table.set("set_effect_param", new ThreeArgFunction() {
+			@Override
+			public LuaValue call(LuaValue slot, LuaValue param, LuaValue value) {
+				if (preparingPracticePreview()) return LuaBoolean.FALSE;
+				int s = slot.checkint();
+				int p = param.checkint();
+				if (!validEffectSlot(s) || p < 0 || p >= EffectSettings.PARAMS) return LuaBoolean.FALSE;
+				EffectControl.setParam(state.main.getConfig().getAudioConfig(), state.main.getAudioProcessor(), s, p, value.checkint());
+				return LuaBoolean.TRUE;
+			}
+		});
 		table.set("judge", new OneArgFunction() {
 			@Override
 			public LuaValue call(LuaValue value) {
@@ -134,7 +264,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 
 	private LuaValue getGauge() {
 		if (state instanceof bms.player.beatoraja.result.AbstractResult result) return LuaDouble.valueOf(result.getDisplayGaugeValue());
-		if(state instanceof BMSPlayer player && player.isPlayerReady()) {
+		if(state instanceof BMSPlayer player && player.isPlayerReady() && player.getGauge() != null) {
 			return LuaDouble.valueOf(player.getGauge().getValue());
 		}
 		return LuaInteger.ZERO;
@@ -142,7 +272,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 
 	private LuaValue getGaugeType() {
 		if (state instanceof bms.player.beatoraja.result.AbstractResult result) return LuaInteger.valueOf(result.getGaugeType());
-		if(state instanceof BMSPlayer player && player.isPlayerReady()) {
+		if(state instanceof BMSPlayer player && player.isPlayerReady() && player.getGauge() != null) {
 			return LuaDouble.valueOf(player.getGauge().getType());
 		}
 		return LuaInteger.ZERO;
@@ -369,7 +499,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		@Override
 		public LuaValue call(LuaValue luaValue) {
 			IntegerProperty prop = IntegerPropertyFactory.getImageIndexProperty(luaValue.toint());
-			return LuaNumber.valueOf(prop.get(state));
+			return LuaNumber.valueOf(prop != null ? prop.get(state) : 0);
 		}
 	}
 

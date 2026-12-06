@@ -16,6 +16,7 @@ import bms.player.beatoraja.MainController.IRStatus;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.ir.*;
+import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.property.EventFactory.EventType;
 
@@ -32,6 +33,11 @@ public class CourseResult extends AbstractResult {
 
 	public CourseResult(MainController main) {
 		super(main, MainStateType.COURSERESULT);
+	}
+
+	/** タイマーと PlayerResource を指定して作る(スキンプレビューのデモ画面用) */
+	protected CourseResult(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, MainStateType.COURSERESULT, timer, resource);
 	}
 
 	public void create() {
@@ -59,7 +65,7 @@ public class CourseResult extends AbstractResult {
 		updateScoreDatabase();
 
 		// リプレイの自動保存
-		if(resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY){
+		if(getNewScore() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY){
 			for(int i=0;i<REPLAY_SIZE;i++){
 				if(MusicResult.ReplayAutoSaveConstraint.get(resource.getPlayerConfig().getAutoSaveReplay()[i]).isQualified(oldscore ,getNewScore())) {
 					saveReplayData(i);
@@ -77,10 +83,10 @@ public class CourseResult extends AbstractResult {
 		final PlayerConfig config = resource.getPlayerConfig();
 		final ScoreData newscore = getNewScore();
 
-		ranking = resource.getRankingData() != null && resource.getCourseBMSModels() != null ? resource.getRankingData() : new RankingData();
+		ranking = getCourseRankingData();
 		rankingOffset = 0;
 		final IRStatus[] ir = main.getIRStatus();
-		if (ir.length > 0 && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
+		if (newscore != null && ir.length > 0 && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
 			state = STATE_IR_PROCESSING;
 			
 			boolean uln = false;
@@ -141,6 +147,7 @@ public class CourseResult extends AbstractResult {
 						IRResponse<bms.player.beatoraja.ir.IRScoreData[]> response = ir[0].connection.getCoursePlayData(null, new IRCourseData(resource.getCourseData(), lnmode));
 						if (response.isSucceeded()) {
 							ranking.updateScore(ir[0].player, main.getRivalDataAccessor(), response.getData(), newscore.getExscore() > oldscore.getExscore() ? newscore : oldscore);
+							updateCourseTarget();
 							rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
 							Logger.getGlobal().info("IRからのスコア取得成功 : " + response.getMessage());
 						} else {
@@ -156,7 +163,7 @@ public class CourseResult extends AbstractResult {
 			irprocess.start();
 		}
 
-		play(newscore.getClear() != Failed.id ? (getSound(COURSE_CLEAR) != null ? COURSE_CLEAR : RESULT_CLEAR)
+		if (newscore != null) play(newscore.getClear() != Failed.id ? (getSound(COURSE_CLEAR) != null ? COURSE_CLEAR : RESULT_CLEAR)
 				: (getSound(COURSE_FAIL) != null ? COURSE_FAIL : RESULT_FAIL), resource.getConfig().getAudioConfig().isLoopCourseResultSound());
 	}
 
@@ -240,6 +247,7 @@ public class CourseResult extends AbstractResult {
 	}
 
 	public void updateScoreDatabase() {
+		resetResultScore();
 		final PlayerConfig config = resource.getPlayerConfig();
 		BMSModel[] models = resource.getCourseBMSModels();
 		final ScoreData newscore = getNewScore();
@@ -251,7 +259,14 @@ public class CourseResult extends AbstractResult {
 			dp |= model.getMode().player == 2;
 		}
 		newscore.setCombo(resource.getMaxcombo());
-		newscore.setAvgjudge(newscore.getTotalDuration() / newscore.getNotes());
+		newscore.setAvgjudge(newscore.getNotes() > 0 ? newscore.getTotalDuration() / newscore.getNotes() : 0);
+		avgduration = newscore.getAvgjudge();
+		timingDistribution.init();
+		final int[] distribution = resource.getCourseTimingDistribution();
+		if (distribution != null) {
+			System.arraycopy(distribution, 0, timingDistribution.getTimingDistribution(), 0, distribution.length);
+		}
+		timingDistribution.statisticValueCalcuate();
 		int random = 0;
 		if (config.getRandom() > 0
 				|| (dp && (config.getRandom2() > 0 || config.getDoubleoption() > 0))) {
@@ -265,15 +280,35 @@ public class CourseResult extends AbstractResult {
 				config.getLnmode(), random, resource.getConstraint());
 		oldscore = score != null ? score : new ScoreData();
 
-		getScoreDataProperty().setTargetScore(oldscore.getExscore(), resource.getTargetScoreData() != null ? resource.getTargetScoreData().getExscore() : 0,
-				Arrays.asList(resource.getCourseData().getSong()).stream().mapToInt(sd -> sd.getNotes()).sum());
+		getScoreDataProperty().setTargetScore(oldscore.getExscore(), 0, newscore.getNotes());
 		getScoreDataProperty().update(newscore);
+		updateCourseTarget();
 
 		main.getPlayDataAccessor().writeScoreData(newscore, models, config.getLnmode(),
 				random, resource.getConstraint(), resource.isUpdateCourseScore());
 
 
 		Logger.getGlobal().info("スコアデータベース更新完了 ");
+	}
+
+	private RankingData getCourseRankingData() {
+		final var cache = main.getRankingDataCache();
+		final var course = resource.getCourseData();
+		if (cache == null || course == null) return new RankingData();
+		final int lnmode = resource.getPlayerConfig().getLnmode();
+		RankingData data = cache.get(course, lnmode);
+		if (data == null) {
+			data = new RankingData();
+			cache.put(course, lnmode, data);
+		}
+		return data;
+	}
+
+	private void updateCourseTarget() {
+		final ScoreData target = TargetProperty.getTargetProperty(resource.getPlayerConfig().getTargetid())
+				.getCourseTarget(main, oldscore);
+		resource.setTargetScoreData(target);
+		getScoreDataProperty().updateTargetScore(target.getExscore());
 	}
 
 	public int getJudgeCount(int judge, boolean fast) {

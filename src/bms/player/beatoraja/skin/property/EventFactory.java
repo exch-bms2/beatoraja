@@ -1,10 +1,13 @@
 package bms.player.beatoraja.skin.property;
 
+import bms.player.beatoraja.audio.EffectControl;
+import bms.player.beatoraja.audio.EqualizerControl;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.external.DesktopActions;
 import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.ir.*;
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.result.*;
@@ -163,6 +166,16 @@ public class EventFactory {
 		Event create(int index, int eventId);
 	}
 
+	private static void togglePanel(MainState state, int panel) {
+		if (state instanceof MusicSelector selector) {
+			if (selector.getClickPanel() == panel) {
+				selector.closePanel();
+			} else {
+				selector.openPanel(panel);
+			}
+		}
+	}
+
 	public enum EventType {
 
 		/**
@@ -240,6 +253,53 @@ public class EventFactory {
 				((MusicSelector) state).selectSong(BMSPlayerMode.PRACTICE);
 			}						
 		}),
+		/*
+		 * LR2互換: 選曲画面のパネル1 - 7を開く(開いていれば閉じる)。
+		 * 1:プレイオプション 2:システムオプション 3:スコア詳細 4:タグエディタ 5:FX 6:プレイヤー情報 7:IR情報
+		 */
+		panel1(1, (state) -> togglePanel(state, 1)),
+		panel2(2, (state) -> togglePanel(state, 2)),
+		panel3(3, (state) -> togglePanel(state, 3)),
+		panel4(4, (state) -> togglePanel(state, 4)),
+		panel5(5, (state) -> togglePanel(state, 5)),
+		panel6(6, (state) -> togglePanel(state, 6)),
+		panel7(7, (state) -> togglePanel(state, 7)),
+		/**
+		 * MASTERイコライザーのOFF/ON切り替え
+		 */
+		equalizer(29, (state) -> {
+			EqualizerControl.toggle(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor());
+		}),
+		/*
+		 * LR2互換 FX#0 - FX#2: 種類(20 - 22)・OFF/ON(23 - 25)・対象(26 - 28)の切り替え
+		 */
+		effect0_type(20, (state, arg1) -> {
+			EffectControl.cycleType(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 0, arg1);
+		}),
+		effect1_type(21, (state, arg1) -> {
+			EffectControl.cycleType(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 1, arg1);
+		}),
+		effect2_type(22, (state, arg1) -> {
+			EffectControl.cycleType(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 2, arg1);
+		}),
+		effect0(23, (state) -> {
+			EffectControl.toggle(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 0);
+		}),
+		effect1(24, (state) -> {
+			EffectControl.toggle(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 1);
+		}),
+		effect2(25, (state) -> {
+			EffectControl.toggle(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 2);
+		}),
+		effect0_target(26, (state, arg1) -> {
+			EffectControl.cycleTarget(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 0, arg1);
+		}),
+		effect1_target(27, (state, arg1) -> {
+			EffectControl.cycleTarget(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 1, arg1);
+		}),
+		effect2_target(28, (state, arg1) -> {
+			EffectControl.cycleTarget(state.resource.getConfig().getAudioConfig(), state.main.getAudioProcessor(), 2, arg1);
+		}),
 		/**
 		 * 楽曲ファイルのドキュメントをOS既定のドキュメントビューアーで開く
 		 */
@@ -290,8 +350,18 @@ public class EventFactory {
 	     */
 		optiondp(54, (state, arg1) -> {
 			if(state instanceof MusicSelector) {
+	            // 旧 DP オプション互換: 0:OFF 1:FLIP 2:DOUBLE MIRROR 3:DOUBLE MIRROR(皿AUTO) を循環
 	            PlayerConfig config = state.resource.getPlayerConfig();
-	            config.setDoubleoption((config.getDoubleoption() + (arg1 >= 0 ? 1 : 3)) % 4);
+	            final int current = KeyModeConvert.Setting.of(config).legacyDoubleOption(config.getDoubleoption());
+	            final int next = (current + (arg1 >= 0 ? 1 : 3)) % 4;
+	            if (next >= 2) {
+	                config.setDoubleoption(next);
+	            } else {
+	                if (config.getKeyModeConvert() == KeyModeConvert.DOUBLE_MIRROR.id()) {
+	                    config.setKeyModeConvert(KeyModeConvert.OFF.id());
+	                }
+	                config.setDoubleoption(next);
+	            }
 	            state.play(OPTION_CHANGE);
 			}
 		}),
@@ -528,6 +598,7 @@ public class EventFactory {
 	            selector.play(OPTION_CHANGE);
 			}
 		}),
+		review_reactions(345, (state) -> state.main.openFavoriteReview()),
 		favorite_chart(90, (state, arg1) -> {
 			final boolean next = arg1 >= 0;
 			final Consumer<SongData> changeFav = (sd) -> {
@@ -744,11 +815,44 @@ public class EventFactory {
 				state.play(OPTION_CHANGE);
 			}
 		}),
+		/**
+		 * KEY MODE CONVERT の変換先 0:OFF 1:7to9 2:DOUBLE MIRROR を循環
+		 */
+		keymode_convert(355, (state, arg1) -> {
+			if(state instanceof MusicSelector) {
+				final int length = KeyModeConvert.values().length;
+				PlayerConfig config = state.resource.getPlayerConfig();
+				config.setKeyModeConvert((config.getKeyModeConvert() + (arg1 >= 0 ? 1 : length - 1)) % length);
+				state.play(OPTION_CHANGE);
+			}
+		}),
+		/**
+		 * DOUBLE MIRROR の皿 0:手動 1:AUTO を切り替え
+		 */
+		double_mirror_scratch(356, (state, arg1) -> {
+			if(state instanceof MusicSelector) {
+				PlayerConfig config = state.resource.getPlayerConfig();
+				config.setDoubleMirrorScratch(1 - config.getDoubleMirrorScratch());
+				state.play(OPTION_CHANGE);
+			}
+		}),
+		/**
+		 * 旧 7to9 皿位置互換: 0(OFF)〜6 を循環。0 で 7to9 を OFF、1〜6 で 7to9 を選ぶ
+		 */
 		seventonine_pattern(360, (state, arg1) -> {
 			if(state instanceof MusicSelector) {
 				final int patternlength = 7;
 				PlayerConfig config = state.resource.getPlayerConfig();
-				config.setSevenToNinePattern((config.getSevenToNinePattern() + (arg1 >= 0 ? 1 : patternlength - 1)) % patternlength);
+				final int current = KeyModeConvert.Setting.of(config).legacySevenToNinePattern();
+				final int next = (current + (arg1 >= 0 ? 1 : patternlength - 1)) % patternlength;
+				if (next == 0) {
+					if (config.getKeyModeConvert() == KeyModeConvert.SEVEN_TO_NINE.id()) {
+						config.setKeyModeConvert(KeyModeConvert.OFF.id());
+					}
+				} else {
+					config.setSevenToNinePattern(next);
+					config.setKeyModeConvert(KeyModeConvert.SEVEN_TO_NINE.id());
+				}
 				state.play(OPTION_CHANGE);
 			}
 		}),
@@ -829,6 +933,7 @@ public class EventFactory {
 	    	return (state) -> {
 	    		if(state instanceof KeyConfiguration) {
 					final KeyConfiguration keyconfig = (KeyConfiguration) state;
+					keyconfig.setKeyAssignMode(index);
 	    		}
 	    	};
 	    }

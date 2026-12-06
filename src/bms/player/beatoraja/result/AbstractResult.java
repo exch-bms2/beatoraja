@@ -8,6 +8,8 @@ import com.badlogic.gdx.math.MathUtils;
 
 import bms.player.beatoraja.MainController;
 import bms.player.beatoraja.MainState;
+import bms.player.beatoraja.PlayerResource;
+import bms.player.beatoraja.TimerManager;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.RankingData;
@@ -67,7 +69,24 @@ public abstract class AbstractResult extends MainState {
 		super(main, type);
 		timingDistribution = new TimingDistribution(distRange);
 	}
+
+	/** タイマーと PlayerResource を指定して作る(スキンプレビューのデモ画面用) */
+	protected AbstractResult(MainController main, MainStateType type, TimerManager timer, PlayerResource resource) {
+		super(main, type, timer, resource);
+		timingDistribution = new TimingDistribution(distRange);
+	}
 	
+	/** Result screens are reused; absent scores must expose the same values as a fresh screen. */
+	protected final void resetResultScore() {
+		super.getScoreDataProperty().clear();
+		oldscore = new ScoreData();
+		avgduration = 0;
+		timingDistribution.clear();
+		state = STATE_OFFLINE;
+		ranking = null;
+		rankingOffset = 0;
+	}
+
 	public ReplayStatus getReplayStatus(int index) {
 		return saveReplay[index];
 	}
@@ -213,8 +232,13 @@ public abstract class AbstractResult extends MainState {
 	public com.badlogic.gdx.utils.FloatArray[] getDisplayGaugeSamples() { return resource.getGauge(); }
 
 	public float getDisplayGaugeValue() {
-		var values = getDisplayGaugeSamples()[getGaugeType()];
-		return values.get(values.size - 1);
+		return getGaugeHistoryValue(getDisplayGaugeSamples(), getGaugeType());
+	}
+
+	protected static float getGaugeHistoryValue(com.badlogic.gdx.utils.FloatArray[] history, int type) {
+		if (history == null || type < 0 || type >= history.length) return 0;
+		var values = history[type];
+		return values != null && values.size > 0 ? values.get(values.size - 1) : 0;
 	}
 	
 	public int getState() {
@@ -324,8 +348,13 @@ public abstract class AbstractResult extends MainState {
 			stdDev = (float) Math.sqrt(sumf / count);
 		}
 
-		public void init() {
+		public void clear() {
 			Arrays.fill(dist, 0);
+			average = stdDev = 0;
+		}
+
+		public void init() {
+			clear();
 			average = Float.MAX_VALUE;
 			stdDev = -1.0f;
 		}

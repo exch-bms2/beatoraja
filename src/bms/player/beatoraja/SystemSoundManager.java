@@ -117,6 +117,7 @@ public class SystemSoundManager {
 	}
 
 	public void play(SoundType sound, boolean loop) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("system sound")) return;
 		final String path = soundmap.get(sound);
 		if (path != null) {
 			main.getAudioProcessor().play(path, main.getConfig().getAudioConfig().getSystemvolume(), loop);
@@ -124,6 +125,7 @@ public class SystemSoundManager {
 	}
 
 	public void stop(SoundType sound) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("system sound")) return;
 		final String path = soundmap.get(sound);
 		if (path != null) {
 			main.getAudioProcessor().stop(path);

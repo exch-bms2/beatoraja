@@ -129,6 +129,7 @@ public final class MusicResultScoreDisplayTest {
         var resource = KeyboardQueueTestSupport.allocate(PlayerResource.class);
         resource.setPlayMode(BMSPlayerMode.PLAY);
         resource.setScoreData(primary);
+        resource.setTargetScoreData(score(mode, 85, ClearType.Normal, rule));
         resource.setUpdateScore(true);
         resource.setGauge(primaryHistory);
         resource.setGrooveGauge(primaryGauge);
@@ -186,6 +187,10 @@ public final class MusicResultScoreDisplayTest {
         check(graph.updateGraphData(result) && gaugeNumber.get(result) == 80, "primary gauge data");
         check(score.get(result) == 190 && rank.get(result) && !rank.isStatic(result),
                 "primary is initially shown, rank destinations remain dynamic");
+        checkScoreRates(result, 0.95f);
+        check(IntegerPropertyFactory.getIntegerProperty(280).get(result) == 85
+                        && FloatPropertyFactory.getFloatProperty("rival_perfect_rate").get(result) == .85f,
+                "primary view reads played target judgments");
         checkWinLossDraw(result, true, false, false, "Primary view compares against its compatible target");
         press(result, keyboard, states);
         checkWinLossDraw(result, false, false, false, "F7 suppresses all outcomes for a different scoring rule");
@@ -209,6 +214,10 @@ public final class MusicResultScoreDisplayTest {
                         && result.getScoreDataProperty().getBestScore() == 80
                         && result.getDisplayScore().getPlaymode() == mode,
                 "F7 switches skin score, rank, judgments, clear and previous best");
+        checkScoreRates(result, 0.30f);
+        check(IntegerPropertyFactory.getIntegerProperty(280).get(result) == Integer.MIN_VALUE
+                        && FloatPropertyFactory.getFloatProperty("rival_perfect_rate").get(result) == Float.MIN_VALUE,
+                "secondary view does not reuse primary-rule target judgments");
         check(result.getNewScore() == primary && result.getOldScore() == primaryBest
                         && resource.getReplayData() == replay && resource.getScoreData() == primary && resource.isUpdateScore(),
                 "IR, replay and primary score state are not swapped");
@@ -227,6 +236,10 @@ public final class MusicResultScoreDisplayTest {
         press(result, keyboard, states);
         check(!result.isShowingLr2Score() && score.get(result) == 190 && rank.get(result),
                 "a second press restores the primary view");
+        checkScoreRates(result, 0.95f);
+        check(IntegerPropertyFactory.getIntegerProperty(280).get(result) == 85
+                        && FloatPropertyFactory.getFloatProperty("rival_perfect_rate").get(result) == .85f,
+                "primary view reads played target judgments");
         checkWinLossDraw(result, true, false, false, "Returning from F7 restores primary target comparison");
         timingGraph.prepare(0, result);
         check(timingField.get(timingGraph) == initialDistribution && result.getTimingDistribution().getAverage() == -6,
@@ -256,6 +269,7 @@ public final class MusicResultScoreDisplayTest {
         check(result.isShowingSecondaryScore() && !result.isShowingLr2Score()
                 && result.getDisplayScore() == third && result.getGaugeType() == NORMAL
                 && result.getDisplayGaugeHistory() == thirdHistory, "Skip stale scores, and use the next rule's gauge and score");
+        checkScoreRates(result, 0.42f);
         press(result, keyboard, states);
         check(!result.isShowingSecondaryScore() && result.getDisplayScore() == primary, "Wrap to primary");
         press(result, keyboard, states);
@@ -380,6 +394,16 @@ public final class MusicResultScoreDisplayTest {
         return samples;
     }
 
+    private static void checkScoreRates(MusicResult result, float expected) {
+        for (int id : new int[]{140, 145, 147}) {
+            check(Math.abs(FloatPropertyFactory.getRateProperty(id).get(result) - expected) < 0.000001f,
+                    "Rate " + id + " follows the displayed score");
+        }
+        for (int id : new int[]{141, 142, 143, 144}) {
+            check(FloatPropertyFactory.getRateProperty(id).get(result) == 0, "Other judgment rates remain zero");
+        }
+    }
+
     private static void checkPartialPixels(SkinGaugeGraphObject graph) {
         GdxNativesLoader.load();
         var shape = new Pixmap(201, 100, Pixmap.Format.RGBA8888);
@@ -409,6 +433,7 @@ public final class MusicResultScoreDisplayTest {
         score.setSha256("1".repeat(64));
         score.setNotes(100);
         score.setEpg(pg);
+        score.setCombo(pg);
         score.setClear(clear.id);
         score.setRule(rule);
         return score;

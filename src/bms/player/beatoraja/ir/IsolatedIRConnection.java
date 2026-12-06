@@ -126,6 +126,18 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 	}
 
 	@Override
+	public IRResponse<IRReviewState> getReview(String sha256, int lnmode) {
+		Request request = new Request();
+		request.method = METHOD_GET_REVIEW;
+		request.reviewSha256 = IRReview.validateChart(sha256, lnmode);
+		request.reviewLnmode = lnmode;
+		Response response = invoke(request);
+		if (response.reviewUnsupported) return IRReviewState.UNSUPPORTED;
+		return new SimpleIRResponse<>(response.succeeded, response.message,
+				response.reviewState != null ? response.reviewState.toState() : null);
+	}
+
+	@Override
 	public IRResponse<Object> setReview(IRReview review) {
 		if (review == null) return new SimpleIRResponse<>(false, "Missing review update", null);
 		Request request = new Request();
@@ -199,13 +211,16 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 	}
 
 	private IRResponse<Object> submit(Request request) {
+		if (bms.player.beatoraja.preview.PreviewGuard.blocks("ir submit"))
+			return new SimpleIRResponse<>(false, "Not sent during skin preview", null);
 		Invocation result = execute(request);
 		Response response = result.response;
 		if (METHOD_SET_REVIEW.equals(request.method) && response.reviewUnsupported)
 			return IRReview.UNSUPPORTED;
 		if (!response.succeeded && result.attempted)
 			return IRSubmissionResponse.unknown(response.message);
-		return new SimpleIRResponse<>(response.succeeded, response.message, null);
+		return new SimpleIRResponse<>(response.succeeded, response.message,
+				response.reviewState != null ? response.reviewState.toState() : null);
 	}
 
 	private Response invoke(Request request) { return execute(request).response; }
@@ -226,7 +241,7 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 				if (METHOD_LOGIN.equals(request.method)) lastLogin = null;
 				account = lastLogin;
 			}
-			if (METHOD_SET_REVIEW.equals(request.method) && account == null)
+			if ((METHOD_SET_REVIEW.equals(request.method) || METHOD_GET_REVIEW.equals(request.method)) && account == null)
 				return new Invocation(Response.error("IR review requires login"), false);
 			session = ensureProcess();
 			if (!session.authenticated && account != null && !METHOD_LOGIN.equals(request.method)

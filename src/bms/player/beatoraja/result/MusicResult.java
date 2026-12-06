@@ -97,6 +97,11 @@ public class MusicResult extends AbstractResult {
 		super(main, MainStateType.RESULT);
 	}
 
+	/** タイマーと PlayerResource を指定して作る(スキンプレビューのデモ画面用) */
+	protected MusicResult(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, MainStateType.RESULT, timer, resource);
+	}
+
 	public void create() {
 		prepareScoreDisplay();
 		for(int i = 0;i < REPLAY_SIZE;i++) {
@@ -111,7 +116,7 @@ public class MusicResult extends AbstractResult {
 
 		updateScoreDatabase();
 		// リプレイの自動保存
-		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
+		if (resource.getScoreData() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
 			for (int i = 0; i < REPLAY_SIZE; i++) {
 				if (ReplayAutoSaveConstraint.get(resource.getPlayerConfig().getAutoSaveReplay()[i]).isQualified(oldscore,
 						resource.getScoreData())) {
@@ -219,7 +224,7 @@ public class MusicResult extends AbstractResult {
 	public float getDisplayGaugeValue() {
 		var history = getDisplayGaugeHistory();
 		if (history == null) return super.getDisplayGaugeValue();
-		return history.values()[getGaugeType()].peek();
+		return getGaugeHistoryValue(history.values(), getGaugeType());
 	}
 
 	private void changeGaugeGraph() {
@@ -415,7 +420,7 @@ public class MusicResult extends AbstractResult {
 		}
 
 		final ScoreData cscore = resource.getCourseScoreData();
-		play(newscore.getClear() != Failed.id && (cscore == null || cscore.getClear() != Failed.id) ? RESULT_CLEAR : RESULT_FAIL
+		if (newscore != null) play(newscore.getClear() != Failed.id && (cscore == null || cscore.getClear() != Failed.id) ? RESULT_CLEAR : RESULT_FAIL
 				,resource.getConfig().getAudioConfig().isLoopResultSound());
 	}
 
@@ -603,8 +608,11 @@ public class MusicResult extends AbstractResult {
 	}
 
 	private void updateScoreDatabase() {
+		resetResultScore();
 		ScoreData newscore = resource.getScoreData();
 		if (newscore == null) {
+			scoreDisplayIndex = 0;
+			alternateScores = List.of();
 			if (resource.getCourseScoreData() != null) {
 				resource.getCourseScoreData()
 						.setMinbp(resource.getCourseScoreData().getMinbp() + resource.getBMSModel().getTotalNotes());
@@ -682,6 +690,7 @@ public class MusicResult extends AbstractResult {
 
 		// コースモードの場合はコーススコアに加算・累積する
 		if (resource.getCourseBMSModels() != null) {
+			resource.setCourseTimingDistribution(timingDistribution.getTimingDistribution());
 			if (resource.getScoreData().getClear() == Failed.id) {
 				resource.getScoreData().setClear(NoPlay.id);
 			}
@@ -789,7 +798,9 @@ public class MusicResult extends AbstractResult {
 
 	public int getTotalNotes() {
 		var score = getDisplayScore();
-		return score != null ? score.getNotes() : resource.getBMSModel().getTotalNotes();
+		if (score != null) return score.getNotes();
+		var model = resource.getBMSModel();
+		return model != null ? model.getTotalNotes() : Integer.MIN_VALUE;
 	}
 
 	public ScoreData getNewScore() {

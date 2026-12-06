@@ -22,6 +22,8 @@ import bms.player.beatoraja.skin.SkinHeader.CustomOffset;
 import bms.player.beatoraja.skin.SkinHeader.CustomOption;
 import bms.player.beatoraja.skin.property.*;
 import bms.player.beatoraja.SkinConfig;
+import bms.player.beatoraja.preview.PreviewGuard;
+import bms.player.beatoraja.preview.PreviewSandbox;
 
 /**
  * Luaスキンからデータを参照するためのクラス
@@ -340,6 +342,10 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 		@Override
 		protected File openFile(String filename, boolean readMode, boolean appendMode, boolean updateMode, boolean binaryMode) throws IOException {
 			Path path = resolve(filename);
+			final PreviewSandbox preview = PreviewGuard.current();
+			if (preview != null) {
+				return openPreviewFile(preview, path, filename, readMode, appendMode, updateMode);
+			}
 			if (readMode && !Files.isRegularFile(path)) {
 				throw new IOException("Lua file not found: " + filename);
 			}
@@ -363,8 +369,32 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 			return new RestrictedFile(file);
 		}
 
+		/**
+		 * スキンプレビュー中のファイル。読み込みは仮想ファイル → 実ファイルの順に探し、書き込みは仮想ファイルにだけ行う。
+		 */
+		private File openPreviewFile(PreviewSandbox preview, Path path, String filename, boolean readMode, boolean appendMode,
+				boolean updateMode) throws IOException {
+			byte[] existing = preview.readFile(path);
+			if (existing == null && Files.isRegularFile(path) && (readMode || appendMode)) {
+				existing = Files.readAllBytes(path);
+			}
+			if (readMode && existing == null) {
+				throw new IOException("Lua file not found: " + filename);
+			}
+			if (readMode && !updateMode) {
+				return new OverlayFile(existing, null, false);
+			}
+			final byte[] initial = readMode || appendMode ? existing != null ? existing : new byte[0] : new byte[0];
+			final OverlayFile file = new OverlayFile(initial, path, appendMode);
+			file.commit(preview);
+			return file;
+		}
+
 		@Override
 		protected File tmpFile() throws IOException {
+			if (PreviewGuard.isActive()) {
+				return new OverlayFile(new byte[0], null, false);
+			}
 			Path root = requireRoot();
 			return new RestrictedFile(new RandomAccessFile(Files.createTempFile(root, "lua-", ".tmp").toFile(), "rw"));
 		}
@@ -408,6 +438,125 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 				throw new IOException("Lua skin symbolic link access denied: " + root);
 			}
 			return root;
+		}
+
+		/** スキンプレビュー用のメモリ上のファイル。path があれば書き込みのたびに仮想ファイルへ反映する */
+		private class OverlayFile extends File {
+			private byte[] data;
+			private int length;
+			private int pos;
+			private boolean closed;
+			private final Path path;
+			private final boolean append;
+			private PreviewSandbox preview;
+
+			private OverlayFile(byte[] initial, Path path, boolean append) {
+				this.data = initial.clone();
+				this.length = initial.length;
+				this.path = path;
+				this.append = append;
+				this.pos = append ? length : 0;
+			}
+
+			private void commit(PreviewSandbox preview) {
+				this.preview = preview;
+				store();
+			}
+
+			private void store() {
+				if (path != null && preview != null) {
+					preview.writeFile(path, java.util.Arrays.copyOf(data, length));
+				}
+			}
+
+			private void checkOpen() throws IOException {
+				if (closed) {
+					throw new IOException("file is already closed");
+				}
+			}
+
+			@Override
+			public void write(LuaString string) throws IOException {
+				checkOpen();
+				if (append) {
+					pos = length;
+				}
+				final int end = pos + string.m_length;
+				if (end > data.length) {
+					data = java.util.Arrays.copyOf(data, Math.max(end, data.length * 2 + 16));
+				}
+				System.arraycopy(string.m_bytes, string.m_offset, data, pos, string.m_length);
+				pos = end;
+				length = Math.max(length, end);
+				store();
+			}
+
+			@Override
+			public void flush() throws IOException {
+				checkOpen();
+			}
+
+			@Override
+			public boolean isstdfile() {
+				return false;
+			}
+
+			@Override
+			public void close() {
+				closed = true;
+			}
+
+			@Override
+			public boolean isclosed() {
+				return closed;
+			}
+
+			@Override
+			public int seek(String option, int bytecount) throws IOException {
+				checkOpen();
+				int base = switch (option) {
+					case "set" -> 0;
+					case "cur" -> pos;
+					case "end" -> length;
+					default -> throw new IOException("invalid seek option: " + option);
+				};
+				pos = Math.max(0, Math.min(length, base + bytecount));
+				return pos;
+			}
+
+			@Override
+			public void setvbuf(String mode, int size) {
+			}
+
+			@Override
+			public int remaining() throws IOException {
+				checkOpen();
+				return Math.max(0, length - pos);
+			}
+
+			@Override
+			public int peek() throws IOException {
+				checkOpen();
+				return pos < length ? data[pos] & 0xff : -1;
+			}
+
+			@Override
+			public int read() throws IOException {
+				checkOpen();
+				return pos < length ? data[pos++] & 0xff : -1;
+			}
+
+			@Override
+			public int read(byte[] bytes, int offset, int count) throws IOException {
+				checkOpen();
+				if (pos >= length) {
+					return -1;
+				}
+				final int n = Math.min(count, length - pos);
+				System.arraycopy(data, pos, bytes, offset, n);
+				pos += n;
+				return n;
+			}
 		}
 
 		private class RestrictedFile extends File {

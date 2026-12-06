@@ -74,5 +74,6 @@
 			<Insets top="10.0" />
 		</VBox.margin>
 		<CheckBox fx:id="syncReviewLevel" text="%IR_SYNC_REVIEW_LEVEL"/>
+		<CheckBox fx:id="syncFavorite" text="%IR_SYNC_FAVORITE"/>
 	</HBox>
 </VBox>

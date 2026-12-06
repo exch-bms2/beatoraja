@@ -26,6 +26,7 @@ final class IRWorkerProtocol {
 	static final String METHOD_GET_COURSE_PLAY_DATA = "getCoursePlayData";
 	static final String METHOD_SEND_PLAY_DATA = "sendPlayData";
 	static final String METHOD_SET_REVIEW = "setReview";
+	static final String METHOD_GET_REVIEW = "getReview";
 	static final String METHOD_SEND_COURSE_PLAY_DATA = "sendCoursePlayData";
 	static final String METHOD_GET_SONG_URL = "getSongURL";
 	static final String METHOD_GET_COURSE_URL = "getCourseURL";
@@ -57,6 +58,8 @@ final class IRWorkerProtocol {
 		public Course course;
 		public Score score;
 		public Review review;
+		public String reviewSha256;
+		public int reviewLnmode;
 		public String currentVersion;
 		public long scoreRevision = -1;
 	}
@@ -67,6 +70,7 @@ final class IRWorkerProtocol {
 	static class Response {
 		public boolean succeeded;
 		public boolean reviewUnsupported;
+		public ReviewState reviewState;
 		public String message;
 		public Player player;
 		public Player[] players;
@@ -93,7 +97,7 @@ final class IRWorkerProtocol {
 		public String sha256;
 		public Double level;
 		public String comment;
-		public Boolean favorite;
+		public Favorite favorite;
 		public Integer lnmode;
 
 		static Review from(IRReview review) {
@@ -101,14 +105,39 @@ final class IRWorkerProtocol {
 			dto.sha256 = review.sha256();
 			dto.level = review.level();
 			dto.comment = review.comment();
-			dto.favorite = review.favorite();
+			dto.favorite = Favorite.from(review.favorite());
 			dto.lnmode = review.lnmode();
 			return dto;
 		}
 
 		IRReview toIRReview() {
-			return new IRReview(sha256, level, comment, favorite, lnmode);
+			return new IRReview(sha256, level, comment, favorite != null ? favorite.toUpdate() : null, lnmode);
 		}
+	}
+
+	static class Favorite {
+		public int flag;
+		public boolean selected;
+		static Favorite from(IRFavoriteUpdate update) {
+			if (update == null) return null;
+			Favorite dto = new Favorite();
+			dto.flag = update.flag(); dto.selected = update.selected();
+			return dto;
+		}
+		IRFavoriteUpdate toUpdate() { return new IRFavoriteUpdate(flag, selected); }
+	}
+
+	static class ReviewState {
+		public String sha256;
+		public int lnmode;
+		public int favorite;
+		static ReviewState from(IRReviewState state) {
+			if (state == null) return null;
+			ReviewState dto = new ReviewState();
+			dto.sha256 = state.sha256(); dto.lnmode = state.lnmode(); dto.favorite = state.favorite();
+			return dto;
+		}
+		IRReviewState toState() { return new IRReviewState(sha256, lnmode, favorite); }
 	}
 
 	/**

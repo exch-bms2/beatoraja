@@ -11,9 +11,15 @@ import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 import bms.player.beatoraja.skin.*;
+import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import com.badlogic.gdx.utils.IntMap;
 import bms.player.beatoraja.skin.json.JSONSkinLoader;
 import bms.player.beatoraja.skin.lr2.LR2SkinHeaderLoader;
 import bms.player.beatoraja.skin.lua.LuaSkinLoader;
+import bms.player.beatoraja.preview.PreviewContext;
+import bms.player.beatoraja.preview.PreviewGuard;
+import bms.player.beatoraja.preview.PreviewSandbox;
+import bms.player.beatoraja.preview.PreviewStates;
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -21,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Logger;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -44,6 +51,18 @@ public class SkinConfiguration extends MainState {
 	private int customOptionOffset;
 	private int customOptionOffsetMax;
 	private Skin selectedSkin;
+	private SkinOffset[] selectedSkinOffsets;
+	private SkinOffset[] previewOffsets;
+	/** デモ画面でプレビューしているときの環境。デモ画面がない種別では null */
+	private PreviewContext previewContext;
+	/** プレビューを最後に操作した時刻(System.nanoTime)。操作していなければ Long.MIN_VALUE */
+	private long previewControlledAt = Long.MIN_VALUE;
+	/** previewContext を読み込んだときの種別とスキンのパス。同じスキンの読み直しかどうかを見る */
+	private String previewKey;
+	/** プレビューのシーク幅(ms) */
+	public static final long PREVIEW_SEEK_MILLIS = 5000;
+	/** 従来方式のプレビューの仮想ファイルと遮断記録。プレビューを読み込むたびに作り直す */
+	private PreviewSandbox legacySandbox = new PreviewSandbox();
 	private PlayerConfig player;
 
 	public SkinConfiguration(MainController main, PlayerConfig player) {
@@ -77,6 +96,23 @@ public class SkinConfiguration extends MainState {
 				&& input.isActivated(KeyboardShortcut.SWITCH_SKIN_SIDE)) {
 			changeSkinType(type, side.other());
 		}
+		if (previewContext != null && !getSkin().isTextInputActive()) {
+			if (input.isActivated(KeyboardShortcut.PREVIEW_RESTART)) {
+				restartPreview();
+			}
+			if (input.isActivated(KeyboardShortcut.PREVIEW_PAUSE)) {
+				togglePreviewPause();
+			}
+			if (input.isActivated(KeyboardShortcut.PREVIEW_SEEK_BACK)) {
+				seekPreview(-PREVIEW_SEEK_MILLIS);
+			}
+			if (input.isActivated(KeyboardShortcut.PREVIEW_SEEK_FORWARD)) {
+				seekPreview(PREVIEW_SEEK_MILLIS);
+			}
+			if (input.isActivated(KeyboardShortcut.PREVIEW_SCENARIO)) {
+				nextPreviewScenario();
+			}
+		}
 		int mov = -input.getScroll();
 		input.resetScroll();
 		if (mov != 0 && customOptions != null) {
@@ -89,11 +125,11 @@ public class SkinConfiguration extends MainState {
 	}
 
 	public float getSkinSelectPosition() {
-		return (float)customOptionOffset / customOptionOffsetMax;		
+		return customOptionOffsetMax > 0 ? (float) customOptionOffset / customOptionOffsetMax : 0;
 	}
 	
 	public void setSkinSelectPosition(float value) {
-		if (value >= 0 && value < 1) {
+		if (value >= 0 && value <= 1) {
 			customOptionOffset = (int) (customOptionOffsetMax * value);
 		}
 	}
@@ -233,6 +269,7 @@ public class SkinConfiguration extends MainState {
 		} else {
 			selectedSkinHeader = null;
 			customOptions = null;
+			customOptionOffset = customOptionOffsetMax = 0;
 			setSelectedSkin(null);
 		}
 	}
@@ -338,6 +375,14 @@ public class SkinConfiguration extends MainState {
 						selection = f.path;
 						break;
 					}
+				}
+				// Older skins also saved only the suffix after a wildcard prefix.
+				if (selection != null && !items.contains(selection)) {
+					int wildcard = name.lastIndexOf('*');
+					String legacy = wildcard >= 0 && !selection.regionMatches(true, 0, name, 0, wildcard)
+							? name.substring(0, wildcard) + selection : selection;
+					selection = items.contains(legacy) ? legacy : null;
+					if (selection != null) setFilePath(file.name, selection);
 				}
 				if (selection == null && file.def != null) {
 					// デフォルト値のファイル名またはそれに拡張子を付けたものが存在すれば使用する
@@ -467,8 +512,9 @@ public class SkinConfiguration extends MainState {
 	}
 
 	private void loadSelectedSkinPreview() {
+		// リザルト画面はスコアなどがないと表示できないので、デモ画面がなければプレビューしない
 		if (selectedSkinHeader == null || config == null || type == SkinType.SKIN_SELECT
-				|| type == SkinType.RESULT || type == SkinType.COURSE_RESULT) {
+				|| ((type == SkinType.RESULT || type == SkinType.COURSE_RESULT) && !PreviewStates.supports(type))) {
 			setSelectedSkin(null);
 			return;
 		}
@@ -478,10 +524,47 @@ public class SkinConfiguration extends MainState {
 		previewConfig.validate();
 		Skin preview = null;
 		try {
-			preview = SkinLoader.load(this, type, previewConfig);
-			if (preview != null) {
-				preview.prepare(this);
+			IntMap<SkinConfig.Offset> offsets = new IntMap<>();
+			for (var custom : selectedSkinHeader.getCustomOffsets()) {
+				for (var saved : previewConfig.getProperties().getOffset()) {
+					if (custom.name.equals(saved.name)) offsets.put(custom.id, saved);
+				}
 			}
+			if (PreviewStates.supports(type)) {
+				// 種別ごとのデモ画面の上で、Timer=0 から動かす
+				final PreviewContext context = new PreviewContext(main, offsets);
+				try {
+					final Skin loaded = context.load(main, type, previewConfig);
+					if (loaded != null) {
+						// 同じ種別の読み直し(オプション・オフセットの変更)では、シナリオ・時刻・一時停止を引き継ぐ
+						final PreviewContext previous = previewContext;
+						final String key = type + ":" + config.getPath();
+						if (previous != null && key.equals(previewKey)) {
+							if (previous.scenario() != 0) {
+								context.setScenario(previous.scenario());
+							}
+							final long time = previous.time();
+							if (time > 0) {
+								context.seek(time);
+							}
+							context.setPaused(previous.isPaused());
+						}
+						previewKey = key;
+						setSelectedSkin(loaded, context);
+						return;
+					}
+				} catch (Throwable e) {
+					Logger.getGlobal().warning("スキンプレビューの読み込みに失敗しました : " + e.getMessage());
+				}
+				context.dispose();
+				setSelectedSkin(null);
+				return;
+			}
+			legacySandbox = new PreviewSandbox();
+			final Skin loaded = withPreviewOffsets(createPreviewOffsets(offsets),
+					() -> SkinLoader.load(this, type, previewConfig));
+			if (loaded != null) withPreviewOffsets(loaded, () -> loaded.prepare(this));
+			preview = loaded;
 		} catch (Throwable e) {
 			preview = null;
 		}
@@ -495,10 +578,98 @@ public class SkinConfiguration extends MainState {
 	}
 
 	private void setSelectedSkin(Skin skin) {
-		if (selectedSkin != null) {
+		setSelectedSkin(skin, null);
+	}
+
+	private void setSelectedSkin(Skin skin, PreviewContext context) {
+		if (previewContext != null) {
+			// デモ画面のスキンは環境ごと破棄する
+			previewContext.dispose();
+			previewContext = null;
+		} else if (selectedSkin != null) {
 			selectedSkin.dispose();
 		}
 		selectedSkin = skin;
+		previewContext = context;
+		selectedSkinOffsets = skin != null ? createPreviewOffsets(skin.getOffset()) : null;
+	}
+
+	/** プレビューを Timer=0 から、台本も最初からやり直す */
+	public void restartPreview() {
+		if (previewContext != null) {
+			previewContext.rewind();
+			previewControlled();
+		}
+	}
+
+	/** プレビューを一時停止する・再開する */
+	public void togglePreviewPause() {
+		if (previewContext != null) {
+			previewContext.setPaused(!previewContext.isPaused());
+			previewControlled();
+		}
+	}
+
+	/** プレビューを前後に移動する(ms) */
+	public void seekPreview(long millis) {
+		if (previewContext != null) {
+			previewContext.seek(millis);
+			previewControlled();
+		}
+	}
+
+	/** プレビューを次のシナリオに切り替える(クリア / 失敗など)。シナリオがなければ最初からやり直す */
+	public void nextPreviewScenario() {
+		if (previewContext != null) {
+			final int count = previewContext.scenarios().size();
+			if (count > 1) {
+				previewContext.setScenario((previewContext.scenario() + 1) % count);
+			} else {
+				previewContext.rewind();
+			}
+			previewControlled();
+		}
+	}
+
+	private void previewControlled() {
+		previewControlledAt = System.nanoTime();
+	}
+
+	/** プレビューを最後に操作してからの時間(ms)。操作していなければ Long.MAX_VALUE */
+	public long millisSincePreviewControl() {
+		return previewControlledAt == Long.MIN_VALUE ? Long.MAX_VALUE
+				: (System.nanoTime() - previewControlledAt) / 1_000_000L;
+	}
+
+	/** 選択中スキンをデモ画面で動かしているときの環境。従来方式のプレビューなら null */
+	public PreviewContext getPreviewContext() {
+		return previewContext;
+	}
+
+	@Override
+	protected SkinOffset resolveOffsetValue(int id) {
+		return previewOffsets != null && id >= 0 && id < previewOffsets.length
+				? previewOffsets[id] : super.resolveOffsetValue(id);
+	}
+
+	// Preview offsets are isolated from the settings screen, including during Lua callbacks.
+	void withPreviewOffsets(Skin preview, Runnable action) {
+		withPreviewOffsets(preview == selectedSkin ? selectedSkinOffsets : createPreviewOffsets(preview.getOffset()), () -> {
+			action.run();
+			return null;
+		});
+	}
+
+	private <T> T withPreviewOffsets(SkinOffset[] offsets, Supplier<T> action) {
+		SkinOffset[] previous = previewOffsets;
+		previewOffsets = offsets;
+		// 従来方式でも、プレビュー中のスキンは本体に副作用を及ぼさない(Lua の io は仮想ファイル)
+		try { return PreviewGuard.call(legacySandbox, action); }
+		finally { previewOffsets = previous; }
+	}
+
+	private SkinOffset[] createPreviewOffsets(IntMap<SkinConfig.Offset> offsets) {
+		return PreviewContext.createOffsets(offsets);
 	}
 
 	private void loadAllSkins() {

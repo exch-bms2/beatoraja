@@ -46,11 +46,27 @@ public class ScoreDataProperty {
     private int totalnotes;
     private int maximumScore;
 
+    /** Clears derived values without replacing the object held by skins. */
+    public void clear() {
+        score = rival = null;
+        nowpoint = nowscore = bestscore = nowbestscore = rivalscore = nowrivalscore = 0;
+        nowrateInt = nowrateAfterDot = rateInt = rateAfterDot = bestrateInt = bestrateAfterDot = 0;
+        rivalrateInt = rivalrateAfterDot = nextrank = previousNotes = totalnotes = 0;
+        bestscorerate = nowbestscorerate = nowrate = rate = rivalscorerate = nowrivalscorerate = 0;
+        bestGhost = rivalGhost = null;
+        useBestGhost = useRivalGhost = false;
+        java.util.Arrays.fill(rank, false);
+        java.util.Arrays.fill(nowrank, false);
+        java.util.Arrays.fill(bestrank, false);
+    }
+
     public void update(ScoreData score) {
         this.update(score, score != null ? score.getNotes() : 0);
     }
 
     public void update(ScoreData score, ScoreData rival) {
+        setTargetScore(score != null ? score.getExscore() : 0, rival != null ? rival.getExscore() : 0,
+                score != null ? score.getNotes() : 0);
         update(score);
         this.rival = rival;
         final int exscore = rival != null ? rival.getRuleScore() : 0;
@@ -123,6 +139,13 @@ public class ScoreDataProperty {
             nowbestscore = maximum == 0 ? 0 : (int) (bestscore * progressMaximum / maximum);
             nowbestscorerate = maximum == 0 ? 0 : (float) nowbestscore / maximum;
         }
+        updateNowRivalScore(notes, totalnotes);
+        previousNotes = notes;
+    }
+
+    private void updateNowRivalScore(int notes, int totalnotes) {
+        final int maximum = score != null ? score.getRuleMaxScore() : 0;
+        final double progressMaximum = score != null ? score.getRuleProgressMaximum(notes) : 0;
         if (useRivalGhost) {
             for (int i=previousNotes; i<notes; i++) {
                 nowrivalscore += getExScore(rivalGhost[i]);
@@ -132,7 +155,6 @@ public class ScoreDataProperty {
             nowrivalscore = maximum == 0 ? 0 : (int) (rivalscore * progressMaximum / maximum);
             nowrivalscorerate = maximum == 0 ? 0 : (float) nowrivalscore / maximum;
         }
-        previousNotes = notes;
     }
 
     private int getExScore(int judge) {
@@ -149,6 +171,7 @@ public class ScoreDataProperty {
         rivalscorerate = maximumScore == 0 ? 0 : (float) rivalscore / maximumScore;
         rivalrateInt = (int)(rivalscorerate * 100);
         rivalrateAfterDot = ((int)(rivalscorerate * 10000)) % 100;
+        updateNowRivalScore(previousNotes, score != null ? score.getNotes() : 0);
     }
 
     public void setTargetScore(int bestscore, int rivalscore, int totalnotes) {

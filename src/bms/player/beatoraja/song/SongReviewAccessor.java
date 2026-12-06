@@ -41,6 +41,7 @@ public class SongReviewAccessor extends SQLiteDatabaseAccessor {
 				new Column("sha256", "TEXT",1,1),
 				new Column("tag", "TEXT"),
 				new Column("favorite", "INTEGER"),
+				new Column("hidden", "INTEGER", 0, 0, "0"),
 				new Column("levelreview", "REAL"),
 				new Column("comment", "TEXT")
 				));
@@ -62,9 +63,70 @@ public class SongReviewAccessor extends SQLiteDatabaseAccessor {
 		ds = new PooledSQLiteDataSource(source);
 		qr = new QueryRunner(ds);
 		try {
+			Path file = Paths.get(filepath);
+			Path backup = Paths.get(filepath + ".pre-reactions.bak");
+			if (Files.isRegularFile(file) && !Files.exists(backup)) Files.copy(file, backup);
 			validate(qr);
-		} catch (SQLException e) {
+			migrateVisibility();
+		} catch (SQLException | IOException e) {
 			Logger.getGlobal().severe("楽曲データベース初期化中の例外:" + e.getMessage());
+		}
+	}
+
+	private void migrateVisibility() throws SQLException {
+		try (Connection connection = ds.getConnection()) {
+			connection.setAutoCommit(false);
+			try {
+				qr.update(connection, "CREATE TABLE IF NOT EXISTS review_migration (id TEXT PRIMARY KEY)");
+				int migrate = qr.update(connection, "INSERT OR IGNORE INTO review_migration (id) VALUES ('separate_visibility_v1')");
+				if (migrate == 1) {
+					qr.update(connection, "UPDATE review SET hidden = (COALESCE(hidden, 0) | ((COALESCE(favorite, 0) >> 2) & 3)), favorite = COALESCE(favorite, 0) & 3");
+				}
+				qr.update(connection, """
+						CREATE TABLE IF NOT EXISTS ir_review (
+							account TEXT NOT NULL, sha256 TEXT NOT NULL, lnmode INTEGER NOT NULL,
+							favorite INTEGER NOT NULL, fetched_at INTEGER NOT NULL,
+							PRIMARY KEY (account, sha256, lnmode))
+						""");
+				connection.commit();
+			} catch (SQLException error) {
+				connection.rollback();
+				throw error;
+			}
+		}
+	}
+
+	private void saveReview(Connection connection, SongReview review) throws SQLException {
+		String sql = """
+				INSERT INTO review (sha256, tag, favorite, hidden, levelreview, comment) VALUES (?, ?, ?, ?, ?, ?)
+				ON CONFLICT (sha256) DO UPDATE SET tag=excluded.tag, favorite=excluded.favorite,
+					hidden=excluded.hidden, levelreview=excluded.levelreview, comment=excluded.comment
+				""";
+		Object[] values = {review.getSha256(), review.getTag(), review.getFavorite() & 3,
+				review.getHidden(), review.getLevelreview(), review.getComment()};
+		if (connection != null) qr.update(connection, sql, values);
+		else qr.update(sql, values);
+	}
+
+	public bms.player.beatoraja.ir.IRReviewState getIRReview(String account, String sha256, int lnmode) {
+		try {
+			return qr.query("SELECT favorite FROM ir_review WHERE account=? AND sha256=? AND lnmode=?", result ->
+					result.next() ? new bms.player.beatoraja.ir.IRReviewState(sha256, lnmode, result.getInt(1)) : null,
+					account, sha256, lnmode);
+		} catch (SQLException error) {
+			Logger.getGlobal().warning("IR review cache read failed: " + error.getMessage());
+			return null;
+		}
+	}
+
+	public void setIRReview(String account, bms.player.beatoraja.ir.IRReviewState state) {
+		try {
+			qr.update("""
+					INSERT INTO ir_review (account, sha256, lnmode, favorite, fetched_at) VALUES (?, ?, ?, ?, ?)
+					ON CONFLICT (account, sha256, lnmode) DO UPDATE SET favorite=excluded.favorite, fetched_at=excluded.fetched_at
+					""", account, state.sha256(), state.lnmode(), state.favorite(), System.currentTimeMillis());
+		} catch (SQLException error) {
+			Logger.getGlobal().warning("IR review cache write failed: " + error.getMessage());
 		}
 	}
 
@@ -100,7 +162,7 @@ public class SongReviewAccessor extends SQLiteDatabaseAccessor {
 			return;
 		}
 		try {
-			insert(qr, "review", review);
+			saveReview(null, review);
 		} catch (SQLException e) {
 			Logger.getGlobal().severe("楽曲評価データベース更新中の例外:" + e.getMessage());
 		}
@@ -140,7 +202,8 @@ public class SongReviewAccessor extends SQLiteDatabaseAccessor {
 				SongReview songReview = song.getSongReview();
 				review.setTag(songReview.getTag() != null ? songReview.getTag() : "");
 				review.setFavorite(songReview.getFavorite());
-				insert(qr, conn, "review", review);
+				review.setHidden(songReview.getHidden());
+				saveReview(conn, review);
 			}
 			conn.commit();
 		} catch (SQLException e) {

@@ -1,5 +1,6 @@
 package bms.player.beatoraja.select;
 
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.ScoreDatabaseAccessor.ScoreDataCollector;
@@ -105,7 +106,7 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
     }
 
     int selectionContext() {
-        int key = Objects.hash(config.getGauge(), config.getLnmode(), config.getSevenToNinePattern(), config.getDoubleoption(),
+        int key = Objects.hash(config.getGauge(), config.getLnmode(), keyModeConvertContext(), config.getDoubleoption(),
                 config.getLongnoteMode(), config.getLongnoteRate(), modifierContext());
         for (var mode : Mode.values()) key = 31 * key + config.getPrimaryScoringRule(mode).ordinal();
         return key;
@@ -113,8 +114,15 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
 
     @Override protected String cacheKey(SongData song) {
         return song.getSha256() + ":" + config.getPrimaryScoringRule(mode(song)).id() + ":" + config.getGauge()
-                + ":" + config.getSevenToNinePattern() + ":" + config.getDoubleoption() + ":" + config.getLongnoteMode()
+                + ":" + keyModeConvertContext() + ":" + config.getDoubleoption() + ":" + config.getLongnoteMode()
                 + ":" + config.getLongnoteRate() + ":" + modifierContext() + ":" + config.getChartScoringPlan(song.getSha256()).seed();
+    }
+
+    /** KEY MODE CONVERT and its options as a cache key component. */
+    private String keyModeConvertContext() {
+        var convert = KeyModeConvert.Setting.of(config);
+        return convert.convert() == KeyModeConvert.OFF ? "0"
+                : convert.convert().id() + "/" + convert.sevenToNinePattern() + "/" + convert.sevenToNineType() + "/" + convert.doubleMirrorScratch();
     }
 
     private int modifierContext() {
@@ -131,8 +139,7 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
         if (requested == SecondaryScoringRule.BEATORAJA) return requested;
         var mode = mode(song);
         if (requested == SecondaryScoringRule.RAINDROP || requested == SecondaryScoringRule.BEMUSE
-                || mode == Mode.BEAT_7K && config.getSevenToNinePattern() > 0
-                || config.getDoubleoption() >= 2 && (mode == Mode.BEAT_5K || mode == Mode.BEAT_7K || mode == Mode.KEYBOARD_24K))
+                || mode != null && KeyModeConvert.Setting.of(config).target(mode) != null)
             return SecondaryScoringRule.BEATORAJA;
         // Ordinary LR2/Pulsus eligibility is fully described by indexed chart features. Avoid decoding every song in a folder.
         if (config.getLongnoteMode() == 0 && !song.hasRandomSequence() && (requested == SecondaryScoringRule.LR2 || requested == SecondaryScoringRule.PULSUS)) {

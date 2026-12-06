@@ -77,8 +77,7 @@ public final class BarRenderer {
 		durationhigh = select.resource.getConfig().getScrollDurationHigh();
 		analogTicksPerScroll = select.resource.getConfig().getAnalogTicksPerScroll();
 
-		manager.init();
-		
+
 		bararea = Stream.generate(BarArea::new).limit(barlength).toArray(BarArea[]::new);
 	}
 
@@ -479,6 +478,17 @@ public final class BarRenderer {
 			select.play(SCRATCH);
 			mov++;
 		}
+	}
+
+	/**
+	 * キー1回ぶんカーソルを動かす。スクロールのアニメーションは付けるが、音は鳴らさない(スキンプレビューのデモ画面用)
+	 *
+	 * @param increase キー入力の UP と同じ向きなら true
+	 */
+	public void moveCursor(boolean increase) {
+		duration = System.currentTimeMillis() + durationlow;
+		angle = increase ? durationlow : -durationlow;
+		manager.move(increase);
 	}
 
 	public void resetInput() {

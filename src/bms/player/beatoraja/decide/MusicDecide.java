@@ -33,6 +33,11 @@ public class MusicDecide extends MainState {
 		super(main, MainStateType.DECIDE);
 	}
 
+	/** スキンプレビューのデモ画面用 */
+	protected MusicDecide(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, MainStateType.DECIDE, timer, resource);
+	}
+
 	public void create() {
 		cancel = false;
 		

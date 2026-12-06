@@ -32,9 +32,10 @@ public final class SkinResourceLifecycleTest {
             var bga = new bms.player.beatoraja.play.bga.BGAProcessor(
                     new bms.player.beatoraja.Config(), new bms.player.beatoraja.PlayerConfig());
             try {
-                var field = bga.getClass().getDeclaredField("blanktex");
-                field.setAccessible(true);
-                int blankHandle = ((com.badlogic.gdx.graphics.Texture) field.get(bga)).getTextureObjectHandle();
+                // the blank texture is created on first draw
+                var create = bga.getClass().getDeclaredMethod("blankTexture");
+                create.setAccessible(true);
+                int blankHandle = ((com.badlogic.gdx.graphics.Texture) create.invoke(bga)).getTextureObjectHandle();
                 bga.dispose(); bga.dispose();
                 gl.assertDeletedOnce(blankHandle);
             } catch (ReflectiveOperationException e) { throw new AssertionError(e); }

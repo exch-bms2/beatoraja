@@ -361,12 +361,16 @@
                                          <ComboBox fx:id="autosavereplay3" GridPane.columnIndex="1" GridPane.rowIndex="3" />
                                          <Label text="%AUTO_SAVE_REPLAY4" GridPane.columnIndex="2" GridPane.rowIndex="3" />
                                          <ComboBox fx:id="autosavereplay4" GridPane.columnIndex="3" GridPane.rowIndex="3" />
-                                         <Label text="%SEVEN_TO_NINE_PATTERN" GridPane.columnIndex="0" GridPane.rowIndex="4" />
-                                         <ComboBox fx:id="seventoninepattern" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                                         <Label text="%SEVEN_TO_NINE_TYPE" GridPane.columnIndex="2" GridPane.rowIndex="4" />
-                                         <ComboBox fx:id="seventoninetype" GridPane.columnIndex="3" GridPane.rowIndex="4" />
-                                         <Label text="%EXIT_PRESS_DURATION" GridPane.columnIndex="0" GridPane.rowIndex="5" />
-                                         <NumericSpinner fx:id="exitpressduration" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="5">
+                                         <Label text="%KEY_MODE_CONVERT" GridPane.columnIndex="0" GridPane.rowIndex="4" />
+                                         <ComboBox fx:id="keymodeconvert" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+                                         <Label text="%DOUBLE_MIRROR_SCRATCH" GridPane.columnIndex="2" GridPane.rowIndex="4" />
+                                         <ComboBox fx:id="doublemirrorscratch" GridPane.columnIndex="3" GridPane.rowIndex="4" />
+                                         <Label text="%SEVEN_TO_NINE_PATTERN" GridPane.columnIndex="0" GridPane.rowIndex="5" />
+                                         <ComboBox fx:id="seventoninepattern" GridPane.columnIndex="1" GridPane.rowIndex="5" />
+                                         <Label text="%SEVEN_TO_NINE_TYPE" GridPane.columnIndex="2" GridPane.rowIndex="5" />
+                                         <ComboBox fx:id="seventoninetype" GridPane.columnIndex="3" GridPane.rowIndex="5" />
+                                         <Label text="%EXIT_PRESS_DURATION" GridPane.columnIndex="0" GridPane.rowIndex="6" />
+                                         <NumericSpinner fx:id="exitpressduration" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="6">
                                              <valueFactory>
                                                  <SpinnerValueFactory.IntegerSpinnerValueFactory amountToStepBy="1" initialValue="1000">
                                                      <min><PlayerConfig fx:constant="EXIT_PRESS_DURATION_MIN" /></min>
@@ -374,7 +378,7 @@
                                                  </SpinnerValueFactory.IntegerSpinnerValueFactory>
                                              </valueFactory>
                                          </NumericSpinner>
-                                         <CheckBox fx:id="chartpreview"  GridPane.columnIndex="2" GridPane.rowIndex="5" mnemonicParsing="false" text="%CHART_PREVIEW" />
+                                         <CheckBox fx:id="chartpreview"  GridPane.columnIndex="2" GridPane.rowIndex="6" mnemonicParsing="false" text="%CHART_PREVIEW" />
                                      </GridPane>
                                  </VBox>
                            </content>

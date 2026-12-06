@@ -1,5 +1,7 @@
 package bms.player.beatoraja.skin.property;
 
+import bms.player.beatoraja.audio.EffectControl;
+import bms.player.beatoraja.audio.EqualizerControl;
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
 import bms.player.beatoraja.BMSResource;
@@ -47,6 +49,7 @@ public class FloatPropertyFactory {
 			FLOAT_TYPES_BY_ID.put(type.id, type);
 			FLOAT_TYPES_BY_NAME.put(type.name(), type);
 		}
+		FLOAT_TYPES_BY_NAME.put("timing_stddev", FloatType.timign_stddev);
 	}
 
 	/**
@@ -138,7 +141,7 @@ public class FloatPropertyFactory {
 
 	private static FloatProperty createLanecover() {
 		return (state) -> {
-			if (state instanceof BMSPlayer player && player.isPlayerReady()) {
+			if (state instanceof BMSPlayer player && player.isPlayerReady() && player.getLanerender() != null) {
 				final PlayConfig pc = player.getLanerender().getPlayConfig();
 				if (pc.isEnablelanecover()) {
 					float lane = pc.getLanecover();
@@ -154,11 +157,18 @@ public class FloatPropertyFactory {
 
 	private static FloatProperty createSelectedScoreRate(ToIntFunction<ScoreData> scoreValue, boolean divideSongNotesByTwo) {
 		return (state) -> {
+			if (state instanceof BMSPlayer || state instanceof AbstractResult) {
+				final ScoreData score = state instanceof AbstractResult result ? result.getDisplayScore()
+						: state.getScoreDataProperty().getScoreData();
+				return score != null && score.getNotes() > 0
+						? ((float) scoreValue.applyAsInt(score)) / score.getNotes() / (divideSongNotesByTwo ? 2 : 1)
+						: 0;
+			}
 			if (state instanceof MusicSelector selector) {
 				final Bar selected = selector.getBarManager().getSelected();
 				if (selected instanceof SongBar songbar) {
 					ScoreData score = selected.getScore();
-					int maximum = score == null ? 0 : divideSongNotesByTwo ? score.getRuleMaxScore() : score.getNotes();
+					int maximum = score == null ? 0 : selectedScoreMaximum(score, score.getNotes(), divideSongNotesByTwo);
 					return maximum > 0 ? (float) scoreValue.applyAsInt(score) / maximum : 0;
 				}
 				if (selected instanceof GradeBar gradebar) {
@@ -166,9 +176,11 @@ public class FloatPropertyFactory {
 					if (score == null) return 0;
 					int notes = 0;
 					for (SongData songData : gradebar.getSongDatas()) {
+						// A course can retain scores after one of its charts has been removed.
+						if (songData == null) return 0;
 						notes += songData.getNotes();
 					}
-					int maximum = divideSongNotesByTwo ? score.getRuleMaxScore() : notes;
+					int maximum = selectedScoreMaximum(score, notes, divideSongNotesByTwo);
 					return maximum > 0 ? (float) scoreValue.applyAsInt(score) / maximum : 0;
 				}
 			}
@@ -261,6 +273,34 @@ public class FloatPropertyFactory {
 						((AbstractResult) state).setRankingPosition(value);
 					}
 				}),
+		equalizer0(10,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(0)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 0, EqualizerControl.rateToGain(value))),
+		equalizer1(11,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(1)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 1, EqualizerControl.rateToGain(value))),
+		equalizer2(12,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(2)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 2, EqualizerControl.rateToGain(value))),
+		equalizer3(13,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(3)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 3, EqualizerControl.rateToGain(value))),
+		equalizer4(14,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(4)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 4, EqualizerControl.rateToGain(value))),
+		equalizer5(15,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(5)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 5, EqualizerControl.rateToGain(value))),
+		equalizer6(16,
+				(state) -> EqualizerControl.gainToRate(state.resource.getConfig().getAudioConfig().getEqualizerGain(6)),
+				(state, value) -> EqualizerControl.setGain(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 6, EqualizerControl.rateToGain(value))),
 		mastervolume(17,
 				(state) -> (state.resource.getConfig().getAudioConfig().getSystemvolume()),
 				(state, value) -> {
@@ -276,7 +316,32 @@ public class FloatPropertyFactory {
 				(state, value) -> {
 					state.resource.getConfig().getAudioConfig().setBgvolume(value);					
 				}),
-		practice_position(20,
+		/** LR2互換 FX#0 - FX#2 のパラメータ (ID 20 - 25)。 */
+		effect0_param0(20,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(0, 0)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 0, 0, EffectControl.rateToParam(value))),
+		effect0_param1(21,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(0, 1)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 0, 1, EffectControl.rateToParam(value))),
+		effect1_param0(22,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(1, 0)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 1, 0, EffectControl.rateToParam(value))),
+		effect1_param1(23,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(1, 1)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 1, 1, EffectControl.rateToParam(value))),
+		effect2_param0(24,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(2, 0)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 2, 0, EffectControl.rateToParam(value))),
+		effect2_param1(25,
+				(state) -> EffectControl.paramToRate(state.resource.getConfig().getAudioConfig().getEffectParam(2, 1)),
+				(state, value) -> EffectControl.setParam(state.resource.getConfig().getAudioConfig(),
+						state.main.getAudioProcessor(), 2, 1, EffectControl.rateToParam(value))),
+		practice_position(SLIDER_PRACTICE_POSITION,
 				state -> state instanceof BMSPlayer player
 						? player.getPracticeConfiguration().getItemScrollPosition() : 0,
 				(state, value) -> {
@@ -347,7 +412,9 @@ public class FloatPropertyFactory {
 
 		duration_average(372, (state) ->{
 			if (state instanceof AbstractResult) {
-				return ((AbstractResult) state).getAverageDuration() / 1000.0f;
+				long duration = ((AbstractResult) state).getAverageDuration();
+				// Long.MAX_VALUE means that no result is available.
+				return duration == Long.MAX_VALUE ? 0 : duration / 1000.0f;
 			}
 			return Float.MIN_VALUE;
 		}),
@@ -399,35 +466,35 @@ public class FloatPropertyFactory {
 			return Float.MIN_VALUE;
 		}),
 		rival_perfect_rate(285, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(PG) / score.getNotes();
 			}
 			return Float.MIN_VALUE;
 		}),
 		rival_great_rate(286, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(GR) / score.getNotes();
 			}
 			return Float.MIN_VALUE;
 		}),
 		rival_good_rate(287, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(GD) / score.getNotes();
 			}
 			return Float.MIN_VALUE;
 		}),
 		rival_bad_rate(288, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(BD) / score.getNotes();
 			}
 			return Float.MIN_VALUE;
 		}),
 		rival_poor_rate(289, (state) -> {
-			final var score = state.getScoreDataProperty().getRivalScoreData();
+			final var score = ScoreDataPropertyResolver.getRivalScore(state);
 			if (score != null && score.getNotes() > 0) {
 				return 1.0f *  score.getJudgeCount(PR) / score.getNotes();
 			}
@@ -439,19 +506,12 @@ public class FloatPropertyFactory {
 		target_rate2(157, FloatType.rival_rate.property),
 
 		hispeed(310, (state) -> {
-			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
-				return bp.getLanerender().getHispeed();
-			} else if (state.main.getPlayerResource().getSongdata() != null) {
-				var song = state.main.getPlayerResource().getSongdata();
-				var pc = state.main.getPlayerResource().getPlayerConfig().getPlayConfig(song.getMode())
-						.getPlayconfig();
-				return pc.getHispeed();
-			}
-			return Float.MIN_VALUE;
+			final PlayConfig pc = PlayConfigPropertyResolver.getForHispeed(state);
+			return pc != null ? pc.getHispeed() : Float.MIN_VALUE;
 		}),
 		groovegauge_1p(1107, (state) -> {
-			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
-				return bp.getGauge().getValue();
+			if (state instanceof BMSPlayer player && player.isPlayerReady() && player.getGauge() != null) {
+				return player.getGauge().getValue();
 			}
 			if (state instanceof AbstractResult result) {
 				return result.getDisplayGaugeValue();
@@ -541,26 +601,16 @@ public class FloatPropertyFactory {
 		};
 	}
 
+	/**
+	 * Denominator of a selected score rate. A score without a native maximum uses the chart's note count.
+	 */
+	private static int selectedScoreMaximum(ScoreData score, int notes, boolean exScore) {
+		if (!exScore) return notes;
+		return score.getNativeMaxScore() >= 0 ? score.getRuleMaxScore() : notes * 2;
+	}
+
 	private static FloatProperty createJudgeRate(final int judge) {
-		return (state) -> {
-			if (state instanceof MusicSelector) {
-				final Bar selected = ((MusicSelector) state).getBarManager().getSelected();
-				if (selected instanceof SongBar) {
-					ScoreData score = selected.getScore();
-					return score != null && score.getNotes() > 0 ? (float) score.getJudgeCount(judge) / score.getNotes() : 0;
-				}
-				if (selected instanceof GradeBar) {
-					ScoreData score = selected.getScore();
-					if (score == null) return 0;
-					int notes = 0;
-					for (SongData songData : ((GradeBar) selected).getSongDatas()) {
-						notes += songData.getNotes();
-					}
-					return ((float) score.getJudgeCount(judge)) / notes;
-				}
-			}
-			return 0;
-		};
+		return createSelectedScoreRate(score -> score.getJudgeCount(judge), false);
 	}
 
 	private static FloatProperty getLevelRate(final int difficulty) {
@@ -572,20 +622,13 @@ public class FloatPropertyFactory {
 					if (difficulty >= 0 && sd.getDifficulty() != difficulty) {
 						return 0;
 					}
-					int maxLevel = 0;
-					switch (sd.getMode()) {
-					case 5:
-					case 10:
-						maxLevel = 9;
-					case 7:
-					case 14:
-						maxLevel = 12;
-					case 9:
-						maxLevel = 50;
-					case 25:
-					case 50:
-						maxLevel = 10;
-					}
+					int maxLevel = switch (sd.getMode()) {
+						case 5, 10 -> 9;
+						case 7, 14 -> 12;
+						case 9 -> 50;
+						case 25, 50 -> 10;
+						default -> 0;
+					};
 					if (maxLevel > 0) {
 						return 1.0f * sd.getLevel() / maxLevel;
 					}

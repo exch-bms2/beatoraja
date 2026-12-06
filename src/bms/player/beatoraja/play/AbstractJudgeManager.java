@@ -108,7 +108,7 @@ public abstract class AbstractJudgeManager {
 	AbstractJudgeManager(BMSPlayer main, AbstractGrooveGauge scoringGauge) {
 		this.main = main;
 		this.scoringGauge = scoringGauge;
-		this.keysound = scoringGauge == null ? main.main.getAudioProcessor() : null;
+		this.keysound = scoringGauge == null ? main.getKeysoundDriver() : null;
 	}
 
 	final boolean isHeadless() {
@@ -232,6 +232,12 @@ public abstract class AbstractJudgeManager {
 		} else {
 			processInput(mtime, input, queue);
 		}
+	}
+
+	/** オートプレイで、キー入力なしに mtime まで判定を進める(スキンプレビューのデモ画面用。入力キューは触らない) */
+	final void updateAutoplay(long mtime) {
+		advancePassing(mtime);
+		finishTime(mtime);
 	}
 
 	void processInput(long mtime, BMSPlayerInputProcessor input, JudgeEventQueue queue) {
@@ -476,7 +482,7 @@ public abstract class AbstractJudgeManager {
 			keysound.play(judge, mfast >= 0);
 		}
 
-		final PlayerConfig player = main.main.getPlayerConfig();
+		final PlayerConfig player = main.resource.getPlayerConfig();
 		if(player.isNotesDisplayTimingAutoAdjust()) {
 			final BMSPlayerMode autoplay = main.resource.getPlayMode();
 			if(autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {

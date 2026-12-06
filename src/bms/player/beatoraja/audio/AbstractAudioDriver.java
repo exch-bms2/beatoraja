@@ -116,8 +116,10 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 	 *            ボリューム(0.0-1.0)
 	 * @param pitch
 	 *            ピッチ(0.5 - 2.0)
+	 * @param bus
+	 *            送り先のバス
 	 */
-	protected abstract void play(T wav, int channel, float volume, float pitch);
+	protected abstract void play(T wav, int channel, float volume, float pitch, AudioBus bus);
 
 	/**
 	 * 効果音を再生する
@@ -484,9 +486,14 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 	}
 
 	public void play(Note n, float volume, int pitch) {
-		play0(n, this.volume * volume, pitch);
+		play(n, volume, pitch, AudioBus.KEY);
+	}
+
+	@Override
+	public void play(Note n, float volume, int pitch, AudioBus bus) {
+		play0(n, this.volume * volume, pitch, bus);
 		for (Note ln : n.getLayeredNotes()) {
-			play0(ln, this.volume * volume, pitch);
+			play0(ln, this.volume * volume, pitch, bus);
 		}
 	}
 
@@ -499,7 +506,7 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 		if (sound != null) {
 			final int channel = (65536 + judge) * 256;
 			stop(sound, channel);
-			play(sound, channel, volume, 1.0f);
+			play(sound, channel, volume, 1.0f, AudioBus.KEY);
 		}
 
 	}
@@ -508,7 +515,7 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 		return id * 256 + pitch + 128;
 	}
 
-	private final void play0(Note n, float volume, int pitchShift) {
+	private final void play0(Note n, float volume, int pitchShift, AudioBus bus) {
 		try {
 			final int id = n.getWav();
 			if (id < 0) {
@@ -522,13 +529,13 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 				final T wav = (T) wavmap[id];
 				if (wav != null) {
 					stop(wav, channel);
-					play(wav, channel, volume, pitch);
+					play(wav, channel, volume, pitch, bus);
 				}
 			} else {
 				for (SliceWav<T> slice : slicesound[id]) {
 					if (slice.starttime == starttime && slice.duration == duration) {
 						stop(slice.wav, channel);
-						play(slice.wav, channel, volume, pitch);
+						play(slice.wav, channel, volume, pitch, bus);
 						// System.out.println("slice WAV play - ID:" + id +
 						// " start:" + starttime + " duration:" + duration);
 						break;

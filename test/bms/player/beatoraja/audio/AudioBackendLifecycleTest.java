@@ -155,9 +155,9 @@ public final class AudioBackendLifecycleTest {
         var map = (ObjectMap<String, AbstractAudioDriver.AudioElement<Sound>>) mapField.get(driver);
         map.put("bad", new AbstractAudioDriver.AudioElement<>(bad));
         map.put("good", new AbstractAudioDriver.AudioElement<>(good));
-        driver.play(bad, 1, 1, 1);
+        driver.play(bad, 1, 1, 1, AudioBus.KEY);
         driver.dispose(); driver.dispose();
-        driver.play(bad, 1, 1, 1);
+        driver.play(bad, 1, 1, 1, AudioBus.KEY);
         check(disposed.get() == 2 && map.size == 0, "One failing Sound cannot prevent remaining cleanup");
         check(plays.get() == 1, "No play after OpenAL driver disposal");
     }

@@ -1,6 +1,5 @@
 package bms.player.beatoraja.audio;
 
-import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.logging.Logger;
 import java.util.concurrent.ThreadFactory;
@@ -21,11 +20,11 @@ import bms.player.beatoraja.song.SongResource;
  */
 public class GdxAudioDeviceDriver extends AbstractAudioDriver<PCM> implements Runnable {
 
-	private final MixerInput[] inputs;
+	private final AudioMixer inputs;
 	private final short[] buffer;
+	private final float[] mixBuffer;
 	private final Thread mixer;
 	private AudioDevice device;
-	private long idcount;
 	private volatile boolean stop;
 	private AudioDiagnostics diagnostics;
 	private final AtomicBoolean resourcesReleased = new AtomicBoolean();
@@ -48,17 +47,17 @@ public class GdxAudioDeviceDriver extends AbstractAudioDriver<PCM> implements Ru
 			channels = device.isMono() ? 1 : 2;
 			int framesPerBuffer = getFramesPerBuffer(audioConfig.getDeviceBufferSize());
 			buffer = new short[framesPerBuffer * channels];
-			inputs = new MixerInput[audioConfig.getDeviceSimultaneousSources()];
-			for (int i = 0; i < inputs.length; i++) {
-				inputs[i] = new MixerInput();
-			}
+			mixBuffer = new float[buffer.length];
+			inputs = new AudioMixer(audioConfig.getDeviceSimultaneousSources(), channels);
+			inputs.setMasterEqualizer(audioConfig.getEqualizerSettings());
+			inputs.setEffects(audioConfig.getEffectSettings());
 
 			Logger.getGlobal().info("GdxAudioDevice opened"
 					+ " : sampleRate=" + getSampleRate()
 					+ ", channels=" + channels
 					+ ", deviceClass=" + device.getClass().getName()
 					+ ", framesPerBuffer=" + framesPerBuffer
-					+ ", simultaneousSources=" + inputs.length
+					+ ", simultaneousSources=" + inputs.getSources()
 					+ ", latency=" + device.getLatency());
 			diagnostics = AudioDiagnostics.createIfEnabled("GdxAudioDevice/" + device.getClass().getSimpleName(),
 					audioConfig, getSampleRate(), channels, framesPerBuffer);
@@ -107,94 +106,75 @@ public class GdxAudioDeviceDriver extends AbstractAudioDriver<PCM> implements Ru
 	}
 
 	@Override
-	protected void play(PCM pcm, int channel, float volume, float pitch) {
-		put(pcm, channel, volume, pitch, false);
+	protected void play(PCM pcm, int channel, float volume, float pitch, AudioBus bus) {
+		put(pcm, channel, volume, pitch, false, bus);
 	}
 
 	@Override
 	protected void play(AudioElement<PCM> id, float volume, boolean loop) {
-		id.id = put(id.audio, -1, volume, 1.0f, loop);
+		id.id = put(id.audio, -1, volume, 1.0f, loop, AudioBus.SYSTEM);
 	}
 
 	@Override
 	protected void setVolume(AudioElement<PCM> id, float volume) {
-		synchronized (inputs) {
-			for (MixerInput input : inputs) {
-				if (input.id == id.id) {
-					input.volume = volume;
-					break;
-				}
-			}
-		}
+		inputs.setVolume(id.id, volume);
 	}
 
-	private long put(PCM pcm, int channel, float volume, float pitch, boolean loop) {
-		if (pcm == null) {
+	private long put(PCM pcm, int channel, float volume, float pitch, boolean loop, AudioBus bus) {
+		if (pcm == null || stop) {
 			return -1;
 		}
-		pcm = convertToDeviceFormat(pcm);
-		synchronized (inputs) {
-			if (stop) return -1;
-			for (MixerInput input : inputs) {
-				if (input.pos == -1) {
-					input.pcm = pcm;
-					input.volume = volume;
-					input.pitch = pitch;
-					input.loop = loop;
-					input.id = idcount++;
-					input.channel = channel;
-					input.pos = 0;
-					input.posf = 0;
-					return input.id;
-				}
-			}
-		}
-		return -1;
+		return inputs.put(convertToDeviceFormat(pcm), channel, volume, pitch, loop, bus);
+	}
+
+	@Override
+	public boolean isEqualizerSupported() {
+		return true;
+	}
+
+	@Override
+	public void setEqualizer(EqualizerSettings settings) {
+		inputs.setMasterEqualizer(settings);
+	}
+
+	@Override
+	public EqualizerSettings getEqualizer() {
+		return inputs.getMasterEqualizer();
+	}
+
+	@Override
+	public boolean isEffectSupported() {
+		return true;
+	}
+
+	@Override
+	public void setEffects(EffectSettings settings) {
+		inputs.setEffects(settings);
+	}
+
+	@Override
+	public EffectSettings getEffects() {
+		return inputs.getEffects();
 	}
 
 	@Override
 	protected boolean isPlaying(PCM pcm) {
-		synchronized (inputs) {
-			for (MixerInput input : inputs) {
-				if (input.pcm == pcm) {
-					return input.pos != -1;
-				}
-			}
-		}
-		return false;
+		return inputs.isPlaying(pcm);
 	}
 
 	@Override
 	protected void stop(PCM pcm) {
-		synchronized (inputs) {
-			for (MixerInput input : inputs) {
-				if (input.pcm == pcm) {
-					input.pos = -1;
-				}
-			}
-		}
+		inputs.stop(pcm);
 	}
 
 	@Override
 	protected void stop(PCM pcm, int channel) {
-		synchronized (inputs) {
-			for (MixerInput input : inputs) {
-				if (input.pcm == pcm && input.channel == channel) {
-					input.pos = -1;
-				}
-			}
-		}
+		inputs.stop(pcm, channel);
 	}
 
 	@Override
 	protected void setVolume(PCM pcm, int channel, float volume) {
-		synchronized (inputs) {
-			for (MixerInput input : inputs) {
-				if (input.pcm == pcm && input.channel == channel) {
-					input.volume = volume;
-				}
-			}
-		}
+		inputs.setVolume(pcm, channel, volume);
 	}
 
 	@Override
@@ -227,36 +207,9 @@ public class GdxAudioDeviceDriver extends AbstractAudioDriver<PCM> implements Ru
 	}
 
 	private void mix() {
-		final float gpitch = getGlobalPitch();
-		synchronized (inputs) {
-			for (int i = 0; i < buffer.length; i += channels) {
-				float wav_l = 0;
-				float wav_r = 0;
-				for (MixerInput input : inputs) {
-					if (input.pos != -1) {
-						float sample_l = getSample(input.pcm, input.pos);
-						float sample_r = input.pcm.channels > 1 ? getSample(input.pcm, input.pos + 1) : sample_l;
-						wav_l += sample_l * input.volume;
-						wav_r += sample_r * input.volume;
-
-						input.posf += gpitch * input.pitch;
-						int inc = (int) input.posf;
-						if (inc > 0) {
-							input.pos += input.pcm.channels * inc;
-							input.posf -= (float) inc;
-						}
-						if (input.pos + input.pcm.channels - 1 >= input.pcm.len) {
-							input.pos = input.loop ? 0 : -1;
-						}
-					}
-				}
-				if (channels == 1) {
-					buffer[i] = toShort((wav_l + wav_r) * 0.5f);
-				} else {
-					buffer[i] = toShort(wav_l);
-					buffer[i + 1] = toShort(wav_r);
-				}
-			}
+		inputs.mix(mixBuffer, buffer.length / channels, getGlobalPitch(), getSampleRate());
+		for (int i = 0; i < buffer.length; i++) {
+			buffer[i] = toShort(mixBuffer[i]);
 		}
 	}
 
@@ -268,23 +221,6 @@ public class GdxAudioDeviceDriver extends AbstractAudioDriver<PCM> implements Ru
 			pcm = pcm.changeSampleRate(getSampleRate());
 		}
 		return pcm;
-	}
-
-	private static float getSample(PCM pcm, int index) {
-		if (pcm instanceof FloatPCM floatPCM) {
-			return floatPCM.sample[floatPCM.start + index];
-		}
-		if (pcm instanceof ShortDirectPCM shortPCM) {
-			ByteBuffer sample = shortPCM.sample;
-			return sample.getShort((shortPCM.start + index) * 2) / (float) Short.MAX_VALUE;
-		}
-		if (pcm instanceof ShortPCM shortPCM) {
-			return shortPCM.sample[shortPCM.start + index] / (float) Short.MAX_VALUE;
-		}
-		if (pcm instanceof BytePCM bytePCM) {
-			return bytePCM.sample[bytePCM.start + index] / 128f;
-		}
-		return 0;
 	}
 
 	private static short toShort(float value) {
@@ -315,23 +251,10 @@ public class GdxAudioDeviceDriver extends AbstractAudioDriver<PCM> implements Ru
 		// AudioDevice has no abort API. Never dispose it concurrently with writeSamples.
 		try { device.dispose(); }
 		catch (Throwable e) { Logger.getGlobal().log(java.util.logging.Level.WARNING, "GdxAudioDevice dispose failed", e); }
-		synchronized (inputs) {
-			for (MixerInput input : inputs) { input.pcm = null; input.pos = -1; }
-		}
+		inputs.close();
 		try { super.dispose(); }
 		finally {
 			if (diagnostics != null) diagnostics.close();
 		}
-	}
-
-	private static class MixerInput {
-		public PCM pcm;
-		public float volume;
-		public float pitch;
-		public int pos = -1;
-		public float posf;
-		public boolean loop;
-		public long id;
-		public int channel = -1;
 	}
 }

@@ -852,7 +852,7 @@ public class Config implements Validatable {
 	}
 
 	public static void write(Config config) {
-		if (config == null) {
+		if (config == null || bms.player.beatoraja.preview.PreviewGuard.blocks("config write")) {
 			return;
 		}
 		config.validate();

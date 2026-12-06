@@ -125,6 +125,7 @@ public class KeyConfiguration extends MainState {
 		deviceSelectionSlot = -1;
 		assignmentDevice = "";
 		assignmentResult = "";
+		setMode(0);
 		loadSkin(SkinType.KEY_CONFIG);
 		if(getSkin() == null) {
 			SkinHeader header = new SkinHeader();
@@ -159,7 +160,6 @@ public class KeyConfiguration extends MainState {
 			logController(controller);
 		}
 		midiinput = input.getMidiInputProcessor();
-		setMode(0);
 	}
 
 	public void render() {
@@ -476,7 +476,7 @@ public class KeyConfiguration extends MainState {
 		return editingShortcuts;
 	}
 
-	private static String formatShortcut(int binding) {
+	static String formatShortcut(int binding) {
 		if (binding == KeyboardShortcut.DISABLED) return "Disabled";
 		int mods = KeyboardShortcut.modifiers(binding);
 		return ((mods & KeyBoardInputProcesseor.MASK_CTRL) != 0 ? "Ctrl+" : "")
@@ -534,7 +534,8 @@ public class KeyConfiguration extends MainState {
 	}
 	
 	public void setKeyAssignMode(final int index) {
-		if (deviceSelectionSlot >= 0 || editingShortcuts) return;
+		if (index < 0 || index >= KEYSA[mode].length || input == null || controllers == null || midiinput == null
+				|| deviceSelectionSlot >= 0 || editingShortcuts) return;
 		input.getKeyBoardInputProcesseor().setLastPressedKey(-1);
 		input.getKeyBoardInputProcesseor().getMouseScratchInput().setLastMouseScratch(-1);
 		for (BMControllerInputProcessor bmc : controllers) {
@@ -572,6 +573,8 @@ public class KeyConfiguration extends MainState {
 	 * @return
 	 */
 	public String getKeyAssign(final int index) {
+		// Lua skins may read assignments before create() has initialized the editor.
+		if (keyboardConfig == null) setMode(modeSlot);
 		if(index < 0 || index >= KEYSA[mode].length) {
 			return "!!!";
 		}

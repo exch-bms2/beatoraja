@@ -12,7 +12,9 @@ import java.util.stream.Stream;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.*;
 
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.ScoreDatabaseAccessor.ScoreDataCollector;
 import bms.player.beatoraja.Config.SongPreview;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
@@ -31,7 +33,7 @@ import bms.player.beatoraja.song.SongDatabaseAccessor;
  *
  * @author exch
  */
-public final class MusicSelector extends MainState {
+public class MusicSelector extends MainState {
 	private PlaySide selectedPlaySide = PlaySide.P1;
 
 	public PlaySide getSelectedPlaySide() {
@@ -91,7 +93,7 @@ public final class MusicSelector extends MainState {
 	private int scoringContext;
 	private ScoreDataCache rivalcache;
 	
-	private RankingData currentir;
+	protected RankingData currentir;
 	/**
 	 * ランキング表示位置
 	 */
@@ -100,6 +102,7 @@ public final class MusicSelector extends MainState {
 	private PlayerInformation rival;
 	
 	private int panelstate;
+	private int clickPanel;
 
 	private BMSPlayerMode play = null;
 
@@ -124,6 +127,7 @@ public final class MusicSelector extends MainState {
 		
 		try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.SELECT_BAR_INIT)) {
 			bar = new BarRenderer(this, manager);
+			manager.init();
 			timing.outcome(StartupDiagnostics.Outcome.OK);
 		}
 		banners = new PixmapResourcePool(resource.getConfig().getBannerPixmapGen());
@@ -133,6 +137,29 @@ public final class MusicSelector extends MainState {
 		if (!songUpdated && main.getPlayerResource().getConfig().isUpdatesong()) {
 			main.updateSong(null);
 		}
+	}
+
+	/**
+	 * 本体と共有しないタイマー・PlayerResource で作る(スキンプレビューのデモ画面用)。
+	 * 楽曲 DB・スコア DB・難易度表・IR は使わない。表示するバーは {@link BarManager#setBars} で渡す
+	 */
+	protected MusicSelector(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, MainStateType.MUSICSELECT, timer, resource);
+		this.config = resource.getPlayerConfig();
+		scorecache = new ScoreDataCache() {
+			@Override
+			protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
+				return null;
+			}
+
+			@Override
+			protected void readScoreDatasFromSource(ScoreDataCollector collector, SongData[] songs, int lnmode) {
+			}
+		};
+		bar = new BarRenderer(this, manager);
+		banners = new PixmapResourcePool(resource.getConfig().getBannerPixmapGen());
+		stagefiles = new PixmapResourcePool(resource.getConfig().getStagefilePixmapGen());
+		musicinput = new MusicSelectInputProcessor(this);
 	}
 	
 	public void setRival(PlayerInformation rival) {
@@ -146,6 +173,19 @@ public final class MusicSelector extends MainState {
 
 	public PlayerInformation getRival() {
 		return rival;
+	}
+
+	@Override
+	public ScoreDataProperty getScoreDataProperty() {
+		final ScoreDataProperty properties = super.getScoreDataProperty();
+		final Bar selected = manager != null ? manager.getSelected() : null;
+		final ScoreData score = selected != null ? selected.getScore() : null;
+		final ScoreData rival = selected != null ? selected.getRivalScore() : null;
+		// Background loading publishes scores on the bar; update derived values on the reading thread.
+		if (properties.getScoreData() != score || properties.getRivalScoreData() != rival) {
+			properties.update(score, rival);
+		}
+		return properties;
 	}
 
 	public ScoreDataCache getScoreDataCache() {
@@ -481,6 +521,7 @@ public final class MusicSelector extends MainState {
 						chartOption.randomoption2 = replay.randomoption2;
 						chartOption.randomoption2seed = replay.randomoption2seed;
 						chartOption.doubleoption = replay.doubleoption;
+						KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.NONE).writeTo(chartOption);
 						chartOption.rand = replay.rand;
 					}
 				}
@@ -491,6 +532,7 @@ public final class MusicSelector extends MainState {
 						chartOption.randomoption = replay.randomoption;
 						chartOption.randomoption2 = replay.randomoption2;
 						chartOption.doubleoption = replay.doubleoption;
+						KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.NONE).writeTo(chartOption);
 					}
 				}
 			}
@@ -622,8 +664,66 @@ public final class MusicSelector extends MainState {
 		stagefiles.dispose();
 	}
 
+	/** LR2スキンのパネル数(1 - 7) */
+	public static final int PANEL_COUNT = 7;
+
+	@Override
 	public int getPanelState() {
 		return panelstate;
+	}
+
+	/**
+	 * クリック(LR2スキンの BUTTON 1 - 7)で開いたパネル。0 なら開いていない。
+	 * キー操作で開くパネルと違い、閉じる操作をするまで開いたままになる。
+	 */
+	public int getClickPanel() {
+		return clickPanel;
+	}
+
+	/**
+	 * パネルをクリック操作で開く。別のパネルが開いていれば切り替える
+	 */
+	public void openPanel(int panel) {
+		if (panel < 1 || panel > PANEL_COUNT || clickPanel == panel) {
+			return;
+		}
+		clickPanel = panel;
+		setPanelState(panel);
+		play(OPTION_OPEN);
+	}
+
+	/**
+	 * クリック操作で開いたパネルを閉じる
+	 */
+	public void closePanel() {
+		if (clickPanel == 0) {
+			return;
+		}
+		clickPanel = 0;
+		setPanelState(0);
+		play(OPTION_CLOSE);
+	}
+
+	/**
+	 * キー操作でパネルを開くとき、クリックで開いたパネルを音を鳴らさずに解除する
+	 */
+	void releaseClickPanel() {
+		clickPanel = 0;
+	}
+
+	/**
+	 * パネルの外をクリックしたら閉じる。パネル内の画像(パネルの表示タイマーで描画中のもの)の上なら閉じない
+	 */
+	@Override
+	public void mousePressedOutside(int button, int x, int y) {
+		if (clickPanel == 0) {
+			return;
+		}
+		final var skin = getSkin();
+		if (button == 0 && skin != null && skin.containsObjectWithTimer(TIMER_PANEL1_ON + clickPanel - 1, x, y)) {
+			return;
+		}
+		closePanel();
 	}
 
 	public void setPanelState(int panelstate) {

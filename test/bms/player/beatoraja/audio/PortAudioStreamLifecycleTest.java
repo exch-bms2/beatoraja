@@ -337,14 +337,11 @@ public final class PortAudioStreamLifecycleTest {
         };
         var stream = new PortAudioDriver.StreamLifecycle(nativeStream, () -> nativeStream.events.add("release"));
         var driver = allocate(PortAudioDriver.class);
-        var input = new PortAudioDriver.MixerInput();
+        var inputs = new AudioMixer(1, 2);
         float[] samples = {0.125f, 0.125f, 0.25f, 0.25f, 0.5f, 0.5f};
-        input.pcm = new FloatPCM(2, 48_000, 0, samples.length, samples);
-        input.pos = 0;
-        input.volume = 1;
-        input.pitch = 1;
+        inputs.put(new FloatPCM(2, 48_000, 0, samples.length, samples), 0, 1, 1, false, AudioBus.KEY);
         set(driver, PortAudioDriver.class, "stream", stream);
-        set(driver, PortAudioDriver.class, "inputs", new PortAudioDriver.MixerInput[]{input});
+        set(driver, PortAudioDriver.class, "inputs", inputs);
         set(driver, PortAudioDriver.class, "buffer", new float[2]);
         driver.setSampleRate(48_000);
         driver.setGlobalPitch(1);

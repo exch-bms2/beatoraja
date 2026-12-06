@@ -70,6 +70,10 @@ public interface SongDatabaseAccessor {
 		return false;
 	}
 
+	default bms.player.beatoraja.ir.IRReviewState getIRReview(String account, String sha256, int lnmode) { return null; }
+
+	default void setIRReview(String account, bms.player.beatoraja.ir.IRReviewState state) { }
+
 	default SongReview getSongReview(String sha256) {
 		return null;
 	}

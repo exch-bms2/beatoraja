@@ -4,6 +4,8 @@ import java.util.Arrays;
 import java.util.stream.Stream;
 
 import bms.player.beatoraja.ir.IRScoreData;
+import com.badlogic.gdx.Gdx;
+import bms.player.beatoraja.result.MusicResult;
 import com.badlogic.gdx.utils.Array;
 
 import bms.player.beatoraja.MainController;
@@ -59,11 +61,11 @@ public abstract class TargetProperty {
     }
 
     protected int maximum(MainController main) {
-        return scoring != null ? scoring.getRuleMaxScore() : main.getPlayerResource().getBMSModel().getTotalNotes() * 2;
+        return scoring != null ? scoring.getRuleMaxScore() : songNotes(main) * 2;
     }
 
     protected void assignTarget(int value, MainController main) {
-        targetScore.setNotes(scoring != null ? scoring.getNotes() : main.getPlayerResource().getBMSModel().getTotalNotes());
+        targetScore.setNotes(scoring != null ? scoring.getNotes() : songNotes(main));
         targetScore.setEpg(value / 2); targetScore.setEgr(value % 2);
         if (scoring != null && scoring.getNativeScore() >= 0) {
             targetScore.setNativeScore(value); targetScore.setNativeMaxScore(scoring.getRuleMaxScore());
@@ -115,8 +117,63 @@ public abstract class TargetProperty {
     	return target;
     }
 
+    protected int songNotes(MainController main) {
+        var resource = main.getPlayerResource();
+        var model = resource.getBMSModel();
+        return model != null ? model.getTotalNotes() : resource.getSongdata() != null ? resource.getSongdata().getNotes() : 0;
+    }
+
+    protected void resetTarget() {
+        for (int judge = 0; judge < 6; judge++) {
+            targetScore.addJudgeCount(judge, true, -targetScore.getJudgeCount(judge, true));
+            targetScore.addJudgeCount(judge, false, -targetScore.getJudgeCount(judge, false));
+        }
+        targetScore.setNotes(0);
+        targetScore.setCombo(0);
+        targetScore.setMinbp(Integer.MAX_VALUE);
+        targetScore.setOption(0);
+        targetScore.setPlayer("NO DATA");
+        targetScore.setNativeScore(-1);
+        targetScore.setNativeMaxScore(-1);
+    }
+
+    protected void copyTargetJudgments(ScoreData source, int fallbackNotes) {
+        copyJudgments(targetScore, source, fallbackNotes);
+    }
+
+    protected static void copyJudgments(ScoreData destination, ScoreData source, int fallbackNotes) {
+        for (int judge = 0; judge < 6; judge++) {
+            destination.addJudgeCount(judge, true, source.getJudgeCount(judge, true) - destination.getJudgeCount(judge, true));
+            destination.addJudgeCount(judge, false, source.getJudgeCount(judge, false) - destination.getJudgeCount(judge, false));
+        }
+        destination.setNotes(source.getNotes() > 0 ? source.getNotes() : fallbackNotes);
+        destination.setCombo(source.getCombo());
+        destination.setMinbp(source.getMinbp());
+        destination.setOption(source.getOption());
+    }
+
     public abstract String getName(MainController main);
     public abstract ScoreData getTarget(MainController main);    
+
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        return courseScore(main, "NO DATA", 0);
+    }
+
+    protected static int courseNotes(MainController main) {
+        var resource = main.getPlayerResource();
+        if (resource.getCourseScoreData() != null) return resource.getCourseScoreData().getNotes();
+        var models = resource.getCourseBMSModels();
+        return models != null ? Arrays.stream(models).mapToInt(model -> model.getTotalNotes()).sum() : 0;
+    }
+
+    protected static ScoreData courseScore(MainController main, String name, int points) {
+        var score = new ScoreData();
+        score.setNotes(courseNotes(main));
+        score.setPlayer(name);
+        score.setEpg(points / 2);
+        score.setEgr(points % 2);
+        return score;
+    }
 }
 
 /**
@@ -146,10 +203,16 @@ class StaticTargetProperty extends TargetProperty {
 
     @Override
     public ScoreData getTarget(MainController main) {
+        resetTarget();
         int rivalscore = (int)Math.ceil(maximum(main) * rate / 100f);
 		targetScore.setPlayer(getName(main));
 		assignTarget(rivalscore, main);
         return targetScore;
+    }
+
+    @Override
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        return courseScore(main, getName(main), (int) Math.ceil(courseNotes(main) * 2 * rate / 100f));
     }
     
     public static TargetProperty getTargetProperty(String id) {
@@ -226,6 +289,7 @@ class RivalTargetProperty extends TargetProperty {
     @Override
     public ScoreData getTarget(MainController main) {
         if (!main.getPlayerResource().getPrimaryScoringSelection().isStandard()) return null;
+        resetTarget();
     	final PlayerInformation info = main.getRivalDataAccessor().getRivalInformation(index);
     	final ScoreDataCache cache = main.getRivalDataAccessor().getRivalScoreDataCache(index);
     	
@@ -266,11 +330,7 @@ class RivalTargetProperty extends TargetProperty {
     	
     	if(score != null) {
     		targetScore.setPlayer(name);
-    		targetScore.setEpg(score.getEpg());
-    		targetScore.setLpg(score.getLpg());
-    		targetScore.setEgr(score.getEgr());
-    		targetScore.setLgr(score.getLgr());
-    		targetScore.setOption(score.getOption());
+            copyTargetJudgments(score, songNotes(main));
     	} else if(name != null) {
     		targetScore.setPlayer("NO DATA");
     		targetScore.setOption(0);
@@ -299,6 +359,57 @@ class RivalTargetProperty extends TargetProperty {
 			scorearray.add(myscore);
 		}
 		return scorearray.toArray(ScoreData.class);
+    }
+
+    @Override
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        var rivals = main.getRivalDataAccessor();
+        if (rivals == null) return courseScore(main, "NO RIVAL", 0);
+        if (target == Target.INDEX) {
+            var score = aggregateCourseRival(main, rivals, index);
+            return score != null ? score : courseScore(main, "NO DATA", 0);
+        }
+        var scores = new Array<ScoreData>();
+        for (int i = 0; i < rivals.getRivalCount(); i++) {
+            var score = aggregateCourseRival(main, rivals, i);
+            if (score != null) scores.add(score);
+        }
+        if (previousBest != null) scores.add(previousBest);
+        var sorted = scores.toArray(ScoreData.class);
+        Arrays.sort(sorted, (a, b) -> Integer.compare(b.getExscore(), a.getExscore()));
+        if (sorted.length == 0) return courseScore(main, "NO DATA", 0);
+        int rank = Math.min(index, sorted.length - 1);
+        if (target == Target.NEXT) {
+            rank = Math.max(sorted.length - 1 - index, 0);
+            for (int i = 0; i < sorted.length; i++) {
+                if (sorted[i] == previousBest) rank = Math.max(i - index, 0);
+            }
+        }
+        if (sorted[rank] != previousBest) return sorted[rank];
+        var result = courseScore(main, "", 0);
+        copyJudgments(result, previousBest, courseNotes(main));
+        return result;
+    }
+
+    private ScoreData aggregateCourseRival(MainController main, RivalDataAccessor rivals, int rivalIndex) {
+        var course = main.getPlayerResource().getCourseData();
+        if (course == null || rivalIndex < 0 || rivalIndex >= rivals.getRivalCount()) return null;
+        var cache = rivals.getRivalScoreDataCache(rivalIndex);
+        var info = rivals.getRivalInformation(rivalIndex);
+        if (cache == null || info == null) return null;
+        var total = courseScore(main, info.getName(), 0);
+        boolean first = true;
+        for (var song : course.getSong()) {
+            var score = cache.readScoreData(song, main.getPlayerConfig().getLnmode());
+            if (score == null) return null;
+            for (int judge = 0; judge < 6; judge++) {
+                total.addJudgeCount(judge, true, score.getJudgeCount(judge, true));
+                total.addJudgeCount(judge, false, score.getJudgeCount(judge, false));
+            }
+            total.setOption(first ? score.getOption() : total.getOption() == score.getOption() ? total.getOption() : -1);
+            first = false;
+        }
+        return total;
     }
     
     public static TargetProperty getTargetProperty(String id) {
@@ -351,6 +462,7 @@ class NextRankTargetProperty extends TargetProperty {
 
     @Override
     public ScoreData getTarget(MainController main) {
+        resetTarget();
         var resource = main.getPlayerResource();
         var model = resource.getBMSModel();
         ScoreData now = resource.getPrimaryScoringSelection().isStandard()
@@ -371,6 +483,17 @@ class NextRankTargetProperty extends TargetProperty {
 		assignTarget(targetscore, main);
         return targetScore;
 
+    }
+
+    @Override
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        int maximum = courseNotes(main) * 2;
+        int best = previousBest != null ? previousBest.getExscore() : 0;
+        for (int rank = 15; rank < 27; rank++) {
+            int points = (int) Math.ceil(maximum * rank / 27f);
+            if (best < points) return courseScore(main, getName(main), points);
+        }
+        return courseScore(main, getName(main), maximum);
     }
 }
 
@@ -404,49 +527,90 @@ class InternetRankingTargetProperty extends TargetProperty {
     	return "";
 	}
 
+    private volatile long requestVersion;
+
     @Override
     public ScoreData getTarget(MainController main) {
-        var resource = main.getPlayerResource();
+        final long version = ++requestVersion;
+        resetTarget();
+        final var resource = main.getPlayerResource();
         if (!resource.getPrimaryScoringSelection().isStandard()) return null;
-        final RankingData ranking = resource.getRankingData();
-        targetScore.setPlayer("NO DATA");
-        targetScore.setOption(0);
+        final var ranking = resource.getRankingData();
+        final var model = resource.getBMSModel();
+        final var song = resource.getSongdata();
+        final int notes = songNotes(main);
         if (ranking == null) return targetScore;
-        var best = main.getPlayDataAccessor().readScoreData(resource.getBMSModel(), main.getPlayerConfig().getLnmode());
-        final int localBest = best != null ? best.getExscore() : 0;
+        final var previous = main.getPlayDataAccessor().readScoreData(model, main.getPlayerConfig().getLnmode());
+        final int best = previous != null ? previous.getExscore() : 0;
         if (ranking.getState() == RankingData.FINISH) {
-            fillTarget(ranking, localBest);
+            applyRanking(ranking, best, notes);
             return targetScore;
         }
-        var request = new PendingTarget(main, resource, resource.getBMSModel(), resource.getReplayData(), targetScore);
         final var owner = main.getCurrentState();
-        final var song = resource.getSongdata();
+        if (owner == null || song == null) return targetScore;
+        final var request = new PendingTarget(main, resource, model, resource.getReplayData(), targetScore);
+        final var application = Gdx.app;
         Thread irprocess = new Thread(() -> {
-            ranking.load(owner, song, best);
+            ranking.load(owner, song, previous);
             while (ranking.getState() == RankingData.NONE || ranking.getState() == RankingData.ACCESS) {
                 if (resource.getBMSModel() != request.model() || resource.getReplayData() != request.replay()) return;
                 try { Thread.sleep(500); }
-                catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return; }
             }
             if (ranking.getState() != RankingData.FINISH) return;
-            Runnable apply = () -> request.apply(() -> {
-                fillTarget(ranking, localBest);
-                main.getCurrentState().getScoreDataProperty().updateTargetScore(targetScore.getExscore());
-            });
-            if (com.badlogic.gdx.Gdx.app != null) com.badlogic.gdx.Gdx.app.postRunnable(apply);
-            else apply.run();
-        }, "IR-target");
+            Runnable complete = () -> {
+                // Validate again on the application thread: another chart, replay or target may now be active.
+                if (version != requestVersion || !request.active() || resource.getSongdata() != song
+                        || resource.getRankingData() != ranking) return;
+                var current = main.getCurrentState();
+                if (!(current instanceof BMSPlayer || current instanceof MusicResult)) return;
+                applyRanking(ranking, best, notes);
+                var properties = current instanceof MusicResult result ? result.getPrimaryScoreDataProperty()
+                        : current.getScoreDataProperty();
+                properties.updateTargetScore(targetScore.getExscore());
+            };
+            if (application != null) application.postRunnable(complete);
+            else complete.run();
+        }, "IR target score");
+        irprocess.setDaemon(true);
         irprocess.start();
         return targetScore;
     }
 
-    private void fillTarget(RankingData ranking, int localBest) {
+    private void applyRanking(RankingData ranking, int best, int notes) {
+        resetTarget();
         if (ranking.getTotalPlayer() == 0) return;
-        var irScore = ranking.getScore(getTargetRank(localBest, ranking));
-        targetScore.setPlayer(irScore.player.isEmpty() ? "YOU" : irScore.player);
-        targetScore.setEpg(irScore.getExscore() / 2);
-        targetScore.setEgr(irScore.getExscore() % 2);
-        targetScore.setOption(irScore.option);
+        var score = ranking.getScore(getTargetRank(best, ranking));
+        if (score == null) return;
+        copyIRJudgments(targetScore, score, notes);
+        targetScore.setPlayer(score.player != null && !score.player.isEmpty() ? score.player : "YOU");
+    }
+
+    private static void copyIRJudgments(ScoreData target, IRScoreData score, int fallbackNotes) {
+        target.setEpg(score.epg); target.setLpg(score.lpg);
+        target.setEgr(score.egr); target.setLgr(score.lgr);
+        target.setEgd(score.egd); target.setLgd(score.lgd);
+        target.setEbd(score.ebd); target.setLbd(score.lbd);
+        target.setEpr(score.epr); target.setLpr(score.lpr);
+        target.setEms(score.ems); target.setLms(score.lms);
+        target.setNotes(score.notes > 0 ? score.notes : fallbackNotes);
+        target.setCombo(score.maxcombo);
+        target.setMinbp(score.minbp);
+        target.setOption(score.option);
+    }
+
+    @Override
+    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+        var cache = main.getRankingDataCache();
+        var course = main.getPlayerResource().getCourseData();
+        var ranking = cache != null && course != null ? cache.get(course, main.getPlayerConfig().getLnmode()) : null;
+        if (ranking == null || ranking.getState() != RankingData.FINISH || ranking.getTotalPlayer() == 0) {
+            return courseScore(main, "NO DATA", 0);
+        }
+        var score = ranking.getScore(getTargetRank(previousBest != null ? previousBest.getExscore() : 0, ranking));
+        var result = courseScore(main, score.player.isEmpty() ? "YOU" : score.player, score.getExscore());
+        copyIRJudgments(result, score, courseNotes(main));
+        return result;
     }
 
     private int getTargetRank(int nowscore, RankingData ranking) {

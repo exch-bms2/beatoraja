@@ -110,5 +110,27 @@
 	</HBox>
 	<CheckBox fx:id="loopResultSound" prefHeight="24.0" prefWidth="300.0" text="%LOOP_RESULT_SOUND"/>
 	<CheckBox fx:id="loopCourseResultSound" prefHeight="24.0" prefWidth="300.0" text="%LOOP_COURSE_RESULT_SOUND"/>
+	<HBox alignment="CENTER_LEFT" spacing="10.0">
+		<VBox.margin>
+			<Insets top="10.0" />
+		</VBox.margin>
+		<CheckBox fx:id="equalizerEnabled" prefHeight="24.0" prefWidth="150.0" text="%EQUALIZER" />
+		<Button fx:id="equalizerReset" onAction="#resetEqualizer" text="%EQUALIZER_RESET" />
+		<Label fx:id="equalizerNote" text="%EQUALIZER_NOTE" />
+	</HBox>
+	<HBox fx:id="equalizerBands" spacing="12.0">
+		<VBox.margin>
+			<Insets bottom="10.0" top="5.0" />
+		</VBox.margin>
+	</HBox>
+	<HBox alignment="CENTER_LEFT" spacing="10.0">
+		<Label prefHeight="24.0" prefWidth="150.0" text="%EFFECT" />
+		<Label fx:id="effectNote" text="%EQUALIZER_NOTE" />
+	</HBox>
+	<VBox fx:id="effectSlots" spacing="6.0">
+		<VBox.margin>
+			<Insets bottom="10.0" top="5.0" />
+		</VBox.margin>
+	</VBox>
 </VBox>
 

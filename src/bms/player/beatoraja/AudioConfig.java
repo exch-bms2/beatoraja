@@ -2,6 +2,9 @@ package bms.player.beatoraja;
 
 import com.badlogic.gdx.math.MathUtils;
 
+import bms.player.beatoraja.audio.EffectSettings;
+import bms.player.beatoraja.audio.EqualizerSettings;
+
 /**
  * オーディオコンフィグ
  * 
@@ -56,6 +59,33 @@ public class AudioConfig implements Validatable {
 	 * BGノート音のボリューム
 	 */
 	private float bgvolume = 0.5f;
+
+	/**
+	 * MASTERイコライザーを有効にするか(PortAudio / AudioDevice のみ)
+	 */
+	private boolean equalizerEnabled = false;
+	/**
+	 * MASTERイコライザーの各バンドのゲイン(dB, -12 - +12)。
+	 * 62Hz, 160Hz, 400Hz, 1kHz, 2.5kHz, 6.25kHz, 16kHz の順
+	 */
+	private float[] equalizer = new float[EqualizerSettings.BANDS];
+
+	/**
+	 * FXスロット(FX#0 - FX#2)ごとのON/OFF(PortAudio / AudioDevice のみ)
+	 */
+	private boolean[] effectEnabled = new boolean[EffectSettings.SLOTS];
+	/**
+	 * FXスロットごとの種類。0:なし 1:REVERB 2:DELAY 3:LPF 4:HPF 5:FLANGER 6:CHORUS 7:DISTORTION
+	 */
+	private int[] effectType = new int[EffectSettings.SLOTS];
+	/**
+	 * FXスロットごとの対象。0:MASTER 1:KEY 2:BGM
+	 */
+	private int[] effectTarget = new int[EffectSettings.SLOTS];
+	/**
+	 * FXスロットごとのパラメータ(0 - 100)。FX#0 p0, FX#0 p1, FX#1 p0, ... の順
+	 */
+	private int[] effectParam = EffectSettings.sanitizeParams(null);
 
 	/**
 	 * リザルト画面のサウンドをループ再生するか
@@ -163,6 +193,141 @@ public class AudioConfig implements Validatable {
 		isLoopCourseResultSound = loopCourseResultSound;
 	}
 	
+	public boolean isEqualizerEnabled() {
+		return equalizerEnabled;
+	}
+
+	public void setEqualizerEnabled(boolean equalizerEnabled) {
+		this.equalizerEnabled = equalizerEnabled;
+	}
+
+	public float[] getEqualizer() {
+		return equalizer.clone();
+	}
+
+	public void setEqualizer(float[] equalizer) {
+		this.equalizer = EqualizerSettings.sanitize(equalizer);
+	}
+
+	/**
+	 * @param band バンド番号(0 - {@link EqualizerSettings#BANDS}-1)
+	 * @return ゲイン(dB)。範囲外のバンドは0
+	 */
+	public float getEqualizerGain(int band) {
+		return band >= 0 && band < equalizer.length ? equalizer[band] : 0f;
+	}
+
+	/**
+	 * @param band バンド番号(0 - {@link EqualizerSettings#BANDS}-1)。範囲外は無視する
+	 * @param gain ゲイン(dB)。範囲外は丸める
+	 */
+	public void setEqualizerGain(int band, float gain) {
+		if (band < 0 || band >= EqualizerSettings.BANDS) {
+			return;
+		}
+		float[] next = EqualizerSettings.sanitize(equalizer);
+		next[band] = gain;
+		equalizer = EqualizerSettings.sanitize(next);
+	}
+
+	public EqualizerSettings getEqualizerSettings() {
+		return EqualizerSettings.of(equalizerEnabled, equalizer);
+	}
+
+	public boolean[] getEffectEnabled() {
+		return effectEnabled.clone();
+	}
+
+	public void setEffectEnabled(boolean[] effectEnabled) {
+		this.effectEnabled = EffectSettings.sanitizeEnabled(effectEnabled);
+	}
+
+	public int[] getEffectType() {
+		return effectType.clone();
+	}
+
+	public void setEffectType(int[] effectType) {
+		this.effectType = EffectSettings.sanitizeTypes(effectType);
+	}
+
+	public int[] getEffectTarget() {
+		return effectTarget.clone();
+	}
+
+	public void setEffectTarget(int[] effectTarget) {
+		this.effectTarget = EffectSettings.sanitizeTargets(effectTarget);
+	}
+
+	public int[] getEffectParam() {
+		return effectParam.clone();
+	}
+
+	public void setEffectParam(int[] effectParam) {
+		this.effectParam = EffectSettings.sanitizeParams(effectParam);
+	}
+
+	private static boolean validSlot(int slot) {
+		return slot >= 0 && slot < EffectSettings.SLOTS;
+	}
+
+	public boolean isEffectEnabled(int slot) {
+		return validSlot(slot) && slot < effectEnabled.length && effectEnabled[slot];
+	}
+
+	public void setEffectEnabled(int slot, boolean enabled) {
+		if (validSlot(slot)) {
+			boolean[] next = EffectSettings.sanitizeEnabled(effectEnabled);
+			next[slot] = enabled;
+			effectEnabled = next;
+		}
+	}
+
+	/** @return 種類の序数。範囲外のスロットは0 */
+	public int getEffectType(int slot) {
+		return validSlot(slot) ? EffectSettings.sanitizeTypes(effectType)[slot] : 0;
+	}
+
+	public void setEffectType(int slot, int type) {
+		if (validSlot(slot)) {
+			int[] next = EffectSettings.sanitizeTypes(effectType);
+			next[slot] = type;
+			effectType = EffectSettings.sanitizeTypes(next);
+		}
+	}
+
+	/** @return 対象の序数。範囲外のスロットは0 */
+	public int getEffectTarget(int slot) {
+		return validSlot(slot) ? EffectSettings.sanitizeTargets(effectTarget)[slot] : 0;
+	}
+
+	public void setEffectTarget(int slot, int target) {
+		if (validSlot(slot)) {
+			int[] next = EffectSettings.sanitizeTargets(effectTarget);
+			next[slot] = target;
+			effectTarget = EffectSettings.sanitizeTargets(next);
+		}
+	}
+
+	/** @return 0 - 100。範囲外のスロット・パラメータは既定値 */
+	public int getEffectParam(int slot, int param) {
+		if (!validSlot(slot) || param < 0 || param >= EffectSettings.PARAMS) {
+			return EffectSettings.DEFAULT_PARAM;
+		}
+		return EffectSettings.sanitizeParams(effectParam)[slot * EffectSettings.PARAMS + param];
+	}
+
+	public void setEffectParam(int slot, int param, int value) {
+		if (validSlot(slot) && param >= 0 && param < EffectSettings.PARAMS) {
+			int[] next = EffectSettings.sanitizeParams(effectParam);
+			next[slot * EffectSettings.PARAMS + param] = value;
+			effectParam = EffectSettings.sanitizeParams(next);
+		}
+	}
+
+	public EffectSettings getEffectSettings() {
+		return EffectSettings.of(effectEnabled, effectType, effectTarget, effectParam);
+	}
+
 	public boolean validate() {
 		if(driver == null) {
 			driver = DriverType.OpenAL;
@@ -179,6 +344,11 @@ public class AudioConfig implements Validatable {
 		systemvolume = clampVolume(systemvolume);
 		keyvolume = clampVolume(keyvolume);
 		bgvolume = clampVolume(bgvolume);
+		equalizer = EqualizerSettings.sanitize(equalizer);
+		effectEnabled = EffectSettings.sanitizeEnabled(effectEnabled);
+		effectType = EffectSettings.sanitizeTypes(effectType);
+		effectTarget = EffectSettings.sanitizeTargets(effectTarget);
+		effectParam = EffectSettings.sanitizeParams(effectParam);
 		return true;
 	}
 

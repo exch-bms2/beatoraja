@@ -256,6 +256,7 @@ val fatJar by tasks.registering(Jar::class) {
 
 // The existing regression tests are standalone Java programs, not JUnit tests.
 val regressionClasses = listOf(
+    "bms.player.beatoraja.ir.IRFavoriteTest",
     "bms.player.beatoraja.select.bar.RandomFolderFilterTest",
     "bms.player.beatoraja.RivalDataAccessorTest",
     "bms.player.beatoraja.skin.FontCoverageTest",
@@ -313,6 +314,12 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.play.NotePositionSmootherTest",
     "bms.player.beatoraja.audio.AudioBackendLifecycleTest",
     "bms.player.beatoraja.audio.AudioDiagnosticsTest",
+    "bms.player.beatoraja.audio.AudioMixerTest",
+    "bms.player.beatoraja.audio.EqualizerTest",
+    "bms.player.beatoraja.audio.EqualizerControlTest",
+    "bms.player.beatoraja.audio.EffectTest",
+    "bms.player.beatoraja.skin.SelectPanelTest",
+    "bms.player.beatoraja.preview.SkinPreviewSandboxTest",
     "bms.player.beatoraja.audio.AudioBackendTestAssetsTest",
     "bms.player.beatoraja.build.AudioTestDistributionTest",
     "bms.player.beatoraja.build.FatJarContentTest",
@@ -326,6 +333,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.play.SkinAdjustmentOverlayTest",
     "bms.player.beatoraja.play.PracticeSkinPreviewTest",
     "bms.player.beatoraja.PlaySideConfigTest",
+    "bms.player.beatoraja.pattern.KeyModeConvertTest",
     "bms.player.beatoraja.skin.SkinCustomizationTest",
     "bms.player.beatoraja.input.WindowDiagnosticsTest",
     "bms.player.beatoraja.input.mouse.WaylandCompatibilityTest",
@@ -394,6 +402,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.BitmapFontCacheTest",
     "bms.player.beatoraja.skin.LibGdxCompatibilityTest",
     "bms.player.beatoraja.skin.lr2.LR2SkinResourceLifecycleTest",
+    "bms.player.beatoraja.skin.lr2.LR2SkinSelectNullClickEventTest",
     "bms.player.beatoraja.skin.json.JSONSkinResourceLifecycleTest",
     "bms.player.beatoraja.skin.json.JSONSkinLoaderTest",
     "bms.player.beatoraja.skin.json.SkinFontSourceCacheTest",
@@ -409,6 +418,11 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.input.controller.SdlGamepadCompatibilityTest",
     "bms.player.beatoraja.input.controller.SdlHotplugTest",
     "bms.player.beatoraja.skin.lua.MainStateInputLuaApiTest",
+    "bms.player.beatoraja.skin.lua.MainStatePropertyLuaApiTest",
+    "bms.player.beatoraja.skin.lua.SelectionPlayPropertyLuaApiTest",
+    "bms.player.beatoraja.skin.lua.DecideCoursePropertyLuaApiTest",
+    "bms.player.beatoraja.skin.lua.PropertyNullSafetyLuaApiTest",
+    "bms.player.beatoraja.config.ConfigurationSkinCompatibilityTest",
     "bms.player.beatoraja.skin.lua.SkinLuaIoSymlinkTest",
     "bms.player.beatoraja.skin.lua.SkinCompatibilityApiTest",
     "bms.player.beatoraja.skin.lua.SkinHttpLimitsTest",
@@ -1203,4 +1217,14 @@ tasks.register<JavaExec>("nativeWaylandWindowTest") {
     systemProperty("beatoraja.windowDiagnostics", "true")
     systemProperty("beatoraja.inputDiagnostics", "true")
     timeout.set(Duration.ofMinutes(3))
+}
+
+// Optional UI regression; never opens a desktop window during the ordinary regression suite.
+tasks.register<JavaExec>("favoriteReviewWindowTest") {
+    group = "verification"
+    description = "Verify the chart reaction panel with a fake IR (requires a desktop session)."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.ir.Lwjgl3FavoriteReviewTest")
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
