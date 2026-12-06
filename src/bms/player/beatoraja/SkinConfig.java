@@ -80,6 +80,10 @@ public class SkinConfig implements Validatable {
 		 * 設定項目名-オフセットのセット
 		 */
 		private Offset[] offset = new Offset[0];
+		/**
+		 * 設定項目名-カスタム数値のセット
+		 */
+		private NumberValue[] number = new NumberValue[0];
 		private int notesOffsetCenter;
 		private int[] noteAdjustment;
 		private Selection pendingSelection;
@@ -98,6 +102,7 @@ public class SkinConfig implements Validatable {
 			candidate.option = selection == null ? option.clone() : merge(option, selection.options, o -> o.name, Option[]::new);
 			candidate.file = selection == null ? file.clone() : merge(file, selection.files, f -> f.name, FilePath[]::new);
 			candidate.offset = offset.clone();
+			candidate.number = number.clone();
 			candidate.notesOffsetCenter = notesOffsetCenter;
 			candidate.setNoteAdjustment(noteAdjustment);
 			candidate.requiredSelection = selection;
@@ -166,6 +171,14 @@ public class SkinConfig implements Validatable {
 		public void setOffset(Offset[] offset) {
 			this.offset = offset;
 		}
+
+		public NumberValue[] getNumber() {
+			return number;
+		}
+
+		public void setNumber(NumberValue[] number) {
+			this.number = number;
+		}
 		
 		public boolean validate() {
 			setNotesOffsetCenter(notesOffsetCenter);
@@ -185,7 +198,12 @@ public class SkinConfig implements Validatable {
 				offset = new Offset[0];
 			}
 			offset = Validatable.removeInvalidElements(offset);
-			
+
+			if(number == null) {
+				number = new NumberValue[0];
+			}
+			number = Validatable.removeInvalidElements(number);
+
 			return true;
 		}
 	}
@@ -240,6 +258,16 @@ public class SkinConfig implements Validatable {
 		public int r;
 		public int a;
 		
+		@Override
+		public boolean validate() {
+			return name != null && name.length() > 0;
+		}
+	}
+
+	public static class NumberValue implements Validatable {
+		public String name;
+		public int value;
+
 		@Override
 		public boolean validate() {
 			return name != null && name.length() > 0;

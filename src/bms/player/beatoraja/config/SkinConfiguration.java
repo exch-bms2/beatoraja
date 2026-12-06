@@ -264,6 +264,7 @@ public class SkinConfiguration extends MainState {
 			updateCustomOptions();
 			updateCustomFiles();
 			updateCustomOffsets();
+			updateCustomNumbers();
 			customOptionOffsetMax = Math.max(0, customOptions.size() - skin.getCustomPropertyCount());
 			loadSelectedSkinPreview();
 		} else {
@@ -438,6 +439,40 @@ public class SkinConfiguration extends MainState {
 				}
 			}
 		}
+	}
+
+	private void updateCustomNumbers() {
+		for (SkinHeader.CustomNumber number : selectedSkinHeader.getCustomNumbers()) {
+			int value = number.def;
+			boolean stored = false;
+			for (SkinConfig.NumberValue n : config.getProperties().getNumber()) {
+				if (n.name.equals(number.name)) {
+					value = number.clamp(n.value);
+					stored = true;
+					break;
+				}
+			}
+			if (!stored) {
+				setCustomNumber(number.name, value);
+			}
+			customOptions.add(new CustomNumberItem(number.name, number.min, number.max, value));
+		}
+	}
+
+	private void setCustomNumber(String name, int value) {
+		for (SkinConfig.NumberValue number : config.getProperties().getNumber()) {
+			if (number.name.equals(name)) {
+				number.value = value;
+				return;
+			}
+		}
+		// 既存のコンフィグデータに存在しない場合
+		int length = config.getProperties().getNumber().length;
+		SkinConfig.NumberValue[] numbers = Arrays.copyOf(config.getProperties().getNumber(), length + 1);
+		numbers[length] = new SkinConfig.NumberValue();
+		numbers[length].name = name;
+		numbers[length].value = value;
+		config.getProperties().setNumber(numbers);
 	}
 
 	private void setCustomOption(String name, int value) {
@@ -849,6 +884,22 @@ public class SkinConfiguration extends MainState {
 			value = i;
 			displayValue = String.valueOf(value);
 			setCustomOffset(offsetName, kind, value);
+			reloadSelectedSkinPreview();
+		}
+	}
+
+	private class CustomNumberItem extends CustomItemBase {
+
+		public CustomNumberItem(String name, int min, int max, int selection) {
+			super(name, min, max);
+			this.value = selection;
+			this.displayValue = String.valueOf(selection);
+		}
+
+		public void setValue(int i) {
+			value = i;
+			displayValue = String.valueOf(value);
+			setCustomNumber(categoryName, value);
 			reloadSelectedSkinPreview();
 		}
 	}
