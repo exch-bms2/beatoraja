@@ -329,6 +329,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.SkinProjectionTest",
     "bms.player.beatoraja.skin.SkinObjectOffsetCenterTest",
     "bms.player.beatoraja.skin.json.OffsetCenterLoaderTest",
+    "bms.player.beatoraja.skin.json.CustomNumberTest",
     "bms.player.beatoraja.play.NoteOffsetCenterTest",
     "bms.player.beatoraja.play.SkinAdjustmentOverlayTest",
     "bms.player.beatoraja.play.PracticeSkinPreviewTest",

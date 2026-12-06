@@ -195,6 +195,20 @@ public class JSONSkinLoader extends SkinLoader {
 					}
 				}
 				header.setCustomOffsets(offsets);
+
+				SkinHeader.CustomNumber[] numbers = new SkinHeader.CustomNumber[sk.number.length];
+				for (int i = 0; i < sk.number.length; i++) {
+					JsonSkin.CustomNumber pr = sk.number[i];
+					numbers[i] = new SkinHeader.CustomNumber(pr.name, pr.min, pr.max, pr.def);
+					for(JsonSkin.Category category : sk.category) {
+						for(int index = 0;index < category.item.length;index++) {
+							if(category.item[index].equals(pr.category)) {
+								categories.get(category)[index] = numbers[i];
+							}
+						}
+					}
+				}
+				header.setCustomNumbers(numbers);
 				
 				SkinHeader.CustomCategory[] category = new SkinHeader.CustomCategory[sk.category.length];
 				for(int i = 0;i < sk.category.length;i++) {

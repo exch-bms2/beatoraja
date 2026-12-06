@@ -1079,6 +1079,7 @@ public class BMSPlayer extends MainState {
 		saved.setOption(draft.getOption());
 		saved.setFile(draft.getFile());
 		saved.setOffset(draft.getOffset());
+		saved.setNumber(draft.getNumber());
 		saved.setPendingSelection(null);
 		candidate.setEditableNoteProperties(saved);
 		return true;

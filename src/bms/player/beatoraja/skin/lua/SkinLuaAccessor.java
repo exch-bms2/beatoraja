@@ -18,6 +18,7 @@ import org.luaj.vm2.lib.jse.*;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinProperty;
+import bms.player.beatoraja.skin.SkinHeader.CustomNumber;
 import bms.player.beatoraja.skin.SkinHeader.CustomOffset;
 import bms.player.beatoraja.skin.SkinHeader.CustomOption;
 import bms.player.beatoraja.skin.property.*;
@@ -1280,6 +1281,20 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 			offsets.set(ofs.name, offsetTable);			
 		}
 		table.set("offset", offsets);
+
+		// 宣言されたカスタム数値は、保存値(なければデフォルト値)をmin-maxに収めて渡す
+		LuaTable numbers = new LuaTable();
+		for (CustomNumber number : header.getCustomNumbers()) {
+			int value = number.def;
+			for (SkinConfig.NumberValue stored : property.getNumber()) {
+				if (number.name.equals(stored.name)) {
+					value = number.clamp(stored.value);
+					break;
+				}
+			}
+			numbers.set(number.name, value);
+		}
+		table.set("number", numbers);
 	}
 
 	private static Path normalizeSandboxRoot(Path path) {
