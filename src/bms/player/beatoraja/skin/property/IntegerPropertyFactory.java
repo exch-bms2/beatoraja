@@ -8,6 +8,7 @@ import java.util.function.IntFunction;
 
 import bms.model.Mode;
 import bms.player.beatoraja.decide.MusicDecide;
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.pattern.Random;
 import bms.player.beatoraja.result.MusicResult;
 import com.badlogic.gdx.Gdx;
@@ -1233,16 +1234,20 @@ public class IntegerPropertyFactory {
 			return state.resource.getPlayerConfig().getRandom2();
 		}),
 		option_dp(54, (state) -> {
+			// 旧 DP オプション互換: KEY MODE CONVERT の DOUBLE MIRROR は 2(手動)/3(AUTO)
 			if(state instanceof BMSPlayer) {
-				return ((BMSPlayer)state).getOptionInformation().doubleoption;
+				final ReplayData info = ((BMSPlayer)state).getOptionInformation();
+				return keyModeConvert(info, KeyModeConvert.Setting.NONE).legacyDoubleOption(info.doubleoption);
 			} else if(state instanceof AbstractResult) {
 				final var replay = state.resource.getReplayData();
-				return replay != null ? replay.doubleoption : Integer.MIN_VALUE;
+				return replay != null ? keyModeConvert(replay, KeyModeConvert.Setting.NONE).legacyDoubleOption(replay.doubleoption) : Integer.MIN_VALUE;
 			}
 			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
-				return state.resource.getChartOption().doubleoption;
+				final ReplayData option = state.resource.getChartOption();
+				return keyModeConvert(option, KeyModeConvert.Setting.of(state.resource.getPlayerConfig())).legacyDoubleOption(option.doubleoption);
 			}
-			return state.resource.getPlayerConfig().getDoubleoption();
+			final PlayerConfig config = state.resource.getPlayerConfig();
+			return KeyModeConvert.Setting.of(config).legacyDoubleOption(config.getDoubleoption());
 		}),
 
 		hsfix(55, (state) -> {
@@ -1389,7 +1394,19 @@ public class IntegerPropertyFactory {
 		scrollmode(352, (state) -> (state.resource.getPlayerConfig().getScrollMode())),
 		longnotemode(353, (state) -> (state.resource.getPlayerConfig().getLongnoteMode())),
 
-		seventonine_pattern(360, (state) -> (state.resource.getPlayerConfig().getSevenToNinePattern())),
+		keymode_convert(355, (state) -> {
+			final KeyModeConvert.Setting setting = keyModeConvert(state);
+			return setting != null ? setting.convert().id() : Integer.MIN_VALUE;
+		}),
+		double_mirror_scratch(356, (state) -> {
+			final KeyModeConvert.Setting setting = keyModeConvert(state);
+			return setting != null ? setting.doubleMirrorScratch() : Integer.MIN_VALUE;
+		}),
+		// 旧 7to9 皿位置互換: 7to9 以外の変換・OFF は 0
+		seventonine_pattern(360, (state) -> {
+			final KeyModeConvert.Setting setting = keyModeConvert(state);
+			return setting != null ? setting.legacySevenToNinePattern() : Integer.MIN_VALUE;
+		}),
 		seventonine_type(361, (state) -> (state.resource.getPlayerConfig().getSevenToNineType())),
 
 		cleartype(370, (state) -> {
@@ -1460,6 +1477,28 @@ public class IntegerPropertyFactory {
 		private IndexType(int id, IntegerProperty property) {
 			this.id = id;
 			this.property = property;
+		}
+
+		/**
+		 * 状態に応じた KEY MODE CONVERT の設定。プレイ中・リザルトは実際に掛かった変換、
+		 * 決定画面で譜面再現があればその指定、それ以外はプレイヤー設定。リザルトでリプレイがなければ null
+		 */
+		private static KeyModeConvert.Setting keyModeConvert(MainState state) {
+			if (state instanceof BMSPlayer player) {
+				return keyModeConvert(player.getOptionInformation(), KeyModeConvert.Setting.NONE);
+			} else if (state instanceof AbstractResult) {
+				final var replay = state.resource.getReplayData();
+				return replay != null ? keyModeConvert(replay, KeyModeConvert.Setting.NONE) : null;
+			}
+			final KeyModeConvert.Setting config = KeyModeConvert.Setting.of(state.resource.getPlayerConfig());
+			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
+				return keyModeConvert(state.resource.getChartOption(), config);
+			}
+			return config;
+		}
+
+		private static KeyModeConvert.Setting keyModeConvert(ReplayData data, KeyModeConvert.Setting unspecified) {
+			return KeyModeConvert.Setting.fromReplay(data, unspecified);
 		}
 
 		private static IntegerProperty createRankingPlayertypeProperty(int index) {

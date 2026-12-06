@@ -31,10 +31,10 @@ public final class PrimaryScoreDataCacheTest {
         var nativeBest = cache.readScoreData(song, 0);
         check(nativeBest.getExscore() == 4 && nativeBest.getClear() == ClearType.Perfect.id, "Selected rule owns lamp and best score");
         int context = cache.selectionContext();
-        player.setSevenToNinePattern(1);
+        player.setKeyModeConvert(bms.player.beatoraja.pattern.KeyModeConvert.SEVEN_TO_NINE.id()); player.setSevenToNinePattern(1);
         check(cache.selectionContext() != context && cache.readScoreData(song, 0).getExscore() == 2,
                 "Key-mode conversion invalidates selector context and uses beatoraja fallback");
-        player.setSevenToNinePattern(0);
+        player.setKeyModeConvert(bms.player.beatoraja.pattern.KeyModeConvert.OFF.id());
         cache.clear();
         cache.readScoreDatas((s, score) -> check(score.getExscore() == 4, "Bulk song loading uses selected rule"), new SongData[]{song}, 0);
         player.setGauge(AbstractGrooveGauge.EXHARD);

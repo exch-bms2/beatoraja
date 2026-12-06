@@ -331,6 +331,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.play.SkinAdjustmentOverlayTest",
     "bms.player.beatoraja.play.PracticeSkinPreviewTest",
     "bms.player.beatoraja.PlaySideConfigTest",
+    "bms.player.beatoraja.pattern.KeyModeConvertTest",
     "bms.player.beatoraja.skin.SkinCustomizationTest",
     "bms.player.beatoraja.input.WindowDiagnosticsTest",
     "bms.player.beatoraja.input.mouse.WaylandCompatibilityTest",

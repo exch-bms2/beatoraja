@@ -124,12 +124,16 @@ public class BMSPlayer extends MainState {
 		playinfo.randomoption = config.getRandom();
 		playinfo.randomoption2 = config.getRandom2();
 		playinfo.doubleoption = config.getDoubleoption();
+		// KEY MODE CONVERT。譜面再現・リプレイの指定があれば以下で置き換える
+		KeyModeConvert.Setting convertSetting = KeyModeConvert.Setting.of(config);
 
 		ReplayData HSReplay = null;
 
 		if(resource.getChartOption() != null) {
 			ReplayData chartOption = resource.getChartOption();
 			restoreReplayChart(chartOption);
+			// ライバルのオプション再現では変換が記録されていないので、旧 BATTLE 以外はプレイヤー設定のまま
+			convertSetting = KeyModeConvert.Setting.fromReplay(chartOption, convertSetting);
 			Logger.getGlobal().info("譜面再現 : op1 - " + playinfo.randomoption + " seed1 - " + playinfo.randomoptionseed
 					 + " op2 - " + playinfo.randomoption2 + " seed2 - " + playinfo.randomoption2seed + " opdp - "+ playinfo.doubleoption
 					 + " random - " + Arrays.toString(playinfo.rand));
@@ -169,13 +173,15 @@ public class BMSPlayer extends MainState {
 						//保存された譜面オプション/Random Seedから譜面再現
 						Logger.getGlobal().info("リプレイ再現モード : 譜面");
 						restoreReplayChart(replay);
+						convertSetting = KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.of(config).withoutConvert());
 						isReplayPatternPlay = true;
 					} else if(main.getInputProcessor().getKeyState(2)) {
 						//保存された譜面オプションログから譜面オプション再現
 						Logger.getGlobal().info("リプレイ再現モード : オプション");
 						playinfo.randomoption = replay.randomoption;
 						playinfo.randomoption2 = replay.randomoption2;
-						playinfo.doubleoption = replay.doubleoption;
+						playinfo.doubleoption = KeyModeConvert.normalizeDoubleOption(replay.doubleoption);
+						convertSetting = KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.of(config).withoutConvert());
 						isReplayPatternPlay = true;
 					}
 					if(main.getInputProcessor().getKeyState(4)) {
@@ -231,36 +237,17 @@ public class BMSPlayer extends MainState {
 
 			applyChartModifiers(autoplay, config);
 			if (assist > 0) score = false;
-
-			if (playinfo.doubleoption >= 2) {
-				if(model.getMode() == Mode.BEAT_5K || model.getMode() == Mode.BEAT_7K || model.getMode() == Mode.KEYBOARD_24K) {
-					switch (model.getMode()) {
-						case BEAT_5K -> model.setMode(Mode.BEAT_10K);
-						case BEAT_7K -> model.setMode(Mode.BEAT_14K);
-						case KEYBOARD_24K -> model.setMode(Mode.KEYBOARD_24K_DOUBLE);
-					}
-					LaneShuffleModifier mod = new PlayerBattleModifier();
-					mod.modify(model);
-					if(playinfo.doubleoption == 3) {
-						PatternModifier as = new AutoplayModifier(model.getMode().scratchKey);
-						as.modify(model);
-					}
-					assist = Math.max(assist, 1);
-					score = false;
-					Logger.getGlobal().info("譜面オプション : BATTLE (L-ASSIST)");
-				} else {
-					// SPでなければBATTLEは未適用
-					playinfo.doubleoption = 0;
-				}
-			}
 		}
 
 		Logger.getGlobal().info("譜面オプション設定");
 		if (replay != null && replay.pattern != null) {
 			// リプレイ譜面再現(PatternModifyLog使用。旧verとの互換性維持用)
-			if(replay.sevenToNinePattern > 0 && model.getMode() == Mode.BEAT_7K) {
+			final KeyModeConvert.Setting legacyConvert = KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.NONE)
+					.effective(model.getMode());
+			if(legacyConvert.convert() == KeyModeConvert.SEVEN_TO_NINE) {
 				model.setMode(Mode.POPN_9K);
 			}
+			legacyConvert.writeTo(playinfo);
 			PatternModifier.modify(model, Arrays.asList(replay.pattern));
 			Logger.getGlobal().info("リプレイデータから譜面再現 : PatternModifyLog");
 		} else if (autoplay.mode != BMSPlayerMode.Mode.PRACTICE) {
@@ -279,18 +266,31 @@ public class BMSPlayer extends MainState {
 				playinfo.randomoptionseed = rd.randomoptionseed;
 				playinfo.randomoption2 = rd.randomoption2;
 				playinfo.randomoption2seed = rd.randomoption2seed;
-				playinfo.doubleoption = rd.doubleoption;
+				playinfo.doubleoption = KeyModeConvert.normalizeDoubleOption(rd.doubleoption);
+				convertSetting = KeyModeConvert.Setting.fromReplay(rd, KeyModeConvert.Setting.of(config).withoutConvert());
 			}
 
+			// KEY MODE CONVERT。譜面オプション(RANDOM)は変換の種類に応じて変換の前か後に掛ける
+			final Mode sourceMode = model.getMode();
+			final KeyModeConvert.Setting convert = convertSetting.effective(sourceMode);
+			final Mode targetMode = convert.target(sourceMode);
+			final boolean randomAfterConvert = targetMode != null
+					&& convert.convert().randomStage() == KeyModeConvert.RandomStage.AFTER_CONVERT;
+			final Mode randomMode = randomAfterConvert ? targetMode : sourceMode;
+			final ModeModifier convertModifier = keyModeConvertModifier(convert, config, rd != null ? rd : chartReplay);
+
 			Array<PatternModifier> mods = new Array<PatternModifier>();
+			if (randomAfterConvert) {
+				mods.add(convertModifier);
+			}
 			// DP譜面オプション
-			if(model.getMode().player == 2) {
+			if(randomMode.player == 2) {
 				if (playinfo.doubleoption == 1) {
 					mods.add(new PlayerFlipModifier());
 				}
 				Logger.getGlobal().info("譜面オプション(DP) :  " + playinfo.doubleoption);
 
-				PatternModifier pm = PatternModifier.create(playinfo.randomoption2, 1, model.getMode(), config);
+				PatternModifier pm = PatternModifier.create(playinfo.randomoption2, 1, randomMode, config);
 				if(playinfo.randomoption2seed != -1) {
 					pm.setSeed(playinfo.randomoption2seed);
 				} else {
@@ -301,7 +301,7 @@ public class BMSPlayer extends MainState {
 			}
 
 			// SP譜面オプション
-			PatternModifier pm = PatternModifier.create(playinfo.randomoption, 0, model.getMode(), config);
+			PatternModifier pm = PatternModifier.create(playinfo.randomoption, 0, randomMode, config);
 			if(playinfo.randomoptionseed != -1) {
 				pm.setSeed(playinfo.randomoptionseed);
 			} else {
@@ -310,10 +310,14 @@ public class BMSPlayer extends MainState {
 			mods.add(pm);
 			Logger.getGlobal().info("譜面オプション(1P) :  " + playinfo.randomoption + ", Seed : " + playinfo.randomoptionseed);
 
-			var conversion = sevenToNineModifier(config, rd != null ? rd : chartReplay);
-			if (conversion != null) mods.add(conversion);
+			if (convertModifier != null && !randomAfterConvert) {
+				mods.add(convertModifier);
+			}
+			if (convertModifier != null) {
+				Logger.getGlobal().info("KEY MODE CONVERT : " + convert.convert() + " (" + sourceMode + " -> " + targetMode + ")");
+			}
 
-			int[][] patternArray = new int[model.getMode().player][];
+			int[][] patternArray = new int[randomMode.player][];
 
 			for(PatternModifier mod : mods) {
 				mod.modify(model);
@@ -378,7 +382,7 @@ public class BMSPlayer extends MainState {
 		playinfo.randomoptionseed = source.randomoptionseed;
 		playinfo.randomoption2 = source.randomoption2;
 		playinfo.randomoption2seed = source.randomoption2seed;
-		playinfo.doubleoption = source.doubleoption;
+		playinfo.doubleoption = KeyModeConvert.normalizeDoubleOption(source.doubleoption);
 		playinfo.rand = source.rand;
 		playinfo.chartModifiers = source.chartModifiers;
 	}
@@ -398,18 +402,21 @@ public class BMSPlayer extends MainState {
 				replay != null ? replay.gauge : config.getGauge());
 	}
 
-	/** Conversion follows the saved chart after the original key-mode lane shuffle. */
-	private ModeModifier sevenToNineModifier(PlayerConfig config, ReplayData saved) {
-		playinfo.sevenToNinePattern = saved != null ? saved.sevenToNinePattern : config.getSevenToNinePattern();
-		playinfo.sevenToNineType = saved != null && saved.sevenToNineType != null ? saved.sevenToNineType : config.getSevenToNineType();
+	/**
+	 * KEY MODE CONVERT の設定を playinfo に記録し、変換を掛ける場合はその modifier を返す。
+	 * 変換は元のキーモードでのレーンオプションの後に掛ける(RandomStage による)。
+	 * 7to9 連打回避のしきい値は保存された値があればそれを使い、プレイヤー設定は変更しない
+	 *
+	 * @param setting 掛ける変換。譜面のモードで掛けられない場合は OFF にする
+	 * @param saved 再現元のリプレイ。なければ null
+	 */
+	private ModeModifier keyModeConvertModifier(KeyModeConvert.Setting setting, PlayerConfig config, ReplayData saved) {
+		final KeyModeConvert.Setting effective = setting.effective(model.getMode());
+		effective.writeTo(playinfo);
 		playinfo.sevenToNineHranThresholdBPM = saved != null && saved.sevenToNineHranThresholdBPM != null
 				? saved.sevenToNineHranThresholdBPM : config.getHranThresholdBPM();
-		if (playinfo.sevenToNinePattern == 0 || model.getMode() != Mode.BEAT_7K) return null;
-		var conversion = new PlayerConfig();
-		conversion.setSevenToNinePattern(playinfo.sevenToNinePattern);
-		conversion.setSevenToNineType(playinfo.sevenToNineType);
-		conversion.setHranThresholdBPM(playinfo.sevenToNineHranThresholdBPM);
-		return new ModeModifier(Mode.BEAT_7K, Mode.POPN_9K, conversion);
+		return effective.target(model.getMode()) != null
+				? new ModeModifier(effective, playinfo.sevenToNineHranThresholdBPM) : null;
 	}
 
 	private void applyChartModifiers(BMSPlayerMode mode, PlayerConfig config) {
@@ -1215,14 +1222,13 @@ public class BMSPlayer extends MainState {
 		replay.chartModifiers = playinfo.chartModifiers;
 		replay.scoringSettings = playinfo.scoringSettings;
 		replay.judgeAlgorithm = playinfo.judgeAlgorithm;
-		replay.sevenToNinePattern = playinfo.sevenToNinePattern;
-		replay.sevenToNineType = playinfo.sevenToNineType;
 		replay.sevenToNineHranThresholdBPM = playinfo.sevenToNineHranThresholdBPM;
 		replay.randomoption = playinfo.randomoption;
 		replay.randomoptionseed = playinfo.randomoptionseed;
 		replay.randomoption2 = playinfo.randomoption2;
 		replay.randomoption2seed = playinfo.randomoption2seed;
 		replay.doubleoption = playinfo.doubleoption;
+		KeyModeConvert.Setting.fromReplay(playinfo, KeyModeConvert.Setting.NONE).writeTo(replay);
 		replay.config = replayConfig;
 
 		score.setPassnotes(judge.getPastNotes());

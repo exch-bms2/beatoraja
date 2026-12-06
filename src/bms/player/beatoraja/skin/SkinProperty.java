@@ -1098,6 +1098,8 @@ public class SkinProperty {
 	public static final int BUTTON_MINEMODE = 351;
 	public static final int BUTTON_SCROLLMODE = 352;
 	public static final int BUTTON_LONGNOTEMODE = 353;
+	public static final int BUTTON_KEYMODE_CONVERT = 355;
+	public static final int BUTTON_DOUBLE_MIRROR_SCRATCH = 356;
 	public static final int BUTTON_SEVENTONINE_PATTERN = 360;
 	public static final int BUTTON_SEVENTONINE_TYPE = 361;
 	public static final int BUTTON_PRACTICE_ITEM1 = 370;

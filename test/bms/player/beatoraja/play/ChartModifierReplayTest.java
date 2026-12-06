@@ -1,5 +1,6 @@
 package bms.player.beatoraja.play;
 
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
@@ -77,28 +78,29 @@ public final class ChartModifierReplayTest {
     }
 
     private static void verifySevenToNine(Path file) throws Exception {
-        var factory = BMSPlayer.class.getDeclaredMethod("sevenToNineModifier", PlayerConfig.class, ReplayData.class);
+        var factory = BMSPlayer.class.getDeclaredMethod("keyModeConvertModifier", KeyModeConvert.Setting.class, PlayerConfig.class, ReplayData.class);
         factory.setAccessible(true);
         for (int pattern : new int[]{0, 1, 6}) for (int type : new int[]{0, 1, 2}) {
-            var config = new PlayerConfig(); config.setSevenToNinePattern(pattern); config.setSevenToNineType(type); config.setHranThresholdBPM(180);
+            var config = new PlayerConfig(); configureSevenToNine(config, pattern); config.setSevenToNineType(type); config.setHranThresholdBPM(180);
             var chart = decode(file, new int[]{1});
             var player = KeyboardQueueTestSupport.allocate(BMSPlayer.class); var info = new ReplayData();
             set(player, BMSPlayer.class, "model", chart); set(player, BMSPlayer.class, "playinfo", info);
-            var convert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, config, null);
+            var convert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, KeyModeConvert.Setting.of(config), config, null);
             bms.player.beatoraja.pattern.PatternModifier.create(1, 0, chart.getMode(), config).modify(chart);
             if (convert != null) convert.modify(chart);
             var saved = new Json().fromJson(ReplayData.class, new Json().toJson(info));
             check(saved.sevenToNinePattern == pattern && saved.sevenToNineType == type && saved.sevenToNineHranThresholdBPM == 180,
                     "Replay records the conversion pattern, scratch behavior and threshold");
-            config.setSevenToNinePattern(pattern == 0 ? 6 : 0); config.setSevenToNineType((type + 1) % 3); config.setHranThresholdBPM(300);
+            configureSevenToNine(config, pattern == 0 ? 6 : 0); config.setSevenToNineType((type + 1) % 3); config.setHranThresholdBPM(300);
             var reproduced = decode(file, new int[]{1});
             set(player, BMSPlayer.class, "model", reproduced); set(player, BMSPlayer.class, "playinfo", new ReplayData());
-            var replayConvert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, config, saved);
+            var replayConvert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, replaySetting(config, saved), config, saved);
             bms.player.beatoraja.pattern.PatternModifier.create(1, 0, reproduced.getMode(), config).modify(reproduced);
             if (replayConvert != null) replayConvert.modify(reproduced);
             check(chart.getMode() == reproduced.getMode() && fingerprint(chart).equals(fingerprint(reproduced)),
                     "Replay uses saved conversion after the original-mode lane shuffle");
-            check(config.getSevenToNinePattern() == (pattern == 0 ? 6 : 0) && config.getHranThresholdBPM() == 300,
+            check(config.getKeyModeConvert() == (pattern == 0 ? KeyModeConvert.SEVEN_TO_NINE : KeyModeConvert.OFF).id()
+                            && config.getHranThresholdBPM() == 300,
                     "Replay conversion does not mutate the player profile");
             if (pattern == 0) {
                 var resource = KeyboardQueueTestSupport.allocate(PlayerResource.class);
@@ -111,10 +113,21 @@ public final class ChartModifierReplayTest {
             }
         }
         var legacy = new Json().fromJson(ReplayData.class, "{sevenToNinePattern:0}");
-        var config = new PlayerConfig(); config.setSevenToNinePattern(6);
+        var config = new PlayerConfig(); configureSevenToNine(config, 6);
         var player = KeyboardQueueTestSupport.allocate(BMSPlayer.class);
         set(player, BMSPlayer.class, "model", decode(file, new int[]{1})); set(player, BMSPlayer.class, "playinfo", new ReplayData());
-        check(factory.invoke(player, config, legacy) == null, "Legacy 7KEY replay also ignores current conversion setting");
+        check(factory.invoke(player, replaySetting(config, legacy), config, legacy) == null, "Legacy 7KEY replay also ignores current conversion setting");
+    }
+
+    /** pattern 0 turns KEY MODE CONVERT off; 1-6 select 7to9 with that scratch position. */
+    private static void configureSevenToNine(PlayerConfig config, int pattern) {
+        config.setKeyModeConvert((pattern == 0 ? KeyModeConvert.OFF : KeyModeConvert.SEVEN_TO_NINE).id());
+        if (pattern > 0) config.setSevenToNinePattern(pattern);
+    }
+
+    /** Same resolution as BMSPlayer: a replay without a recorded conversion plays unconverted. */
+    private static KeyModeConvert.Setting replaySetting(PlayerConfig config, ReplayData saved) {
+        return KeyModeConvert.Setting.fromReplay(saved, KeyModeConvert.Setting.of(config).withoutConvert());
     }
 
     private static ReplayData apply(BMSModel model, PlayerConfig config, ReplayData replay, BMSPlayerMode mode) throws Exception {

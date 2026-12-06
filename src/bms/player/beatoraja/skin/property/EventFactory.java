@@ -7,6 +7,7 @@ import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.external.DesktopActions;
 import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.ir.*;
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.result.*;
@@ -349,8 +350,18 @@ public class EventFactory {
 	     */
 		optiondp(54, (state, arg1) -> {
 			if(state instanceof MusicSelector) {
+	            // 旧 DP オプション互換: 0:OFF 1:FLIP 2:DOUBLE MIRROR 3:DOUBLE MIRROR(皿AUTO) を循環
 	            PlayerConfig config = state.resource.getPlayerConfig();
-	            config.setDoubleoption((config.getDoubleoption() + (arg1 >= 0 ? 1 : 3)) % 4);
+	            final int current = KeyModeConvert.Setting.of(config).legacyDoubleOption(config.getDoubleoption());
+	            final int next = (current + (arg1 >= 0 ? 1 : 3)) % 4;
+	            if (next >= 2) {
+	                config.setDoubleoption(next);
+	            } else {
+	                if (config.getKeyModeConvert() == KeyModeConvert.DOUBLE_MIRROR.id()) {
+	                    config.setKeyModeConvert(KeyModeConvert.OFF.id());
+	                }
+	                config.setDoubleoption(next);
+	            }
 	            state.play(OPTION_CHANGE);
 			}
 		}),
@@ -804,11 +815,44 @@ public class EventFactory {
 				state.play(OPTION_CHANGE);
 			}
 		}),
+		/**
+		 * KEY MODE CONVERT の変換先 0:OFF 1:7to9 2:DOUBLE MIRROR を循環
+		 */
+		keymode_convert(355, (state, arg1) -> {
+			if(state instanceof MusicSelector) {
+				final int length = KeyModeConvert.values().length;
+				PlayerConfig config = state.resource.getPlayerConfig();
+				config.setKeyModeConvert((config.getKeyModeConvert() + (arg1 >= 0 ? 1 : length - 1)) % length);
+				state.play(OPTION_CHANGE);
+			}
+		}),
+		/**
+		 * DOUBLE MIRROR の皿 0:手動 1:AUTO を切り替え
+		 */
+		double_mirror_scratch(356, (state, arg1) -> {
+			if(state instanceof MusicSelector) {
+				PlayerConfig config = state.resource.getPlayerConfig();
+				config.setDoubleMirrorScratch(1 - config.getDoubleMirrorScratch());
+				state.play(OPTION_CHANGE);
+			}
+		}),
+		/**
+		 * 旧 7to9 皿位置互換: 0(OFF)〜6 を循環。0 で 7to9 を OFF、1〜6 で 7to9 を選ぶ
+		 */
 		seventonine_pattern(360, (state, arg1) -> {
 			if(state instanceof MusicSelector) {
 				final int patternlength = 7;
 				PlayerConfig config = state.resource.getPlayerConfig();
-				config.setSevenToNinePattern((config.getSevenToNinePattern() + (arg1 >= 0 ? 1 : patternlength - 1)) % patternlength);
+				final int current = KeyModeConvert.Setting.of(config).legacySevenToNinePattern();
+				final int next = (current + (arg1 >= 0 ? 1 : patternlength - 1)) % patternlength;
+				if (next == 0) {
+					if (config.getKeyModeConvert() == KeyModeConvert.SEVEN_TO_NINE.id()) {
+						config.setKeyModeConvert(KeyModeConvert.OFF.id());
+					}
+				} else {
+					config.setSevenToNinePattern(next);
+					config.setKeyModeConvert(KeyModeConvert.SEVEN_TO_NINE.id());
+				}
 				state.play(OPTION_CHANGE);
 			}
 		}),
