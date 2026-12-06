@@ -6,6 +6,7 @@ import java.util.PriorityQueue;
 
 /** C Angolmois 2.0 alpha 3 (625f843), with SDL polls replaced by fixed 1 ms frames. */
 final class AngolmoisEngine {
+    static int[] judgeArea() { return new int[]{-14, 14, -47, 47, -83, 83, -143, 143, -143, 143}; }
     static final long FRAME_US = 1_000;
     static final int END = 0, HEAD = 1, NOTE = 2, HIDDEN = 3, MINE = 4;
     static final int BGM = 72, BGA = 73, BPM = 74, STOP = 75;
@@ -15,6 +16,7 @@ final class AngolmoisEngine {
         final int lane, type;
         final double value;
         boolean consumed;
+		bms.model.Note note;
 
         ChartObject(double position, int lane, int type, double value) {
             this.position = position;
@@ -24,12 +26,20 @@ final class AngolmoisEngine {
         }
     }
 
+    interface Listener {
+        void judge(ChartObject object, int grade, double signedMs, long frameUs, boolean vanish);
+        void release(ChartObject object);
+        void sound(ChartObject object);
+    }
+    Listener listener;
+
     record Input(int key, boolean down, long us, long order) {
         long frameUs() { return Math.max(0, (us + FRAME_US - 1) / FRAME_US * FRAME_US); }
     }
 
     final ChartObject[] objects;
     final int notes, maxScore;
+    final int[] progressMaxima;
     final long originDelayUs;
     final int[] counts = new int[12];
     private final double[] lengths;
@@ -46,7 +56,11 @@ final class AngolmoisEngine {
     boolean failed;
 
     AngolmoisEngine(ChartObject[] source, double initialBpm, double[] measureLengths, int rank) {
-        objects = Arrays.stream(source).map(o -> new ChartObject(o.position, o.lane, o.type, o.value))
+        objects = Arrays.stream(source).map(o -> {
+                    var copy = new ChartObject(o.position, o.lane, o.type, o.value);
+                    copy.note = o.note;
+                    return copy;
+                })
                 .sorted(Comparator.comparingDouble((ChartObject o) -> o.position).thenComparingInt(o -> o.type))
                 .toArray(ChartObject[]::new);
         lengths = measureLengths.clone();
@@ -54,7 +68,11 @@ final class AngolmoisEngine {
         factor = 1.5 - Math.min(rank, 5) * .25;
         notes = (int) Arrays.stream(objects).filter(o -> o.lane < BGM && (o.type == HEAD || o.type == NOTE)).count();
         int maximum = 0;
-        for (int i = 0; i < notes; i++) maximum += (int) (300 * (1 + 1.0 * i / notes));
+        progressMaxima = new int[notes + 1];
+        for (int i = 0; i < notes; i++) {
+            maximum += (int) (300 * (1 + 1.0 * i / notes));
+            progressMaxima[i + 1] = maximum;
+        }
         maxScore = maximum;
         // C inserts a leading measure only when a scoring note occurs before measure 1.
         base = Arrays.stream(objects).anyMatch(o -> o.lane < BGM && (o.type == HEAD || o.type == NOTE)
@@ -126,6 +144,7 @@ final class AngolmoisEngine {
             if (o.lane >= BGM || o.consumed || o.type >= HIDDEN
                     || (o.type == END && through[o.lane] == 0)) continue;
             grade(0, 0, 0, false);
+            notifyJudge(o, 0, -gap, o.type != END);
             if (o.type != END) passed++;
             through[o.lane] = 0;
         }
@@ -140,6 +159,7 @@ final class AngolmoisEngine {
                 return;
             }
             grade(0, 0, (int) o.value, false);
+            notifyJudge(o, 0, -1, false);
         }
         gauge = Math.min(512, gauge);
     }
@@ -156,12 +176,25 @@ final class AngolmoisEngine {
                 if (end == objects.length) throw new IllegalStateException("Unpaired Angolmois LN");
                 double gap = milliseconds(objects[end].position - line) * length(line) * factor;
                 if (-144 < gap && gap < 144) objects[end].consumed = true;
-                else grade(0, 0, 0, gap >= 0);
+                else {
+                    grade(0, 0, 0, gap >= 0);
+                    notifyJudge(objects[end], 0, gap, false);
+                }
+                if (listener != null) listener.release(objects[end]);
             }
             return;
         }
         // SDL's keyboard mappings count multiple physical keys per lane. Both scratch keys share a lane.
         if (held[lane]++ != 0 || objects.length == 0) return;
+        if (listener != null) {
+            int soundFuture = current;
+            while (soundFuture < objects.length && !(objects[soundFuture].lane == lane && objects[soundFuture].type <= HIDDEN)) soundFuture++;
+            int soundPast = current - 1;
+            while (soundPast >= 0 && !(objects[soundPast].lane == lane && objects[soundPast].type <= HIDDEN)) soundPast--;
+            double soundDistance = soundPast >= 0 ? line - objects[soundPast].position : Double.MAX_VALUE;
+            if (soundFuture < objects.length && soundDistance > objects[soundFuture].position - line) soundPast = soundFuture;
+            if (soundPast >= 0) listener.sound(objects[soundPast]);
+        }
         int future = current;
         while (future < objects.length && !(objects[future].lane == lane && objects[future].type < HIDDEN)) future++;
         int past = current - 1;
@@ -176,8 +209,10 @@ final class AngolmoisEngine {
         if (o.type == HEAD) through[lane] = past + 1;
         o.consumed = true;
         passed++;
-        grade((gap < 14.4 ? 1 : 0) + (gap < 48 ? 1 : 0) + (gap < 84 ? 1 : 0) + 1,
+        int result = (gap < 14.4 ? 1 : 0) + (gap < 48 ? 1 : 0) + (gap < 84 ? 1 : 0) + 1;
+        grade(result,
                 (int) ((1 - gap / 144) * 300), 0, signed >= 0);
+        notifyJudge(o, result, signed, true);
     }
 
     private void grade(int grade, int delta, int damage, boolean early) {
@@ -198,5 +233,9 @@ final class AngolmoisEngine {
 
     boolean settled() {
         return passed == notes && Arrays.stream(through).allMatch(i -> i == 0);
+    }
+
+    private void notifyJudge(ChartObject object, int grade, double signedMs, boolean vanish) {
+        if (listener != null) listener.judge(object, grade, signedMs, nextFrameUs, vanish);
     }
 }

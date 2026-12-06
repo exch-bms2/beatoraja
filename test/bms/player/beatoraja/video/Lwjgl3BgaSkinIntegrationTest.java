@@ -236,6 +236,15 @@ public final class Lwjgl3BgaSkinIntegrationTest {
             }
             check(maxGreen > 90 && maxGreen < 170 && maxRed < 20, "Cached glyph tint/alpha reaches real framebuffer");
         }
+        private void drainFontRetirement() {
+            try {
+                var drain = bms.player.beatoraja.skin.FontRenderRetirement.class.getDeclaredMethod("drain");
+                drain.setAccessible(true);
+                drain.invoke(null);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+        }
         private void cleanupScene() {
             int[] textures = ledger.textureNames();
             scene.skin.dispose(); scene.skin.dispose();
@@ -247,6 +256,10 @@ public final class Lwjgl3BgaSkinIntegrationTest {
                     && get(scene.worker, "movieBytes") == null
                     && get(scene.worker, "converter") == null,
                     "Native grabber/Pixmap and compressed buffers released");
+            // フォント資源は描画の区切りで解放される。その区切りを先に通してから確かめる(増分生成のページもここで解放される)。
+            // Font resources retire at a renderer boundary; pass that boundary first (incremental pages are freed here too).
+            drainFontRetirement();
+            check(!scene.fontPixmaps.isEmpty(), "Incremental SkinTextFont exposes its atlas pages");
             for (Pixmap p : scene.fontPixmaps) check(p.isDisposed(), "Font atlas backing pixmap freed");
             check(scene.imagePixmap.isDisposed(), "BGA image-cache backing Pixmap freed");
             check(!scene.fontSource.isAvailable(), "Shared font source released by skin owner");

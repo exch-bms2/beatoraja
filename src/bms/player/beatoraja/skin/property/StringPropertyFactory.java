@@ -153,6 +153,19 @@ public class StringPropertyFactory {
 						? player.getPracticeConfiguration().getVisibleItemValue(index) : "",
 				new NamePattern("practice_item", "_value"), new NamePattern("practice_item_value", ""));
 
+		private static final StringPropertyPattern[] PATTERNS = values();
+		private static final IntMap<StringProperty> BY_ID = new IntMap<>();
+
+		static {
+			// Preserve declaration-order precedence if ranges overlap.
+			for (StringPropertyPattern pattern : PATTERNS) {
+				for (int index = 0; index < pattern.properties.length; index++) {
+					int id = pattern.firstId + index;
+					if (!BY_ID.containsKey(id)) BY_ID.put(id, pattern.properties[index]);
+				}
+			}
+		}
+
 		private final int firstId;
 		private final StringProperty[] properties;
 		private final NamePattern[] namePatterns;
@@ -166,11 +179,6 @@ public class StringPropertyFactory {
 			this.namePatterns = namePatterns;
 		}
 
-		private StringProperty getById(int id) {
-			int index = id - firstId;
-			return index >= 0 && index < properties.length ? properties[index] : null;
-		}
-
 		private StringProperty getByName(String name) {
 			for (NamePattern namePattern : namePatterns) {
 				int index = namePattern.getIndex(name);
@@ -182,17 +190,11 @@ public class StringPropertyFactory {
 		}
 
 		private static StringProperty get(int id) {
-			for (StringPropertyPattern pattern : values()) {
-				StringProperty property = pattern.getById(id);
-				if (property != null) {
-					return property;
-				}
-			}
-			return null;
+			return BY_ID.get(id);
 		}
 
 		private static StringProperty get(String name) {
-			for (StringPropertyPattern pattern : values()) {
+			for (StringPropertyPattern pattern : PATTERNS) {
 				StringProperty property = pattern.getByName(name);
 				if (property != null) {
 					return property;
@@ -223,25 +225,52 @@ public class StringPropertyFactory {
 		}
 	}
 	
+	private static String scoringRuleName(MainState state, boolean configured) {
+		bms.player.beatoraja.play.SecondaryScoringRule rule;
+		if (state instanceof MusicSelector selector) {
+			rule = selector.getSelectedPrimaryScoringRule(configured);
+		} else if (state instanceof BMSPlayer || state instanceof MusicResult || state instanceof CourseResult) {
+			// Courses have a fixed rule rather than a per-key-mode primary setting.
+			if (state instanceof CourseResult || state.resource.getCourseBMSModels() != null)
+				return bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA.displayName();
+			var selection = state.resource.getPrimaryScoringSelection();
+			rule = configured ? selection.requested() : selection.effective();
+		} else {
+			return "";
+		}
+		return rule != null ? rule.displayName() : "";
+	}
+
 	public enum StringType {
+		primary_scoring_rule(STRING_PRIMARY_SCORING_RULE, state -> scoringRuleName(state, false)),
+		display_scoring_rule(STRING_DISPLAY_SCORING_RULE, state -> state instanceof MusicResult result
+				? result.getDisplayScoringRuleName() : scoringRuleName(state, false)),
+		configured_primary_scoring_rule(STRING_CONFIGURED_PRIMARY_SCORING_RULE, state -> scoringRuleName(state, true)),
+		scoring_rule(STRING_SCORING_RULE, state -> state instanceof MusicResult result ? result.getDisplayScoringSummary() : ""),
+		primary_scoring_details(STRING_PRIMARY_SCORING_DETAILS, state -> state instanceof MusicResult result ? result.getPrimaryScoringDetails() : ""),
 		
 		rival(1, (state) -> {
 			if (state instanceof MusicSelector selector) {
+				if (!selector.canCompareRival()) return "";
 				final PlayerInformation rival = selector.getRival();
 				return rival != null ? rival.getName() : "";
 			} else if (state instanceof MusicDecide) {
 				final ScoreData rival = state.resource.getRivalScoreData();
 				return rival != null ? rival.getPlayer() : "";
 			} else {
+				if ((state instanceof BMSPlayer || state instanceof AbstractResult) && !TargetProperty.isTargetAvailable(state)) return "";
 				final ScoreData rival = state.resource.getTargetScoreData();
 				return rival != null ? rival.getPlayer() : "";
 			}
 		}),
 		player(2, (state) -> (state.resource.getPlayerConfig().getName())),
 		target(3, (state) -> {
-			if (state instanceof MusicSelector) {
+			if (state instanceof MusicSelector selector) {
+				String id = state.resource.getPlayerConfig().getTargetid();
+				if (!selector.canCompareRival() && (id.startsWith("IR_") || id.startsWith("RIVAL_"))) return "";
 				return TargetProperty.getTargetName(state.resource.getPlayerConfig().getTargetid());					
 			} else {
+				if ((state instanceof BMSPlayer || state instanceof AbstractResult) && !TargetProperty.isTargetAvailable(state)) return "";
 				final ScoreData target = state.resource.getTargetScoreData();
 				return target != null ? target.getPlayer() : "";
 			}

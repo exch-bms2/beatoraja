@@ -1,0 +1,72 @@
+package bms.player.beatoraja.skin;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+
+import com.badlogic.gdx.files.FileHandle;
+
+import bms.player.beatoraja.skin.FontGeneratorPool.FontFileSnapshot;
+
+/**
+ * A font is hashed once per snapshot and its fingerprint/coverage are reused while its stamp
+ * (type, path, face, size, modified time) is unchanged. No native library or GL is needed.
+ */
+public final class FontSnapshotIdentityTest {
+
+	private FontSnapshotIdentityTest() {
+	}
+
+	public static void main(String[] args) throws Exception {
+		FontFileSnapshot.clearIdentities();
+		Path dir = Files.createTempDirectory("font-snapshot-identity");
+		Path font = dir.resolve("font.ttf");
+		byte[] original = Files.readAllBytes(Path.of("font", "VL-Gothic-Regular.ttf"));
+		try {
+			Files.write(font, original);
+			FileHandle handle = new FileHandle(font.toFile());
+
+			FontFileSnapshot first = FontFileSnapshot.capture(handle);
+			FontCoverage firstCoverage = first.coverage();
+			check(first.fingerprint().equals(FontCoverage.fingerprint(original, 0)), "fingerprint is the content SHA-256");
+			check(firstCoverage.fingerprint().equals(first.fingerprint()), "coverage carries the snapshot fingerprint");
+			FontCoverage fresh = FontCoverage.read(original, 0);
+			check(firstCoverage.mayContain('A') == fresh.mayContain('A')
+					&& firstCoverage.mayContain(0x3042) == fresh.mayContain(0x3042)
+					&& firstCoverage.mayContain(0x10FFFD) == fresh.mayContain(0x10FFFD),
+					"coverage with a known fingerprint matches a full read");
+
+			FontFileSnapshot second = FontFileSnapshot.capture(handle);
+			check(second.coverage() == firstCoverage, "unchanged stamp reuses coverage");
+			check(second.fingerprint().equals(first.fingerprint()), "unchanged stamp reuses fingerprint");
+			check(second.file().length() == original.length, "bytes are still read for FreeType");
+
+			FontFileSnapshot otherFace = FontFileSnapshot.capture(handle, 1);
+			check(otherFace.coverage() != firstCoverage, "face index is part of the stamp");
+
+			byte[] changed = Arrays.copyOf(original, original.length + 1);
+			Files.write(font, changed);
+			FontFileSnapshot replaced = FontFileSnapshot.capture(handle);
+			check(!replaced.fingerprint().equals(first.fingerprint()), "changed size gets a new fingerprint");
+			check(replaced.coverage() != firstCoverage, "changed size gets new coverage");
+
+			Files.write(font, original);
+			font.toFile().setLastModified(font.toFile().lastModified() + 5000);
+			FontFileSnapshot restored = FontFileSnapshot.capture(handle);
+			check(restored.fingerprint().equals(first.fingerprint()), "restored bytes hash to the original fingerprint");
+
+			FontFileSnapshot.clearIdentities();
+			check(FontFileSnapshot.capture(handle).coverage() != restored.coverage(), "clearing forgets identities");
+		} finally {
+			Files.deleteIfExists(font);
+			Files.deleteIfExists(dir);
+		}
+		System.out.println("FontSnapshotIdentityTest passed");
+	}
+
+	private static void check(boolean ok, String message) {
+		if (!ok) {
+			throw new AssertionError(message);
+		}
+	}
+}

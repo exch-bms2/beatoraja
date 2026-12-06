@@ -26,6 +26,8 @@ public class BooleanPropertyFactory {
 	private static final int ID_LENGTH = 65536;
 	private static final BooleanProperty[] pcache = new BooleanProperty[ID_LENGTH];
 	private static final BooleanProperty[] npcache = new BooleanProperty[ID_LENGTH];
+	// Positive and negated forms are both absent when the underlying ID is unknown.
+	private static final boolean[] missingIds = new boolean[ID_LENGTH];
 	
 	public static BooleanProperty getBooleanProperty(int optionid) {
 		final int id = Math.abs(optionid);
@@ -38,6 +40,7 @@ public class BooleanPropertyFactory {
 		if(optionid < 0 && npcache[id] != null) {
 			return npcache[id];
 		}
+		if (missingIds[id]) return null;
 		BooleanProperty result = BooleanPropertyPattern.get(id);
 		for(BooleanType t : BooleanType.values()) {
 			if(result == null && t.id == id) {
@@ -65,6 +68,7 @@ public class BooleanPropertyFactory {
 			}
 		}
 
+		if (result == null) missingIds[id] = true;
 		return result;
 	}
 
@@ -235,9 +239,8 @@ public class BooleanPropertyFactory {
 	
 	private static DrawProperty createNowJudge(final int player, final int type) {
 		return new DrawProperty(DrawConditionProperty.TYPE_NO_STATIC, (state) -> {
-			if (state instanceof BMSPlayer) {
-				AbstractJudgeManager judge = ((BMSPlayer) state).getJudgeManager();
-				if (judge == null) return false;
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				AbstractJudgeManager judge = bp.getJudgeManager();
 				if (type == 0) {
 					return judge.getNowJudge(player) == 1;
 				} else if (type == 1) {
@@ -253,7 +256,7 @@ public class BooleanPropertyFactory {
 
 	private static DrawProperty createSplitNowJudge(int region, boolean scratch, boolean early) {
 		return new DrawProperty(DrawConditionProperty.TYPE_NO_STATIC, state -> {
-			if (state instanceof BMSPlayer player && player.getJudgeManager() != null) {
+			if (state instanceof BMSPlayer player && player.isPlayerReady()) {
 				var judgement = player.getJudgeManager().getSplitJudgement(region, scratch);
 				return judgement != null && judgement.rank() > 1
 						&& (early ? judgement.timingMs() > 0 : judgement.timingMs() < 0);
@@ -324,10 +327,8 @@ public class BooleanPropertyFactory {
 
 		@Override
 		public boolean get(MainState state) {
-			if (state instanceof BMSPlayer) {
-				final var groove = ((BMSPlayer) state).getGauge();
-				if (groove == null) return false;
-				final Gauge gauge = groove.getGauge();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				final Gauge gauge = bp.getGauge().getGauge();
 				return gauge.getValue() >= low * gauge.getProperty().max
 						&& gauge.getValue() < high * gauge.getProperty().max;
 			}
@@ -385,9 +386,9 @@ public class BooleanPropertyFactory {
 					return false;
 				}),
 		not_compare_rival(OPTION_NOT_COMPARE_RIVAL, DrawProperty.TYPE_NO_STATIC,
-				(state) -> ((state instanceof MusicSelector) ? ((MusicSelector) state).getRival() == null : false)),
+				(state) -> ((state instanceof MusicSelector selector) ? selector.getRival() == null || !selector.canCompareRival() : false)),
 		compare_rival(OPTION_COMPARE_RIVAL, DrawProperty.TYPE_NO_STATIC,
-				(state) -> ((state instanceof MusicSelector) ? ((MusicSelector) state).getRival() != null : false)),
+				(state) -> ((state instanceof MusicSelector selector) ? selector.getRival() != null && selector.canCompareRival() : false)),
 		select_bar_not_played(OPTION_SELECT_BAR_NOT_PLAYED, DrawProperty.TYPE_NO_STATIC,
 				(state) -> {
 					if(state instanceof MusicSelector) {
@@ -400,22 +401,20 @@ public class BooleanPropertyFactory {
 				}),
 		disable_save_score(OPTION_DISABLE_SAVE_SCORE, DrawProperty.TYPE_NO_STATIC,
 				// TODO select, decide時の実装
-				(state) -> (!state.resource.isUpdateScore())),
+				(state) -> (!(state instanceof MusicResult result ? result.isDisplayScoreUpdateAllowed() : state.resource.isUpdateScore()))),
 		enable_save_score(OPTION_ENABLE_SAVE_SCORE, DrawProperty.TYPE_NO_STATIC,
 				// TODO select, decide時の実装
-				(state) -> (state.resource.isUpdateScore())),
+				(state) -> (state instanceof MusicResult result ? result.isDisplayScoreUpdateAllowed() : state.resource.isUpdateScore())),
 		no_save_clear(OPTION_NO_SAVE_CLEAR, DrawProperty.TYPE_NO_STATIC,
 				// TODO 未実装
-				(state) -> (state.resource.isUpdateScore())),
+				(state) -> (state instanceof MusicResult result ? result.isDisplayScoreUpdateAllowed() : state.resource.isUpdateScore())),
 
 			bgaoff(40, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT, state -> (!state.resource.getBMSResource().isBGAOn())),
 			bgaon(41, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT, state -> (state.resource.getBMSResource().isBGAOn())),
 		gauge_groove(42, DrawProperty.TYPE_NO_STATIC, (state) -> {
 			int type = Integer.MIN_VALUE;
-			if (state instanceof BMSPlayer) {
-				final var gauge = ((BMSPlayer) state).getGauge();
-				if (gauge == null) return false;
-				type = gauge.getType();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				type = bp.getGauge().getType();
 			} else if (state instanceof AbstractResult) {
 				type = ((AbstractResult) state).getGaugeType();
 			}
@@ -425,10 +424,8 @@ public class BooleanPropertyFactory {
 		}),
 		gauge_hard(43, DrawProperty.TYPE_NO_STATIC, (state) -> {
 			int type = Integer.MIN_VALUE;
-			if (state instanceof BMSPlayer) {
-				final var gauge = ((BMSPlayer) state).getGauge();
-				if (gauge == null) return false;
-				type = gauge.getType();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				type = bp.getGauge().getType();
 			} else if (state instanceof AbstractResult) {
 				type = ((AbstractResult) state).getGaugeType();
 			}
@@ -606,13 +603,13 @@ public class BooleanPropertyFactory {
 		lanecover1_changing(OPTION_LANECOVER1_CHANGING, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
 				(state) -> (state.main.getInputProcessor().startPressed() || state.main.getInputProcessor().isSelectPressed()))),
 		lanecover1_on(OPTION_LANECOVER1_ON, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> (state instanceof BMSPlayer player && player.getLanerender() != null && player.getLanerender().getPlayConfig().isEnablelanecover()))),
+				(state) -> ((state instanceof BMSPlayer bp && bp.isPlayerReady()) ? bp.getLanerender().getPlayConfig().isEnablelanecover() : false))),
 		lift1_on(OPTION_LIFT1_ON, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> (state instanceof BMSPlayer player && player.getLanerender() != null && player.getLanerender().getPlayConfig().isEnablelift()))),
+				(state) -> ((state instanceof BMSPlayer bp && bp.isPlayerReady()) ? bp.getLanerender().getPlayConfig().isEnablelift() : false))),
 		hidden1_on(OPTION_HIDDEN1_ON, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> (state instanceof BMSPlayer player && player.getLanerender() != null && player.getLanerender().getPlayConfig().isEnablehidden()))),
+				(state) -> ((state instanceof BMSPlayer bp && bp.isPlayerReady()) ? bp.getLanerender().getPlayConfig().isEnablehidden() : false))),
 		border_or_more_1p(OPTION_1P_BORDER_OR_MORE, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> (state instanceof BMSPlayer player && player.getGauge() != null && player.getGauge().getGauge().isQualified()))),
+				(state) -> ((state instanceof BMSPlayer bp && bp.isPlayerReady()) ? bp.getGauge().getGauge().isQualified() : false))),
 
 		gauge_1p_0_10(OPTION_1P_0_9, new GaugeDrawCondition(0)),
 		gauge_1p_10_20(OPTION_1P_10_19, new GaugeDrawCondition(1)),
@@ -668,11 +665,11 @@ public class BooleanPropertyFactory {
 		update_score(OPTION_UPDATE_SCORE, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
 				(state) -> state instanceof AbstractResult result
 						&& result.getDisplayScore() != null && result.getDisplayOldScore() != null
-						&& result.getDisplayScore().getExscore() > result.getDisplayOldScore().getExscore())),
+						&& result.getDisplayScore().getRuleScore() > result.getDisplayOldScore().getRuleScore())),
 		draw_score(OPTION_DRAW_SCORE, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
 				(state) -> state instanceof AbstractResult result
 						&& result.getDisplayScore() != null && result.getDisplayOldScore() != null
-						&& result.getDisplayScore().getExscore() == result.getDisplayOldScore().getExscore())),
+						&& result.getDisplayScore().getRuleScore() == result.getDisplayOldScore().getRuleScore())),
 		update_maxcombo(OPTION_UPDATE_MAXCOMBO, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
 				(state) -> state instanceof AbstractResult result
 						&& result.getDisplayScore() != null && result.getDisplayOldScore() != null
@@ -694,13 +691,13 @@ public class BooleanPropertyFactory {
 		draw_scorerank(OPTION_DRAW_SCORERANK, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
 				(state) -> (state.getScoreDataProperty().getNowRate() == state.getScoreDataProperty().getBestScoreRate()))),
 		update_target(OPTION_UPDATE_TARGET, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> state instanceof AbstractResult result && !(state instanceof MusicResult music && music.isShowingSecondaryScore())
+				(state) -> state instanceof AbstractResult result && bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
 						&& result.getDisplayScore() != null
-						&& result.getDisplayScore().getExscore() > state.getScoreDataProperty().getRivalScore())),
+						&& result.getDisplayScore().getRuleScore() > state.getScoreDataProperty().getRivalScore())),
 		draw_target(OPTION_DRAW_TARGET, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
-				(state) -> state instanceof AbstractResult result && !(state instanceof MusicResult music && music.isShowingSecondaryScore())
+				(state) -> state instanceof AbstractResult result && bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
 						&& result.getDisplayScore() != null
-						&& result.getDisplayScore().getExscore() == state.getScoreDataProperty().getRivalScore())),
+						&& result.getDisplayScore().getRuleScore() == state.getScoreDataProperty().getRivalScore())),
 
 		result_clear(OPTION_RESULT_CLEAR,new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
 			final ScoreData score = state instanceof MusicResult result ? result.getDisplayScore() : state.resource.getScoreData();
@@ -713,11 +710,14 @@ public class BooleanPropertyFactory {
 			return (score != null && score.getClear() == Failed.id) || (cscore != null && cscore.getClear() == Failed.id);
 		})),
 		result_1pwin(352,DrawProperty.TYPE_NO_STATIC,
-				(state) -> (state.getScoreDataProperty().getNowEXScore() > state.getScoreDataProperty().getRivalScore())),
+				(state) -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
+						&& state.getScoreDataProperty().getNowEXScore() > state.getScoreDataProperty().getRivalScore()),
 		result_2pwin(353,DrawProperty.TYPE_NO_STATIC,
-				(state) -> (state.getScoreDataProperty().getNowEXScore() < state.getScoreDataProperty().getRivalScore())),
+				(state) -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
+						&& state.getScoreDataProperty().getNowEXScore() < state.getScoreDataProperty().getRivalScore()),
 		result_draw(354,DrawProperty.TYPE_NO_STATIC,
-				(state) -> (state.getScoreDataProperty().getNowEXScore() == state.getScoreDataProperty().getRivalScore())),
+				(state) -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
+						&& state.getScoreDataProperty().getNowEXScore() == state.getScoreDataProperty().getRivalScore()),
 
 		ir_offline(50, DrawProperty.TYPE_STATIC_ALL, (state) -> (state.main.getIRStatus().length == 0)),
 		ir_online(51, DrawProperty.TYPE_STATIC_ALL, (state) -> (state.main.getIRStatus().length > 0)),
@@ -751,10 +751,8 @@ public class BooleanPropertyFactory {
 			@Override
 			public boolean get(MainState state) {
 				int type = Integer.MIN_VALUE;
-				if (state instanceof BMSPlayer) {
-					final var gauge = ((BMSPlayer) state).getGauge();
-					if (gauge == null) return false;
-					type = gauge.getType();
+				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+					type = bp.getGauge().getType();
 				} else if (state instanceof AbstractResult) {
 					type = ((AbstractResult) state).getGaugeType();
 				}

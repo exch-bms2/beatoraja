@@ -113,7 +113,7 @@ public abstract class AbstractResult extends MainState {
 		SCORE_UPDATE {
 			@Override
 			public boolean isQualified(ScoreData oldscore, ScoreData newscore) {
-				return newscore.getExscore() > oldscore.getExscore();
+				return newscore.getRuleScore() > oldscore.getRuleScore();
 			}
 		},
 		/**
@@ -122,7 +122,7 @@ public abstract class AbstractResult extends MainState {
 		SCORE_UPDATE_OR_EQUAL {
 			@Override
 			public boolean isQualified(ScoreData oldscore, ScoreData newscore) {
-				return newscore.getExscore() >= oldscore.getExscore();
+				return newscore.getRuleScore() >= oldscore.getRuleScore();
 			}
 		},
 		/**
@@ -186,7 +186,7 @@ public abstract class AbstractResult extends MainState {
 			@Override
 			public boolean isQualified(ScoreData oldscore, ScoreData newscore) {
 				return newscore.getClear() > oldscore.getClear() || newscore.getCombo() > oldscore.getCombo() ||
-						newscore.getMinbp() < oldscore.getMinbp() || newscore.getExscore() > oldscore.getExscore();
+						newscore.getMinbp() < oldscore.getMinbp() || newscore.getRuleScore() > oldscore.getRuleScore();
 			}
 		},
 		/**
@@ -228,9 +228,11 @@ public abstract class AbstractResult extends MainState {
 	public int getGaugeType() {
 		return gaugeType;
 	}
+	public bms.player.beatoraja.play.AbstractGrooveGauge getDisplayGauge() { return resource.getGrooveGauge(); }
+	public com.badlogic.gdx.utils.FloatArray[] getDisplayGaugeSamples() { return resource.getGauge(); }
 
 	public float getDisplayGaugeValue() {
-		return getGaugeHistoryValue(resource.getGauge(), getGaugeType());
+		return getGaugeHistoryValue(getDisplayGaugeSamples(), getGaugeType());
 	}
 
 	protected static float getGaugeHistoryValue(com.badlogic.gdx.utils.FloatArray[] history, int type) {

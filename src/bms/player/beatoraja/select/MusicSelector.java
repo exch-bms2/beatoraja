@@ -13,8 +13,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.*;
 
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.Config.SongPreview;
 import bms.player.beatoraja.ScoreDatabaseAccessor.ScoreDataCollector;
+import bms.player.beatoraja.Config.SongPreview;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 
@@ -89,6 +89,7 @@ public class MusicSelector extends MainState {
 	private boolean showNoteGraph = false;
 
 	private ScoreDataCache scorecache;
+	private int scoringContext;
 	private ScoreDataCache rivalcache;
 	
 	protected RankingData currentir;
@@ -120,17 +121,8 @@ public class MusicSelector extends MainState {
 
 		final PlayDataAccessor pda = main.getPlayDataAccessor();
 
-		scorecache = new ScoreDataCache() {
-			@Override
-			protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
-				return pda.readScoreData(song.getSha256(), song.hasUndefinedLongNote(), lnmode);
-			}
-
-			@Override
-			protected void readScoreDatasFromSource(ScoreDataCollector collector, SongData[] songs, int lnmode) {
-				pda.readScoreDatas(collector, songs, lnmode);
-			}
-		};
+			scorecache = new PrimaryScoreDataCache(pda, main.getPlayerConfig());
+			scoringContext = ((PrimaryScoreDataCache) scorecache).selectionContext();
 		
 		try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.SELECT_BAR_INIT)) {
 			bar = new BarRenderer(this, manager);
@@ -202,6 +194,33 @@ public class MusicSelector extends MainState {
 	public ScoreDataCache getRivalScoreDataCache() {
 		return rivalcache;
 	}
+	public boolean canCompareRival() {
+		return canCompareRival(getSelectedBar());
+	}
+	public boolean canCompareRival(Bar bar) {
+		return !(bar instanceof SongBar song) || !(scorecache instanceof PrimaryScoreDataCache cache)
+				|| cache.usesStandardRule(song.getSongData(), config.getLnmode());
+	}
+	public bms.player.beatoraja.play.PrimaryScoringSelection.ScoringInfo getSelectedScoringInfo() {
+		return getSelectedBar() instanceof SongBar song && scorecache instanceof PrimaryScoreDataCache cache
+				? cache.scoringInfo(song.getSongData(), config.getLnmode()) : null;
+	}
+	/** Courses use beatoraja; non-playable selections have no scoring rule. */
+	public bms.player.beatoraja.play.SecondaryScoringRule getSelectedPrimaryScoringRule(boolean configured) {
+		var selected = getSelectedBar();
+		if (selected instanceof SongBar song && song.existsSong()) {
+			if (!configured && scorecache instanceof PrimaryScoreDataCache cache)
+				return cache.effectiveRule(song.getSongData(), config.getLnmode());
+			if (configured) {
+				var mode = java.util.Arrays.stream(bms.model.Mode.values())
+						.filter(value -> value.id == song.getSongData().getMode()).findFirst().orElse(null);
+				return config.getPrimaryScoringRule(mode);
+			}
+			return bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA;
+		}
+		return selected instanceof GradeBar || selected instanceof RandomCourseBar
+				? bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA : null;
+	}
 
 	public void create() {
 		boolean initial = firstCreation;
@@ -212,11 +231,13 @@ public class MusicSelector extends MainState {
 		showNoteGraph = false;
 		resource.setPlayerData(main.getPlayDataAccessor().readPlayerData());
 		if (playedsong != null) {
+			config.refreshChartScoringPlan(playedsong.getSha256());
 			scorecache.update(playedsong, config.getLnmode());
 			playedsong = null;
 		}
 		if (playedcourse != null) {
 			for (SongData sd : playedcourse.getSong()) {
+				config.refreshChartScoringPlan(sd.getSha256());
 				scorecache.update(sd, config.getLnmode());
 			}
 			playedcourse = null;
@@ -251,6 +272,11 @@ public class MusicSelector extends MainState {
 	}
 
 	public void render() {
+		int context = ((PrimaryScoreDataCache) scorecache).selectionContext();
+		if (context != scoringContext) {
+			scoringContext = context;
+			manager.updateBar();
+		}
 		manager.updateIRTables();
 		final Bar current = manager.getSelected();
         if(timer.getNowTime() > getSkin().getInput()){

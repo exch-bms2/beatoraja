@@ -46,7 +46,9 @@ val bundledJars = listOf(
 )
 val luaJar = listOf("luaj-jse-3.0.2-custom.jar", "luaj-jse.jar")
     .firstOrNull { file("lib/$it").isFile } ?: "luaj-jse-3.0.2-custom.jar"
-val localLibraries = (bundledJars + luaJar).map { file("lib/$it") }
+// -PluajJar=<path> swaps the Lua VM jar for A/B measurement (see docs/lua-call-diagnostics.md).
+val luaJarOverride = providers.gradleProperty("luajJar").orNull?.let { file(it) }
+val localLibraries = bundledJars.map { file("lib/$it") } + (luaJarOverride ?: file("lib/$luaJar"))
 // A deliberate build-time trust decision, never inferred from arbitrary lib/ or ir/ contents.
 val includeTrustedIr = providers.gradleProperty("includeTrustedIr").map { it.toBooleanStrict() }.getOrElse(false)
 val trustedIrJars = fileTree("trusted_ir") { include("*.jar", "*.JAR") }.files.sortedBy { it.name }
@@ -177,6 +179,33 @@ tasks.named<JavaExec>("run") {
     providers.gradleProperty("inputDiagnosticsIntervalMillis").orNull?.let {
         systemProperty("beatoraja.inputDiagnostics.intervalMillis", it)
     }
+    providers.gradleProperty("luaDiagnostics").orNull?.let { systemProperty("beatoraja.luaDiagnostics", it) }
+    providers.gradleProperty("drawDiagnostics").orNull?.let { systemProperty("beatoraja.drawDiagnostics", it) }
+    providers.gradleProperty("videoWarmup").orNull?.let { systemProperty("beatoraja.videoWarmup", it) }
+    providers.gradleProperty("skinImageDecodeThreads").orNull?.let {
+        systemProperty("beatoraja.skinImageDecodeThreads", it)
+    }
+    providers.gradleProperty("skinLoadJfrSamplePeriod").orNull?.let { systemProperty("beatoraja.skinLoadJfr.samplePeriod", it) }
+    providers.gradleProperty("skinLoadJfr").orNull?.let {
+        systemProperty("beatoraja.skinLoadJfr", file(it).absolutePath)
+    }
+    providers.gradleProperty("skipDrawWhenTimerOff").orNull?.let {
+        systemProperty("beatoraja.skin.skipDrawWhenTimerOff", it)
+    }
+    // -PgameJfr=delay=90s,duration=45s,filename=luadiag/play.jfr records the game process from launch.
+    providers.gradleProperty("gameJfr").orNull?.let {
+        val options = if ("settings=" in it) it else "$it,settings=${file("scripts/lua-profile.jfc").absolutePath}"
+        systemProperty("beatoraja.gameJfr", options)
+    }
+    providers.gradleProperty("shareObservedValues").orNull?.let {
+        systemProperty("beatoraja.skin.shareObservedValues", it)
+    }
+    providers.gradleProperty("luaDiagnosticsWarmupMillis").orNull?.let {
+        systemProperty("beatoraja.luaDiagnostics.warmupMillis", it)
+    }
+    providers.gradleProperty("luaDiagnosticsOutput").orNull?.let {
+        systemProperty("beatoraja.luaDiagnostics.output", it)
+    }
     providers.gradleProperty("memoryDiagnosticsOutput").orNull?.let {
         systemProperty("beatoraja.memoryDiagnostics.output", it)
     }
@@ -231,7 +260,11 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.select.bar.RandomFolderFilterTest",
     "bms.player.beatoraja.RivalDataAccessorTest",
     "bms.player.beatoraja.skin.FontCoverageTest",
+    "bms.player.beatoraja.skin.FontSnapshotIdentityTest",
+    "bms.player.beatoraja.skin.FontSessionPageSizeTest",
+    "bms.player.beatoraja.video.VideoClassWarmupTest",
     "bms.player.beatoraja.skin.property.AssignedLanePropertyTest",
+    "bms.player.beatoraja.skin.property.PlayerNotReadyPropertyTest",
     "bms.player.beatoraja.skin.FallbackOrderTest",
     "bms.player.beatoraja.skin.BitmapTextRunsTest",
     "bms.player.beatoraja.skin.FontLifetimeTest",
@@ -267,8 +300,10 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.input.text.TextInputDiagnosticsTest",
     "bms.player.beatoraja.input.text.ime.MacOsImeBridgeTest",
     "bms.player.beatoraja.input.text.ime.WindowsImeBridgeTest",
+    "bms.player.beatoraja.input.text.ime.WindowsGameplayImeTest",
     "bms.player.beatoraja.input.text.ime.X11ImeBridgeTest",
     "bms.player.beatoraja.skin.StageViewportTest",
+    "bms.player.beatoraja.skin.SkinCustomObjectsTest",
     "bms.player.beatoraja.input.WindowInputLifecycleTest",
     "bms.player.beatoraja.input.InputShutdownTest",
     "bms.player.beatoraja.input.midi.MidiInputLifecycleTest",
@@ -300,8 +335,24 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.input.WindowDiagnosticsTest",
     "bms.player.beatoraja.input.mouse.WaylandCompatibilityTest",
     "bms.player.beatoraja.play.KeyboardJudgeCompatibilityTest",
+    "bms.player.beatoraja.play.KeyPressLogTest",
+    "bms.player.beatoraja.play.KeyPressStatsTest",
+    "bms.player.beatoraja.play.KeyDensityRegistryTest",
+    "bms.player.beatoraja.skin.lua.KeyPressLogLuaApiTest",
+    "bms.player.beatoraja.skin.lua.KeyDensityLuaApiTest",
     "bms.player.beatoraja.play.LunaticRave2ComparisonTest",
     "bms.player.beatoraja.play.AngolmoisComparisonTest",
+    "bms.player.beatoraja.play.PrimaryScoringTest",
+    "bms.player.beatoraja.play.PrimaryZeroJudgmentTest",
+    "bms.player.beatoraja.BestScoreNoteCountTest",
+    "bms.player.beatoraja.play.ScoringEligibilityTest",
+    "bms.player.beatoraja.select.PrimaryScoreDataCacheTest",
+    "bms.player.beatoraja.select.PrimaryScoringQueryTest",
+    "bms.player.beatoraja.play.ChartScoringPlanTest",
+    "bms.player.beatoraja.play.ChartModifierReplayTest",
+    "bms.player.beatoraja.play.ReplayScoringSettingsTest",
+    "bms.player.beatoraja.skin.lua.ScoringLuaApiTest",
+    "bms.player.beatoraja.result.PrimaryResultPersistenceTest",
     "bms.player.beatoraja.AngolmoisScoreDatabaseTest",
     "bms.player.beatoraja.play.LunaticRave2LongNoteComparisonTest",
     "bms.player.beatoraja.play.LunaticRave2MineComparisonTest",
@@ -326,6 +377,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.Lwjgl3MigrationTest",
     "bms.player.beatoraja.DistributionDiagnosticsTest",
     "bms.player.beatoraja.StartupDiagnosticsTest",
+    "bms.player.beatoraja.IRStartupTest",
     "bms.player.beatoraja.TwitterIntegrationRemovalTest",
     "bms.player.beatoraja.CourseDataAccessorTest",
     "bms.player.beatoraja.play.PracticeConfigurationTest",
@@ -351,6 +403,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.json.JSONSkinResourceLifecycleTest",
     "bms.player.beatoraja.skin.json.JSONSkinLoaderTest",
     "bms.player.beatoraja.skin.json.SkinFontSourceCacheTest",
+    "bms.player.beatoraja.skin.json.JsonSkinSourceReferencesTest",
     "bms.player.beatoraja.input.mouse.SkinMouseInputTest",
     "bms.player.beatoraja.input.controller.JInputControllerCompatibilityTest",
     "bms.player.beatoraja.input.controller.JInputQueueRecoveryTest",
@@ -373,7 +426,18 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.song.archive.SongArchivesTest",
     "bms.player.beatoraja.song.archive.ZipSongArchiveTest",
     "bms.player.beatoraja.song.archive.SongArchiveDepthTest",
-    "bms.player.beatoraja.song.archive.RarSongArchiveTest"
+    "bms.player.beatoraja.song.archive.RarSongArchiveTest",
+    "bms.player.beatoraja.skin.lua.LuaCallDiagnosticsTest",
+    "bms.player.beatoraja.skin.lua.SkipDrawWhenTimerOffTest",
+    "bms.player.beatoraja.skin.lua.PropertyNameCacheTest",
+    "bms.player.beatoraja.skin.lua.SingleTimerEvaluationTest",
+    "bms.player.beatoraja.skin.lua.ShareObservedValuesTest",
+    "bms.player.beatoraja.skin.property.StringPropertyLookupTest",
+    "bms.player.beatoraja.skin.property.PropertyIdCacheTest",
+    "bms.player.beatoraja.skin.lua.LuaTimerValueTest",
+    "bms.player.beatoraja.skin.lua.LuaTextCacheTest",
+    "bms.player.beatoraja.skin.lua.LuaNumberCacheTest",
+    "bms.player.beatoraja.skin.lua.LuaStringResultCacheTest"
 )
 val regressionTasks = regressionClasses.map { className ->
     tasks.register<JavaExec>("regression${className.substringAfterLast('.')}") {
@@ -390,6 +454,16 @@ val regressionTasks = regressionClasses.map { className ->
             providers.gradleProperty("nanasi1552Observations").orNull?.let { args("--observations", it) }
         }
     }
+}
+// Skin image decode throughput by worker count (no GL): -PbenchArgs="threads=1,2,4,8 rounds=5 list1.txt list2.txt"
+tasks.register<JavaExec>("skinImageDecodeBenchmark") {
+    group = "verification"
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.skin.SkinImageDecodeBenchmark")
+    workingDir(projectDir)
+    systemProperty("java.awt.headless", "true")
+    args((providers.gradleProperty("benchArgs").orNull ?: "").split(" ").filter { it.isNotBlank() })
 }
 tasks.register<JavaExec>("exportNanasi1552Fixtures") {
     group = "verification"

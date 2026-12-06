@@ -84,11 +84,51 @@ public final class PlayDataAccessor {
 	}
 
 	public enum ScoreOutcome { FINISHED, FAILED, INTERRUPTED, INPUT_LOST, ERROR }
+	public record ScoreQueryPaths(String score, String scorelog) {}
+	public synchronized ScoreQueryPaths scoreQueryPaths(SecondaryScoringRule rule) {
+		if (rule != SecondaryScoringRule.BEATORAJA) {
+			try { getRuleScores(rule, true); }
+			catch (SQLException | ClassNotFoundException e) {
+				Logger.getGlobal().log(Level.WARNING, "Could not prepare score query for " + rule.id(), e);
+				return null;
+			}
+		}
+		String suffix = rule == SecondaryScoringRule.BEATORAJA ? "" : rule.databaseSuffix();
+		var profile = Path.of(playerpath, player);
+		return new ScoreQueryPaths(profile.resolve("score" + suffix + ".db").toString(), profile.resolve("scorelog" + suffix + ".db").toString());
+	}
+
+	/** Immutable performance metadata, kept separate from aggregated best judgments. */
+	public record ScoreMetadata(long avgjudge, long totalDuration, long playtime, int option, long seed, int assist,
+			bms.player.beatoraja.input.BMSPlayerInputDevice.Type deviceType,
+			bms.player.beatoraja.play.JudgeAlgorithm judgeAlgorithm, BMSPlayerRule rule, String skin, String ghost, Mode playmode, int[] progressMaxima) {
+		public ScoreMetadata { progressMaxima = progressMaxima != null ? progressMaxima.clone() : null; }
+		@Override public int[] progressMaxima() { return progressMaxima != null ? progressMaxima.clone() : null; }
+		public ScoreMetadata(ScoreData score) {
+			this(score.getAvgjudge(), score.getTotalDuration(), score.getPlaytime(), score.getOption(), score.getSeed(),
+					score.getAssist(), score.getDeviceType(), score.getJudgeAlgorithm(), score.getRule(), score.getSkin(), score.getGhost(), score.getPlaymode(), score.getRuleProgressMaxima());
+		}
+		void apply(ScoreData score) {
+			score.setAvgjudge(avgjudge); score.setTotalDuration(totalDuration); score.setPlaytime(playtime);
+			score.setOption(option); score.setSeed(seed); score.setAssist(assist); score.setDeviceType(deviceType);
+			score.setJudgeAlgorithm(judgeAlgorithm); score.setRule(rule); score.setSkin(skin); score.setGhost(ghost);
+			score.setRuleProgressMaxima(progressMaxima);
+		}
+	}
 
 	/** One rule's actual judgments, not an aggregate personal best. */
 	public record ScoreAttempt(String sha256, int mode, ScoreOutcome outcome, int notes, int passed,
 			int combo, int minbp, ClearType clear, int gauge, float gaugeValue, List<Integer> judgeCounts,
-			int nativeScore, int nativeMaxScore) {
+			int nativeScore, int nativeMaxScore, ScoreMetadata metadata) {
+		public ScoreAttempt(String sha256, int mode, ScoreOutcome outcome, int notes, int passed,
+				int combo, int minbp, ClearType clear, int gauge, float gaugeValue, List<Integer> judgeCounts,
+				int nativeScore, int nativeMaxScore) {
+			this(sha256, mode, outcome, notes, passed, combo, minbp, clear, gauge, gaugeValue, judgeCounts, nativeScore, nativeMaxScore, null);
+		}
+		public ScoreAttempt withMetadata(ScoreData score) {
+			return new ScoreAttempt(sha256, mode, outcome, notes, passed, combo, minbp, ClearType.getClearTypeByID(score.getClear()), gauge, gaugeValue, judgeCounts,
+					nativeScore, nativeMaxScore, new ScoreMetadata(score));
+		}
 		public ScoreAttempt(String sha256, int mode, ScoreOutcome outcome, int notes, int passed,
 				int combo, int minbp, ClearType clear, int gauge, float gaugeValue, List<Integer> judgeCounts) {
 			this(sha256, mode, outcome, notes, passed, combo, minbp, clear, gauge, gaugeValue, judgeCounts, -1, -1);
@@ -107,7 +147,8 @@ public final class PlayDataAccessor {
 		}
 
 		public ScoreData toScoreData(Mode playMode) {
-			var score = new ScoreData(playMode);
+			var score = new ScoreData(playMode != null ? playMode : metadata != null ? metadata.playmode() : null);
+			if (metadata != null) metadata.apply(score);
 			score.setSha256(sha256);
 			score.setMode(mode);
 			score.setNotes(notes);
@@ -170,6 +211,22 @@ public final class PlayDataAccessor {
 			getRuleScores(rule, true).write(attempt, scoreAllowed);
 		} catch (SQLException | ClassNotFoundException e) {
 			Logger.getGlobal().log(Level.WARNING, "Could not save local score for " + rule.id(), e);
+		}
+	}
+
+	/**
+	 * レーン毎の打鍵数を読む。 Reads the presses per lane.
+	 *
+	 * @param todayOnly 今日の分だけ(0時区切り) / today only (midnight boundary)
+	 */
+	public List<ScoreDatabaseAccessor.KeyPressCount> readKeyPressCounts(boolean todayOnly) {
+		return scoredb != null ? scoredb.getKeyPressCounts(todayOnly ? ScoreDatabaseAccessor.today() : -1) : List.of();
+	}
+
+	/** 今日の打鍵数に加算する / Adds presses to today's counts */
+	public void addKeyPressCounts(List<ScoreDatabaseAccessor.KeyPressCount> counts) {
+		if (scoredb != null) {
+			scoredb.addKeyPressCounts(ScoreDatabaseAccessor.today(), counts);
 		}
 	}
 
@@ -305,59 +362,16 @@ public final class PlayDataAccessor {
 			score.setMode(model.containsUndefinedLongNote() ? lnmode : 0);
 		}
 		score.setSha256(hash);
-		if (updateScore) {
-			score.setNotes(model.getTotalNotes());
-		}
 
 		if (newscore.getClear() > Failed.id) {
 			score.setClearcount(score.getClearcount() + 1);
 		}
 
 		ScoreLog log = updateScore(score, newscore, hash, updateScore);
+		if (score.getNotes() <= 0) score.setNotes(model.getTotalNotes());
 		
-		Set<SongTrophy> l = new HashSet<SongTrophy>();
-		for(char c : score.getTrophy() != null ? score.getTrophy().toCharArray() : new char[0]) {
-			SongTrophy trophy = SongTrophy.getTrophy(c);
-			if(trophy != null) {
-				l.add(trophy);
-			}
-		}
-
-		Set<SongTrophy> newTrophies = new HashSet<SongTrophy>();
-		// クリアトロフィー
-		int clear = newscore.getClear();
-		if(newscore.getGauge() != -1) {			
-			if(clear >= Hard.id){
-				if(clear == ExHard.id) {
-					newTrophies.add(SongTrophy.EXHARD);
-				}
-				newTrophies.add(SongTrophy.HARD);
-			} else {
-				if(clear >= Normal.id) {
-					newTrophies.add(SongTrophy.GROOVE);
-				}
-				newTrophies.add(SongTrophy.EASY);
-			}
-		}
-			
-		// オプショントロフィー
-		// TODO FLIPの扱いは？
-		final SongTrophy[] optionTrophy = {SongTrophy.NORMAL,SongTrophy.MIRROR,SongTrophy.RANDOM, SongTrophy.R_RANDOM
-				,SongTrophy.S_RANDOM, SongTrophy.SPIRAL, SongTrophy.H_RANDOM, SongTrophy.ALL_SCR, SongTrophy.EX_RANDOM
-				,SongTrophy.EX_S_RANDOM};
-			
-		if(clear >= Easy.id) {
-			newTrophies.add(optionTrophy[Math.max(newscore.getOption() % 10, (newscore.getOption() / 10) % 10)]);
-		}
-
-		// newscore のトロフィーをマージ
-		l.addAll(newTrophies);
-		
-		StringBuilder sb = new StringBuilder();
-		for(SongTrophy trophy : l) {
-			sb.append(trophy.character);
-		}
-		score.setTrophy(sb.toString());
+		Set<SongTrophy> newTrophies = ScoreTrophies.forAttempt(newscore);
+		score.setTrophy(ScoreTrophies.merge(score.getTrophy(), newTrophies));
 
 		score.setPlaycount(score.getPlaycount() + 1);
 		score.setDate(Calendar.getInstance(TimeZone.getDefault()).getTimeInMillis() / 1000L);
@@ -476,13 +490,13 @@ public final class PlayDataAccessor {
 			score.setMode((ln ? lnmode : 0) + option * 10 + hispeed * 100 + judge * 1000 + gauge * 10000);
 		}
 		score.setSha256(hash);
-		score.setNotes(totalnotes);
 
 		if (newscore.getClear() != Failed.id) {
 			score.setClearcount(score.getClearcount() + 1);
 		}
 		
 		ScoreLog log = updateScore(score, newscore, hash, updateScore);
+		if (score.getNotes() <= 0) score.setNotes(totalnotes);
 
 		score.setPlaycount(score.getPlaycount() + 1);
 		score.setDate(Calendar.getInstance(TimeZone.getDefault()).getTimeInMillis() / 1000L);

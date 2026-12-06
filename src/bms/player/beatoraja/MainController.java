@@ -141,6 +141,11 @@ public final class MainController {
 
 	public MainController(Path f, Config config, PlayerConfig player, BMSPlayerMode auto, boolean songUpdated,
 			SongDatabaseAccessor songdb) {
+		this(f, config, player, auto, songUpdated, songdb, null);
+	}
+
+	MainController(Path f, Config config, PlayerConfig player, BMSPlayerMode auto, boolean songUpdated,
+			SongDatabaseAccessor songdb, IRStartup externalStartup) {
 		this.auto = auto;
 		this.config = config;
 		this.songUpdated = songUpdated;
@@ -150,6 +155,9 @@ public final class MainController {
 			offset[i] = new SkinOffset();
 		}
 
+		if (externalStartup != null && player == null) {
+			throw new IllegalArgumentException("player must not be null when externalStartup is provided");
+		}
 		if(player == null) {
 			player = PlayerConfig.readPlayerConfig(config.getPlayerpath(), config.getPlayername(), config.getControllerBackend());
 		}
@@ -179,59 +187,61 @@ public final class MainController {
 
 		playdata = new PlayDataAccessor(config);
 
-		Array<IRStatus> irarray = new Array<IRStatus>();
-		for(IRConfig irconfig : player.getIrconfig()) {
-			final IRConnection ir = IRConnectionManager.getIRConnection(irconfig.getIrname());
-			if(ir != null) {
-				if(irconfig.getUserid().length() == 0 || irconfig.getPassword().length() == 0) {
-				} else {
-						IRResponse<IRPlayerData> response;
-						try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.IR_LOGIN)) {
-							response = ir.login(new IRAccount(irconfig.getUserid(), irconfig.getPassword(), ""));
-							timing.outcome(response.isSucceeded() ? StartupDiagnostics.Outcome.OK : StartupDiagnostics.Outcome.FAILED);
-						}
-					if(response.isSucceeded()) {
-						irarray.add(new IRStatus(irconfig, ir, response.getData()));
-					} else {
-						Logger.getGlobal().warning("IRへのログイン失敗 : " + response.getMessage());
+		if (externalStartup != null) {
+			ir = externalStartup.login();
+		} else {
+			try (var irStartup = new IRStartup(player.getIrconfig())) {
+				ir = irStartup.login();
+			}
+		}
+
+		IRReviewSync createdReviewSync = null;
+		IRFavoriteSync createdFavoriteSync = null;
+		boolean constructed = false;
+		try {
+			createdReviewSync = IRReviewSync.forPrimary(player.getIrconfig(), ir);
+			createdFavoriteSync = IRFavoriteSync.forPrimary(player.getIrconfig(), ir, songdb);
+
+			rivals.update(this);
+
+			switch(config.getAudioConfig().getDriver()) {
+			case PortAudio:
+					try {
+						audio = new PortAudioDriver(config);
+					} catch(Throwable e) {
+						e.printStackTrace();
+						Logger.getGlobal().severe("PortAudioの初期化に失敗しました : " + PortAudioDriver.getUnavailableMessage(e));
+						config.getAudioConfig().setDriver(DriverType.OpenAL);
 					}
-				}
+				break;
 			}
 
-		}
-		ir = irarray.toArray(IRStatus.class);
-		reviewSync = IRReviewSync.forPrimary(player.getIrconfig(), ir);
-		favoriteSync = IRFavoriteSync.forPrimary(player.getIrconfig(), ir, songdb);
-		
-		rivals.update(this);
+			timer = new TimerManager();
+			sound = new SystemSoundManager(this);
 
-		switch(config.getAudioConfig().getDriver()) {
-		case PortAudio:
+			if(config.isUseDiscordRPC()) {
+				stateListener.add(new DiscordListener());
+			}
+			if (config.isUseObsWs()) {
 				try {
-					audio = new PortAudioDriver(config);
-				} catch(Throwable e) {
-					e.printStackTrace();
-					Logger.getGlobal().severe("PortAudioの初期化に失敗しました : " + PortAudioDriver.getUnavailableMessage(e));
-					config.getAudioConfig().setDriver(DriverType.OpenAL);
+					obs = new ObsController(config);
+					stateListener.add(obs);
+					obs.start();
+				} catch (RuntimeException unavailable) {
+					Logger.getGlobal().warning("OBS: could not initialize connection");
 				}
-			break;
-		}
-
-		timer = new TimerManager();
-		sound = new SystemSoundManager(this);
-		
-		if(config.isUseDiscordRPC()) {
-			stateListener.add(new DiscordListener());
-		}
-		if (config.isUseObsWs()) {
-			try {
-				obs = new ObsController(config);
-				stateListener.add(obs);
-				obs.start();
-			} catch (RuntimeException unavailable) {
-				Logger.getGlobal().warning("OBS: could not initialize connection");
+			}
+			constructed = true;
+		} finally {
+			if (!constructed) {
+				if (createdReviewSync != null) createdReviewSync.close();
+				if (createdFavoriteSync != null) createdFavoriteSync.close();
+				rivals.close();
+				closeIRConnections();
 			}
 		}
+		reviewSync = createdReviewSync;
+		favoriteSync = createdFavoriteSync;
 	}
 
 	public SkinOffset getOffset(int index) {
@@ -300,6 +310,7 @@ public final class MainController {
 
 		final boolean stateChanged = newState != null && current != newState;
 		if (stateChanged) {
+			bms.player.beatoraja.skin.lua.LuaCallDiagnostics.stateChanging();
 			finishSkinAdjustment(false);
 			if(current != null) {
 				current.shutdown();
@@ -383,12 +394,17 @@ public final class MainController {
 
 	public void create() {
 		final long t = System.currentTimeMillis();
-		sprite = new SpriteBatch();
+		sprite = DrawDiagnostics.createBatch();
 		windowMode = WindowModeController.create((Lwjgl3Graphics) Gdx.graphics, config.getResolution(), config.getStartupMonitor());
 		sprite.setProjectionMatrix(skinProjection(config.getResolution().width, config.getResolution().height));
 		bms.player.beatoraja.input.WindowDiagnostics.describeSkinProjection(sprite,
 				config.getResolution().width, config.getResolution().height);
 		SkinLoader.initPixmapResourcePool(config.getSkinPixmapGen());
+		// ビットマップフォントも画像と同じ世代数だけ残す(既定の 0 はテスト等で従来どおりすぐ解放)。 / Bitmap fonts are kept for the same generations as images (the default 0 frees at once, e.g. in tests).
+		bms.player.beatoraja.skin.BitmapFontCache.setMaxIdleGenerations(config.getSkinPixmapGen());
+		// 初めて動画付きのスキンを読み込むときに描画スレッドで行っていた FFmpeg のクラス読み込みを、先に別スレッドで済ませる。
+		// Load the FFmpeg classes in the background instead of on the render thread during the first skin with a movie.
+		bms.player.beatoraja.video.VideoClassWarmup.startInBackground();
 
 		try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.SYSTEM_FONT)) {
 			FreeTypeFontParameter parameter = new FreeTypeFontParameter();
@@ -404,6 +420,7 @@ public final class MainController {
 			input = new BMSPlayerInputProcessor(config, player);
 			timing.outcome(StartupDiagnostics.Outcome.OK);
 		}
+		bms.player.beatoraja.input.text.ime.WindowsGameplayIme.install();
 		switch(config.getAudioConfig().getDriver()) {
 		case OpenAL:
 			audio = new GdxSoundDriver(config);
@@ -514,6 +531,7 @@ public final class MainController {
 			stage.draw();
 		}
 		if (current == drawnState) memoryDiagnostics.frameRendered(this, current.type.name());
+		if (current == drawnState) bms.player.beatoraja.skin.lua.LuaCallDiagnostics.frameRendered(current.type.name());
 
 		// show fps
 		if (showfps && systemfont != null) {
@@ -592,6 +610,7 @@ public final class MainController {
 			}
 		}
 		sprite.end();
+		if (current == drawnState) DrawDiagnostics.frameRendered(current.type.name());
 
 		if (current == drawnState && current instanceof MusicSelector && current.getSkin() != null && StartupDiagnostics.enabled()) {
 			StartupDiagnostics.selectionFrame(timer.isTimerOn(bms.player.beatoraja.skin.SkinProperty.TIMER_STARTINPUT));
@@ -708,6 +727,8 @@ public final class MainController {
 	}
 
 	public void dispose() {
+		bms.player.beatoraja.skin.lua.LuaCallDiagnostics.shutdown();
+		DrawDiagnostics.shutdown();
 		closeFavoriteReview();
 		if (favoriteSync != null) favoriteSync.close();
 		finishSkinAdjustment(false);
@@ -725,6 +746,7 @@ public final class MainController {
 		Optional.ofNullable(gresult).ifPresent(MainState::dispose);
 		Optional.ofNullable(keyconfig).ifPresent(MainState::dispose);
 		Optional.ofNullable(skinconfig).ifPresent(MainState::dispose);
+		closeIRConnections();
 		resource.dispose();
 		SkinLoader.getResource().dispose();
 		ShaderManager.dispose();
@@ -736,8 +758,19 @@ public final class MainController {
 		// 終了処理では次の postRunnable が実行されないことがある。共有アトラスと共通代替フォントを手放し、ネイティブのフォント資源をここで解放する。
 		// Shutdown may never run another postRunnable: release the shared atlases and global fallbacks, then native font resources.
 		FontRenderRetirement.drainAtShutdown(sprite);
+		bms.player.beatoraja.input.text.ime.WindowsGameplayIme.uninstall();
 
 		Logger.getGlobal().info("全リソース破棄完了");
+	}
+
+	void closeIRConnections() {
+		if (ir != null) {
+			for (IRStatus status : ir) {
+				if (status != null) {
+					status.close();
+				}
+			}
+		}
 	}
 
 	void disposeInput() {
@@ -1025,6 +1058,10 @@ public final class MainController {
 			this.config = config;
 			this.connection = connection;
 			this.player = player;
+		}
+
+		void close() {
+			IRConnectionManager.close(connection);
 		}
 	}
 }

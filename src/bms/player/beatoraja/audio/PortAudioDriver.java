@@ -95,7 +95,8 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 		int framesPerBuffer = audioConfig.getDeviceBufferSize();
 //		System.out.println( "  suggestedLatency = " + streamParameters.suggestedLatency );
 
-		int flags = PortAudio.FLAG_CLIP_OFF | PortAudio.FLAG_DITHER_OFF;
+		// Keep PortAudio clipping enabled as a safety net behind the mixer clamp (#903).
+		int flags = PortAudio.FLAG_DITHER_OFF;
 
 		mixer = new Thread(this, "PortAudio Mixer");
 		mixer.setPriority(Thread.MAX_PRIORITY);
@@ -157,6 +158,14 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 			return sizes.minimum();
 		}
 		return requestedFrames;
+	}
+
+	/**
+	 * Clamps a mixed sample to [-1, 1]. Integer host formats (e.g. ASIO int24/int32) wrap
+	 * out-of-range floats to the opposite extreme, which is audible as a pop (#903).
+	 */
+	static float clampSample(float sample) {
+		return sample > 1f ? 1f : (sample < -1f ? -1f : sample);
 	}
 
 	private static boolean isWriteTimeout(Throwable failure) {
@@ -911,6 +920,10 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 			long started = diagnostics != null ? System.nanoTime() : 0;
 			final float gpitch = getGlobalPitch();
 			inputs.mix(buffer, frames, gpitch, getSampleRate());
+			// The limiter only runs while effects are active, so clamp before integer host formats wrap (#903).
+			for (int i = 0; i < buffer.length; i++) {
+				buffer[i] = clampSample(buffer[i]);
+			}
 
 			long writeStarted = System.nanoTime();
 			int outcome = AudioDiagnostics.FAILED;

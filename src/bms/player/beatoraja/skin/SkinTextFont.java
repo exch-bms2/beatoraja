@@ -80,7 +80,13 @@ public final class SkinTextFont extends SkinText {
         parameter = new FreeTypeFontGenerator.FreeTypeFontParameter();
         parameter.characters = "";
         glyphProvider = new GlyphProvider(source, parameter, missingGlyphs::reportFailure, true);
-        parameter.incremental = false;
+        // 増分生成: テキストが変わっても作り直さず、レイアウト中に足りない文字だけを今のページへ足す
+        // (追加分は PixmapPacker がその矩形だけ GPU へ送る)。以前は文字が変わるたびにフォントを丸ごと作り直していた。
+        // 縁取り(borderWidth)は使わないので、増分生成が持ち続ける Stroker は作られない。
+        // Incremental: a text change no longer rebuilds the font; missing characters are added to the current page during
+        // layout, and PixmapPacker uploads only their rectangles. Previously every text change regenerated the whole font.
+        // No borderWidth is set, so incremental generation keeps no Stroker alive.
+        parameter.incremental = true;
 //      this.setCycle(cycle);
         parameter.size = size;
         setShadowOffset(new Vector2(shadow, shadow));
@@ -103,8 +109,19 @@ public final class SkinTextFont extends SkinText {
             return;
         }
         text = normalizeDisplay(text);
+        // 使えるセッションがあれば、文字は描くときに足す(画面に出たバーの文字だけ作る)。
+        // With a usable session, characters are added when drawn (only on-screen bars get glyphs).
+        if (isSessionReusable()) {
+            preparedFonts = text;
+            return;
+        }
         replaceSession(text, true);
-    }    
+    }
+
+    /** 作り直さずに文字を足していけるセッションがある。 / There is a session that can keep gaining characters without a rebuild. */
+    private boolean isSessionReusable() {
+        return session != null && session.isLive() && !session.needsRenewal() && !session.isOvergrown();
+    }
 
 	@Override
 	protected void prepareText(String text) {
@@ -112,8 +129,14 @@ public final class SkinTextFont extends SkinText {
             return;
         }
         invalidateLayout();
-        if(preparedFonts != null && session != null && session.isLive() && !session.needsRenewal()) {
+        if (isSessionReusable()) {
         	return;
+        }
+        // 大きくなりすぎたら、今のテキストだけで作り直す(準備済みの文字集合は引き継がない)。
+        // When grown too large, rebuild from the current text only (the prepared character set is not carried over).
+        final boolean overgrown = session != null && session.isLive() && !session.needsRenewal() && session.isOvergrown();
+        if (overgrown) {
+            preparedFonts = null;
         }
         replaceSession(preparedFonts != null ? preparedFonts : text, preparedFonts != null);
     }

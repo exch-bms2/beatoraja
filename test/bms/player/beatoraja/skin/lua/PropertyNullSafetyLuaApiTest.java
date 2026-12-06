@@ -261,6 +261,8 @@ public final class PropertyNullSafetyLuaApiTest {
     private static void verifyTargetUpdates(Fixture f) {
         var result = new MusicResult(f.main); var properties = result.getScoreDataProperty(); var api = api(result);
         var score = new ScoreData(); score.setNotes(100); score.setEpg(10);
+        // Target numbers are hidden when no target score is selected.
+        f.resource.setTargetScoreData(new ScoreData());
         properties.setTargetScore(80, 0, 100); properties.update(score, 25);
         properties.updateTargetScore(150);
         eq(read(api, "number", 121).toint(), 150, "updated target score");

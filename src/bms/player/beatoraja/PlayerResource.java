@@ -48,6 +48,17 @@ public final class PlayerResource {
 
 	private Config config;
 	private PlayerConfig pconfig;
+	private PlayerConfig scoringConfig;
+	private bms.player.beatoraja.play.JudgeAlgorithm scoringJudgeAlgorithm;
+	public bms.player.beatoraja.play.JudgeAlgorithm getScoringJudgeAlgorithm() {
+		return scoringJudgeAlgorithm != null ? scoringJudgeAlgorithm : bms.player.beatoraja.play.JudgeAlgorithm.valueOf(
+				pconfig.getPlayConfig(orgmode != null ? orgmode : model.getMode()).getPlayconfig().getJudgetype());
+	}
+	public void setScoringJudgeAlgorithm(bms.player.beatoraja.play.JudgeAlgorithm algorithm) { scoringJudgeAlgorithm = algorithm; }
+	public PlayerConfig getScoringConfig() { return scoringConfig != null ? scoringConfig : pconfig; }
+	public void setScoringSettings(ReplayData.ScoringSettings settings, int gauge) {
+		scoringConfig = settings != null ? settings.toPlayerConfig(gauge) : null;
+	}
 	private PlaySide playSide = PlaySide.P1;
 
 	public void setPlaySide(PlaySide side) {
@@ -70,6 +81,23 @@ public final class PlayerResource {
 	 */
 	private ScoreData score;
 	private List<AlternateResultScore> alternateResultScores = List.of();
+	private java.util.Map<String, TimingData> scoringTimings;
+	public record TimingData(int[] timings, int[] judgeArea) {
+		public TimingData { timings = timings.clone(); judgeArea = judgeArea.clone(); }
+		@Override public int[] timings() { return timings.clone(); }
+		@Override public int[] judgeArea() { return judgeArea.clone(); }
+	}
+	public void setScoringTiming(String rule, TimingData timing) {
+		if (scoringTimings == null) scoringTimings = new java.util.HashMap<>();
+		scoringTimings.put(rule, timing);
+	}
+	public TimingData getScoringTiming(String rule) { return scoringTimings != null ? scoringTimings.get(rule) : null; }
+	private bms.player.beatoraja.play.PrimaryScoringSelection primaryScoringSelection;
+
+	public bms.player.beatoraja.play.PrimaryScoringSelection getPrimaryScoringSelection() {
+		return primaryScoringSelection != null ? primaryScoringSelection : bms.player.beatoraja.play.PrimaryScoringSelection.standard();
+	}
+	public void setPrimaryScoringSelection(bms.player.beatoraja.play.PrimaryScoringSelection selection) { primaryScoringSelection = selection; }
 	/**
 	 * ライバルスコア
 	 */
@@ -84,6 +112,15 @@ public final class PlayerResource {
 	 * スコア更新するかどうか
 	 */
 	private boolean updateScore = true;
+	private java.util.Map<bms.player.beatoraja.play.SecondaryScoringRule, bms.player.beatoraja.play.ScoringEligibility> scoringEligibility;
+	public void setScoringEligibility(bms.player.beatoraja.play.SecondaryScoringRule rule, bms.player.beatoraja.play.ScoringEligibility eligibility) {
+		if (scoringEligibility == null) scoringEligibility = new java.util.EnumMap<>(bms.player.beatoraja.play.SecondaryScoringRule.class);
+		scoringEligibility.put(rule, eligibility);
+	}
+	public bms.player.beatoraja.play.ScoringEligibility getScoringEligibility(bms.player.beatoraja.play.SecondaryScoringRule rule) {
+		var value = scoringEligibility != null ? scoringEligibility.get(rule) : null;
+		return value != null ? value : new bms.player.beatoraja.play.ScoringEligibility(updateScore, assist);
+	}
 	private boolean updateCourseScore = true;
 	private AbstractGrooveGauge grooveGauge;
 	/**
@@ -151,6 +188,11 @@ public final class PlayerResource {
 	}
 
 	public void clear() {
+		scoringJudgeAlgorithm = null;
+		scoringConfig = null;
+		primaryScoringSelection = null;
+		scoringEligibility = null;
+		scoringTimings = null;
 		course = null;
 		courseindex = 0;
 		cscore = null;
@@ -170,6 +212,8 @@ public final class PlayerResource {
 	}
 
 	public boolean setBMSFile(final Path f, BMSPlayerMode mode) {
+		scoringTimings = null;
+		primaryScoringSelection = null;
 		alternateResultScores = List.of();
 		// TODO play mode, リプレイデータでの読み込み分岐をここで行う
 		this.mode = mode;
@@ -231,6 +275,12 @@ public final class PlayerResource {
 		BMSModel model = decoder.decode(info);
 		if (model == null) {
 			return null;
+		}
+		if ((!forPlay || mode != null && mode.mode != BMSPlayerMode.Mode.REPLAY) && info.selectedRandoms == null) {
+			var plan = pconfig.getChartScoringPlan(model.getSHA256());
+			plan.adopt(model);
+			model = plan.decode(decoder, info);
+			if (model == null) return null;
 		}
 
 		if (forPlay && decoder instanceof BMSDecoder) chartRuleParameters = BMSPlayerRule.ChartParameters.fromBms(model);
@@ -317,7 +367,12 @@ public final class PlayerResource {
 	}
 
 	public record AlternateResultScore(String ruleId, String ruleName, ScoreData score, ScoreData previousBest,
-			GaugeHistory gaugeHistory) {}
+			GaugeHistory gaugeHistory, boolean completed) {
+		public AlternateResultScore(String ruleId, String ruleName, ScoreData score, ScoreData previousBest, GaugeHistory gaugeHistory) {
+			this(ruleId, ruleName, score, previousBest, gaugeHistory,
+					score != null && score.getNotes() > 0 && score.getPassnotes() == score.getNotes());
+		}
+	}
 
 	/** Samples transferred to the result screen after the judgment thread has stopped. */
 	public record GaugeHistory(AbstractGrooveGauge gauge, FloatArray[] values, LongArray timesUs, long durationUs) {}

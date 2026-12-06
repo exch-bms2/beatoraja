@@ -63,6 +63,8 @@ public final class SelectionPlayPropertyLuaApiTest {
         near(floating(api, "rate_exscore"), 0.9, "single-song rate is unchanged");
         eq(api.get("text").call(LuaValue.valueOf(10)).tojstring(), "Song title", "single-song title");
         var rival = score(100, 60, 40);
+        // Target numbers are only shown while a rival is selected.
+        set(selector, MusicSelector.class, "rival", new PlayerInformation());
         publish(() -> first.setRivalScore(rival));
         eq(number(api, "target_score"), 160, "asynchronous rival load");
         eq(number(api, 280), 60, "selection rival judgments");

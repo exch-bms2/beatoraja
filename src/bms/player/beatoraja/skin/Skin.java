@@ -93,6 +93,10 @@ public class Skin {
 
 	private final IntMap<CustomEvent> customEvents = new IntMap<CustomEvent>();
 	private final IntMap<CustomTimer> customTimers = new IntMap<CustomTimer>();
+	/** ID-ordered snapshots for per-frame updates; rebuilt only after the maps change (#540). */
+	private CustomTimer[] orderedCustomTimers = new CustomTimer[0];
+	private CustomEvent[] orderedCustomEvents = new CustomEvent[0];
+	private boolean customObjectsChanged;
 
 	/**
 	 * デバッグ用
@@ -274,7 +278,14 @@ public class Skin {
 
 	public void drawAllObjects(SpriteBatch sprite, MainState state) {
 		ensureRenderer(sprite, state);
-		
+		try {
+			drawAllObjectsInBatch(state);
+		} finally {
+			renderer.restoreNormalBlend();
+		}
+	}
+
+	private void drawAllObjectsInBatch(MainState state) {
 		final long microtime = state.timer.getNowMicroTime();
 
 		if (MainController.debug) {
@@ -331,7 +342,14 @@ public class Skin {
 
 	public void drawAllObjectsSafely(SpriteBatch sprite, MainState state) {
 		ensureRenderer(sprite, state);
+		try {
+			drawAllObjectsSafelyInBatch(state);
+		} finally {
+			renderer.restoreNormalBlend();
+		}
+	}
 
+	private void drawAllObjectsSafelyInBatch(MainState state) {
 		final long microtime = state.timer.getNowMicroTime();
 		if (nextpreparetime <= microtime) {
 			final long time = state.timer.getNowTime();
@@ -552,6 +570,14 @@ public class Skin {
 		
 		private int type;
 		private int textureWidth, textureHeight;
+		/**
+		 * bilinear シェーダーに最後に渡したテクスチャ寸法。シェーダーは ShaderManager が全描画器で共有し、uniform の値は
+		 * プログラムが持つので、描画器ごとではなくプログラムごとに覚える(描画スレッド専用)。
+		 * Texture size last given to the bilinear shader. ShaderManager shares the program across renderers and uniform
+		 * values belong to the program, so this is tracked per program, not per renderer (render thread only).
+		 */
+		private static ShaderProgram bilinearProgram;
+		private static int bilinearWidth, bilinearHeight;
 		
 		public static final int TYPE_NORMAL = 0;
 		public static final int TYPE_LINEAR = 1;
@@ -728,10 +754,16 @@ public class Skin {
 				current = type;
 			}
 
-			if (type == TYPE_BILINEAR && shaders[type] != null) {
+			if (type == TYPE_BILINEAR && shaders[type] != null && (shaders[type] != bilinearProgram
+					|| textureWidth != bilinearWidth || textureHeight != bilinearHeight)) {
 				// GLSL 1.20 has no textureSize(); flush before changing per-texture uniforms.
+				// 寸法が変わるときだけ切る。以前は毎回切っていて、WMII のリザルトで 1 フレーム約 160 回の描画命令になっていた。
+				// Only when the size changes; flushing on every draw cost ~160 draw calls per frame on the WMII result screen.
 				sprite.flush();
 				shaders[type].setUniformf("u_textureSize", textureWidth, textureHeight);
+				bilinearProgram = shaders[type];
+				bilinearWidth = textureWidth;
+				bilinearHeight = textureHeight;
 			}
 
 			if (shaders[type] != null && shaderVariableSetter != null) {
@@ -751,6 +783,10 @@ public class Skin {
 			}
 			case 4 -> sprite.setBlendFunction(GL20.GL_ZERO, GL20.GL_SRC_COLOR);
 			case 9 -> sprite.setBlendFunction(GL20.GL_ONE_MINUS_DST_COLOR, GL20.GL_ZERO);
+			// 通常の合成も毎回指定する(同じ値なら SpriteBatch は何もしない)。描画後に戻さないので、ここで決める。
+			// Normal blending is requested explicitly too (SpriteBatch ignores an unchanged value); it is no longer
+			// restored after each draw, so it is decided here.
+			default -> sprite.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 			}
 
 			if(color != null) {
@@ -773,15 +809,21 @@ public class Skin {
 				sprite.setColor(orgcolor);				
 			}
 
-			if (blend >= 2) {
-				sprite.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-			}
+			// 合成方法は描画ごとには戻さない。加算などが続く部分で、戻すたびに起きていた描画命令をなくす(リザルトで 1 フレーム約 30 回)。
+			// スキン全体を描き終えたら restoreNormalBlend で戻す。
+			// Blending is not restored after each draw: runs of additive objects no longer flush on every restore
+			// (~30 draw calls per frame on the result screen). restoreNormalBlend resets it after the whole skin.
 
 			if (type == TYPE_DISTANCE_FIELD || type == TYPE_LINEAR) {
 				sprite.setShader(null);
 				current = TYPE_NORMAL;
 				type = TYPE_NORMAL;
 			}
+		}
+
+		/** スキンを描き終えたら通常の合成へ戻す(後続のメッセージ表示などのため)。 / Back to normal blending after the skin (for the message overlay and other later drawing). */
+		void restoreNormalBlend() {
+			sprite.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 		}
 
 		public int getType() {
@@ -834,6 +876,7 @@ public class Skin {
 
 	public void addCustomEvent(CustomEvent event) {
 		customEvents.put(event.getId(), event);
+		customObjectsChanged = true;
 	}
 
 	public void executeCustomEvent(MainState state, int id, int arg1, int arg2) {
@@ -844,6 +887,7 @@ public class Skin {
 
 	public void addCustomTimer(CustomTimer timer) {
 		customTimers.put(timer.getId(), timer);
+		customObjectsChanged = true;
 	}
 
 	/**
@@ -874,6 +918,7 @@ public class Skin {
 			CustomTimer timer = new CustomTimer(id, null);
 			timer.setMicroTimer(time);
 			customTimers.put(id, timer);
+			customObjectsChanged = true;
 		}
 	}
 
@@ -895,11 +940,29 @@ public class Skin {
 	 * @param state MainState
 	 */
 	public void updateCustomObjects(MainState state) {
-		for (IntMap.Entry<CustomTimer> timer : customTimers) {
-			timer.value.update(state);
+		// Timer functions and event actions may add timers through setMicroCustomTimer. Iterating the
+		// IntMap while it grows corrupts the iteration, so walk ID-ordered snapshots instead; objects
+		// added during this frame are updated from the next frame.
+		if (customObjectsChanged) {
+			customObjectsChanged = false;
+			orderedCustomTimers = ordered(customTimers, CustomTimer[]::new);
+			orderedCustomEvents = ordered(customEvents, CustomEvent[]::new);
 		}
-		for (IntMap.Entry<CustomEvent> event : customEvents) {
-			event.value.update(state);
+		for (CustomTimer timer : orderedCustomTimers) {
+			timer.update(state);
 		}
+		for (CustomEvent event : orderedCustomEvents) {
+			event.update(state);
+		}
+	}
+
+	private static <T> T[] ordered(IntMap<T> map, java.util.function.IntFunction<T[]> array) {
+		int[] ids = new IntMap.Keys(map).toArray().toArray();
+		Arrays.sort(ids);
+		T[] result = array.apply(ids.length);
+		for (int i = 0; i < ids.length; i++) {
+			result[i] = map.get(ids[i]);
+		}
+		return result;
 	}
 }

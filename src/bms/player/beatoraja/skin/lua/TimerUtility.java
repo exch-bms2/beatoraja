@@ -1,5 +1,9 @@
 package bms.player.beatoraja.skin.lua;
 
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
+
 import bms.player.beatoraja.MainState;
 import org.luaj.vm2.*;
 import org.luaj.vm2.lib.*;
@@ -9,10 +13,68 @@ import org.luaj.vm2.lib.*;
  */
 public class TimerUtility {
 
+	/**
+	 * Observed functions that are the same code over the same upvalues, and store-free,
+	 * share one result per frame (skins create them in loops, e.g. ModernChic sidemenu.lua).
+	 * On by default; {@code -Dbeatoraja.skin.shareObservedValues=false} evaluates each one.
+	 */
+	static final boolean SHARE_OBSERVED_VALUES =
+			!"false".equalsIgnoreCase(System.getProperty("beatoraja.skin.shareObservedValues"));
+
 	private final MainState state;
+	private final Map<ObservedKey, ObservedValue> observedValues = new HashMap<>();
 
 	public TimerUtility(MainState state) {
 		this.state = state;
+	}
+
+	/** The same prototype over the same upvalue cells: equal results while nothing is stored. */
+	private static final class ObservedKey {
+		private final Prototype prototype;
+		private final UpValue[] upvalues;
+
+		ObservedKey(LuaClosure f) {
+			prototype = f.p;
+			upvalues = f.upValues.clone();
+		}
+
+		@Override public boolean equals(Object o) {
+			if (!(o instanceof ObservedKey k) || k.prototype != prototype || k.upvalues.length != upvalues.length) return false;
+			for (int i = 0; i < upvalues.length; i++) if (k.upvalues[i] != upvalues[i]) return false;
+			return true;
+		}
+
+		@Override public int hashCode() {
+			int h = System.identityHashCode(prototype);
+			for (UpValue u : upvalues) h = h * 31 + System.identityHashCode(u);
+			return h;
+		}
+	}
+
+	/** One observed function's result, computed at most once per frame (timer now-time). */
+	private final class ObservedValue {
+		private final LuaFunction f;
+		private long frame = Long.MIN_VALUE;
+		private boolean value;
+
+		ObservedValue(LuaFunction f) {
+			this.f = f;
+		}
+
+		boolean get() {
+			final long now = state.timer.getNowMicroTime();
+			if (frame != now) {
+				value = f.call().toboolean();  // not cached if it throws
+				frame = now;
+			}
+			return value;
+		}
+	}
+
+	private ObservedValue sharedObservedValue(LuaFunction f, boolean storeFree) {
+		if (!SHARE_OBSERVED_VALUES || !storeFree || !(f instanceof LuaClosure closure)
+				|| Arrays.asList(closure.upValues).contains(null)) return null;
+		return observedValues.computeIfAbsent(new ObservedKey(closure), k -> new ObservedValue(f));
 	}
 
 	public void export(LuaTable table) {
@@ -22,6 +84,23 @@ public class TimerUtility {
 		table.set("timer_function", this.new timer_function());
 		table.set("timer_observe_boolean", this.new timer_observe_boolean());
 		table.set("new_passive_timer", this.new new_passive_timer());
+	}
+
+	/** A timer function implemented in Java, readable without Lua number boxing. */
+	abstract static class ProbeableTimer extends ZeroArgFunction {
+		/** The timer value in microseconds, or {@code Long.MIN_VALUE} if off: what call() returns. */
+		abstract long micro();
+
+		/** True only if this timer is off now and calling it would change nothing. */
+		abstract boolean isDefinitelyOff();
+
+		/** True if a second micro() right after the first returns the same value and changes nothing. */
+		abstract boolean isRepeatable();
+
+		@Override
+		public final LuaValue call() {
+			return LuaTimerValue.valueOf(micro());
+		}
 	}
 
 	/**
@@ -72,10 +151,20 @@ public class TimerUtility {
 		@Override
 		public LuaValue call(LuaValue timerId) {
 			final int id = timerId.toint();
-			return new OneArgFunction() {
+			return new ProbeableTimer() {
 				@Override
-				public LuaValue call(LuaValue luaValue) {
-					return LuaNumber.valueOf(state.timer.getMicroTimer(id));
+				long micro() {
+					return state.timer.getMicroTimer(id);
+				}
+
+				@Override
+				public boolean isDefinitelyOff() {
+					return !state.timer.isTimerOn(id);
+				}
+
+				@Override
+				boolean isRepeatable() {
+					return true;
 				}
 			};
 		}
@@ -92,16 +181,34 @@ public class TimerUtility {
 			LuaFunction f = func.checkfunction();
 			State observerState = new State();
 			observerState.timerValue = Long.MIN_VALUE;
-			return new ZeroArgFunction() {
+			final boolean probeSafe = LuaSideEffects.isStoreFree(f);
+			final ObservedValue shared = sharedObservedValue(f, probeSafe);
+			return new ProbeableTimer() {
+				private boolean observe() {
+					return shared != null ? shared.get() : f.call().toboolean();
+				}
+
 				@Override
-				public LuaValue call() {
-					boolean on = f.call().toboolean();
+				long micro() {
+					boolean on = observe();
 					if (on && observerState.timerValue == Long.MIN_VALUE) {
 						observerState.timerValue = state.timer.getNowMicroTime();
 					} else if (!on && observerState.timerValue != Long.MIN_VALUE) {
 						observerState.timerValue = Long.MIN_VALUE;
 					}
-					return LuaNumber.valueOf(observerState.timerValue);
+					return observerState.timerValue;
+				}
+
+				@Override
+				public boolean isDefinitelyOff() {
+					// Off now and the observed value false: call() would leave the state as it is.
+					return probeSafe && observerState.timerValue == Long.MIN_VALUE && !observe();
+				}
+
+				@Override
+				boolean isRepeatable() {
+					// The first call already moved the state to match f(); a pure f gives the same answer.
+					return probeSafe;
 				}
 			};
 		}
@@ -126,10 +233,20 @@ public class TimerUtility {
 			State s = new State();
 			s.timerValue = Long.MIN_VALUE;
 			LuaTable table = new LuaTable();
-			table.set("timer", new ZeroArgFunction() {
+			table.set("timer", new ProbeableTimer() {
 				@Override
-				public LuaValue call() {
-					return LuaNumber.valueOf(s.timerValue);
+				long micro() {
+					return s.timerValue;
+				}
+
+				@Override
+				public boolean isDefinitelyOff() {
+					return s.timerValue == Long.MIN_VALUE;
+				}
+
+				@Override
+				boolean isRepeatable() {
+					return true;
 				}
 			});
 			table.set("turn_on", new ZeroArgFunction() {

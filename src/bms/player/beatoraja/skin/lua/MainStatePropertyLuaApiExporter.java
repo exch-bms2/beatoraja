@@ -28,10 +28,12 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 
 	private static final long TIMER_OFF_VALUE = Long.MIN_VALUE;
 	private final MainState state;
-	private final Map<String, BooleanProperty> booleanPropertiesByName = new HashMap<>();
-	private final Map<String, IntegerProperty> integerPropertiesByName = new HashMap<>();
-	private final Map<String, FloatProperty> floatPropertiesByName = new HashMap<>();
-	private final Map<String, StringProperty> stringPropertiesByName = new HashMap<>();
+	private final PropertyNameCache<BooleanProperty> booleanPropertiesByName = new PropertyNameCache<>();
+	private final PropertyNameCache<StringProperty> stringPropertiesByName = new PropertyNameCache<>();
+	private final com.badlogic.gdx.utils.IntMap<LuaNumberCache.IntegerSlot> integerSlotsById = new com.badlogic.gdx.utils.IntMap<>();
+	private final PropertyNameCache<LuaNumberCache.IntegerSlot> integerSlotsByName = new PropertyNameCache<>();
+	private final com.badlogic.gdx.utils.IntMap<LuaNumberCache.FloatSlot> floatSlotsById = new com.badlogic.gdx.utils.IntMap<>();
+	private final PropertyNameCache<LuaNumberCache.FloatSlot> floatSlotsByName = new PropertyNameCache<>();
 
 	MainStatePropertyLuaApiExporter(MainState state) {
 		this.state = state;
@@ -88,13 +90,17 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		table.set("exscore", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowEXScore())));
 		table.set("rate_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowBestScoreRate())));
 		table.set("exscore_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getBestScore())));
-		table.set("rate_rival", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getRivalScoreRate())));
-		table.set("exscore_rival", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getRivalScore())));
+		table.set("rate_rival", zeroArg(() -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
+				? LuaDouble.valueOf(state.getScoreDataProperty().getRivalScoreRate()) : LuaValue.NIL));
+		table.set("exscore_rival", zeroArg(() -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
+				? LuaDouble.valueOf(state.getScoreDataProperty().getRivalScore()) : LuaValue.NIL));
 		table.set("volume_sys", zeroArg(() -> LuaDouble.valueOf(state.main.getConfig().getAudioConfig().getSystemvolume())));
 		table.set("volume_key", zeroArg(() -> LuaDouble.valueOf(state.main.getConfig().getAudioConfig().getKeyvolume())));
 		table.set("volume_bg", zeroArg(() -> LuaDouble.valueOf(state.main.getConfig().getAudioConfig().getBgvolume())));
 		table.set("gauge", zeroArg(this::getGauge));
 		table.set("gauge_type", zeroArg(this::getGaugeType));
+		KeyPressLogLuaFunctions.export(table, state);
+		KeyDensityLuaFunctions.export(table, state);
 
 		table.set("set_volume_sys", new OneArgFunction() {
 			@Override
@@ -257,30 +263,28 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 	}
 
 	private LuaValue getGauge() {
-		if(state instanceof BMSPlayer player) {
-			return LuaDouble.valueOf(player.getGauge() != null ? player.getGauge().getValue() : 0);
+		if (state instanceof bms.player.beatoraja.result.AbstractResult result) return LuaDouble.valueOf(result.getDisplayGaugeValue());
+		if(state instanceof BMSPlayer player && player.isPlayerReady() && player.getGauge() != null) {
+			return LuaDouble.valueOf(player.getGauge().getValue());
 		}
 		return LuaInteger.ZERO;
 	}
 
 	private LuaValue getGaugeType() {
-		if(state instanceof BMSPlayer player) {
-			return LuaDouble.valueOf(player.getGauge() != null ? player.getGauge().getType() : 0);
+		if (state instanceof bms.player.beatoraja.result.AbstractResult result) return LuaInteger.valueOf(result.getGaugeType());
+		if(state instanceof BMSPlayer player && player.isPlayerReady() && player.getGauge() != null) {
+			return LuaDouble.valueOf(player.getGauge().getType());
 		}
 		return LuaInteger.ZERO;
 	}
 
 	private static <T> T getProperty(LuaValue value, IntFunction<T> byId, Function<String, T> byName,
-			Map<String, T> namedProperties) {
+			PropertyNameCache<T> namedProperties) {
 		if (value.isnumber()) {
 			return byId.apply(value.toint());
 		}
 		if (value.isstring()) {
-			String name = value.tojstring();
-			if (!namedProperties.containsKey(name)) {
-				namedProperties.put(name, byName.apply(name));
-			}
-			return namedProperties.get(name);
+			return namedProperties.resolve(value, byName);
 		}
 		return null;
 	}
@@ -290,24 +294,61 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 				BooleanPropertyFactory::getBooleanProperty, booleanPropertiesByName);
 	}
 
-	private IntegerProperty getIntegerProperty(LuaValue value) {
-		return getProperty(value, IntegerPropertyFactory::getIntegerProperty,
-				IntegerPropertyFactory::getIntegerProperty, integerPropertiesByName);
-	}
-
-	private FloatProperty getFloatProperty(LuaValue value) {
-		return getProperty(value, FloatPropertyFactory::getFloatProperty,
-				FloatPropertyFactory::getFloatProperty, floatPropertiesByName);
-	}
-
 	private StringProperty getStringProperty(LuaValue value) {
 		return getProperty(value, StringPropertyFactory::getStringProperty,
 				StringPropertyFactory::getStringProperty, stringPropertiesByName);
 	}
 
 	private LuaValue getNumberValue(LuaValue value) {
-		IntegerProperty property = getIntegerProperty(value);
-		return LuaInteger.valueOf(property != null ? property.get(state) : 0);
+		LuaNumberCache.IntegerSlot slot = integerSlot(value);
+		return slot != null ? slot.valueOf(slot.property.get(state)) : LuaInteger.ZERO;
+	}
+
+	/** getProperty と同じ順(数値なら ID、文字列なら名前)で引く。見つからないプロパティは枠を作らない。 / Same order as getProperty (number = id, string = name); missing properties get no slot. */
+	private LuaNumberCache.IntegerSlot integerSlot(LuaValue value) {
+		if (value.isnumber()) {
+			final int id = value.toint();
+			LuaNumberCache.IntegerSlot slot = integerSlotsById.get(id);
+			if (slot == null) {
+				final IntegerProperty property = IntegerPropertyFactory.getIntegerProperty(id);
+				if (property == null) {
+					return null;
+				}
+				slot = new LuaNumberCache.IntegerSlot(property);
+				integerSlotsById.put(id, slot);
+			}
+			return slot;
+		}
+		if (value.isstring()) {
+			return integerSlotsByName.resolve(value, name -> {
+				final IntegerProperty property = IntegerPropertyFactory.getIntegerProperty(name);
+				return property != null ? new LuaNumberCache.IntegerSlot(property) : null;
+			});
+		}
+		return null;
+	}
+
+	private LuaNumberCache.FloatSlot floatSlot(LuaValue value) {
+		if (value.isnumber()) {
+			final int id = value.toint();
+			LuaNumberCache.FloatSlot slot = floatSlotsById.get(id);
+			if (slot == null) {
+				final FloatProperty property = FloatPropertyFactory.getFloatProperty(id);
+				if (property == null) {
+					return null;
+				}
+				slot = new LuaNumberCache.FloatSlot(property);
+				floatSlotsById.put(id, slot);
+			}
+			return slot;
+		}
+		if (value.isstring()) {
+			return floatSlotsByName.resolve(value, name -> {
+				final FloatProperty property = FloatPropertyFactory.getFloatProperty(name);
+				return property != null ? new LuaNumberCache.FloatSlot(property) : null;
+			});
+		}
+		return null;
 	}
 
 	private class OptionFunction extends OneArgFunction {
@@ -328,17 +369,19 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 	private class FloatNumberFunction extends OneArgFunction {
 		@Override
 		public LuaValue call(LuaValue luaValue) {
-			FloatProperty property = getFloatProperty(luaValue);
-			return LuaDouble.valueOf(property != null ? property.get(state) : 0f);
+			LuaNumberCache.FloatSlot slot = floatSlot(luaValue);
+			return slot != null ? slot.valueOf(slot.property.get(state)) : LuaDouble.valueOf(0f);
 		}
 	}
 
 	private class TextFunction extends OneArgFunction {
+		private final LuaTextCache textCache = new LuaTextCache();
+
 		@Override
 		public LuaValue call(LuaValue luaValue) {
 			StringProperty property = getStringProperty(luaValue);
 			String text = property != null ? property.get(state) : null;
-			return LuaString.valueOf(text != null ? text : "");
+			return textCache.encode(property, text);
 		}
 	}
 
@@ -346,7 +389,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		@Override
 		public LuaValue call(LuaValue value) {
 			SkinObject.SkinOffset offset = state.getOffsetValue(value.toint());
-			LuaTable offsetTable = new LuaTable();
+			LuaTable offsetTable = new LuaTable(0, 6);
 			offsetTable.set("x", offset.x);
 			offsetTable.set("y", offset.y);
 			offsetTable.set("w", offset.w);
@@ -360,7 +403,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 	private class TimerFunction extends OneArgFunction {
 		@Override
 		public LuaValue call(LuaValue value) {
-			return LuaNumber.valueOf(state.timer.getMicroTimer(value.toint()));
+			return LuaTimerValue.valueOf(state.timer.getMicroTimer(value.toint()));
 		}
 	}
 

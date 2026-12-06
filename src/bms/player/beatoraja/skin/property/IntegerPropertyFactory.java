@@ -28,10 +28,16 @@ import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.song.SongData;
 
 public class IntegerPropertyFactory {
+	private static int targetNumber(MainState state, int value) {
+		return TargetProperty.isTargetAvailable(state) ? value : Integer.MIN_VALUE;
+	}
 
 	private static final int ID_LENGTH = 65536;
 	private static final IntegerProperty[] vcache = new IntegerProperty[ID_LENGTH];
 	private static final IntegerProperty[] icache = new IntegerProperty[ID_LENGTH];
+	// The factories have a fixed ID set. Remember misses without adding work to cache hits.
+	private static final boolean[] missingValues = new boolean[ID_LENGTH];
+	private static final boolean[] missingImages = new boolean[ID_LENGTH];
 	
 	public static IntegerProperty getIntegerProperty(int optionid) {
 		if(optionid < 0 || optionid >= ID_LENGTH) {
@@ -40,12 +46,14 @@ public class IntegerPropertyFactory {
 		if(vcache[optionid] != null) {
 			return vcache[optionid];
 		}
+		if (missingValues[optionid]) return null;
 		IntegerProperty result = IntegerPropertyPattern.get(PropertyScope.VALUE, optionid);
 		if (result == null) {
 			result = ValueType.getProperty(optionid);
 		}
 		
 		vcache[optionid] = result;
+		if (result == null) missingValues[optionid] = true;
 		return result;
 	}
 	
@@ -70,26 +78,26 @@ public class IntegerPropertyFactory {
 		hispeed_lr2(NUMBER_HISPEED_LR2, createHispeedProperty(true, false)),
 		notesdisplaytiming(12, (state) -> (state.resource.getPlayerConfig().getJudgetiming())), 
 		lanecover1(NUMBER_LANECOVER1, (state) -> {
-			if (state instanceof BMSPlayer player && player.getLanerender() != null) {
-				return (int) (player.getLanerender().getLanecover() * 1000);
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				return (int) (bp.getLanerender().getLanecover() * 1000);
 			}
 			return Integer.MIN_VALUE;
 		}),
 		lift1(NUMBER_LIFT1, (state) -> {
-			if (state instanceof BMSPlayer player && player.getLanerender() != null) {
-				return (int) (player.getLanerender().getLiftRegion() * 1000);
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				return (int) (bp.getLanerender().getLiftRegion() * 1000);
 			}
 			return Integer.MIN_VALUE;
 		}),
 		hidden1(NUMBER_HIDDEN1, (state) -> {
-			if (state instanceof BMSPlayer player && player.getLanerender() != null) {
-				return (int) (player.getLanerender().getHiddenCover() * 1000);
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				return (int) (bp.getLanerender().getHiddenCover() * 1000);
 			}
 			return Integer.MIN_VALUE;
 		}),
 		lanecover2(NUMBER_LANECOVER2, (state) -> {
-			if (state instanceof BMSPlayer player && player.getLanerender() != null) {
-				LaneRenderer laneRenderer = player.getLanerender();
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				LaneRenderer laneRenderer = bp.getLanerender();
 				return (int)((1.0 - laneRenderer.getLiftRegion()) * laneRenderer.getLanecover() * 1000);
 			}
 			return Integer.MIN_VALUE;
@@ -142,9 +150,13 @@ public class IntegerPropertyFactory {
 		effect2_param1(65, (state) -> state.resource.getConfig().getAudioConfig().getEffectParam(2, 1)),
 
 		score(NUMBER_SCORE, createScoreProperty()),
-		maxscore(NUMBER_MAXSCORE, (state) -> (state.getScoreDataProperty().getScoreData() != null
-				? state.getScoreDataProperty().getScoreData().getNotes() * 2
-				: 0)),
+		maxscore(NUMBER_MAXSCORE, (state) -> {
+			var info = state instanceof MusicSelector selector ? selector.getSelectedScoringInfo() : null;
+			if (info != null) return info.maximumScore();
+			var score = state.getScoreDataProperty().getScoreData();
+			if (score != null) return score.getRuleMaxScore();
+			return 0;
+		}),
 		totalnotes(NUMBER_TOTALNOTES, createTotalNotesProperty()),
 		maxcombo(NUMBER_MAXCOMBO, createMaxComboProperty()),
 		misscount(NUMBER_MISSCOUNT, createMissCountProperty()),
@@ -204,22 +216,22 @@ public class IntegerPropertyFactory {
 		diff_exscore(NUMBER_DIFF_EXSCORE, createDiffRivalScoreProperty()),
 		total_rate(NUMBER_TOTAL_RATE, createTotalRateProperty()),
 		total_rate_afterdot(NUMBER_TOTAL_RATE_AFTERDOT, createTotalRateAfterDotProperty()),
-		target_score(NUMBER_TARGET_SCORE, (state) -> (state.getScoreDataProperty().getRivalScore())),
-		target_score_rate(NUMBER_TARGET_SCORE_RATE, (state) -> (state.getScoreDataProperty().getRivalRateInt())),
-		target_score_rate_afterdot(NUMBER_TARGET_SCORE_RATE_AFTERDOT, (state) -> (state.getScoreDataProperty().getRivalRateAfterDot())),
+		target_score(NUMBER_TARGET_SCORE, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalScore())),
+		target_score_rate(NUMBER_TARGET_SCORE_RATE, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalRateInt())),
+		target_score_rate_afterdot(NUMBER_TARGET_SCORE_RATE_AFTERDOT, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalRateAfterDot())),
 		diff_exscore2(NUMBER_DIFF_EXSCORE2, createDiffRivalScoreProperty()),
-		target_total_rate(NUMBER_TARGET_TOTAL_RATE, (state) -> (state.getScoreDataProperty().getRivalRateInt())),
-		target_total_rate_afterdot(NUMBER_TARGET_TOTAL_RATE_AFTERDOT, (state) -> (state.getScoreDataProperty().getRivalRateAfterDot())),
+		target_total_rate(NUMBER_TARGET_TOTAL_RATE, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalRateInt())),
+		target_total_rate_afterdot(NUMBER_TARGET_TOTAL_RATE_AFTERDOT, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalRateAfterDot())),
 		highscore(NUMBER_HIGHSCORE, createHighScoreProperty()),
-		target_score2(NUMBER_TARGET_SCORE2, (state) -> (state.getScoreDataProperty().getRivalScore())),
+		target_score2(NUMBER_TARGET_SCORE2, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalScore())),
 		diff_highscore(NUMBER_DIFF_HIGHSCORE, createDiffHighScoreProperty()),
 		diff_targetscore(NUMBER_DIFF_TARGETSCORE, createDiffRivalScoreProperty()),
 		diff_nextrank(NUMBER_DIFF_NEXTRANK, (state) -> (state.getScoreDataProperty().getNextRank())),
 		score_rate2(NUMBER_SCORE_RATE2, createTotalRateProperty()),
 		score_rate_afterdot2(NUMBER_SCORE_RATE_AFTERDOT2, createTotalRateAfterDotProperty()),
-		target_score_rate2(NUMBER_TARGET_SCORE_RATE2, (state) -> (state.getScoreDataProperty().getRivalRateInt())),
-		target_score_rate_afterdot2(NUMBER_TARGET_SCORE_RATE_AFTERDOT2, (state) -> (state.getScoreDataProperty().getRivalRateAfterDot())),
-		nowbpm(160, (state) -> (state instanceof BMSPlayer player && player.getLanerender() != null ? (int)player.getLanerender().getNowBPM() : Integer.MIN_VALUE)),
+		target_score_rate2(NUMBER_TARGET_SCORE_RATE2, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalRateInt())),
+		target_score_rate_afterdot2(NUMBER_TARGET_SCORE_RATE_AFTERDOT2, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalRateAfterDot())),
+		nowbpm(160, (state) -> (state instanceof BMSPlayer player && player.isPlayerReady() ? (int)player.getLanerender().getNowBPM() : Integer.MIN_VALUE)),
 		playtime_minute(161, (state) -> ((int) (((int) (state.timer.isTimerOn(TIMER_PLAY) ? state.timer.getNowTime(TIMER_PLAY) : 0)) / 60000))),
 		playtime_second(162, (state) -> ((((int) (state.timer.isTimerOn(TIMER_PLAY) ? state.timer.getNowTime(TIMER_PLAY) : 0)) / 1000) % 60)),
 		timeleft_minute(163, (state) -> {
@@ -303,7 +315,7 @@ public class IntegerPropertyFactory {
 		lastplay_hour(247, createLastPlayDateProperty(Calendar.HOUR_OF_DAY)),
 		lastplay_minute(248, createLastPlayDateProperty(Calendar.MINUTE)),
 		lastplay_second(249, createLastPlayDateProperty(Calendar.SECOND)),
-		rival_score(NUMBER_RIVAL_SCORE, (state) -> (state.getScoreDataProperty().getRivalScore())),
+		rival_score(NUMBER_RIVAL_SCORE, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalScore())),
 		folder_totalsongs(NUMBER_FOLDER_TOTALSONGS, new FolderTotalClearCountProperty(new int[]{0,1,2,3,4,5,6,7,8,9,10})),
 		hispeed(NUMBER_HISPEED, createHispeedProperty(false, false)),
 		hispeed_afterdot(NUMBER_HISPEED_AFTERDOT, createHispeedProperty(false, true)),
@@ -311,8 +323,8 @@ public class IntegerPropertyFactory {
 			if (state instanceof MusicSelector selector) {
 				final PlayConfig pc = selector.getSelectedBarPlayConfig();
 				return pc != null ? pc.getDuration() : Integer.MIN_VALUE;
-			} else if (state instanceof BMSPlayer player) {
-				return player.getLanerender() != null ? player.getLanerender().getCurrentDuration() : Integer.MIN_VALUE;
+			} else if (state instanceof BMSPlayer player && player.isPlayerReady()) {
+				return player.getLanerender().getCurrentDuration();
 			} else if (state.resource.getSongdata() != null) {
 				SongData song = state.resource.getSongdata();
 				PlayConfig pc = state.resource.getPlayerConfig().getPlayConfig(song.getMode()).getPlayconfig();
@@ -324,9 +336,9 @@ public class IntegerPropertyFactory {
 			if (state instanceof MusicSelector selector) {
 				final PlayConfig pc = selector.getSelectedBarPlayConfig();
 				return pc != null ? pc.getDuration() * 3 / 5 : Integer.MIN_VALUE;
-			} else if (state instanceof BMSPlayer player) {
-				return player.getLanerender() != null ? player.getLanerender().getCurrentDuration() * 3 / 5 : Integer.MIN_VALUE;
-			} else if (state.resource.getSongdata() != null) {
+			} else if (state instanceof BMSPlayer player && player.isPlayerReady()) {
+				return player.getLanerender().getCurrentDuration() * 3 / 5;
+			} else if (state.main.getPlayerResource().getSongdata() != null) {
 				SongData song = state.resource.getSongdata();
 				PlayConfig pc = state.resource.getPlayerConfig().getPlayConfig(song.getMode()).getPlayconfig();
 				return pc.getDuration() * 3 / 5;
@@ -427,13 +439,15 @@ public class IntegerPropertyFactory {
 
 		duration_average(372, (state) -> {
 			if (state instanceof AbstractResult) {
-				return (int) (((AbstractResult) state).getAverageDuration() / 1000);
+				long duration = ((AbstractResult) state).getAverageDuration();
+				return duration == Long.MAX_VALUE ? Integer.MIN_VALUE : (int) (duration / 1000);
 			}
 			return Integer.MIN_VALUE;
 		}),
 		duration_average_afterdot(373, (state) -> {
 			if (state instanceof AbstractResult) {
-				return (int) ((((AbstractResult) state).getAverageDuration() / 10) % 100);
+				long duration = ((AbstractResult) state).getAverageDuration();
+				return duration == Long.MAX_VALUE ? Integer.MIN_VALUE : (int) ((duration / 10) % 100);
 			}
 			return Integer.MIN_VALUE;
 		}),
@@ -569,9 +583,8 @@ public class IntegerPropertyFactory {
 			final boolean cover = (id - NUMBER_DURATION_LANECOVER_ON) % 4 < 2;
 			final int mode = (id - NUMBER_DURATION_LANECOVER_ON) / 4;
 			return (state) -> {
-				if (state instanceof BMSPlayer) {
-					final LaneRenderer lanerender = ((BMSPlayer) state).getLanerender();
-					if (lanerender == null) return 0;
+				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+					final LaneRenderer lanerender = bp.getLanerender();
 					double bpm = switch (mode) {
 						case 0 -> lanerender.getNowBPM();
 						case 1 -> lanerender.getMainBPM();
@@ -588,6 +601,12 @@ public class IntegerPropertyFactory {
 
 		private static IntegerProperty createTotalNotesProperty() {
 			return (state) -> {
+				if (state instanceof MusicResult result) return result.getTotalNotes();
+				if (state instanceof BMSPlayer player && player.isPlayerReady()) return player.getJudgeManager().getScoreData().getNotes();
+				if (state instanceof MusicSelector selector && selector.getSelectedScoringInfo() != null)
+					return selector.getSelectedScoringInfo().notes();
+				if (state instanceof MusicSelector && state.getScoreDataProperty().getScoreData() != null)
+					return state.getScoreDataProperty().getScoreData().getNotes();
 				if(state instanceof CourseResult) {
 					int notes = 0;
 					final var models = state.resource.getCourseBMSModels();
@@ -632,7 +651,7 @@ public class IntegerPropertyFactory {
 			return (state) -> {
 				if (state instanceof AbstractResult) {
 					final ScoreData score = ((AbstractResult) state).getDisplayScore();
-					return score != null ? score.getExscore() : Integer.MIN_VALUE;
+					return score != null ? score.getRuleScore() : Integer.MIN_VALUE;
 				}
 				return state.getScoreDataProperty().getScoreData() != null
 						? state.getScoreDataProperty().getNowEXScore()
@@ -643,7 +662,7 @@ public class IntegerPropertyFactory {
 		private static IntegerProperty createHighScoreProperty() {
 			return (state) -> {
 				if (state instanceof AbstractResult) {
-					return ((AbstractResult) state).getDisplayOldScore().getExscore();
+					return ((AbstractResult) state).getDisplayOldScore().getRuleScore();
 				}
 				return state.getScoreDataProperty().getBestScore();
 			};
@@ -655,9 +674,8 @@ public class IntegerPropertyFactory {
 					final ScoreData score = ((MusicSelector)state).getScoreDataProperty().getScoreData();
 					return score != null ? score.getCombo() : Integer.MIN_VALUE;
 				}
-				if (state instanceof BMSPlayer) {
-					final var judge = ((BMSPlayer) state).getJudgeManager();
-					return judge != null && judge.getScoreData() != null ? judge.getScoreData().getCombo() : Integer.MIN_VALUE;
+				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+					return bp.getJudgeManager().getScoreData().getCombo();
 				}
 				if (state instanceof AbstractResult) {
 					final ScoreData score = ((AbstractResult) state).getDisplayScore();
@@ -683,9 +701,8 @@ public class IntegerPropertyFactory {
 
 		private static IntegerProperty createGrooveGaugeProperty() {
 			return (state) -> {
-				if (state instanceof BMSPlayer) {
-					final var gauge = ((BMSPlayer) state).getGauge();
-					return gauge != null ? (int) gauge.getValue() : Integer.MIN_VALUE;
+				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+					return (int) (bp.getGauge().getValue());
 				}
 				if (state instanceof AbstractResult result) {
 					return (int) result.getDisplayGaugeValue();
@@ -696,9 +713,8 @@ public class IntegerPropertyFactory {
 
 		private static IntegerProperty createGrooveGaugeAfterDotProperty() {
 			return (state) -> {
-				if (state instanceof BMSPlayer) {
-					final AbstractGrooveGauge gauge = ((BMSPlayer) state).getGauge();
-					if (gauge == null) return Integer.MIN_VALUE;
+				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+					final AbstractGrooveGauge gauge = bp.getGauge();
 					return gauge.getValue() > 0 && gauge.getValue() < 0.1 ? 1 : ((int) (gauge.getValue() * 10)) % 10;
 				}
 				if (state instanceof AbstractResult result) {
@@ -729,7 +745,7 @@ public class IntegerPropertyFactory {
 		}
 
 		private static IntegerProperty createDiffRivalScoreProperty() {
-			return (state) -> (state.getScoreDataProperty().getNowEXScore()
+			return (state) -> targetNumber(state, state.getScoreDataProperty().getNowEXScore()
 					- state.getScoreDataProperty().getNowRivalScore());
 		}
 
@@ -934,9 +950,9 @@ public class IntegerPropertyFactory {
 		
 		private static IntegerProperty createJudgeduration(int player) {
 			return (state) -> {
-				if (state instanceof BMSPlayer) {
-					final AbstractJudgeManager judge = ((BMSPlayer) state).getJudgeManager();
-					return judge != null ? (int) judge.getRecentJudgeTiming(player) : 0;
+				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+					final AbstractJudgeManager judge = bp.getJudgeManager();
+					return (int) judge.getRecentJudgeTiming(player);
 				}
 				return 0;
 			};
@@ -944,7 +960,7 @@ public class IntegerPropertyFactory {
 
 		private static IntegerProperty createSplitJudgeDuration(int region, boolean scratch) {
 			return state -> {
-				if (state instanceof BMSPlayer player && player.getJudgeManager() != null) {
+				if (state instanceof BMSPlayer player && player.isPlayerReady()) {
 					var judgement = player.getJudgeManager().getSplitJudgement(region, scratch);
 					if (judgement != null) {
 						return judgement.timingMs();
@@ -962,14 +978,14 @@ public class IntegerPropertyFactory {
 		if(icache[optionid] != null) {
 			return icache[optionid];
 		}
+		if (missingImages[optionid]) return null;
 		IntegerProperty result = null;
 
 		if ((optionid >= VALUE_JUDGE_1P_SCRATCH && optionid <= VALUE_JUDGE_2P_KEY9)
 				|| (optionid >= VALUE_JUDGE_1P_KEY10 && optionid <= VALUE_JUDGE_2P_KEY99)) {
 			result = (state) -> {
-				if (state instanceof BMSPlayer) {
-					final var judge = ((BMSPlayer) state).getJudgeManager();
-					return judge != null ? judge.getJudge(optionid) : 0;
+				if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+					return bp.getJudgeManager().getJudge(optionid);
 				}
 				return 0;
 			};
@@ -996,6 +1012,7 @@ public class IntegerPropertyFactory {
 		}
 
 		icache[optionid] = result;
+		if (result == null) missingImages[optionid] = true;
 		return result;
 	}
 	
@@ -1184,9 +1201,8 @@ public class IntegerPropertyFactory {
 		}),
 		sort(12, (state) -> ((state instanceof MusicSelector) ? ((MusicSelector) state).getSort() : Integer.MIN_VALUE)),
 		gaugetype_1p(40, (state) -> {
-			if(state instanceof BMSPlayer) {
-				final var gauge = ((BMSPlayer)state).getGauge();
-				return gauge != null ? gauge.getType() : Integer.MIN_VALUE;
+			if(state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				return bp.getGauge().getType();
 			} else if(state instanceof AbstractResult) {
 				return ((AbstractResult) state).getGaugeType();
 			}
@@ -1259,6 +1275,7 @@ public class IntegerPropertyFactory {
 		}),
 		
 		option_target1_1p(61, (state) -> {
+			if (!TargetProperty.isTargetAvailable(state)) return Integer.MIN_VALUE;
 			final ScoreData rival = (state instanceof BMSPlayer || state instanceof AbstractResult)
 					? state.resource.getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
 			if(rival != null && rival.getOption() >= 0) {
@@ -1267,6 +1284,7 @@ public class IntegerPropertyFactory {
 			return Integer.MIN_VALUE;
 		}),
 		option_target1_2p(62, (state) -> {
+			if (!TargetProperty.isTargetAvailable(state)) return Integer.MIN_VALUE;
 			final ScoreData rival = (state instanceof BMSPlayer || state instanceof AbstractResult)
 					? state.resource.getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
 			if(rival != null && rival.getOption() >= 0) {
@@ -1275,6 +1293,7 @@ public class IntegerPropertyFactory {
 			return Integer.MIN_VALUE;
 		}),
 		option_target1_dp(63, (state) -> {
+			if (!TargetProperty.isTargetAvailable(state)) return Integer.MIN_VALUE;
 			final ScoreData rival = (state instanceof BMSPlayer || state instanceof AbstractResult)
 					? state.resource.getTargetScoreData() : state.getScoreDataProperty().getRivalScoreData();
 			if(rival != null && rival.getOption() >= 0) {

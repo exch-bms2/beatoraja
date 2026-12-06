@@ -53,6 +53,58 @@ public final class ReplayData implements Validatable {
 	 * ゲージの種類
 	 */
 	public int gauge;
+	/** Missing in older replays, which always use beatoraja. */
+	public String primaryScoringRuleId;
+	public String requestedPrimaryScoringRuleId;
+	public String primaryScoringFallbackReason;
+	public int scoringRuleVersion = 1;
+	public long scoringFrameUs;
+	/** Actual beatoraja note-selection algorithm; older replays use config.judgetype. */
+	public String judgeAlgorithm;
+	/** Null in legacy replays, which did not record these chart modifiers. */
+	public ChartModifiers chartModifiers;
+	/** Null in older replays, which use the current scoring settings for compatibility. */
+	public ScoringSettings scoringSettings;
+
+	public static final class ScoringSettings {
+		public boolean customJudge;
+		public int keyPerfectGreat = 100, keyGreat = 100, keyGood = 100;
+		public int scratchPerfectGreat = 100, scratchGreat = 100, scratchGood = 100;
+		public int longnoteMargin = 100;
+		public int gaugeAutoShift, bottomShiftableGauge;
+
+		public static ScoringSettings capture(PlayerConfig config) {
+			var settings = new ScoringSettings();
+			settings.customJudge = config.isCustomJudge();
+			settings.keyPerfectGreat = config.getKeyJudgeWindowRatePerfectGreat();
+			settings.keyGreat = config.getKeyJudgeWindowRateGreat(); settings.keyGood = config.getKeyJudgeWindowRateGood();
+			settings.scratchPerfectGreat = config.getScratchJudgeWindowRatePerfectGreat();
+			settings.scratchGreat = config.getScratchJudgeWindowRateGreat(); settings.scratchGood = config.getScratchJudgeWindowRateGood();
+			settings.longnoteMargin = config.getLongnoteMarginRate();
+			settings.gaugeAutoShift = config.getGaugeAutoShift(); settings.bottomShiftableGauge = config.getBottomShiftableGauge();
+			return settings;
+		}
+
+		/** A separate config limits restoration to scoring options and leaves the user profile intact. */
+		public PlayerConfig toPlayerConfig(int gauge) {
+			var config = new PlayerConfig(); config.setGauge(gauge);
+			config.setCustomJudge(customJudge);
+			config.setKeyJudgeWindowRatePerfectGreat(keyPerfectGreat);
+			config.setKeyJudgeWindowRateGreat(keyGreat); config.setKeyJudgeWindowRateGood(keyGood);
+			config.setScratchJudgeWindowRatePerfectGreat(scratchPerfectGreat);
+			config.setScratchJudgeWindowRateGreat(scratchGreat); config.setScratchJudgeWindowRateGood(scratchGood);
+			config.setLongnoteMarginRate(longnoteMargin);
+			config.setGaugeAutoShift(gaugeAutoShift); config.setBottomShiftableGauge(bottomShiftableGauge);
+			return config;
+		}
+	}
+
+	public static final class ChartModifiers {
+		public long seed;
+		public int scrollMode, scrollSection, longnoteMode, mineMode, extranoteType, extranoteDepth;
+		public double scrollRate, longnoteRate;
+		public boolean extranoteScratch;
+	}
 	/**
 	 * 譜面オプションによる変更ログ。旧データとの互換性維持用
 	 */
@@ -70,6 +122,9 @@ public final class ReplayData implements Validatable {
 	 * 7to9配置
 	 */
 	public int sevenToNinePattern = 0;
+	/** Null in legacy replays, which only recorded the conversion pattern. */
+	public Integer sevenToNineType;
+	public Integer sevenToNineHranThresholdBPM;
 	/**
 	 * 譜面オプション
 	 */

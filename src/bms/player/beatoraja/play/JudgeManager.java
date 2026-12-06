@@ -57,6 +57,14 @@ public final class JudgeManager extends AbstractJudgeManager {
 	}
 
 	@Override
+	boolean usesChartJudgeRank() { return timingProfile == null; }
+	@Override public int[] getTimingJudgeArea() {
+		if (pulsusRules == null) return super.getTimingJudgeArea();
+		int pg = pulsusRules.perfectGreatUs() / 1000, gr = pulsusRules.greatUs() / 1000, gd = pulsusRules.goodUs() / 1000;
+		return new int[]{-pg, pg, -gr, gr, -gd, gd, -200, 200, -200, 1000};
+	}
+
+	@Override
 	BMSPlayerRule ruleFor(Mode mode) {
 		return timingProfile != null ? timingProfile : BMSPlayerRule.getBMSPlayerRule(mode);
 	}
@@ -76,8 +84,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 
 	@Override
 	JudgeAlgorithm judgeAlgorithm(PlayerResource resource) {
-		return JudgeAlgorithm.valueOf(resource.getPlayerConfig().getPlayConfig(resource.getOriginalMode())
-				.getPlayconfig().getJudgetype());
+		return resource.getScoringJudgeAlgorithm();
 	}
 
 	@Override
@@ -99,8 +106,9 @@ public final class JudgeManager extends AbstractJudgeManager {
 		final PlayerConfig config = resource.getPlayerConfig();
 		guideSEAtLNStart = config.isGuideSEAtLNStart();
 		final long[] nmjudge = rule.getJudgeWindow(NoteType.NOTE, judgerank, keyJudgeWindowRate);
-		nreleasemargin = !isHeadless() && config.isCustomJudge()
-				? rule.longnoteMargin * config.getLongnoteMarginRate() / 100L : rule.longnoteMargin;
+		final PlayerConfig scoringConfig = resource.getScoringConfig();
+		nreleasemargin = usesChartJudgeRank() && scoringConfig.isCustomJudge()
+				? rule.longnoteMargin * scoringConfig.getLongnoteMarginRate() / 100L : rule.longnoteMargin;
 		final long[] smjudge = rule.getJudgeWindow(NoteType.SCRATCH, judgerank, scratchJudgeWindowRate);
 		sreleasemargin = rule.longscratchMargin;
 		mjudgestart = mjudgeend = 0;
@@ -193,6 +201,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 						setAutoPresstime(state.laneassign[0], now);
 						playNote(note, config);
 						this.updateMicro(state, note, mtime, 0, 0, true);
+						recordAutoPress(state, mtime, 0);
 					}
 					if (note instanceof LongNote ln) {
 						if (!ln.isEnd() && ln.getState() == 0 && state.processing == null && main.autoplayPresses(ln)) {
@@ -206,8 +215,10 @@ public final class JudgeManager extends AbstractJudgeManager {
 								}
 								//LN時のレーザー色変更処理
 								setLaneJudgement(state, 8);
+								recordAutoPress(state, mtime, KeyPressLog.JUDGE_NONE);
 							} else {
 								this.updateMicro(state, ln, mtime, 0, 0, true);
+								recordAutoPress(state, mtime, 0);
 							}
 							state.processing = ln.getPair();
 						}

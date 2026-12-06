@@ -127,12 +127,20 @@ final class FontCoverage {
 
     /** パッケージ内のバイト入口。壊れたフォントの試験をネイティブ・GL から切り離す。 / Package-private byte entry point keeps malformed-font tests independent of native/GL. */
     static FontCoverage read(byte[] bytes, int faceIndex) {
+        return read(bytes, faceIndex, null);
+    }
+
+    /**
+     * 呼び出し側が同じ内容の指紋を計算済みなら渡す(SHA-256 を二度計算しない)。null ならここで計算する。
+     * Pass the fingerprint when the caller already computed it for these bytes (no second SHA-256); null computes it here.
+     */
+    static FontCoverage read(byte[] bytes, int faceIndex, String knownFingerprint) {
         String identity = "unknown";
         MetaTags meta = MetaTags.EMPTY;
         int[] weights = NO_INSTANCES;
         try {
             if (bytes == null || bytes.length > MAX_FONT_BYTES || faceIndex < 0) return UNKNOWN;
-            identity = fingerprint(bytes, faceIndex);
+            identity = knownFingerprint != null ? knownFingerprint : fingerprint(bytes, faceIndex);
             ByteBuffer font = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
             meta = metaLanguageTags(font, faceIndex);
             weights = namedInstanceWeights(font, faceIndex);

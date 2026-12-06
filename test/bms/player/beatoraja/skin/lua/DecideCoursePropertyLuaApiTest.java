@@ -358,7 +358,7 @@ public final class DecideCoursePropertyLuaApiTest {
         MainState owner;
         Object song;
         DelayedRanking(IRScoreData... scores) { this.scores = scores; }
-        @Override public void load(MainState owner, Object song) {
+        @Override public void load(MainState owner, Object song, ScoreData localScore) {
             this.owner = owner; this.song = song; started.countDown();
             try { if (!release.await(3, TimeUnit.SECONDS)) throw new AssertionError("test IR release timed out"); }
             catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new AssertionError(interrupted); }

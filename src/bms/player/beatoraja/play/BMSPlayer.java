@@ -37,6 +37,8 @@ public class BMSPlayer extends MainState {
 	private BMSModel model;
 
 	private final PlayerProperty[] players = new PlayerProperty[1];
+	/** 打鍵密度などの計算。スキンが読み込み時に登録するので、プレイヤー登録より前から使える / density computations, registered by the skin while it loads, so it exists before the players */
+	private final KeyDensityRegistry keyDensity = new KeyDensityRegistry();
 	private LaneProperty laneProperty;
 
 	private BGAProcessor bga;
@@ -61,6 +63,7 @@ public class BMSPlayer extends MainState {
 	 * リプレイデータ
 	 */
 	private ReplayData replay = null;
+	private ReplayData chartReplay;
 
 	private int playspeed = 100;
 
@@ -105,8 +108,7 @@ public class BMSPlayer extends MainState {
 		this.model = resource.getBMSModel();
 		this.keysoundDriver = keysound;
 		playtime = model.getLastTime() + TIME_MARGIN;
-		playRule = BMSPlayerRule.select(BMSPlayerRule.SINGLE_SONG_RULE, model, resource.getOriginalMode(),
-				resource.getPlayMode(), false, resource.getPlayerConfig().getGauge(), resource.getChartRuleParameters());
+		playRule = BMSPlayerRule.getBMSPlayerRule(model.getMode());
 	}
 
 	AudioDriver getKeysoundDriver() {
@@ -127,12 +129,7 @@ public class BMSPlayer extends MainState {
 
 		if(resource.getChartOption() != null) {
 			ReplayData chartOption = resource.getChartOption();
-			playinfo.randomoption = chartOption.randomoption;
-			playinfo.randomoptionseed = chartOption.randomoptionseed;
-			playinfo.randomoption2 = chartOption.randomoption2;
-			playinfo.randomoption2seed = chartOption.randomoption2seed;
-			playinfo.doubleoption = chartOption.doubleoption;
-			playinfo.rand = chartOption.rand;
+			restoreReplayChart(chartOption);
 			Logger.getGlobal().info("譜面再現 : op1 - " + playinfo.randomoption + " seed1 - " + playinfo.randomoptionseed
 					 + " op2 - " + playinfo.randomoption2 + " seed2 - " + playinfo.randomoption2seed + " opdp - "+ playinfo.doubleoption
 					 + " random - " + Arrays.toString(playinfo.rand));
@@ -171,12 +168,7 @@ public class BMSPlayer extends MainState {
 					if(main.getInputProcessor().getKeyState(1)) {
 						//保存された譜面オプション/Random Seedから譜面再現
 						Logger.getGlobal().info("リプレイ再現モード : 譜面");
-						playinfo.randomoption = replay.randomoption;
-						playinfo.randomoptionseed = replay.randomoptionseed;
-						playinfo.randomoption2 = replay.randomoption2;
-						playinfo.randomoption2seed = replay.randomoption2seed;
-						playinfo.doubleoption = replay.doubleoption;
-						playinfo.rand = replay.rand;
+						restoreReplayChart(replay);
 						isReplayPatternPlay = true;
 					} else if(main.getInputProcessor().getKeyState(2)) {
 						//保存された譜面オプションログから譜面オプション再現
@@ -228,6 +220,8 @@ public class BMSPlayer extends MainState {
 		// 通常プレイの場合は最後のノーツ、オートプレイの場合はBG/BGAを含めた最後のノーツ
 		playtime = (autoplay.mode == BMSPlayerMode.Mode.AUTOPLAY ? model.getLastTime() : model.getLastNoteTime()) + TIME_MARGIN;
 
+		if (autoplay.mode == BMSPlayerMode.Mode.REPLAY) applyChartModifiers(autoplay, config);
+
 		if (autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.AUTOPLAY) {
 			if (config.isBpmguide() && (model.getMinBPM() < model.getMaxBPM())) {
 				// BPM変化がなければBPMガイドなし
@@ -235,36 +229,8 @@ public class BMSPlayer extends MainState {
 				score = false;
 			}
 
-			if (config.isCustomJudge() &&
-					(config.getKeyJudgeWindowRatePerfectGreat() > 100 || config.getKeyJudgeWindowRateGreat() > 100 || config.getKeyJudgeWindowRateGood() > 100
-					|| config.getScratchJudgeWindowRatePerfectGreat() > 100 || config.getScratchJudgeWindowRateGreat() > 100 || config.getScratchJudgeWindowRateGood() > 100
-					|| config.getLongnoteMarginRate() > 100)) {
-				assist = Math.max(assist, 2);
-				score = false;
-			}
-
-			Array<PatternModifier> mods = new Array<PatternModifier>();
-
-			if(config.getScrollMode() > 0) {
-				mods.add(new ScrollSpeedModifier(config.getScrollMode() - 1, config.getScrollSection(), config.getScrollRate()));
-			}
-			if(config.getLongnoteMode() > 0) {
-				mods.add(new LongNoteModifier(config.getLongnoteMode() - 1, config.getLongnoteRate()));
-			}
-			if(config.getMineMode() > 0) {
-				mods.add(new MineNoteModifier(config.getMineMode() - 1));
-			}
-			if(config.getExtranoteDepth() > 0) {
-				mods.add(new ExtraNoteModifier(config.getExtranoteType(), config.getExtranoteDepth(), config.isExtranoteScratch()));
-			}
-
-			for(PatternModifier mod : mods) {
-				mod.modify(model);
-				if(mod.getAssistLevel() != PatternModifier.AssistLevel.NONE) {
-					assist = Math.max(assist, mod.getAssistLevel() == PatternModifier.AssistLevel.ASSIST ? 2 : 1);
-					score = false;
-				}
-			}
+			applyChartModifiers(autoplay, config);
+			if (assist > 0) score = false;
 
 			if (playinfo.doubleoption >= 2) {
 				if(model.getMode() == Mode.BEAT_5K || model.getMode() == Mode.BEAT_7K || model.getMode() == Mode.KEYBOARD_24K) {
@@ -309,9 +275,6 @@ public class BMSPlayer extends MainState {
 				Logger.getGlobal().info("前回プレイ時の譜面再現");
 			}
 			if (rd != null) {
-				if(rd.sevenToNinePattern > 0 && model.getMode() == Mode.BEAT_7K) {
-					model.setMode(Mode.POPN_9K);
-				}
 				playinfo.randomoption = rd.randomoption;
 				playinfo.randomoptionseed = rd.randomoptionseed;
 				playinfo.randomoption2 = rd.randomoption2;
@@ -347,11 +310,8 @@ public class BMSPlayer extends MainState {
 			mods.add(pm);
 			Logger.getGlobal().info("譜面オプション(1P) :  " + playinfo.randomoption + ", Seed : " + playinfo.randomoptionseed);
 
-			if (config.getSevenToNinePattern() >= 1 && model.getMode() == Mode.BEAT_7K) {
-				//7to9
-				ModeModifier mod = new ModeModifier(Mode.BEAT_7K, Mode.POPN_9K, config);
-				mods.add(mod);
-			}
+			var conversion = sevenToNineModifier(config, rd != null ? rd : chartReplay);
+			if (conversion != null) mods.add(conversion);
 
 			int[][] patternArray = new int[model.getMode().player][];
 
@@ -389,12 +349,19 @@ public class BMSPlayer extends MainState {
 		}
 		if(replay != null && main.getInputProcessor().getKeyState(5)) {
 		}
-		playRule = BMSPlayerRule.select(BMSPlayerRule.SINGLE_SONG_RULE, model, resource.getOriginalMode(),
-				autoplay, resource.getCourseBMSModels() != null, config.getGauge(), resource.getChartRuleParameters());
-		if (playRule == BMSPlayerRule.LunaticRave2) {
-			score = false;
-			Logger.getGlobal().info("Experimental LunaticRave2 rule: score, replay and IR submission disabled");
-		}
+		var selection = replay != null ? PrimaryScoringSelection.resolveReplay(replay, model, resource)
+				: PrimaryScoringSelection.resolve(config.getPrimaryScoringRule(resource.getOriginalMode()), model, resource, config.getGauge());
+		resource.setPrimaryScoringSelection(selection);
+		Logger.getGlobal().info("Primary scoring: " + selection.requested().id() + " -> " + selection.effective().id()
+				+ (selection.reason().isEmpty() ? "" : " (" + selection.reason() + ")"));
+		playRule = selection.isStandard() ? BMSPlayerRule.getBMSPlayerRule(model.getMode()) : selection.effective().scoreRule();
+		prepareScoringSettings(config);
+		for (var rule : SecondaryScoringRule.values()) resource.setScoringEligibility(rule,
+				ScoringEligibility.resolve(rule, resource.getScoringConfig(), score, assist,
+						autoplay.mode != BMSPlayerMode.Mode.PRACTICE));
+		var eligibility = resource.getScoringEligibility(selection.effective());
+		assist = eligibility.assist();
+		score = eligibility.updateScore();
 		Logger.getGlobal().info("アシストレベル : " + assist + " - スコア保存 : " + score);
 
 		resource.setUpdateScore(score);
@@ -402,6 +369,58 @@ public class BMSPlayer extends MainState {
 		final int difficulty = resource.getSongdata() != null ? resource.getSongdata().getDifficulty() : 0;
 		resource.getSongdata().setBMSModel(model);
 		resource.getSongdata().setDifficulty(difficulty);
+	}
+
+	/** Replay modifiers are restored without changing the user's current configuration. */
+	private void restoreReplayChart(ReplayData source) {
+		chartReplay = source;
+		playinfo.randomoption = source.randomoption;
+		playinfo.randomoptionseed = source.randomoptionseed;
+		playinfo.randomoption2 = source.randomoption2;
+		playinfo.randomoption2seed = source.randomoption2seed;
+		playinfo.doubleoption = source.doubleoption;
+		playinfo.rand = source.rand;
+		playinfo.chartModifiers = source.chartModifiers;
+	}
+
+	private void prepareScoringSettings(PlayerConfig config) {
+		String algorithm = config.getPlayConfig(resource.getOriginalMode()).getPlayconfig().getJudgetype();
+		if (replay != null) {
+			if (replay.judgeAlgorithm != null) algorithm = replay.judgeAlgorithm;
+			else if (replay.config != null) algorithm = replay.config.getJudgetype();
+		}
+		playinfo.judgeAlgorithm = algorithm;
+		resource.setScoringJudgeAlgorithm(resource.getPlayMode().mode == BMSPlayerMode.Mode.PRACTICE
+				? null : JudgeAlgorithm.valueOf(algorithm));
+		playinfo.scoringSettings = replay != null && replay.scoringSettings != null
+				? replay.scoringSettings : ReplayData.ScoringSettings.capture(config);
+		resource.setScoringSettings(resource.getPlayMode().mode == BMSPlayerMode.Mode.PRACTICE ? null : playinfo.scoringSettings,
+				replay != null ? replay.gauge : config.getGauge());
+	}
+
+	/** Conversion follows the saved chart after the original key-mode lane shuffle. */
+	private ModeModifier sevenToNineModifier(PlayerConfig config, ReplayData saved) {
+		playinfo.sevenToNinePattern = saved != null ? saved.sevenToNinePattern : config.getSevenToNinePattern();
+		playinfo.sevenToNineType = saved != null && saved.sevenToNineType != null ? saved.sevenToNineType : config.getSevenToNineType();
+		playinfo.sevenToNineHranThresholdBPM = saved != null && saved.sevenToNineHranThresholdBPM != null
+				? saved.sevenToNineHranThresholdBPM : config.getHranThresholdBPM();
+		if (playinfo.sevenToNinePattern == 0 || model.getMode() != Mode.BEAT_7K) return null;
+		var conversion = new PlayerConfig();
+		conversion.setSevenToNinePattern(playinfo.sevenToNinePattern);
+		conversion.setSevenToNineType(playinfo.sevenToNineType);
+		conversion.setHranThresholdBPM(playinfo.sevenToNineHranThresholdBPM);
+		return new ModeModifier(Mode.BEAT_7K, Mode.POPN_9K, conversion);
+	}
+
+	private void applyChartModifiers(BMSPlayerMode mode, PlayerConfig config) {
+		if (mode.mode == BMSPlayerMode.Mode.PRACTICE) return;
+		playinfo.chartModifiers = replay != null ? replay.chartModifiers : playinfo.chartModifiers != null
+				? playinfo.chartModifiers : config.getChartScoringPlan(model.getSHA256()).snapshot(config);
+		for (var modifier : ChartScoringPlan.modifiers(playinfo.chartModifiers)) {
+			modifier.modify(model);
+			if (modifier.getAssistLevel() != PatternModifier.AssistLevel.NONE)
+				assist = Math.max(assist, modifier.getAssistLevel() == PatternModifier.AssistLevel.ASSIST ? 2 : 1);
+		}
 	}
 
 	public SkinType getSkinType() {
@@ -462,18 +481,23 @@ public class BMSPlayer extends MainState {
 		}
 		
 		players[0] = new PlayerProperty(lanerender, judge, gauge, gaugelog);
+		// 手で入力するプレイだけ打鍵数を数える / only plays input by hand count key presses
+		players[0].keyPressStats.load(main.getPlayDataAccessor(),
+				autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.PRACTICE);
 
 		judge.init(model, resource);
-		if (judge instanceof JudgeManager) {
-			keyinput.setSecondaryJudging(SecondaryJudgingGroup.create(this, model, resource, playtime * 1_000L));
-		}
+		keyinput.setSecondaryJudging(SecondaryJudgingGroup.create(this, model, resource, playtime * 1_000L,
+				replay != null ? replay.gauge : config.getGauge()));
 
 		rhythm = new RhythmTimerProcessor(model,
 				(getSkin() instanceof PlaySkin) ? ((PlaySkin) getSkin()).getNoteExpansionRate()[0] != 100 || ((PlaySkin) getSkin()).getNoteExpansionRate()[1] != 100 : false);
 
 		bga = resource.getBGAManager();
 
-		ScoreData score = main.getPlayDataAccessor().readScoreData(model, config.getLnmode());
+		ScoreData score = resource.getPrimaryScoringSelection().isStandard()
+				? main.getPlayDataAccessor().readScoreData(model, config.getLnmode())
+				: main.getPlayDataAccessor().readRuleBest(resource.getPrimaryScoringSelection().effective(), model.getSHA256(),
+						model.containsUndefinedLongNote() ? model.getLntype() : 0);
 		Logger.getGlobal().info("スコアデータベースからスコア取得");
 		if (score == null) {
 			score = new ScoreData();
@@ -485,13 +509,15 @@ public class BMSPlayer extends MainState {
 			state = STATE_PRACTICE;
 		} else {
 			
-			if(resource.getRivalScoreData() == null || resource.getCourseBMSModels() != null) {
-				ScoreData targetScore = TargetProperty.getTargetProperty(config.getTargetid()).getTarget(main);
+			if(resource.getRivalScoreData() == null || resource.getCourseBMSModels() != null || !resource.getPrimaryScoringSelection().isStandard()) {
+				ScoreData targetScore = TargetProperty.getTargetProperty(config.getTargetid()).getTarget(main, judge.getScoreData());
 				resource.setTargetScoreData(targetScore);
 			} else {
 				resource.setTargetScoreData(resource.getRivalScoreData());
 			}
-			getScoreDataProperty().setTargetScore(score.getExscore(), score.decodeGhost(), resource.getTargetScoreData() != null ? resource.getTargetScoreData().getExscore() : 0 , null, model.getTotalNotes());
+			getScoreDataProperty().setTargetScore(score.getRuleScore(), score.decodeGhost(),
+					resource.getTargetScoreData() != null ? resource.getTargetScoreData().getRuleScore() : 0, null,
+					judge.getScoreData().getNotes(), judge.getScoreData().getRuleMaxScore());
 		}
 	}
 
@@ -507,6 +533,7 @@ public class BMSPlayer extends MainState {
 		final PlayerConfig config = resource.getPlayerConfig();
 
 		final long micronow = timer.getNowMicroTime();
+		drainKeyPressLogs();
 
 		if(micronow > skin.getInput() * 1000){
 			timer.switchTimer(TIMER_STARTINPUT, true);
@@ -688,7 +715,7 @@ public class BMSPlayer extends MainState {
 					}
 					timer.switchTimer(TIMER_GAUGE_MAX_1P, p.gauge.getGauge().isMax());
 					
-					if (updateGaugeAutoShift(p.gauge, config, gaugeFailed)) {
+					if (updateGaugeAutoShift(p.gauge, resource.getScoringConfig(), gaugeFailed)) {
 						state = STATE_FAILED;
 						playTimeTracker.stop(micronow, timer.getNowMicroTime(TIMER_PLAY));
 						timer.setTimerOn(TIMER_FAILED);
@@ -1117,15 +1144,25 @@ public class BMSPlayer extends MainState {
 	public ScoreData createScoreData() {
 		return createScoreData(0);
 	}
+	private static boolean hasJudgedNotes(ScoreData score) {
+		return score != null && score.getJudgeCount(0) + score.getJudgeCount(1)
+				+ score.getJudgeCount(2) + score.getJudgeCount(3) > 0;
+	}
+	private boolean hasIndependentBeatorajaJudgments() {
+		return !resource.getPrimaryScoringSelection().isStandard() && resource.getAlternateResultScores().stream()
+				.anyMatch(result -> result.ruleId().equals(SecondaryScoringRule.BEATORAJA.id())
+						&& result.score() != null && Objects.equals(result.score().getSha256(), model.getSHA256()) && hasJudgedNotes(result.score()));
+	}
 
 	public ScoreData createScoreData(int player) {
 		final AbstractJudgeManager judge = players[player].judge;
 		final AbstractGrooveGauge gauge = players[player].gauge;
 		final PlayerConfig config = resource.getPlayerConfig();
 		ScoreData score = judge.getScoreData();
+		resource.setScoringTiming(resource.getPrimaryScoringSelection().effective().id(), judge.getTimingData());
 		score.setPlaytime(playTimeTracker.getPlaytime());
 		if (resource.getCourseBMSModels() == null
-				&& (score.getEpg() + score.getLpg() + score.getEgr() + score.getLgr() + score.getEgd() + score.getLgd() + score.getEbd() + score.getLbd() == 0)) {
+				&& !hasJudgedNotes(score) && !hasIndependentBeatorajaJudgments()) {
 			return null;
 		}
 
@@ -1171,7 +1208,16 @@ public class BMSPlayer extends MainState {
 		replay.laneShufflePattern = playinfo.laneShufflePattern;
 		replay.rand = playinfo.rand;
 		replay.gauge = config.getGauge();
-		replay.sevenToNinePattern = config.getSevenToNinePattern();
+		replay.primaryScoringRuleId = resource.getPrimaryScoringSelection().effective().id();
+		replay.requestedPrimaryScoringRuleId = resource.getPrimaryScoringSelection().requested().id();
+		replay.primaryScoringFallbackReason = resource.getPrimaryScoringSelection().reason();
+		replay.scoringFrameUs = playRule == BMSPlayerRule.Angolmois ? AngolmoisEngine.FRAME_US : 0;
+		replay.chartModifiers = playinfo.chartModifiers;
+		replay.scoringSettings = playinfo.scoringSettings;
+		replay.judgeAlgorithm = playinfo.judgeAlgorithm;
+		replay.sevenToNinePattern = playinfo.sevenToNinePattern;
+		replay.sevenToNineType = playinfo.sevenToNineType;
+		replay.sevenToNineHranThresholdBPM = playinfo.sevenToNineHranThresholdBPM;
 		replay.randomoption = playinfo.randomoption;
 		replay.randomoptionseed = playinfo.randomoptionseed;
 		replay.randomoption2 = playinfo.randomoption2;
@@ -1180,33 +1226,27 @@ public class BMSPlayer extends MainState {
 		replay.config = replayConfig;
 
 		score.setPassnotes(judge.getPastNotes());
-		score.setMinbp(score.getEbd() + score.getLbd() + score.getEpr() + score.getLpr() + score.getEms() + score.getLms() + resource.getSongdata().getNotes() - judge.getPastNotes());
+		score.setMinbp(score.getEbd() + score.getLbd() + score.getEpr() + score.getLpr() + score.getEms() + score.getLms() + score.getNotes() - judge.getPastNotes());
 		
-		long count = 0;
-		long avgduration = 0;
-		final int lanes = model.getMode().key;
-		for (TimeLine tl : model.getAllTimeLines()) {
-			for (int i = 0; i < lanes; i++) {
-				Note n = tl.getNote(i);
-				if (n != null && (n instanceof NormalNote || (n instanceof LongNote ln && 
-						!(((model.getLntype() == BMSModel.LNTYPE_LONGNOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
-								|| ln.getType() == LongNote.TYPE_LONGNOTE)
-								&& ((LongNote) n).isEnd())))) {
-					int state = n.getState();
-					long time = n.getMicroPlayTime();
-					avgduration += state >= 1 && state <= 4 ? Math.abs(time) : 1000000;
-					count++;
-//					System.out.println(time);
-				}
-			}
-		}
-		score.setTotalDuration(avgduration);
-		score.setAvgjudge(avgduration / count);
-//		System.out.println(avgduration + " / " + count + " = " + score.getAvgjudge());
+		judge.completeScoreStatistics();
 
+		fillSharedScoreMetadata(score);
+		return score;
+	}
+
+	private void fillSharedScoreMetadata(ScoreData score) {
+		fillSharedScoreMetadata(score, assist);
+	}
+	private void fillSharedScoreMetadata(ScoreData score, int scoringAssist) {
+		score.setPlaytime(playTimeTracker.getPlaytime());
+		score.setOption(playinfo.randomoption + (model.getMode().player == 2
+				? playinfo.randomoption2 * 10 + playinfo.doubleoption * 100 : 0));
+		score.setSeed((model.getMode().player == 2 ? playinfo.randomoption2seed * 65536 * 256 : 0) + playinfo.randomoptionseed);
+		score.setAssist(scoringAssist);
 		score.setDeviceType(main.getInputProcessor().getDeviceType());
 		score.setSkin(getSkin().header.getName());
-		return score;
+		if (score.getClear() != ClearType.Failed.id && scoringAssist > 0)
+			score.setClear(scoringAssist == 1 ? ClearType.LightAssistEasy.id : ClearType.AssistEasy.id);
 	}
 
 	private void notifyObsPlayEnd() {
@@ -1219,6 +1259,7 @@ public class BMSPlayer extends MainState {
 	private void stopJudging() {
 		if (keyinput == null) return;
 		var results = keyinput.stopJudge(state == STATE_FINISHED);
+		saveKeyPressStats();
 		if (results.isEmpty()) return;
 		var display = new ArrayList<PlayerResource.AlternateResultScore>(results.size());
 		for (var result : results) {
@@ -1228,15 +1269,23 @@ public class BMSPlayer extends MainState {
 			try {
 				var data = main.getPlayDataAccessor();
 				var attempt = secondary.toLocalAttempt(model);
+				var score = attempt.toScoreData(model.getMode());
+				var eligibility = resource.getScoringEligibility(rule);
+				fillSharedScoreMetadata(score, eligibility.assist());
+				score.setTrophy(ScoreTrophies.merge(null, eligibility.updateScore()
+						&& (secondary.outcome() == SecondaryJudgingGroup.Outcome.FINISHED || secondary.outcome() == SecondaryJudgingGroup.Outcome.FAILED)
+						? ScoreTrophies.forAttempt(score) : Set.of()));
+				attempt = attempt.withMetadata(score);
 				if (secondary.outcome() != SecondaryJudgingGroup.Outcome.ERROR
 						&& secondary.outcome() != SecondaryJudgingGroup.Outcome.INPUT_LOST) {
-					var previous = data.readRuleBest(rule, attempt.sha256(), attempt.mode());
-					var score = attempt.toScoreData(model.getMode());
-					score.setRule(rule.scoreRule());
+					var previous = rule == SecondaryScoringRule.BEATORAJA ? data.readScoreData(model, resource.getPlayerConfig().getLnmode())
+							: data.readRuleBest(rule, attempt.sha256(), attempt.mode());
+					score.setRule(rule == SecondaryScoringRule.BEATORAJA
+							? BMSPlayerRule.getBMSPlayerRule(resource.getOriginalMode()) : rule.scoreRule());
 					display.add(new PlayerResource.AlternateResultScore(rule.id(), rule.displayName(),
-							score, previous, secondary.gaugeHistory()));
+							score, previous, secondary.gaugeHistory(), secondary.outcome() == SecondaryJudgingGroup.Outcome.FINISHED));
 				}
-				data.writeRuleAttempt(rule, attempt, resource.isUpdateScore());
+				if (rule != SecondaryScoringRule.BEATORAJA) data.writeRuleAttempt(rule, attempt, eligibility.updateScore());
 			} catch (IllegalArgumentException e) {
 				Logger.getGlobal().warning("Could not save the local " + rule.displayName() + " score: " + e.getMessage());
 			}
@@ -1253,6 +1302,7 @@ public class BMSPlayer extends MainState {
 	}
 
 	static boolean updateGaugeAutoShift(AbstractGrooveGauge gauge, PlayerConfig config, boolean failureForClosure) {
+		if (gauge instanceof AngolmoisGrooveGauge) return failureForClosure;
 		final int autoShift = config.getGaugeAutoShift();
 		switch (autoShift) {
 			case PlayerConfig.GAUGEAUTOSHIFT_NONE:
@@ -1289,7 +1339,7 @@ public class BMSPlayer extends MainState {
 		}
 		playTimeTracker.stop(timer.getNowMicroTime(), timer.getNowMicroTime(TIMER_PLAY));
 		if (state != STATE_FINISHED && 
-				(getPastNotes() == resource.getSongdata().getNotes()
+				(isNoteEnd()
 				|| resource.getPlayMode().mode == BMSPlayerMode.Mode.AUTOPLAY)) {
 			state = STATE_FINISHED;
 			timer.setTimerOn(TIMER_FADEOUT);
@@ -1341,6 +1391,61 @@ public class BMSPlayer extends MainState {
 		return manager != null ? manager.getJudgeCount(judge, fast) : 0;
 	}
 
+	/**
+	 * プレイヤーの判定・ゲージ・レーン描画が使えるかどうか。スキン読み込み中(create() で players が登録される前)は false。
+	 * Whether the player's judge, gauge and lane renderer are available; false while the skin loads, before create() registers them.
+	 */
+	/**
+	 * 判定スレッドが記録した打鍵を、スキンの描画前に表示状態へ取り込む。
+	 * Takes the presses the judge thread recorded into the skin-facing state before the skin draws.
+	 */
+	private void drainKeyPressLogs() {
+		final long playTimer = timer.getMicroTimer(TIMER_PLAY);
+		if (playTimer == Long.MIN_VALUE) {
+			return;
+		}
+		for (PlayerProperty player : players) {
+			if (player != null) {
+				player.keyPressLog.drain(playTimer);
+			}
+		}
+		if (players[0] != null) {
+			keyDensity.update(players[0].keyPressLog, timer.getNowMicroTime());
+		}
+	}
+
+	/** 打鍵密度などの計算(1P)。スキンの読み込み中から使える / density computations (1P), usable while the skin loads */
+	public KeyDensityRegistry getKeyDensity() {
+		return keyDensity;
+	}
+
+	/** 判定スレッドを止めた後、このプレイの打鍵数を保存する / Saves this play's key presses after the judge thread stops */
+	private void saveKeyPressStats() {
+		for (PlayerProperty player : players) {
+			if (player != null) {
+				player.keyPressStats.save(player.keyPressLog, timer.getMicroTimer(TIMER_PLAY));
+			}
+		}
+	}
+
+	/** 打鍵数の累計と今日の分。プレイヤー登録前は null / Total and today's key presses, or null before the player is registered */
+	public KeyPressStats getKeyPressStats(int player) {
+		return isPlayerReady(player) ? players[player].keyPressStats : null;
+	}
+
+	/** 打鍵ログ。プレイヤー登録前は null / Key press log, or null before the player is registered */
+	public KeyPressLog getKeyPressLog(int player) {
+		return isPlayerReady(player) ? players[player].keyPressLog : null;
+	}
+
+	public boolean isPlayerReady(int player) {
+		return player >= 0 && player < players.length && players[player] != null;
+	}
+
+	public boolean isPlayerReady() {
+		return isPlayerReady(0);
+	}
+
 	// TODO 廃止予定
 	public AbstractJudgeManager getJudgeManager() {
 		return getJudgeManager(0);
@@ -1375,11 +1480,11 @@ public class BMSPlayer extends MainState {
 		if (judgem.getCombo() == 0) {
 			bga.setMisslayerTme(time);
 		}
-		players[player].gauge.update(judge);
+		players[player].gauge.updateJudgment(judge, judgem.lastJudgmentDelta());
 		// System.out.println("Now count : " + notes + " - " + totalnotes);
 
 		//フルコン判定
-		timer.switchTimer(TIMER_FULLCOMBO_1P, judgem.getPastNotes() == resource.getSongdata().getNotes()
+		timer.switchTimer(TIMER_FULLCOMBO_1P, judgem.getPastNotes() == judgem.getScoreData().getNotes()
 				&& judgem.getPastNotes() == judgem.getCombo());
 
 		getScoreDataProperty().update(judgem.getScoreData(), judgem.getPastNotes());
@@ -1387,8 +1492,9 @@ public class BMSPlayer extends MainState {
 		timer.switchTimer(TIMER_SCORE_A, getScoreDataProperty().qualifyRank(18));
 		timer.switchTimer(TIMER_SCORE_AA, getScoreDataProperty().qualifyRank(21));
 		timer.switchTimer(TIMER_SCORE_AAA, getScoreDataProperty().qualifyRank(24));
-		timer.switchTimer(TIMER_SCORE_BEST, judgem.getScoreData().getExscore() >= getScoreDataProperty().getBestScore());
-		timer.switchTimer(TIMER_SCORE_TARGET, judgem.getScoreData().getExscore() >= getScoreDataProperty().getRivalScore());
+		timer.switchTimer(TIMER_SCORE_BEST, judgem.getScoreData().getRuleScore() >= getScoreDataProperty().getBestScore());
+		timer.switchTimer(TIMER_SCORE_TARGET, resource.getTargetScoreData() != null
+				&& judgem.getScoreData().getRuleScore() >= getScoreDataProperty().getRivalScore());
 
 		((PlaySkin)getSkin()).pomyu.PMcharaJudge = judge + 1;
 	}
@@ -1406,7 +1512,8 @@ public class BMSPlayer extends MainState {
 	}
 
 	public boolean isNoteEnd(int player) {
-		return players[player].judge.getPastNotes() == resource.getSongdata().getNotes();
+		var judge = players[player].judge;
+		return judge.getPastNotes() == judge.getScoreData().getNotes();
 	}
 
 	public int getPastNotes() {
@@ -1475,12 +1582,19 @@ public class BMSPlayer extends MainState {
 		public final  AbstractJudgeManager judge;
 		public AbstractGrooveGauge gauge;
 		public final FloatArray[] gaugelog;
+		/** 打鍵ログ。判定が記録し、描画スレッドが毎フレーム取り込む / Key press log: the judge records it and the render thread takes it in each frame */
+		public final KeyPressLog keyPressLog = new KeyPressLog();
+		/** 打鍵数の累計と今日の分 / Total and today's key presses */
+		public final KeyPressStats keyPressStats = new KeyPressStats();
 		
 		public PlayerProperty(LaneRenderer lanerender, AbstractJudgeManager judge, AbstractGrooveGauge gauge, FloatArray[] gaugelog) {
 			this.lanerender = lanerender;
 			this.judge = judge;
 			this.gauge = gauge;
 			this.gaugelog = gaugelog;
+			if (judge != null) {
+				judge.setKeyPressLog(keyPressLog);
+			}
 		}
 	}
 }

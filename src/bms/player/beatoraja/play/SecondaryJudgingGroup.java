@@ -19,7 +19,16 @@ final class SecondaryJudgingGroup {
 
 	record Judgment(Outcome outcome, int passed, int exScore, int maxCombo,
 			List<Integer> judgeCounts, int gaugeType, float gaugeValue, int notes, int minbp, ClearType clear,
-			GaugeHistory gaugeHistory, int nativeScore, int nativeMaxScore) {
+			GaugeHistory gaugeHistory, int nativeScore, int nativeMaxScore, bms.player.beatoraja.PlayDataAccessor.ScoreMetadata metadata, boolean gaugeChanged) {
+		Judgment(Outcome outcome, int passed, int exScore, int maxCombo, List<Integer> judgeCounts,
+				int gaugeType, float gaugeValue, int notes, int minbp, ClearType clear, GaugeHistory gaugeHistory, int nativeScore, int nativeMaxScore,
+				bms.player.beatoraja.PlayDataAccessor.ScoreMetadata metadata) {
+			this(outcome, passed, exScore, maxCombo, judgeCounts, gaugeType, gaugeValue, notes, minbp, clear, gaugeHistory, nativeScore, nativeMaxScore, metadata, false);
+		}
+		Judgment(Outcome outcome, int passed, int exScore, int maxCombo, List<Integer> judgeCounts,
+				int gaugeType, float gaugeValue, int notes, int minbp, ClearType clear, GaugeHistory gaugeHistory, int nativeScore, int nativeMaxScore) {
+			this(outcome, passed, exScore, maxCombo, judgeCounts, gaugeType, gaugeValue, notes, minbp, clear, gaugeHistory, nativeScore, nativeMaxScore, null);
+		}
 		Judgment(Outcome outcome, int passed, int exScore, int maxCombo, List<Integer> judgeCounts,
 				int gaugeType, float gaugeValue, int notes, int minbp, ClearType clear, GaugeHistory gaugeHistory) {
 			this(outcome, passed, exScore, maxCombo, judgeCounts, gaugeType, gaugeValue, notes, minbp, clear,
@@ -36,7 +45,7 @@ final class SecondaryJudgingGroup {
 				case RUNNING -> throw new IllegalStateException("Cannot save a running judgment");
 			};
 			return new ScoreAttempt(model.getSHA256(), mode, localOutcome,
-					notes, passed, maxCombo, minbp, clear, gaugeType, gaugeValue, judgeCounts, nativeScore, nativeMaxScore);
+					notes, passed, maxCombo, minbp, clear, gaugeChanged ? -1 : gaugeType, gaugeValue, judgeCounts, nativeScore, nativeMaxScore, metadata);
 		}
 	}
 
@@ -59,14 +68,24 @@ final class SecondaryJudgingGroup {
 	}
 
 	static SecondaryJudgingGroup create(BMSPlayer player, BMSModel model, PlayerResource resource, long endUs) {
+		return create(player, model, resource, endUs, resource.getPlayerConfig().getGauge());
+	}
+
+	static SecondaryJudgingGroup create(BMSPlayer player, BMSModel model, PlayerResource resource, long endUs, int beatorajaGauge) {
 		var ids = resource.getPlayerConfig().getSecondaryScoringRuleIds();
-		if (ids.length == 0) return null;
+		var selected = new java.util.LinkedHashSet<String>(java.util.Arrays.asList(ids));
+		var primary = resource.getPrimaryScoringSelection();
+		selected.remove(primary.requested().id());
+		selected.remove(primary.effective().id());
+		if (!primary.isStandard()) selected.add(SecondaryScoringRule.BEATORAJA.id());
+		if (selected.isEmpty()) return null;
 		var entries = new ArrayList<Entry>(ids.length);
-		for (String id : ids) {
+		for (String id : selected) {
 			var rule = SecondaryScoringRule.byId(id);
 			if (rule == null) continue;
 			try {
 				Run run = switch (rule) {
+					case BEATORAJA -> SecondaryJudging.createBeatoraja(player, model, resource, endUs, beatorajaGauge);
 					case LR2 -> SecondaryJudging.create(player, model, resource, endUs);
 					case ANGOLMOIS -> AngolmoisSecondary.create(player, model, resource, endUs);
 					case PULSUS, RAINDROP, BEMUSE -> SecondaryJudging.createTimingProfile(player, model, resource, endUs, rule);
