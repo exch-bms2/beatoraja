@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.*;
 
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.Config.SongPreview;
 import bms.player.beatoraja.ScoreDatabaseAccessor.ScoreDataCollector;
@@ -494,6 +495,7 @@ public class MusicSelector extends MainState {
 						chartOption.randomoption2 = replay.randomoption2;
 						chartOption.randomoption2seed = replay.randomoption2seed;
 						chartOption.doubleoption = replay.doubleoption;
+						KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.NONE).writeTo(chartOption);
 						chartOption.rand = replay.rand;
 					}
 				}
@@ -504,6 +506,7 @@ public class MusicSelector extends MainState {
 						chartOption.randomoption = replay.randomoption;
 						chartOption.randomoption2 = replay.randomoption2;
 						chartOption.doubleoption = replay.doubleoption;
+						KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.NONE).writeTo(chartOption);
 					}
 				}
 			}

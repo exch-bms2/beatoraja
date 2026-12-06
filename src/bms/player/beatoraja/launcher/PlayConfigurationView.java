@@ -184,6 +184,10 @@ public class PlayConfigurationView implements Initializable {
 	@FXML
 	private Spinner<Integer> hranthresholdbpm;
 	@FXML
+	private ComboBox<Integer> keymodeconvert;
+	@FXML
+	private ComboBox<Integer> doublemirrorscratch;
+	@FXML
 	private ComboBox<Integer> seventoninepattern;
 	@FXML
 	private ComboBox<Integer> seventoninetype;
@@ -317,8 +321,11 @@ public class PlayConfigurationView implements Initializable {
 				"ALL-SCR", "RANDOM-EX", "S-RANDOM-EX" };
 		initComboBox(scoreop, scoreOptions);
 		initComboBox(scoreop2, scoreOptions);
-		initComboBox(doubleop, new String[] { "OFF", "FLIP", "BATTLE", "BATTLE AS" });
-		initComboBox(seventoninepattern, new String[] { "OFF", "SC1KEY2~8", "SC1KEY3~9", "SC2KEY3~9", "SC8KEY1~7", "SC9KEY1~7", "SC9KEY2~8" });
+		initComboBox(doubleop, new String[] { "OFF", "FLIP" });
+		initComboBox(keymodeconvert, new String[] { "OFF", "7 to 9", "DOUBLE MIRROR" });
+		initComboBox(doublemirrorscratch, new String[] { arg1.getString("DOUBLE_MIRROR_SCRATCH_MANUAL"), arg1.getString("DOUBLE_MIRROR_SCRATCH_AUTO") });
+		// 皿位置は 1〜6。コンボボックスの項目番号 = 皿位置 - 1
+		initComboBox(seventoninepattern, new String[] { "SC1KEY2~8", "SC1KEY3~9", "SC2KEY3~9", "SC8KEY1~7", "SC9KEY1~7", "SC9KEY2~8" });
 		String[] seventoninestring = new String[]{arg1.getString("SEVEN_TO_NINE_OFF"),arg1.getString("SEVEN_TO_NINE_NO_MASHING"),arg1.getString("SEVEN_TO_NINE_ALTERNATION")};
 		initComboBox(seventoninetype, seventoninestring);
 		initComboBox(gaugeop, new String[] { "ASSIST EASY", "EASY", "NORMAL", "HARD", "EX-HARD", "HAZARD" });
@@ -485,7 +492,9 @@ public class PlayConfigurationView implements Initializable {
 		scoreop.getSelectionModel().select(player.getRandom());
 		scoreop2.getSelectionModel().select(player.getRandom2());
 		doubleop.getSelectionModel().select(player.getDoubleoption());
-		seventoninepattern.getSelectionModel().select(player.getSevenToNinePattern());
+		keymodeconvert.getSelectionModel().select(player.getKeyModeConvert());
+		doublemirrorscratch.getSelectionModel().select(player.getDoubleMirrorScratch());
+		seventoninepattern.getSelectionModel().select(player.getSevenToNinePattern() - 1);
 		seventoninetype.getSelectionModel().select(player.getSevenToNineType());
 		exitpressduration.getValueFactory().setValue(player.getExitPressDuration());
 		chartpreview.setSelected(player.isChartPreview());
@@ -598,7 +607,9 @@ public class PlayConfigurationView implements Initializable {
 		player.setRandom(scoreop.getValue());
 		player.setRandom2(scoreop2.getValue());
 		player.setDoubleoption(doubleop.getValue());
-		player.setSevenToNinePattern(seventoninepattern.getValue());
+		player.setKeyModeConvert(keymodeconvert.getValue());
+		player.setDoubleMirrorScratch(doublemirrorscratch.getValue());
+		player.setSevenToNinePattern(seventoninepattern.getValue() + 1);
 		player.setSevenToNineType(seventoninetype.getValue());
 		player.setExitPressDuration(getValue(exitpressduration));
 		player.setChartPreview(chartpreview.isSelected());

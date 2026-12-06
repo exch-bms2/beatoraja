@@ -1,8 +1,6 @@
 package bms.player.beatoraja.pattern;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 
 import bms.model.BMSModel;
 import bms.model.LongNote;
@@ -10,36 +8,52 @@ import bms.model.Mode;
 import bms.model.Note;
 import bms.model.TimeLine;
 import bms.player.beatoraja.PlayerConfig;
+import bms.player.beatoraja.pattern.LaneShuffleModifier.PlayerBattleModifier;
 /**
- * 譜面のレーン数を変更するクラス。
+ * KEY MODE CONVERT: 譜面のキーモードを変換するクラス。
  * NoteShuffleModifierから分離。
  * @author keh
  */
 public class ModeModifier extends PatternModifier {
 
-	// TODO 7to9ほぼそのままのコードのため、要リファクタリング
-
-	private final PlayerConfig config;
+	private final KeyModeConvert.Setting setting;
 
 	/**
-	 * 連打しきい値(ms)(H-RANDOM用)
+	 * 連打しきい値(ms)(7to9 連打回避用)
 	 */
-	private int hranThreshold = 125;
-	
-	private final Mode beforeMode;
-	private final Mode afterMode;
+	private final int hranThreshold;
 
-	public ModeModifier(Mode beforeMode, Mode afterMode, PlayerConfig config) {
-		super(AssistLevel.LIGHT_ASSIST);		
-		this.beforeMode = beforeMode;
-		this.afterMode = afterMode;
-		this.config = config;
+	public ModeModifier(KeyModeConvert.Setting setting, PlayerConfig config) {
+		super(setting.assist());
+		this.setting = setting;
+		this.hranThreshold = config.getHranThresholdBPM() <= 0 ? 0
+				: (int) (Math.ceil(15000.0f / config.getHranThresholdBPM()));
 	}
 
 	@Override
 	public void modify(BMSModel model) {
+		final Mode beforeMode = model.getMode();
+		final Mode afterMode = setting.target(beforeMode);
+		if (afterMode == null) {
+			return;
+		}
+		switch (setting.convert()) {
+			case SEVEN_TO_NINE -> shuffleLanes(model, Algorithm.SEVEN_TO_NINE, afterMode);
+			case DOUBLE_MIRROR -> {
+				model.setMode(afterMode);
+				// 1P 側のレーンを 2P 側に複製する
+				new PlayerBattleModifier().modify(model);
+				if (setting.doubleMirrorScratch() == 1) {
+					new AutoplayModifier(afterMode.scratchKey).modify(model);
+				}
+			}
+			default -> {
+			}
+		}
+	}
+
+	private void shuffleLanes(BMSModel model, Algorithm algorithm, Mode afterMode) {
 		model.setMode(afterMode);
-		final Algorithm algorithm = Algorithm.get(beforeMode, afterMode);
 		int lanes = afterMode.key;
 		int[] random = new int[0];
 		int[] ln = new int[lanes];
@@ -48,8 +62,6 @@ public class ModeModifier extends PatternModifier {
 		Arrays.fill(ln, -1);
 		Arrays.fill(lastNoteTime, -100);
 		Arrays.fill(endLnNoteTime, -1);
-		if(config.getHranThresholdBPM() <= 0) hranThreshold = 0;
-		else hranThreshold = (int) (Math.ceil(15000.0f / config.getHranThresholdBPM()));
 		for (TimeLine tl : model.getAllTimeLines()) {
 			if (tl.existNote() || tl.existHiddenNote()) {
 				Note[] notes = new Note[lanes];
@@ -60,8 +72,8 @@ public class ModeModifier extends PatternModifier {
 				}
 				int[] keys;
 				keys = getKeys(afterMode, 0, true);
-				random = algorithm != null && keys.length > 0 ? algorithm.modify(keys, ln,
-						notes, lastNoteTime, tl.getTime(), hranThreshold, config)
+				random = keys.length > 0 ? algorithm.modify(keys, ln,
+						notes, lastNoteTime, tl.getTime(), hranThreshold, setting)
 						: keys;
 
 				for (int i = 0; i < lanes; i++) {
@@ -97,14 +109,14 @@ public class ModeModifier extends PatternModifier {
 	enum Algorithm {
 		SEVEN_TO_NINE(Mode.BEAT_7K, Mode.POPN_9K) {
 			@Override
-			public int[] modify(int[] keys, int[] activeln, Note[] notes, int[] lastNoteTime, int now, int duration, PlayerConfig config) {
+			public int[] modify(int[] keys, int[] activeln, Note[] notes, int[] lastNoteTime, int now, int duration, KeyModeConvert.Setting setting) {
 				/**
 				 * 7to9 スクラッチ鍵盤位置関係 0:OFF 1:SC1KEY2~8 2:SC1KEY3~9 3:SC2KEY3~9 4:SC8KEY1~7 5:SC9KEY1~7 6:SC9KEY2~8
 				 */
 				int keyLane = 2;
 				int scLane = 1;
 				int restLane = 0;
-				switch(config.getSevenToNinePattern()) {
+				switch(setting.sevenToNinePattern()) {
 					case 1:
 						scLane = 1 - 1;
 						keyLane = 2 - 1;
@@ -155,7 +167,7 @@ public class ModeModifier extends PatternModifier {
 					/**
 					 * 7to9スクラッチ処理タイプ 0:そのまま 1:連打回避 2:交互
 					 */
-					switch(config.getSevenToNineType()) {
+					switch(setting.sevenToNineType()) {
 						case 1:
 							if(now - lastNoteTime[scLane] > duration || now - lastNoteTime[scLane] >= now - lastNoteTime[restLane]) {
 								result[scLane] = 7;
@@ -195,7 +207,7 @@ public class ModeModifier extends PatternModifier {
 		 */
 		private final Mode afterMode;
 		
-		public abstract int[] modify(int[] keys, int[] activeln, Note[] notes, int[] lastNoteTime, int now, int duration, PlayerConfig config);
+		public abstract int[] modify(int[] keys, int[] activeln, Note[] notes, int[] lastNoteTime, int now, int duration, KeyModeConvert.Setting setting);
 		
 		private Algorithm(Mode beforeMode, Mode afterMode) {
 			this.beforeMode = beforeMode;

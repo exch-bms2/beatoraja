@@ -67,9 +67,22 @@ public final class ReplayData implements Validatable {
 	 */
 	public long date = 0;
 	/**
-	 * 7to9配置
+	 * KEY MODE CONVERT ({@link bms.player.beatoraja.pattern.KeyModeConvert} の ID)。
+	 * -1 は変換を記録していない旧形式。sevenToNinePattern / doubleoption から読み替える
+	 */
+	public int keyModeConvert = -1;
+	/**
+	 * 7to9配置。旧形式では 0 が 7to9 OFF を表す
 	 */
 	public int sevenToNinePattern = 0;
+	/**
+	 * 7to9 スクラッチ処理タイプ 0:そのまま 1:連打回避 2:交互
+	 */
+	public int sevenToNineType = 0;
+	/**
+	 * DOUBLE MIRROR の皿 0:手動 1:AUTO
+	 */
+	public int doubleMirrorScratch = 0;
 	/**
 	 * 譜面オプション
 	 */
@@ -83,7 +96,7 @@ public final class ReplayData implements Validatable {
 	
 	public long randomoption2seed = -1;
 	/**
-	 * DP用オプション
+	 * DP用オプション 0:OFF 1:FLIP。旧形式の 2(BATTLE)/3(BATTLE AS) は KEY MODE CONVERT の DOUBLE MIRROR を表す
 	 */
 	public int doubleoption = 0;
 	/**
