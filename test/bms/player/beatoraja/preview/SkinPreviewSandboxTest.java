@@ -419,7 +419,7 @@ public final class SkinPreviewSandboxTest {
 			final BMSModel model = context.resource().getBMSModel();
 			eq(context.resource().getPlayMode().mode.ordinal(), BMSPlayerMode.Mode.AUTOPLAY.ordinal(), "autoplay");
 			check(model.getTotalNotes() > 100, "a chart to play: " + model.getTotalNotes());
-			check(hasLongNote(model), "the chart has long notes");
+			check(longNotes(model) > 10, "the chart has long notes: " + longNotes(model));
 
 			final PlaySkin skin = new PlaySkin(header());
 			skin.setInput(500);
@@ -521,15 +521,21 @@ public final class SkinPreviewSandboxTest {
 		}
 	}
 
-	private static boolean hasLongNote(BMSModel model) {
+	/** ロングノーツの数。始点が終点より前で、isEnd() が終点だけ true であることも確かめる */
+	private static int longNotes(BMSModel model) {
+		int count = 0;
 		for (TimeLine tl : model.getAllTimeLines()) {
 			for (int lane = 0; lane < model.getMode().key; lane++) {
-				if (tl.getNote(lane) instanceof bms.model.LongNote) {
-					return true;
+				if (tl.getNote(lane) instanceof bms.model.LongNote ln && !ln.isEnd()) {
+					final bms.model.LongNote tail = ln.getPair();
+					check(tail != null && tail.isEnd() && tail.getPair() == ln, "long note paired with its end");
+					check(tail.getMicroTime() > ln.getMicroTime() && tail.getSection() > ln.getSection(),
+							"long note starts before it ends: " + ln.getMicroTime() + " -> " + tail.getMicroTime());
+					count++;
 				}
 			}
 		}
-		return false;
+		return count;
 	}
 
 	// ---- helpers ----

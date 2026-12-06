@@ -137,9 +137,10 @@ public final class PreviewFixtures {
 					final int end = i + 4 + random.nextInt(9);
 					final LongNote start = new LongNote(-1);
 					final LongNote tail = new LongNote(-2);
-					start.setPair(tail);
+					// setPair は置いた位置(section)で始点・終点を決めるので、置いてから組にする
 					timelines[i].setNote(lane, start);
 					timelines[end].setNote(lane, tail);
+					start.setPair(tail);
 					busyUntil[lane] = end + 1;
 				} else if (r < p) {
 					timelines[i].setNote(lane, new NormalNote(-1));
