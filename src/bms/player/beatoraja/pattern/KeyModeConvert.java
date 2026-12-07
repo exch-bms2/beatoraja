@@ -200,6 +200,13 @@ public enum KeyModeConvert {
 	}
 
 	/**
+	 * BATTLE でプレイした(またはする)リプレイ・プレイ情報か
+	 */
+	public static boolean isBattle(ReplayData replay) {
+		return replay != null && get(replay.keyModeConvert) == BATTLE;
+	}
+
+	/**
 	 * DP オプションを 0(OFF)/1(FLIP) に正規化する。旧 BATTLE の 2/3 は 0
 	 */
 	public static int normalizeDoubleOption(int doubleoption) {
