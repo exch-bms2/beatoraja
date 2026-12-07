@@ -52,6 +52,7 @@ local function main()
 		{id = "scroll-bg", src = 0, x = 1014, y = 0, w = 10, h = 251},
 
 		{id = "button-skin", src = 0, x = 640, y = 0, w = 0, h = 0, act = 190, click = 2},
+		{id = "button-preview-pause", src = 0, x = 640, y = 0, w = 0, h = 0, act = 192},
 		{id = "button-custom-1", src = 0, x = 640, y = 10, w = 120, h = 48, act = 220, click = 2},
 		{id = "button-custom-2", src = 0, x = 640, y = 10, w = 120, h = 48, act = 221, click = 2},
 		{id = "button-custom-3", src = 0, x = 640, y = 10, w = 120, h = 48, act = 222, click = 2},
@@ -148,6 +149,10 @@ local function main()
 			{x = 470, y = 350, w = 640, h = 360},
 		}},
 		{id = "skin-preview", dst = {
+			{x = 470, y = 350, w = 640, h = 360},
+		}},
+		-- プレビュー上のクリックで一時停止・再開(preview_pause)
+		{id = "button-preview-pause", dst = {
 			{x = 470, y = 350, w = 640, h = 360},
 		}},
 		{id = "skin-name", dst = {

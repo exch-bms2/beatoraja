@@ -244,6 +244,38 @@ public class EventFactory {
 				configuration.changeSkin(arg1);
 			}
 		}),
+		/**
+		 * スキン設定画面のプレビューを最初から再生する
+		 */
+		preview_restart(SkinProperty.BUTTON_PREVIEW_RESTART, (state) -> {
+			if (state instanceof SkinConfiguration configuration) {
+				configuration.restartPreview();
+			}
+		}),
+		/**
+		 * スキン設定画面のプレビューを一時停止する・再開する
+		 */
+		preview_pause(SkinProperty.BUTTON_PREVIEW_PAUSE, (state) -> {
+			if (state instanceof SkinConfiguration configuration) {
+				configuration.togglePreviewPause();
+			}
+		}),
+		/**
+		 * スキン設定画面のプレビューを前後に移動する。arg1 &gt;= 0 で進める、&lt; 0 で戻す
+		 */
+		preview_seek(SkinProperty.BUTTON_PREVIEW_SEEK, (state, arg1) -> {
+			if (state instanceof SkinConfiguration configuration) {
+				configuration.seekPreview(arg1 >= 0 ? SkinConfiguration.PREVIEW_SEEK_MILLIS : -SkinConfiguration.PREVIEW_SEEK_MILLIS);
+			}
+		}),
+		/**
+		 * スキン設定画面のプレビューのシナリオを切り替える。arg1 &gt;= 0 で次、&lt; 0 で前
+		 */
+		preview_scenario(SkinProperty.BUTTON_PREVIEW_SCENARIO, (state, arg1) -> {
+			if (state instanceof SkinConfiguration configuration) {
+				configuration.changePreviewScenario(arg1);
+			}
+		}),
 		play(15, (state) -> {
 			if(state instanceof MusicSelector) {
 				((MusicSelector) state).selectSong(BMSPlayerMode.PLAY);

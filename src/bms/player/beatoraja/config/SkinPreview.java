@@ -29,7 +29,8 @@ import com.badlogic.gdx.math.Matrix4;
 /**
  * SkinConfiguration上で選択中スキンを縮小表示するプレビュー。
  *
- * <p>デモ画面で動かしているときは、左クリックで一時停止・再開、右クリックで次のシナリオに切り替える。
+ * <p>デモ画面の操作はキー(F7-F11)か、スキンに置いたボタンのイベント(preview_restart / preview_pause /
+ * preview_seek / preview_scenario)で行う。このオブジェクト自体はクリックを受け取らない。
  * 一時停止中と操作した直後は、状態・時刻・シナリオ・操作キーを下端に表示する。</p>
  */
 public class SkinPreview extends SkinObject {
@@ -129,23 +130,6 @@ public class SkinPreview extends SkinObject {
 		}
 	}
 
-	@Override
-	protected boolean mousePressed(MainState state, int button, int x, int y) {
-		if (configuration == null || configuration.getPreviewContext() == null || region == null
-				|| !region.contains(x, y)) {
-			return super.mousePressed(state, button, x, y);
-		}
-		if (button == 0) {
-			configuration.togglePreviewPause();
-			return true;
-		}
-		if (button == 1) {
-			configuration.nextPreviewScenario();
-			return true;
-		}
-		return super.mousePressed(state, button, x, y);
-	}
-
 	/** 状態の表示(プレビューの座標で、下端に半透明の帯) */
 	private void drawOverlay(PreviewContext context, int width, int height) {
 		final int size = Math.max(10, height / 30);
@@ -193,10 +177,10 @@ public class SkinPreview extends SkinObject {
 	private String overlayHints() {
 		final PlayerConfig player = configuration.main.getPlayerConfig();
 		return key(player, KeyboardShortcut.PREVIEW_RESTART) + " restart   "
-				+ key(player, KeyboardShortcut.PREVIEW_PAUSE) + "/L-click pause   "
+				+ key(player, KeyboardShortcut.PREVIEW_PAUSE) + " pause   "
 				+ key(player, KeyboardShortcut.PREVIEW_SEEK_BACK) + "/" + key(player, KeyboardShortcut.PREVIEW_SEEK_FORWARD)
 				+ " -/+" + SkinConfiguration.PREVIEW_SEEK_MILLIS / 1000 + "s   "
-				+ key(player, KeyboardShortcut.PREVIEW_SCENARIO) + "/R-click scenario";
+				+ key(player, KeyboardShortcut.PREVIEW_SCENARIO) + " scenario";
 	}
 
 	private static String key(PlayerConfig player, KeyboardShortcut action) {
