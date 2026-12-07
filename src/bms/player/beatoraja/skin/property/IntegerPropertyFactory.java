@@ -1248,6 +1248,12 @@ public class IntegerPropertyFactory {
 			}
 			return state.resource.getPlayerConfig().getGauge();
 		}),
+		gaugetype_2p(41, (state) -> {
+			if(state instanceof BMSPlayer bp && bp.isPlayerReady()) {
+				return bp.getGauge(1).getType();
+			}
+			return state.resource.getPlayerConfig().getGauge2P();
+		}),
 		option_1p(42, (state) -> {
 			if(state instanceof BMSPlayer) {
 				return ((BMSPlayer)state).getOptionInformation().randomoption;

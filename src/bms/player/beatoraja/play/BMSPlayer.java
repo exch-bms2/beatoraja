@@ -37,6 +37,19 @@ public class BMSPlayer extends MainState {
 	private BMSModel model;
 
 	private final PlayerProperty[] players = new PlayerProperty[1];
+	/**
+	 * BATTLE の 2P のゲージ。判定・レーン描画は 1P と共有する({@link AbstractJudgeManager} が 1P/2P を分けて数える)。
+	 * BATTLE でなければ null
+	 */
+	private BattleGauge battle2P;
+
+	/**
+	 * BATTLE の 2P のゲージとゲージログ
+	 *
+	 * @param type 開始時のゲージの種類
+	 */
+	private record BattleGauge(AbstractGrooveGauge gauge, FloatArray[] gaugelog, int type) {
+	}
 	/** 打鍵密度などの計算。スキンが読み込み時に登録するので、プレイヤー登録より前から使える / density computations, registered by the skin while it loads, so it exists before the players */
 	private final KeyDensityRegistry keyDensity = new KeyDensityRegistry();
 	private LaneProperty laneProperty;
@@ -430,6 +443,44 @@ public class BMSPlayer extends MainState {
 		}
 	}
 
+	/**
+	 * プレイのゲージを作る。BATTLE では片側(SP 譜面 1 つ分)のノーツ数で増減を決める
+	 *
+	 * @param player 0:1P 1:2P
+	 */
+	private AbstractGrooveGauge createPlayGauge(int player, int type) {
+		return isBattlePlay()
+				? AbstractGrooveGauge.create(BattleSides.gaugeModel(model, player, resource.getOriginalMode()), type, resource, playRule)
+				: AbstractGrooveGauge.create(model, type, resource, playRule);
+	}
+
+	private FloatArray[] createGaugeLog(AbstractGrooveGauge gauge) {
+		final FloatArray[] gaugelog = new FloatArray[gauge.getGaugeTypeLength()];
+		for (int i = 0; i < gaugelog.length; i++) {
+			gaugelog[i] = new FloatArray(playtime / 500 + 2);
+		}
+		return gaugelog;
+	}
+
+	/**
+	 * BATTLE なら 2P のゲージを作る。BATTLE でなければ 2P のゲージは無し
+	 */
+	private void createBattleGauge(int type) {
+		if (isBattlePlay()) {
+			final AbstractGrooveGauge gauge = createPlayGauge(1, type);
+			battle2P = new BattleGauge(gauge, createGaugeLog(gauge), type);
+		} else {
+			battle2P = null;
+		}
+	}
+
+	/**
+	 * BATTLE で 1P/2P を分けてプレイするか(譜面が左右に複製されている)
+	 */
+	private boolean isBattlePlay() {
+		return isBattle() && model.getMode().player == 2;
+	}
+
 	public SkinType getSkinType() {
 		return SkinType.getPlaySkinType(model.getMode(), isBattle());
 	}
@@ -448,12 +499,10 @@ public class BMSPlayer extends MainState {
 		laneProperty = new LaneProperty(model.getMode());
 		keysound = new KeySoundProcessor(this);
 		// プレイゲージ、初期値設定
-		final AbstractGrooveGauge gauge = AbstractGrooveGauge.create(model, replay != null ? replay.gauge : config.getGauge(), resource, playRule);
+		final AbstractGrooveGauge gauge = createPlayGauge(0, replay != null ? replay.gauge : config.getGauge());
 		// ゲージログ初期化
-		final FloatArray[] gaugelog = new FloatArray[gauge.getGaugeTypeLength()];
-		for(int i = 0; i < gaugelog.length; i++) {
-			gaugelog[i] = new FloatArray(playtime / 500 + 2);
-		}
+		final FloatArray[] gaugelog = createGaugeLog(gauge);
+		createBattleGauge(replay != null ? (replay.gauge2P >= 0 ? replay.gauge2P : replay.gauge) : config.getGauge2P());
 
 		final AbstractJudgeManager judge = AbstractJudgeManager.create(this, playRule);
 		control = new ControlInputProcessor(this, autoplay);
@@ -495,7 +544,8 @@ public class BMSPlayer extends MainState {
 				autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.PRACTICE);
 
 		judge.init(model, resource);
-		keyinput.setSecondaryJudging(SecondaryJudgingGroup.create(this, model, resource, playtime * 1_000L,
+		// BATTLE は 1P/2P を分けて数えるので、全レーンを 1 人分として数える副判定は行わない
+		keyinput.setSecondaryJudging(battle2P != null ? null : SecondaryJudgingGroup.create(this, model, resource, playtime * 1_000L,
 				replay != null ? replay.gauge : config.getGauge()));
 
 		rhythm = new RhythmTimerProcessor(model,
@@ -524,9 +574,16 @@ public class BMSPlayer extends MainState {
 			} else {
 				resource.setTargetScoreData(resource.getRivalScoreData());
 			}
+			if (battle2P != null) {
+				// BATTLE: ターゲットは 2P。スキンのターゲットの値に 2P の現在のスコアを出す
+				resource.setTargetScoreData(judge.getScoreData(1));
+			}
 			getScoreDataProperty().setTargetScore(score.getRuleScore(), score.decodeGhost(),
 					resource.getTargetScoreData() != null ? resource.getTargetScoreData().getRuleScore() : 0, null,
 					judge.getScoreData().getNotes(), judge.getScoreData().getRuleMaxScore());
+			if (battle2P != null) {
+				getScoreDataProperty().updateLiveRivalScore(0);
+			}
 		}
 	}
 
@@ -724,7 +781,9 @@ public class BMSPlayer extends MainState {
 					}
 					timer.switchTimer(TIMER_GAUGE_MAX_1P, p.gauge.getGauge().isMax());
 					
-					if (updateGaugeAutoShift(p.gauge, resource.getScoringConfig(), gaugeFailed)) {
+					// BATTLE は 1P と 2P の両方が落ちたら閉店する。片方だけ落ちたらそのまま続ける
+					final boolean battleFailed = updateBattleGauge(ptime);
+					if (updateGaugeAutoShift(p.gauge, resource.getScoringConfig(), gaugeFailed) && battleFailed) {
 						state = STATE_FAILED;
 						playTimeTracker.stop(micronow, timer.getNowMicroTime(TIMER_PLAY));
 						timer.setTimerOn(TIMER_FAILED);
@@ -872,11 +931,9 @@ public class BMSPlayer extends MainState {
 			}
 		}
 		laneProperty = new LaneProperty(model.getMode());
-		final AbstractGrooveGauge gauge = AbstractGrooveGauge.create(model, gaugeType, resource, playRule);
-		final FloatArray[] gaugelog = new FloatArray[gauge.getGaugeTypeLength()];
-		for (int i = 0; i < gaugelog.length; i++) {
-			gaugelog[i] = new FloatArray(playtime / 500 + 2);
-		}
+		final AbstractGrooveGauge gauge = createPlayGauge(0, gaugeType);
+		final FloatArray[] gaugelog = createGaugeLog(gauge);
+		createBattleGauge(gaugeType);
 		final AbstractJudgeManager judge = AbstractJudgeManager.create(this, playRule);
 		keyinput = new KeyInputProccessor(this, laneProperty);
 		final LaneRenderer lanerender;
@@ -950,7 +1007,8 @@ public class BMSPlayer extends MainState {
 				}
 				timer.switchTimer(TIMER_GAUGE_MAX_1P, p.gauge.getGauge().isMax());
 				skin.pomyu.updateTimer(this);
-				if (p.gauge.isFailed()) {
+				final boolean battleFailed = updateBattleGauge(ptime);
+				if (p.gauge.isFailed() && battleFailed) {
 					state = STATE_FAILED;
 					timer.setTimerOn(TIMER_FAILED);
 				} else if (ptime > playtime) {
@@ -1218,6 +1276,7 @@ public class BMSPlayer extends MainState {
 		replay.laneShufflePattern = playinfo.laneShufflePattern;
 		replay.rand = playinfo.rand;
 		replay.gauge = config.getGauge();
+		replay.gauge2P = battle2P != null ? battle2P.type : -1;
 		replay.primaryScoringRuleId = resource.getPrimaryScoringSelection().effective().id();
 		replay.requestedPrimaryScoringRuleId = resource.getPrimaryScoringSelection().requested().id();
 		replay.primaryScoringFallbackReason = resource.getPrimaryScoringSelection().reason();
@@ -1308,6 +1367,24 @@ public class BMSPlayer extends MainState {
 			case FINISHED -> true;
 			case PLAYING, FAILED -> false;
 		};
+	}
+
+	/**
+	 * BATTLE の 2P のゲージログとタイマーを更新する
+	 *
+	 * @return 2P が閉店しているか。BATTLE でなければ常に true(1P だけで閉店を決める)
+	 */
+	private boolean updateBattleGauge(long ptime) {
+		if (battle2P == null) {
+			return true;
+		}
+		for (int i = 0; i < battle2P.gaugelog.length; i++) {
+			if (battle2P.gaugelog[i].size <= ptime / 500) {
+				battle2P.gaugelog[i].add(battle2P.gauge.getValue(i));
+			}
+		}
+		timer.switchTimer(TIMER_GAUGE_MAX_2P, battle2P.gauge.getGauge().isMax());
+		return battle2P.gauge.isFailed();
 	}
 
 	static boolean updateGaugeAutoShift(AbstractGrooveGauge gauge, PlayerConfig config, boolean failureForClosure) {
@@ -1512,8 +1589,36 @@ public class BMSPlayer extends MainState {
 		return getGauge(0);
 	}
 
+	/**
+	 * 指定プレイヤー側のゲージ。BATTLE の 2P は 2P のゲージ、それ以外の 2P 以降は 1P のゲージ(左右で共有)
+	 *
+	 * @param player 0:1P 1:2P
+	 */
 	public AbstractGrooveGauge getGauge(int player) {
-		return players[player] != null ? players[player].gauge : null;
+		if (player == 1 && battle2P != null) {
+			return battle2P.gauge;
+		}
+		final int index = player >= 0 && player < players.length ? player : 0;
+		return players[index] != null ? players[index].gauge : null;
+	}
+
+	/**
+	 * BATTLE の 2P のゲージログ。BATTLE でなければ null
+	 */
+	public FloatArray[] getBattleGaugeLog() {
+		return battle2P != null ? battle2P.gaugelog : null;
+	}
+
+	/**
+	 * BATTLE の 2P の判定を反映する(ゲージ・フルコンボ・ライバル(ターゲット)としての 2P のスコア)
+	 */
+	void updateBattle2P(int judge, long time) {
+		final AbstractJudgeManager judgem = players[0].judge;
+		battle2P.gauge.updateJudgment(judge, judgem.lastJudgmentDelta());
+		final ScoreData score = judgem.getScoreData(1);
+		timer.switchTimer(TIMER_FULLCOMBO_2P, judgem.getPastNotes(1) == score.getNotes()
+				&& judgem.getPastNotes(1) == judgem.getCombo(1));
+		getScoreDataProperty().updateLiveRivalScore(score.getRuleScore());
 	}
 
 	public boolean isNoteEnd() {
@@ -1522,6 +1627,10 @@ public class BMSPlayer extends MainState {
 
 	public boolean isNoteEnd(int player) {
 		var judge = players[player].judge;
+		if (judge.isBattle()) {
+			return judge.getPastNotes(0) == judge.getScoreData(0).getNotes()
+					&& judge.getPastNotes(1) == judge.getScoreData(1).getNotes();
+		}
 		return judge.getPastNotes() == judge.getScoreData().getNotes();
 	}
 

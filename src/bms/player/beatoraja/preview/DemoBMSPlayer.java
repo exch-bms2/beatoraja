@@ -96,7 +96,11 @@ public final class DemoBMSPlayer extends BMSPlayer implements PreviewDemo {
 		// 閉店はハードゲージで見せる。それ以外はプレイヤー設定のゲージ
 		prepareDemoPlay(scenario == FAILED ? GrooveGauge.HARD : resource.getPlayerConfig().getGauge());
 		getScoreDataProperty().setTargetScore(best.getExscore(), null, target.getExscore(), null,
-				resource.getBMSModel().getTotalNotes());
+				battle ? getJudgeManager().getScoreData().getNotes() : resource.getBMSModel().getTotalNotes());
+		if (battle) {
+			// BATTLE: ターゲットの値に 2P の現在のスコアを出す
+			getScoreDataProperty().updateLiveRivalScore(0);
+		}
 		prepared = true;
 	}
 

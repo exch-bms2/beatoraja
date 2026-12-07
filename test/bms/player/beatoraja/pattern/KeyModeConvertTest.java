@@ -157,6 +157,15 @@ public final class KeyModeConvertTest {
         config.setKeyModeConvert(KeyModeConvert.BATTLE.id());
         check(config.getKeyModeConvert() == 3 && Setting.of(config).convert() == KeyModeConvert.BATTLE, "BATTLE in config");
         check(Setting.of(config).legacyDoubleOption(1) == 1, "BATTLE keeps the DP option (skin ID 54)");
+        config.setGauge(3);
+        check(config.getGauge2P() == 3, "2P gauge follows 1P until set");
+        config.setGauge2P(1);
+        check(config.getGauge2P() == 1 && config.getGauge() == 3, "2P gauge is separate once set");
+        config.setGauge2P(9);
+        check(config.getGauge2P() == 5, "2P gauge is clamped");
+        var saved = new Json().toJson(config);
+        check(config(new Json(), saved).getGauge2P() == 5, "2P gauge is saved");
+        check(new ReplayData().gauge2P == -1, "replays without a 2P gauge use the 1P gauge");
 
         var replay = new ReplayData();
         new Setting(KeyModeConvert.BATTLE, 3, 0, 1).writeTo(replay);

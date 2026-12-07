@@ -19,6 +19,7 @@ import com.badlogic.gdx.utils.ObjectMap;
 
 import bms.player.beatoraja.*;
 import bms.model.BMSModel;
+import bms.model.Mode;
 import bms.model.Note;
 import bms.model.TimeLine;
 import bms.player.beatoraja.decide.MusicDecide;
@@ -59,6 +60,7 @@ public final class SkinPreviewSandboxTest {
 		demoCourseResultShowsTheWholeCourse();
 		demoSelectBrowsesFixtureBars();
 		demoPlayRunsTheChartSilently();
+		battleDemoPlaysBothSides();
 		previewPausesSeeksAndRewinds();
 		resultScenariosChangeTheScore();
 		courseScenarioFailsMidway();
@@ -517,6 +519,67 @@ public final class SkinPreviewSandboxTest {
 			check(player.getPastNotes() < judgedAt10, "judges rewound");
 			context.seek(5000);
 			eq(player.getPastNotes(), judgedAt10, "same judges at the same time");
+			context.dispose();
+		} finally {
+			Gdx.files = oldFiles;
+		}
+	}
+
+	/**
+	 * BATTLE スキンのデモ: SP の譜面を左右に複製し、1P/2P を別々に数える。2P のゲージは別に持ち、
+	 * 2P のスコアをターゲットの値として出す
+	 */
+	private static void battleDemoPlaysBothSides() throws Exception {
+		GdxNativesLoader.load();
+		final var oldFiles = Gdx.files;
+		Gdx.files = new Lwjgl3Files();
+		try (var gl = new MockTextureEnvironment()) {
+			final AtomicLong nanos = new AtomicLong(1_000_000_000L);
+			final MainController main = allocate(MainController.class);
+			final Config config = new Config();
+			set(main, MainController.class, "config", config);
+			final Config resourceConfig = new Config();
+			resourceConfig.setAudioConfig(new AudioConfig());
+			final PreviewContext context = new PreviewContext(nanos::get,
+					new PlayerResource(null, resourceConfig, new PlayerConfig()), new IntMap<>());
+			final TimerManager timer = context.timer();
+			final BMSPlayer player = (BMSPlayer) PreviewStates.create(main, context, SkinType.PLAY_7KEYS_BATTLE);
+			final BMSModel model = context.resource().getBMSModel();
+			eq(model.getMode().ordinal(), Mode.BEAT_14K.ordinal(), "battle chart is laid out on both sides");
+			check(player.isBattle() && player.getSkinType() == SkinType.PLAY_7KEYS_BATTLE, "battle skin type");
+
+			final PlaySkin skin = new PlaySkin(header());
+			skin.setInput(500);
+			skin.setLoadend(1000);
+			skin.setPlaystart(1000);
+			skin.setFinishMargin(1000);
+			skin.setFadeout(500);
+			context.attach(player, skin);
+			while (player.getState() != BMSPlayer.STATE_PLAY && timer.getNowTime() < 5000) {
+				advance(nanos, context, 100);
+			}
+			final var judge = player.getJudgeManager();
+			check(judge.isBattle(), "judge splits 1P and 2P");
+			final int sideNotes = model.getTotalNotes() / 2;
+			eq(judge.getScoreData(0).getNotes(), sideNotes, "1P notes");
+			eq(judge.getScoreData(1).getNotes(), sideNotes, "2P notes");
+			check(player.getGauge(1) != null && player.getGauge(1) != player.getGauge(0), "2P has its own gauge");
+			while (player.getState() == BMSPlayer.STATE_PLAY && timer.getNowTime() < 60_000) {
+				advance(nanos, context, 20);
+			}
+			eq(player.getState(), BMSPlayer.STATE_FINISHED, "battle plays to the end");
+			check(player.isNoteEnd(), "both sides judged every note");
+			eq(judge.getPastNotes(0), sideNotes, "1P judged its notes");
+			eq(judge.getPastNotes(1), sideNotes, "2P judged its notes");
+			eq(judge.getScoreData(0).getExscore(), sideNotes * 2, "1P all PGREAT");
+			eq(judge.getScoreData(1).getExscore(), sideNotes * 2, "2P all PGREAT");
+			eq(judge.getScoreData(1).getCombo(), sideNotes, "2P full combo");
+			eq(player.getScoreDataProperty().getNowEXScore(), sideNotes * 2, "1P score property");
+			eq(player.getScoreDataProperty().getRivalScore(), sideNotes * 2, "2P score as the target");
+			eq(player.getScoreDataProperty().getNowRivalScore(), sideNotes * 2, "2P live score as the target");
+			check(player.getGauge(0).getGauge().isMax() && player.getGauge(1).getGauge().isMax(), "both gauges filled");
+			check(timer.isTimerOn(TIMER_FULLCOMBO_2P), "2P full combo timer");
+			check(player.getBattleGaugeLog() != null && player.getBattleGaugeLog()[0].size > 0, "2P gauge log");
 			context.dispose();
 		} finally {
 			Gdx.files = oldFiles;
