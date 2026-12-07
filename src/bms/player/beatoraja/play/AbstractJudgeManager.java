@@ -24,9 +24,31 @@ public abstract class AbstractJudgeManager {
 	final AudioDriver keysound;
 	private final AbstractGrooveGauge scoringGauge;
 	/**
-	 * 現在の判定カウント内訳
+	 * 現在の判定カウント内訳。BATTLE では 1P の分
 	 */
 	private ScoreData score = new ScoreData();
+	/**
+	 * BATTLE の 2P のスコア・コンボ・ゴースト。BATTLE でなければ null
+	 */
+	private BattleSide battle2P;
+
+	/**
+	 * BATTLE の 2P 側の判定の記録。1P 側はこのクラスの score などをそのまま使う
+	 */
+	static final class BattleSide {
+		final ScoreData score;
+		int combo;
+		final int[] ghostJudge;
+		final int[] ghostDuration;
+
+		BattleSide(ScoreData score, int notes) {
+			this.score = score;
+			ghostJudge = new int[notes];
+			ghostDuration = new int[notes];
+			Arrays.fill(ghostJudge, 4);
+			Arrays.fill(ghostDuration, 1000000);
+		}
+	}
 
 	/**
 	 * 現在のコンボ数
@@ -84,6 +106,13 @@ public abstract class AbstractJudgeManager {
 	}
 	public PlayerResource.TimingData getTimingData() { return new PlayerResource.TimingData(timingHistory.toArray(), getTimingJudgeArea()); }
 	public void completeScoreStatistics() {
+		completeScoreStatistics(score, ghostJudge, ghostDuration);
+		if (battle2P != null) {
+			completeScoreStatistics(battle2P.score, battle2P.ghostJudge, battle2P.ghostDuration);
+		}
+	}
+
+	private static void completeScoreStatistics(ScoreData score, int[] ghostJudge, int[] ghostDuration) {
 		long total = 0;
 		for (int i = 0; i < ghostJudge.length; i++) total += ghostJudge[i] < 4 ? ghostDuration[i] : 1_000_000;
 		score.setTotalDuration(total);
@@ -119,6 +148,13 @@ public abstract class AbstractJudgeManager {
 		return isHeadless() ? scoringGauge : main.getGauge();
 	}
 
+	/**
+	 * レーンのプレイヤー側のゲージ。BATTLE の 2P のレーンは 2P のゲージ
+	 */
+	final AbstractGrooveGauge gauge(LaneState state) {
+		return battle2P != null && state.player == 1 ? main.getGauge(1) : gauge();
+	}
+
 	static AbstractJudgeManager create(BMSPlayer main, BMSPlayerRule rule) {
 		if (rule == BMSPlayerRule.LunaticRave2) return new LunaticRave2JudgeManager(main);
 		if (rule == BMSPlayerRule.Angolmois) return new AngolmoisJudgeManager(main);
@@ -145,9 +181,18 @@ public abstract class AbstractJudgeManager {
 			}
 		}
 		score = new ScoreData(orgmode);
-		int scoringNotes = scoringNoteCount(model);
+		// BATTLE は 1P/2P で判定を分ける(表示用の判定だけ。副判定は全レーンを 1 人分として数える)
+		final boolean battle = !isHeadless() && main.isBattle() && model.getMode().player == 2;
+		int scoringNotes = battle ? BattleSides.notes(model, 0) : scoringNoteCount(model);
 		score.setNotes(scoringNotes);
 		score.setSha256(model.getSHA256());
+		battle2P = null;
+		if (battle) {
+			final ScoreData score2P = new ScoreData(orgmode);
+			score2P.setNotes(BattleSides.notes(model, 1));
+			score2P.setSha256(model.getSHA256());
+			battle2P = new BattleSide(score2P, score2P.getNotes());
+		}
 		ghostJudge = new int[scoringNotes];
 		ghostDuration = new int[scoringNotes];
 		Arrays.fill(ghostJudge, 4);
@@ -156,6 +201,10 @@ public abstract class AbstractJudgeManager {
 		final JudgeProperty rule = playerRule.judge;
 		score.setJudgeAlgorithm(judgeAlgorithm(resource));
 		score.setRule(playerRule);
+		if (battle2P != null) {
+			battle2P.score.setJudgeAlgorithm(score.getJudgeAlgorithm());
+			battle2P.score.setRule(playerRule);
+		}
 		combocond = rule.combo;
 		final LaneProperty lanes = main.getLaneProperty();
 		keyassign = lanes.getKeyLaneAssign();
@@ -404,6 +453,11 @@ public abstract class AbstractJudgeManager {
 
 	final void updateMicro(LaneState state, Note n, long mtime, int judge, long mfast, boolean judgeVanish,
 			boolean playGuideSE) {
+		// BATTLE の 2P のレーンなら 2P のスコア・コンボ・ゴーストに記録する
+		final BattleSide side2P = battle2P != null && state.player == 1 ? battle2P : null;
+		final ScoreData score = side2P != null ? side2P.score : this.score;
+		final int[] ghostJudge = side2P != null ? side2P.ghostJudge : this.ghostJudge;
+		final int[] ghostDuration = side2P != null ? side2P.ghostDuration : this.ghostDuration;
 		if (judgeVanish) {
 			if (score.getPassnotes() < ghostJudge.length) {
 				ghostJudge[score.getPassnotes()] = judge;
@@ -430,15 +484,25 @@ public abstract class AbstractJudgeManager {
 		}
 
 		boolean keepCombo = keepsCombo(n, judge);
-		if (incrementsCombo(n, judge)) {
-			combo++;
-			score.setCombo(Math.max(score.getCombo(), combo));
-			coursecombo++;
-			coursemaxcombo = coursemaxcombo > coursecombo ? coursemaxcombo : coursecombo;
-		}
-		if (!keepCombo) {
-			combo = 0;
-			coursecombo = 0;
+		if (side2P != null) {
+			if (incrementsCombo(n, judge)) {
+				side2P.combo++;
+				score.setCombo(Math.max(score.getCombo(), side2P.combo));
+			}
+			if (!keepCombo) {
+				side2P.combo = 0;
+			}
+		} else {
+			if (incrementsCombo(n, judge)) {
+				combo++;
+				score.setCombo(Math.max(score.getCombo(), combo));
+				coursecombo++;
+				coursemaxcombo = coursemaxcombo > coursecombo ? coursemaxcombo : coursecombo;
+			}
+			if (!keepCombo) {
+				combo = 0;
+				coursecombo = 0;
+			}
 		}
 
 		if (isHeadless()) {
@@ -466,7 +530,7 @@ public abstract class AbstractJudgeManager {
 			}
 			main.timer.setTimerOn(COMBO_TIMER[judgeindex]);
 			judgenow[judgeindex] = judge + 1;
-			judgecombo[judgeindex] = main.getJudgeManager().getCourseCombo();
+			judgecombo[judgeindex] = side2P != null ? side2P.combo : main.getJudgeManager().getCourseCombo();
 			judgefast[judgeindex] = mfast / 1000;
 			mjudgefast[judgeindex] = mfast;
 		}
@@ -477,7 +541,11 @@ public abstract class AbstractJudgeManager {
 			main.timer.setTimerOn(TIMER_JUDGE_1P_KEYS + slot);
 		}
 		lastJudgmentDelta = mfast;
-		main.update(judge, mtime / 1000);
+		if (side2P != null) {
+			main.updateBattle2P(judge, mtime / 1000);
+		} else {
+			main.update(judge, mtime / 1000);
+		}
 		if (playGuideSE) {
 			keysound.play(judge, mfast >= 0);
 		}
@@ -572,6 +640,43 @@ public abstract class AbstractJudgeManager {
 
 	public ScoreData getScoreData() {
 		return score;
+	}
+
+	/**
+	 * BATTLE で 1P/2P の判定を分けているか
+	 */
+	public boolean isBattle() {
+		return battle2P != null;
+	}
+
+	/**
+	 * 指定プレイヤー側のスコア。BATTLE 以外、または 1P は {@link #getScoreData()}
+	 *
+	 * @param player 0:1P 1:2P
+	 */
+	public ScoreData getScoreData(int player) {
+		return player == 1 && battle2P != null ? battle2P.score : score;
+	}
+
+	/**
+	 * 指定プレイヤー側の現在のコンボ数。BATTLE 以外、または 1P は {@link #getCombo()}
+	 */
+	public int getCombo(int player) {
+		return player == 1 && battle2P != null ? battle2P.combo : combo;
+	}
+
+	/**
+	 * 指定プレイヤー側の処理済みノーツ数。BATTLE 以外、または 1P は {@link #getPastNotes()}
+	 */
+	public int getPastNotes(int player) {
+		return getScoreData(player).getPassnotes();
+	}
+
+	/**
+	 * 指定プレイヤー側のゴースト(判定ログ)
+	 */
+	public int[] getGhost(int player) {
+		return player == 1 && battle2P != null ? battle2P.ghostJudge : ghostJudge;
 	}
 
 	/**

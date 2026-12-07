@@ -190,7 +190,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 					}
 				} else if (note instanceof MineNote mnote && pressed) {
 					// 地雷ノート判定
-					gauge().addValue((float) -mnote.getDamage());
+					gauge(state).addValue((float) -mnote.getDamage());
 //					System.out.println("Mine Damage : " + (float) mnote.getDamage());
 					playNote(note, config);
 				}
@@ -266,7 +266,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 			if (state.inclease) {
 				state.mpassingcount += (mtime - prevmtime);
 				if (state.mpassingcount > hcnmduration) {
-					gauge().update(1, 0.5f);
+					gauge(state).update(1, 0.5f);
 //					 System.out.println("HCN : Gauge increase");
 					state.mpassingcount -= hcnmduration;
 				}
@@ -278,7 +278,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 			} else {
 				state.mpassingcount -= (mtime - prevmtime);
 				if (state.mpassingcount < -hcnmduration) {
-					gauge().update(3, 0.5f);
+					gauge(state).update(3, 0.5f);
 //					 System.out.println("HCN : Gauge decrease");
 					state.mpassingcount += hcnmduration;
 				}

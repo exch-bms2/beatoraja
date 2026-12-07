@@ -610,6 +610,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 
 						gauger.setStarttime(values[17]);
 						gauger.setEndtime(values[18]);
+						gauger.setPlayer(playside);
 
 						skin.add(gauger);
 					}
@@ -696,6 +697,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 
 						gauger.setStarttime(values[17]);
 						gauger.setEndtime(values[18]);
+						gauger.setPlayer(playside);
 
 						skin.add(gauger);
 					}

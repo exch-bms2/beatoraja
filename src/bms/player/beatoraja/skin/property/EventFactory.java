@@ -364,6 +364,16 @@ public class EventFactory {
 			}
 		}),
 	    /**
+	     * 2P側(BATTLE)ゲージの変更
+	     */
+		gauge2p(41, (state, arg1) -> {
+			if(state instanceof MusicSelector) {
+	            PlayerConfig config = state.resource.getPlayerConfig();
+	            config.setGauge2P((config.getGauge2P() + (arg1 >= 0 ? 1 : 5)) % 6);
+	            state.play(OPTION_CHANGE);
+			}
+		}),
+	    /**
 	     * 1P側譜面オプションの変更
 	     */
 		option1p(42, (state, arg1) -> {

@@ -76,6 +76,10 @@ public final class PlayerConfig {
 	 */
 	private int gauge = 0;
 	/**
+	 * BATTLE の 2P のゲージの種類。-1 は 1P と同じ
+	 */
+	private int gauge2P = -1;
+	/**
 	 * 譜面オプション
 	 */
 	private int random;
@@ -401,6 +405,17 @@ public final class PlayerConfig {
 
 	public void setGauge(int gauge) {
 		this.gauge = gauge;
+	}
+
+	/**
+	 * BATTLE の 2P のゲージの種類。未設定なら 1P と同じ
+	 */
+	public int getGauge2P() {
+		return gauge2P >= 0 ? gauge2P : gauge;
+	}
+
+	public void setGauge2P(int gauge2P) {
+		this.gauge2P = MathUtils.clamp(gauge2P, 0, 5);
 	}
 
 	public int getRandom() {
@@ -1215,6 +1230,7 @@ public final class PlayerConfig {
 		}
 
 		gauge = MathUtils.clamp(gauge, 0, 5);
+		gauge2P = gauge2P < 0 ? -1 : MathUtils.clamp(gauge2P, 0, 5);
 		gaugeAutoShift = MathUtils.clamp(gaugeAutoShift, GAUGEAUTOSHIFT_NONE, GAUGEAUTOSHIFT_SELECT_TO_UNDER);
 		bottomShiftableGauge = MathUtils.clamp(bottomShiftableGauge, GrooveGauge.ASSISTEASY, GrooveGauge.NORMAL);
 		random = MathUtils.clamp(random, 0, 9);

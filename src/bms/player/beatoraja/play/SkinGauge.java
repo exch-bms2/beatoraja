@@ -84,6 +84,21 @@ public final class SkinGauge extends SkinObject {
 	 * 譜面オプションによるプレイモード変更時にボーダーが丁度割り切れるゲージ粒数になっているかがチェック済みかどうか
 	 */
 	private boolean isCheckedModeChanged = false;
+	/**
+	 * 表示するゲージのプレイヤー側 0:1P 1:2P。BATTLE 以外では 2P も 1P のゲージを表示する
+	 */
+	private int player = 0;
+
+	/**
+	 * 表示するゲージのプレイヤー側(LR2 の #SRC_GROOVEGAUGE の index) 0:1P 1:2P
+	 */
+	public void setPlayer(int player) {
+		this.player = player == 1 ? 1 : 0;
+	}
+
+	public int getPlayer() {
+		return player;
+	}
 
 	public SkinGauge(TextureRegion[][] image, int timer, int cycle, int parts, int type, int range, int duration) {
 		this.image = new SkinSourceImageSet(image, timer, cycle);
@@ -98,7 +113,7 @@ public final class SkinGauge extends SkinObject {
 		super.prepare(time, state);
 		AbstractGrooveGauge gauge = null;
 		if(state instanceof BMSPlayer player) {
-			gauge = player.getGauge();
+			gauge = player.getGauge(this.player);
 		} else if(state instanceof AbstractResult result) {
 			gauge = result.getDisplayGauge();
 		}

@@ -45,6 +45,10 @@ public class ScoreDataProperty {
     
     private int totalnotes;
     private int maximumScore;
+    /**
+     * BATTLE: ライバル(ターゲット)の値として 2P の現在のスコアを出している
+     */
+    private boolean liveRival = false;
 
     /** Clears derived values without replacing the object held by skins. */
     public void clear() {
@@ -54,7 +58,7 @@ public class ScoreDataProperty {
         rivalrateInt = rivalrateAfterDot = nextrank = previousNotes = totalnotes = 0;
         bestscorerate = nowbestscorerate = nowrate = rate = rivalscorerate = nowrivalscorerate = 0;
         bestGhost = rivalGhost = null;
-        useBestGhost = useRivalGhost = false;
+        useBestGhost = useRivalGhost = liveRival = false;
         java.util.Arrays.fill(rank, false);
         java.util.Arrays.fill(nowrank, false);
         java.util.Arrays.fill(bestrank, false);
@@ -144,6 +148,9 @@ public class ScoreDataProperty {
     }
 
     private void updateNowRivalScore(int notes, int totalnotes) {
+        if (liveRival) {
+            return;
+        }
         final int maximum = score != null ? score.getRuleMaxScore() : 0;
         final double progressMaximum = score != null ? score.getRuleProgressMaximum(notes) : 0;
         if (useRivalGhost) {
@@ -167,6 +174,9 @@ public class ScoreDataProperty {
     }
     
     public void updateTargetScore(int rivalscore) {
+        if (liveRival) {
+            return;
+        }
     	this.rivalscore = rivalscore;
         rivalscorerate = maximumScore == 0 ? 0 : (float) rivalscore / maximumScore;
         rivalrateInt = (int)(rivalscorerate * 100);
@@ -182,7 +192,23 @@ public class ScoreDataProperty {
         setTargetScore(bestscore, bestGhost, rivalscore, rivalGhost, totalnotes, totalnotes * 2);
     }
 
+    /**
+     * BATTLE: 2P の現在のスコアを、ライバル(ターゲット)のスコアとして出す。
+     * LR2 の BATTLE スキンはライバル(ターゲット)の値の欄に 2P の値を表示する。
+     * 以後、ライバルの値はゴーストや進み具合から推定せず、この値をそのまま使う({@link #setTargetScore} で解除)
+     *
+     * @param score 2P の現在のスコア
+     */
+    public void updateLiveRivalScore(int score) {
+        liveRival = true;
+        rivalscore = nowrivalscore = score;
+        rivalscorerate = nowrivalscorerate = maximumScore == 0 ? 0 : (float) score / maximumScore;
+        rivalrateInt = (int)(rivalscorerate * 100);
+        rivalrateAfterDot = ((int)(rivalscorerate * 10000)) % 100;
+    }
+
     public void setTargetScore(int bestscore, int[] bestGhost, int rivalscore, int[] rivalGhost, int totalnotes, int maximumScore) {
+        liveRival = false;
         this.bestscore = bestscore;
         this.bestGhost = bestGhost;
         this.rivalscore = rivalscore;

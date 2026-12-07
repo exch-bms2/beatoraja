@@ -53,6 +53,10 @@ public final class ReplayData implements Validatable {
 	 * ゲージの種類
 	 */
 	public int gauge;
+	/**
+	 * BATTLE の 2P のゲージの種類。-1 は記録していない(1P と同じ)
+	 */
+	public int gauge2P = -1;
 	/** Missing in older replays, which always use beatoraja. */
 	public String primaryScoringRuleId;
 	public String requestedPrimaryScoringRuleId;

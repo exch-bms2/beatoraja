@@ -304,6 +304,35 @@ public class BooleanPropertyFactory {
 		});
 	}
 
+	/**
+	 * BATTLE の 2P の現在のランク(1P の {@link #createNowRank} と同じ区切り)。BATTLE 以外は false
+	 */
+	private static DrawProperty createBattle2PRank(int rank) {
+		final int[] values = { 0, 6, 9, 12, 15, 18, 21, 24, 28 };
+		final int low = values[rank];
+		final int high = values[rank + 1];
+		return new DrawProperty(DrawProperty.TYPE_NO_STATIC, (state) -> {
+			if (!(state instanceof BMSPlayer bp) || !bp.isPlayerReady() || !bp.getJudgeManager().isBattle()) {
+				return false;
+			}
+			final ScoreData score = bp.getJudgeManager().getScoreData(1);
+			if (score.getNotes() == 0) {
+				return false;
+			}
+			final double maximum = score.getRuleProgressMaximum(score.getPassnotes());
+			final double rate = maximum == 0 ? 1.0 : score.getRuleScore() / maximum;
+			return rate >= low / 27.0 && (high > 27 || rate < high / 27.0);
+		});
+	}
+
+	/**
+	 * BATTLE の 2P のゲージの種類。BATTLE 以外は Integer.MIN_VALUE
+	 */
+	private static int battle2PGaugeType(MainState state) {
+		return state instanceof BMSPlayer bp && bp.isPlayerReady() && bp.getJudgeManager().isBattle()
+				? bp.getGauge(1).getType() : Integer.MIN_VALUE;
+	}
+
 	private static DrawProperty createBestRank(int rank) {
 		final int[] values = { 0, 6, 9, 12, 15, 18, 21, 24, 28 };
 		final int low = values[rank];
@@ -648,6 +677,26 @@ public class BooleanPropertyFactory {
 		rank_1p_d(205, createNowRank(2)),
 		rank_1p_e(206, createNowRank(1)),
 		rank_1p_f(207, createNowRank(0)),
+		rank_2p_aaa(OPTION_2P_AAA, createBattle2PRank(7)),
+		rank_2p_aa(OPTION_2P_AA, createBattle2PRank(6)),
+		rank_2p_a(OPTION_2P_A, createBattle2PRank(5)),
+		rank_2p_b(OPTION_2P_B, createBattle2PRank(4)),
+		rank_2p_c(OPTION_2P_C, createBattle2PRank(3)),
+		rank_2p_d(OPTION_2P_D, createBattle2PRank(2)),
+		rank_2p_e(OPTION_2P_E, createBattle2PRank(1)),
+		rank_2p_f(OPTION_2P_F, createBattle2PRank(0)),
+		gauge_groove_2p(OPTION_GAUGE_GROOVE_2P, DrawProperty.TYPE_NO_STATIC, (state) -> {
+			final int type = battle2PGaugeType(state);
+			return type != Integer.MIN_VALUE && type <= 2;
+		}),
+		gauge_hard_2p(OPTION_GAUGE_HARD_2P, DrawProperty.TYPE_NO_STATIC, (state) -> {
+			final int type = battle2PGaugeType(state);
+			return type != Integer.MIN_VALUE && type >= 3;
+		}),
+		gauge_ex_2p(OPTION_GAUGE_EX_2P, DrawProperty.TYPE_NO_STATIC, (state) -> {
+			final int type = battle2PGaugeType(state);
+			return type == 0 || type == 1 || type == 4 || type == 5 || type == 7 || type == 8;
+		}),
 		rank_result_1p_aaa(OPTION_RESULT_AAA_1P, createNowRank(7)),
 		rank_result_1p_aa(OPTION_RESULT_AA_1P, createNowRank(6)),
 		rank_result_1p_a(OPTION_RESULT_A_1P, createNowRank(5)),
