@@ -110,7 +110,7 @@ public class SkinConfiguration extends MainState {
 				seekPreview(PREVIEW_SEEK_MILLIS);
 			}
 			if (input.isActivated(KeyboardShortcut.PREVIEW_SCENARIO)) {
-				nextPreviewScenario();
+				changePreviewScenario(1);
 			}
 		}
 		int mov = -input.getScroll();
@@ -649,12 +649,16 @@ public class SkinConfiguration extends MainState {
 		}
 	}
 
-	/** プレビューを次のシナリオに切り替える(クリア / 失敗など)。シナリオがなければ最初からやり直す */
-	public void nextPreviewScenario() {
+	/**
+	 * プレビューのシナリオを切り替える(クリア / 失敗など)。シナリオがなければ最初からやり直す
+	 *
+	 * @param direction 0以上で次、負で前のシナリオ
+	 */
+	public void changePreviewScenario(int direction) {
 		if (previewContext != null) {
 			final int count = previewContext.scenarios().size();
 			if (count > 1) {
-				previewContext.setScenario((previewContext.scenario() + 1) % count);
+				previewContext.setScenario(Math.floorMod(previewContext.scenario() + (direction >= 0 ? 1 : -1), count));
 			} else {
 				previewContext.rewind();
 			}

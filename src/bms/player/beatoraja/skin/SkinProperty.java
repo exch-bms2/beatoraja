@@ -1093,6 +1093,14 @@ public class SkinProperty {
 	public static final int BUTTON_SKINSELECT_BATTLE9 = 184;
 	public static final int BUTTON_SKINSELECT_COURSE_RESULT = 185;
 	public static final int BUTTON_CHANGE_SKIN = 190;
+	/** スキン設定画面のプレビューを最初から再生する */
+	public static final int BUTTON_PREVIEW_RESTART = 191;
+	/** スキン設定画面のプレビューを一時停止する・再開する */
+	public static final int BUTTON_PREVIEW_PAUSE = 192;
+	/** スキン設定画面のプレビューを前後に移動する(arg1 &gt;= 0 で進める、&lt; 0 で戻す) */
+	public static final int BUTTON_PREVIEW_SEEK = 193;
+	/** スキン設定画面のプレビューのシナリオを切り替える(arg1 &gt;= 0 で次、&lt; 0 で前) */
+	public static final int BUTTON_PREVIEW_SCENARIO = 194;
 	public static final int BUTTON_OPEN_IR_WEBSITE = 210;
 	public static final int BUTTON_SKIN_CUSTOMIZE1 = 220;
 	public static final int BUTTON_SKIN_CUSTOMIZE10 = 229;
