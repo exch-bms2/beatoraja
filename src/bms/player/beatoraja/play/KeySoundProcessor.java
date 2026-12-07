@@ -11,6 +11,10 @@ import bms.player.beatoraja.Config;
 import bms.player.beatoraja.audio.AudioBus;
 import bms.player.beatoraja.audio.AudioDriver;
 
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 /**
  * キー音処理用クラス
  * 
@@ -56,13 +60,7 @@ public class KeySoundProcessor {
 
 		public AutoplayThread(BMSModel model, long starttime) {
 			this.starttime = starttime;
-			Array<TimeLine> tls = new Array<TimeLine>();
-			for(TimeLine tl : model.getAllTimeLines()) {
-				if(tl.getBackGroundNotes().length > 0) {
-					tls.add(tl);
-				}
-			}
-			timelines = tls.toArray(TimeLine.class);
+			timelines = Stream.of(model.getAllTimeLines()).filter(tl -> tl.getBackGroundNotes().length > 0).toArray(TimeLine[]::new);
 		}
 
 		@Override
