@@ -10,6 +10,7 @@ import java.util.Arrays;
 public final class WindowsImeBridgeTest {
     public static void main(String[] args) throws Exception {
         lifecycleDiagnostics();
+        conversionKeyRouting();
         var json = new com.badlogic.gdx.utils.Json();
         var config = json.fromJson(bms.player.beatoraja.Config.class, "{}");
         check(config.isImeBridgeEnabled(), "Older configurations enable the IME bridge by default");
@@ -65,6 +66,37 @@ public final class WindowsImeBridgeTest {
         next.close();
         editing(); asynchronousFinish(); inheritedKeys(); geometry();
         System.out.println("WindowsImeBridgeTest passed (synthetic IMM, Enter/cancel, editing, focus/stale callbacks, bounded finish, HiDPI math; NO Win32 runtime)");
+    }
+
+    private static void conversionKeyRouting() {
+        final int convert = 0x1c, nonconvert = 0x1d;
+        var support = new WindowsImeTestSupport();
+        check(support.current == null, "Enabling the bridge alone does not attach an IME hook");
+        var session = new TextInputSession(support.bridge, new TextInputSession.EditorState("", 0, 0));
+        var nativeIme = support.current;
+        for (int key : new int[]{convert, nonconvert}) {
+            check(nativeIme.send(KEYDOWN, key, 0) == 123 && nativeIme.send(KEYUP, key, 0) == 123,
+                    "Active editor forwards conversion-key down/up messages");
+            check(nativeIme.send(KEYDOWN, PROCESS, key) == 123 && nativeIme.send(KEYUP, PROCESS, key) == 123,
+                    "Bridge also forwards VK_PROCESSKEY unchanged to the downstream window procedure");
+        }
+        check(nativeIme.send(0x290, convert, 0) == 123 && nativeIme.send(0x291, convert, 0) == 123,
+                "WM_IME_KEYDOWN/UP are forwarded, not explicitly swallowed by the bridge");
+        nativeIme.start();
+        check(nativeIme.send(KEYDOWN, PROCESS, convert) == 123
+                && nativeIme.send(KEYUP, PROCESS, convert) == 123,
+                "Composition does not make the bridge consume conversion key messages");
+        nativeIme.end();
+        nativeIme.key(convert, true);
+        session.close();
+        check(nativeIme.detached == 0, "A held conversion key retains the passive hook");
+        check(nativeIme.send(KEYDOWN, convert, 1L << 30) == 0,
+                "A conversion key held at editor close is intentionally suppressed until release");
+        check(nativeIme.send(KEYDOWN, nonconvert, 0) == 123
+                && nativeIme.send(KEYUP, nonconvert, 0) == 123,
+                "Passive hook does not block a fresh unrelated conversion key");
+        nativeIme.key(convert, false);
+        check(nativeIme.detached == 1, "Conversion-key release clears the passive guard and detaches");
     }
 
     private static void lifecycleDiagnostics() {
