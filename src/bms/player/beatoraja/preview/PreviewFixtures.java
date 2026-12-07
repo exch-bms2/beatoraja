@@ -15,6 +15,9 @@ import bms.player.beatoraja.ReplayData;
 import bms.player.beatoraja.RivalDataAccessor;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ir.IRPlayerData;
+import bms.player.beatoraja.pattern.KeyModeConvert;
+import bms.player.beatoraja.pattern.ModeModifier;
+import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.ir.IRScoreData;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.AbstractGrooveGauge;
@@ -171,12 +174,21 @@ public final class PreviewFixtures {
 	}
 
 	/**
-	 * プレイ画面のデータを PlayerResource に入れる(オートプレイ)。自己ベストとターゲットは同じ譜面の疑似プレイ
+	 * プレイ画面のデータを PlayerResource に入れる(オートプレイ)。自己ベストとターゲットは同じ譜面の疑似プレイ。
+	 * 譜面はスキンの種別に合わせる。BATTLE は SP の譜面を、本物のプレイと同じ変換(KEY MODE CONVERT の BATTLE)で左右に複製する
 	 *
 	 * @return 自己ベストとターゲット
 	 */
-	static ScoreData[] play(PlayerResource resource, Mode mode) {
-		final BMSModel model = playChart(mode);
+	static ScoreData[] play(PlayerResource resource, SkinType type) {
+		final BMSModel model = playChart(type.getMode());
+		if (type.isBattle()) {
+			new ModeModifier(new KeyModeConvert.Setting(KeyModeConvert.BATTLE,
+					KeyModeConvert.Setting.DEFAULT_SEVEN_TO_NINE_PATTERN, 0, 0), 0).modify(model);
+		}
+		return play(resource, model);
+	}
+
+	private static ScoreData[] play(PlayerResource resource, BMSModel model) {
 		resource.setPlayMode(BMSPlayerMode.AUTOPLAY);
 		resource.setBMSModel(model);
 		resource.setSongdata(song(model));

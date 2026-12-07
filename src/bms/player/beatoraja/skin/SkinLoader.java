@@ -69,11 +69,16 @@ public abstract class SkinLoader {
         }
         if(skin == null) {
             SkinConfig.Default defaultSkin = SkinConfig.Default.get(skinType);
-            if (defaultSkin == null) {
-                return null;
+            if (defaultSkin != null) {
+                skinConfig = new SkinConfig(defaultSkin.path);
+                skin = load(state, skinType, skinConfig);
             }
-            skinConfig = new SkinConfig(defaultSkin.path);
-            skin = load(state, skinType, skinConfig);
+        }
+        if (skin == null && skinType != null && skinType.getBattleFallback() != null) {
+            // BATTLE スキンが無ければ、同じレーン配置の通常のプレイスキン(DP)で代用する
+            java.util.logging.Logger.getGlobal().info(skinType.getName() + " のスキンが無いため "
+                    + skinType.getBattleFallback().getName() + " のスキンを使用します");
+            skin = load(state, skinType.getBattleFallback());
         }
         return skin;
     }

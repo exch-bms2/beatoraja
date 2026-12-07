@@ -3,7 +3,6 @@ package bms.player.beatoraja.preview;
 import java.lang.reflect.Proxy;
 import java.util.List;
 
-import bms.model.Mode;
 import bms.model.Note;
 import bms.player.beatoraja.MainController;
 import bms.player.beatoraja.ScoreData;
@@ -11,6 +10,7 @@ import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.GrooveGauge;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.property.EventFactory.EventType;
 
 /**
@@ -37,13 +37,17 @@ public final class DemoBMSPlayer extends BMSPlayer implements PreviewDemo {
 	private boolean prepared;
 	private int scenario = AUTO;
 
-	public DemoBMSPlayer(MainController main, PreviewContext context, Mode mode) {
-		this(main, context, PreviewFixtures.play(context.resource(), mode));
+	/** BATTLE スキンのデモか */
+	private final boolean battle;
+
+	public DemoBMSPlayer(MainController main, PreviewContext context, SkinType type) {
+		this(main, context, PreviewFixtures.play(context.resource(), type), type.isBattle());
 	}
 
-	private DemoBMSPlayer(MainController main, PreviewContext context, ScoreData[] scores) {
+	private DemoBMSPlayer(MainController main, PreviewContext context, ScoreData[] scores, boolean battle) {
 		super(main, context.timer(), context.resource(), silentAudio());
 		this.context = context;
+		this.battle = battle;
 		best = scores[0];
 		target = scores[1];
 	}
@@ -107,6 +111,11 @@ public final class DemoBMSPlayer extends BMSPlayer implements PreviewDemo {
 		}
 		// MISSES: 区間の中で、16分4つに1つを見逃す。FAILED: 見逃し続ける
 		return scenario == MISSES && (position > MISS_TO || (note.getMicroTime() / 100_000) % 4 != 0);
+	}
+
+	@Override
+	public boolean isBattle() {
+		return battle;
 	}
 
 	@Override

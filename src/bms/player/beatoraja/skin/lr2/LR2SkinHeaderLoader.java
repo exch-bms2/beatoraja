@@ -87,7 +87,8 @@ enum HeaderCommand implements Command<LR2SkinHeaderLoader> {
 		loader.header.setName(str[2]);
 		loader.header.setAuthor(str[3]);
 		switch (loader.header.getSkinType()) {
-			case PLAY_5KEYS, PLAY_7KEYS, PLAY_9KEYS, PLAY_10KEYS, PLAY_14KEYS, PLAY_24KEYS, PLAY_24KEYS_DOUBLE -> {
+			case PLAY_5KEYS, PLAY_7KEYS, PLAY_9KEYS, PLAY_10KEYS, PLAY_14KEYS, PLAY_24KEYS, PLAY_24KEYS_DOUBLE,
+					PLAY_5KEYS_BATTLE, PLAY_7KEYS_BATTLE, PLAY_9KEYS_BATTLE, PLAY_24KEYS_BATTLE -> {
 				loader.options.add(new CustomOption("BGA Size", new int[]{30,31}, new String[]{"Normal", "Extend"}));
 				loader.options.add(new CustomOption("Ghost", new int[]{34,35,36,37}, new String[]{"Off", "Type A", "Type B", "Type C"}));
 				loader.options.add(new CustomOption("Score Graph", new int[]{38,39}, new String[]{"Off", "On"}));

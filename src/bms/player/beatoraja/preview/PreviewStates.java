@@ -16,8 +16,8 @@ public final class PreviewStates {
 	public static boolean supports(SkinType type) {
 		return switch (type) {
 			case MUSIC_SELECT, DECIDE, RESULT, COURSE_RESULT -> true;
-			// バトルはプレイ中に譜面を2人分に作り替えるので、従来どおり
-			default -> type.isPlay() && !type.isBattle() && type.getMode() != null;
+			// BATTLE は SP の譜面を左右に複製して見せる。左右に並べるモードがない 9KEYS BATTLE は従来どおり
+			default -> type.isPlay() && type.getMode() != null && (!type.isBattle() || type.getMode() != type.getLaneMode());
 		};
 	}
 
@@ -31,7 +31,7 @@ public final class PreviewStates {
 				if (!supports(type)) {
 					throw new IllegalArgumentException("No preview state for " + type);
 				}
-				yield new DemoBMSPlayer(main, context, type.getMode());
+				yield new DemoBMSPlayer(main, context, type);
 			}
 		};
 	}
