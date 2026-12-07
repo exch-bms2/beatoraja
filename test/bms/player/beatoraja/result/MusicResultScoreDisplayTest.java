@@ -22,6 +22,7 @@ import bms.player.beatoraja.play.GrooveGauge;
 import bms.player.beatoraja.skin.property.FloatPropertyFactory;
 import bms.player.beatoraja.skin.property.BooleanPropertyFactory;
 import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
+import bms.player.beatoraja.skin.property.EventFactory;
 
 import static bms.player.beatoraja.input.KeyboardQueueTestSupport.set;
 import static bms.player.beatoraja.skin.SkinProperty.*;
@@ -166,6 +167,11 @@ public final class MusicResultScoreDisplayTest {
         result.prepareScoreDisplay();
         press(result, keyboard, states);
         check(!result.isShowingLr2Score() && rank.isStatic(result), "unavailable without a secondary result");
+        var scoreRuleEvent = EventFactory.getEvent(BUTTON_SCORING_RULE);
+        check(scoreRuleEvent == EventFactory.getEvent("scoring_rule") && scoreRuleEvent.getEventId() == 345,
+                "score rule event resolves by ID and name");
+        scoreRuleEvent.exec(result, 1, 0);
+        check(!result.isShowingSecondaryScore(), "event is ignored without a secondary result");
         var lr2 = new PlayerResource.AlternateResultScore("lr2", "Lunatic Rave 2", secondary, secondaryBest, timedHistory);
         int[] standardArea = {-15, 15, -30, 30, -60, 60, -100, 100, -150, 150};
         int[] lr2Area = {-18, 18, -40, 40, -100, 100, -200, 200, -200, 1000};
@@ -173,6 +179,20 @@ public final class MusicResultScoreDisplayTest {
         resource.setScoringTiming("lr2", new PlayerResource.TimingData(new int[]{20, 40}, lr2Area));
         resource.setAlternateResultScores(List.of(lr2));
         result.prepareScoreDisplay();
+        scoreRuleEvent.exec(result, 1, 0);
+        check(result.isShowingLr2Score() && result.getDisplayScore() == secondary,
+                "event switches the displayed score");
+        timer.setTimerOn(TIMER_FADEOUT);
+        scoreRuleEvent.exec(result, 1, 0);
+        check(result.isShowingLr2Score(), "event is ignored during fadeout");
+        timer.setTimerOff(TIMER_FADEOUT);
+        timer.setTimerOff(TIMER_STARTINPUT);
+        scoreRuleEvent.exec(result, 1, 0);
+        check(result.isShowingLr2Score(), "event is ignored before input starts");
+        timer.setTimerOn(TIMER_STARTINPUT);
+        scoreRuleEvent.exec(result, -1, 0);
+        check(!result.isShowingSecondaryScore() && result.getDisplayScore() == primary,
+                "reverse event returns to the primary score");
         var graph = new SkinGaugeGraphObject();
         var timingGraph = new bms.player.beatoraja.skin.SkinTimingDistributionGraph(301, 1,
                 "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", 1, 1);

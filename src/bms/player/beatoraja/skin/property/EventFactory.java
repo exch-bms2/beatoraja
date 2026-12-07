@@ -604,59 +604,7 @@ public class EventFactory {
 	            selector.play(OPTION_CHANGE);
 			}
 		}),
-		review_reactions(345, (state) -> state.main.openFavoriteReview()),
-		favorite_chart(90, (state, arg1) -> {
-			final boolean next = arg1 >= 0;
-			final Consumer<SongData> changeFav = (sd) -> {
-				int type = 0;
-				if((sd.getSongReview().getFavorite() & SongData.INVISIBLE_CHART) != 0) {
-					type = 2;
-				} else if((sd.getSongReview().getFavorite() & SongData.FAVORITE_CHART) != 0) {
-					type = 1;
-				}				
-				type = (type + (next ? 1 : 2)) % 3;
-				int favorite = sd.getSongReview().getFavorite();
-				switch (type) {
-				case 0:
-					favorite &= 0xffffffff ^ (SongData.FAVORITE_CHART | SongData.INVISIBLE_CHART);
-					break;
-				case 1:
-					favorite |= SongData.FAVORITE_CHART;
-					favorite &= 0xffffffff ^ SongData.INVISIBLE_CHART;
-					break;
-				case 2:
-					favorite |= SongData.INVISIBLE_CHART;
-					favorite &= 0xffffffff ^ SongData.FAVORITE_CHART;
-					break;
-				}
-				sd.getSongReview().setFavorite(favorite);
-				state.main.getSongDatabase().setSongReviews(new SongData[]{sd});
-			};
-			if(state instanceof MusicSelector selector && selector.getSelectedBar() instanceof SongBar songbar) {
-				final SongData sd = songbar.getSongData();
-
-				if (sd != null && sd.getPath() != null) {
-					String message = next ? "Added to Invisible Chart" : "Removed from Favorite Chart";
-					if ((sd.getSongReview().getFavorite() & (SongData.FAVORITE_CHART | SongData.INVISIBLE_CHART)) == 0) {
-						message = next ? "Added to Favorite Chart" : "Added to Invisible Chart";
-					} else if ((sd.getSongReview().getFavorite() & SongData.INVISIBLE_CHART) != 0) {
-						message = next ? "Removed from Invisible Chart" : "Added to Favorite Chart";
-					}
-					
-					changeFav.accept(sd);
-
-					selector.main.getMessageRenderer().addMessage(message, 1200, Color.GREEN, 1);
-					selector.getBarManager().updateBar();
-					selector.play(OPTION_CHANGE);
-				}
-			}
-			if(state instanceof MusicResult) {
-				final SongData sd = state.resource.getSongdata();
-				if(sd != null) {
-					changeFav.accept(sd);					
-				}
-			}
-		}),
+		review_reactions(88, (state) -> state.main.openFavoriteReview()),
 		favorite_song(89, (state, arg1) -> {
 			final boolean next = arg1 >= 0;
 			final Consumer<SongData> changeFav = (sd) -> {
@@ -707,6 +655,58 @@ public class EventFactory {
 				final SongData sd = state.resource.getSongdata();
 				if(sd != null) {
 					changeFav.accept(sd);					
+				}
+			}
+		}),
+		favorite_chart(90, (state, arg1) -> {
+			final boolean next = arg1 >= 0;
+			final Consumer<SongData> changeFav = (sd) -> {
+				int type = 0;
+				if((sd.getSongReview().getFavorite() & SongData.INVISIBLE_CHART) != 0) {
+					type = 2;
+				} else if((sd.getSongReview().getFavorite() & SongData.FAVORITE_CHART) != 0) {
+					type = 1;
+				}
+				type = (type + (next ? 1 : 2)) % 3;
+				int favorite = sd.getSongReview().getFavorite();
+				switch (type) {
+				case 0:
+					favorite &= 0xffffffff ^ (SongData.FAVORITE_CHART | SongData.INVISIBLE_CHART);
+					break;
+				case 1:
+					favorite |= SongData.FAVORITE_CHART;
+					favorite &= 0xffffffff ^ SongData.INVISIBLE_CHART;
+					break;
+				case 2:
+					favorite |= SongData.INVISIBLE_CHART;
+					favorite &= 0xffffffff ^ SongData.FAVORITE_CHART;
+					break;
+				}
+				sd.getSongReview().setFavorite(favorite);
+				state.main.getSongDatabase().setSongReviews(new SongData[]{sd});
+			};
+			if(state instanceof MusicSelector selector && selector.getSelectedBar() instanceof SongBar songbar) {
+				final SongData sd = songbar.getSongData();
+
+				if (sd != null && sd.getPath() != null) {
+					String message = next ? "Added to Invisible Chart" : "Removed from Favorite Chart";
+					if ((sd.getSongReview().getFavorite() & (SongData.FAVORITE_CHART | SongData.INVISIBLE_CHART)) == 0) {
+						message = next ? "Added to Favorite Chart" : "Added to Invisible Chart";
+					} else if ((sd.getSongReview().getFavorite() & SongData.INVISIBLE_CHART) != 0) {
+						message = next ? "Removed from Invisible Chart" : "Added to Favorite Chart";
+					}
+
+					changeFav.accept(sd);
+
+					selector.main.getMessageRenderer().addMessage(message, 1200, Color.GREEN, 1);
+					selector.getBarManager().updateBar();
+					selector.play(OPTION_CHANGE);
+				}
+			}
+			if(state instanceof MusicResult) {
+				final SongData sd = state.resource.getSongdata();
+				if(sd != null) {
+					changeFav.accept(sd);
 				}
 			}
 		}),
@@ -789,6 +789,11 @@ public class EventFactory {
 			}
 		}),
 
+		scoring_rule(345, (state, arg1) -> {
+			if (state instanceof MusicResult result) {
+				result.changeScoreDisplay(arg1);
+			}
+		}),
 		extranotedepth(350, (state, arg1) -> {
 			if(state instanceof MusicSelector) {
 				final int depthlength = 4;

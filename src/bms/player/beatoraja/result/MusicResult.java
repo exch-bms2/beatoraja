@@ -158,6 +158,14 @@ public class MusicResult extends AbstractResult {
 		return !alternateScores.isEmpty();
 	}
 
+	public void changeScoreDisplay(int direction) {
+		if (!canSwitchScoreDisplay() || getSkin() == null || getSkin().isTextInputActive()
+				|| timer.isTimerOn(TIMER_FADEOUT) || !timer.isTimerOn(TIMER_STARTINPUT)
+				|| timer.getNowTime() <= getSkin().getInput()) return;
+		scoreDisplayIndex = Math.floorMod(scoreDisplayIndex + (direction >= 0 ? 1 : -1), alternateScores.size() + 1);
+		updateScoreRuleNotice();
+	}
+
 	public boolean isShowingSecondaryScore() {
 		return scoreDisplayIndex != 0;
 	}
@@ -546,8 +554,7 @@ public class MusicResult extends AbstractResult {
 		if (!timer.isTimerOn(TIMER_FADEOUT) && timer.isTimerOn(TIMER_STARTINPUT)) {
 			if (time > getSkin().getInput()) {
 				if (switchPressed) {
-					scoreDisplayIndex = (scoreDisplayIndex + 1) % (alternateScores.size() + 1);
-					updateScoreRuleNotice();
+					changeScoreDisplay(1);
 				}
 				boolean ok = false;
 				for (int i = 0; i < property.getAssignLength(); i++) {

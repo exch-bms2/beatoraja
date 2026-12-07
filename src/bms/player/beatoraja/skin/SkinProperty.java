@@ -1112,6 +1112,7 @@ public class SkinProperty {
 	public static final int BUTTON_LIFT = 331;
 	public static final int BUTTON_HIDDEN = 332;
 	public static final int BUTTON_JUDGEALGORITHM = 340;
+	public static final int BUTTON_SCORING_RULE = 345;
 	public static final int BUTTON_EXTRANOTE = 350;
 	public static final int BUTTON_MINEMODE = 351;
 	public static final int BUTTON_SCROLLMODE = 352;
