@@ -20,6 +20,7 @@ import bms.player.beatoraja.MainController.IRStatus;
 import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.*;
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.GrooveGauge;
 import bms.player.beatoraja.play.SecondaryScoringRule;
@@ -115,8 +116,8 @@ public class MusicResult extends AbstractResult {
 		}
 
 		updateScoreDatabase();
-		// リプレイの自動保存
-		if (resource.getScoreData() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
+		// リプレイの自動保存。BATTLE は自己ベストと比べる条件が意味を持たず、通常のリプレイを上書きしうるので自動保存しない
+		if (resource.getScoreData() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && !isBattleResult()) {
 			for (int i = 0; i < REPLAY_SIZE; i++) {
 				if (ReplayAutoSaveConstraint.get(resource.getPlayerConfig().getAutoSaveReplay()[i]).isQualified(oldscore,
 						resource.getScoreData())) {
@@ -354,7 +355,7 @@ public class MusicResult extends AbstractResult {
 					? standard.gaugeHistory().gauge().getType() : score.getGauge();
 			completed = standard.completed();
 		}
-		if (score == null) return null;
+		if (score == null || isBattleResult()) return null;
 		FloatArray history = gauges != null && gauge >= 0 && gauge < gauges.length ? gauges[gauge] : null;
 		return new IRScoreSelection(score, previous != null ? previous : new ScoreData(),
 				completed && history != null && history.size > 0 && history.peek() > 0);
@@ -517,8 +518,8 @@ public class MusicResult extends AbstractResult {
 						main.changeState(MainStateType.PLAY);
 					} else if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY
 							&& key == ResultKeyProperty.ResultKey.REPLAY_SAME) {
-						// 同じ譜面でリプレイ
-						if(resource.isUpdateScore()) {
+						// 同じ譜面でリプレイ。BATTLE はスコアを保存しないので、アシスト扱いでも同じ譜面でリプレイできる
+						if(resource.isUpdateScore() || isBattleResult()) {
 							Logger.getGlobal().info("同じ譜面でリプレイ");							
 						} else {
 							Logger.getGlobal().info("アシストモード時は同じ譜面でリプレイできません");
@@ -600,10 +601,18 @@ public class MusicResult extends AbstractResult {
 		}
 	}
 
+	/**
+	 * BATTLE(KEY MODE CONVERT)のプレイの結果か。BATTLE のスコアは保存・IR 送信せず、リプレイは手動でだけ保存する
+	 */
+	boolean isBattleResult() {
+		return KeyModeConvert.isBattle(resource.getReplayData());
+	}
+
 	public void saveReplayData(int index) {
 		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && resource.getCourseBMSModels() == null
 				&& resource.getScoreData() != null) {
-			if (saveReplay[index] != ReplayStatus.SAVED && resource.isUpdateScore()) {
+			// BATTLE はアシスト扱いだがスコアを残さないので、リプレイだけは保存できる
+			if (saveReplay[index] != ReplayStatus.SAVED && (resource.isUpdateScore() || isBattleResult())) {
 				ReplayData rd = resource.getReplayData();
 				if (main.getPlayDataAccessor().wrireReplayData(rd, resource.getBMSModel(),
 						resource.getPlayerConfig().getLnmode(), index)) {
@@ -671,7 +680,9 @@ public class MusicResult extends AbstractResult {
 				resource.getPlayerConfig().getLnmode());
 		oldscore = oldsc != null ? oldsc : new ScoreData();
 
-		getScoreDataProperty().setTargetScore(oldscore.getExscore(), resource.getTargetScoreData() != null ? resource.getTargetScoreData().getExscore() : 0, resource.getBMSModel().getTotalNotes());
+		// BATTLE のターゲットは 2P。ノーツ数は片側の数
+		getScoreDataProperty().setTargetScore(oldscore.getExscore(), resource.getTargetScoreData() != null ? resource.getTargetScoreData().getExscore() : 0,
+				isBattleResult() ? newscore.getNotes() : resource.getBMSModel().getTotalNotes());
 		getScoreDataProperty().update(newscore);
 		// duration average
 		int count = 0;
@@ -775,7 +786,10 @@ public class MusicResult extends AbstractResult {
 			newscore = cscore;
 		}
 
-		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY
+		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && isBattleResult()) {
+			// BATTLE は 1P/2P の対戦なので、SP 譜面のスコア(ランプ・プレイ回数を含む)には残さない
+			Logger.getGlobal().info("BATTLE のため、スコア登録はされません");
+		} else if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY
 				&& newscore.getRule() != BMSPlayerRule.LunaticRave2) {
 			main.getPlayDataAccessor().writeScoreData(resource.getScoreData(), resource.getBMSModel(),
 					resource.getPlayerConfig().getLnmode(), resource.isUpdateScore());

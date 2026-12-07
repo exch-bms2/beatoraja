@@ -489,7 +489,7 @@ public class BMSPlayer extends MainState {
 	 * KEY MODE CONVERT の BATTLE でプレイしているか(1P/2P 対戦。BATTLE スキンを使う)
 	 */
 	public boolean isBattle() {
-		return playinfo != null && KeyModeConvert.get(playinfo.keyModeConvert) == KeyModeConvert.BATTLE;
+		return KeyModeConvert.isBattle(playinfo);
 	}
 
 	public void create() {
@@ -819,7 +819,8 @@ public class BMSPlayer extends MainState {
 				keysound.stopBGPlay();
 				if ((input.startPressed() ^ input.isSelectPressed()) && resource.getCourseBMSModels() == null
 						&& autoplay.mode == BMSPlayerMode.Mode.PLAY) {
-					if (!resource.isUpdateScore()) {
+					// BATTLE はスコアを保存しないので、アシスト扱いでも同じ譜面でリプレイできる
+					if (!resource.isUpdateScore() && !isBattle()) {
 						resource.getReplayData().randomoptionseed = -1;
 						Logger.getGlobal().info("アシストモード時は同じ譜面でリプレイできません");
 					} else if (input.startPressed()) {
