@@ -159,11 +159,7 @@ public class SkinConfiguration extends MainState {
 	public void executeEvent(int id, int arg1, int arg2) {
 		switch (id) {
 		case BUTTON_CHANGE_SKIN:
-			if (arg1 >= 0) {
-				setNextSkin();
-			} else {
-				setPrevSkin();
-			}
+			changeSkin(arg1);
 			break;
 		default:
 			if (SkinPropertyMapper.isSkinCustomizeButton(id)) {
@@ -222,9 +218,9 @@ public class SkinConfiguration extends MainState {
 		}
 	}
 
-	private void setNextSkin() { setOtherSkin(1); }
-
-	private void setPrevSkin() { setOtherSkin(-1); }
+	public void changeSkin(int direction) {
+		setOtherSkin(direction >= 0 ? 1 : -1);
+	}
 
 	private void setOtherSkin(int indexDiff) {
 		if (availableSkins.isEmpty()) {

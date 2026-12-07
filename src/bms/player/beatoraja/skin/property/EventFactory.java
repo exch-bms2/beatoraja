@@ -4,6 +4,7 @@ import bms.player.beatoraja.audio.EffectControl;
 import bms.player.beatoraja.audio.EqualizerControl;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.config.KeyConfiguration;
+import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.external.DesktopActions;
 import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.ir.*;
@@ -237,6 +238,11 @@ public class EventFactory {
 			if(state instanceof MusicSelector) {
 				state.main.changeState(MainStateType.SKINCONFIG);
 			}			
+		}),
+		change_skin(SkinProperty.BUTTON_CHANGE_SKIN, (state, arg1) -> {
+			if (state instanceof SkinConfiguration configuration) {
+				configuration.changeSkin(arg1);
+			}
 		}),
 		play(15, (state) -> {
 			if(state instanceof MusicSelector) {

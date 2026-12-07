@@ -19,6 +19,7 @@ public final class ConfigurationSkinCompatibilityTest {
     public static void main(String[] args) throws Exception {
         var fixture = new Fixture();
         verifyScrollAndButtons(fixture);
+        verifyChangeSkinEvent(fixture);
         verifyFiles(fixture);
         verifyPreviewOffsets(fixture);
         verifyKeyEvents(fixture);
@@ -76,6 +77,40 @@ public final class ConfigurationSkinCompatibilityTest {
             check(loaded != null, "load skin selection definition");
             eq(loaded.getCustomPropertyCount(), 10, "automatic row count includes button 229");
             loaded.dispose();
+        }
+    }
+
+    private static void verifyChangeSkinEvent(Fixture f) throws Exception {
+        var view = new SkinConfiguration(f.main, f.player);
+        var skin = new SkinConfigurationSkin(header());
+        var available = new ArrayList<SkinHeader>();
+        for (int i = 0; i < 3; i++) {
+            var header = header();
+            header.setPath(Path.of("skin/event-test-" + i + ".json"));
+            available.add(header);
+        }
+        set(view, SkinConfiguration.class, "skin", skin);
+        set(view, SkinConfiguration.class, "type", SkinType.SKIN_SELECT);
+        set(view, SkinConfiguration.class, "availableSkins", available);
+        set(view, SkinConfiguration.class, "selectedSkinIndex", -1);
+        var event = EventFactory.getEvent("change_skin");
+        check(event != null && event == EventFactory.getEvent(SkinProperty.BUTTON_CHANGE_SKIN)
+                && event.getEventId() == 190, "change_skin resolves by name and legacy ID");
+        try {
+            event.exec(view, 0, 0);
+            check(view.getSelectedSkinHeader() == available.get(0), "select first available skin");
+            event.exec(view, 1, 0);
+            check(view.getSelectedSkinHeader() == available.get(1), "named event selects next skin");
+            view.executeEvent(190, -1, 0);
+            check(view.getSelectedSkinHeader() == available.get(0), "direct legacy call selects previous skin");
+            event.exec(view, -1, 0);
+            check(view.getSelectedSkinHeader() == available.get(2), "reverse selection wraps");
+            EventFactory.getEvent(190).exec(view, 1, 0);
+            check(view.getSelectedSkinHeader() == available.get(0), "numeric event wraps forward");
+            event.exec(new KeyConfiguration(f.main), 1, 0);
+        } finally {
+            view.shutdown();
+            skin.dispose();
         }
     }
 
