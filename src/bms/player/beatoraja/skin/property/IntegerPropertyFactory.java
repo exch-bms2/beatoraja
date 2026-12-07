@@ -1355,6 +1355,9 @@ public class IntegerPropertyFactory {
 			return Integer.MIN_VALUE;
 		}),
 
+		/** LR2: 0 = fullscreen, 1 = windowed (including borderless). */
+		screen_mode(80, (state) -> state.main.getConfig().getDisplaymode() == Config.DisplayMode.FULLSCREEN ? 0 : 1),
+		vsync(82, (state) -> state.main.getConfig().isVsync() ? 1 : 0),
 		favorite_song(89, (state) -> {
 			final SongData sd = state.resource.getSongdata();
 			if(sd != null) {

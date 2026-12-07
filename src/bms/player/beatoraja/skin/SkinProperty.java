@@ -1074,6 +1074,8 @@ public class SkinProperty {
 	public static final int BUTTON_GAUGEAUTOSHIFT = 78;
 	public static final int BUTTON_BOTTOMSIFTABLEFGAUGE = 341;
 	public static final int BUTTON_RIVAL = 79;
+	public static final int BUTTON_SCREEN_MODE = 80;
+	public static final int BUTTON_VSYNC = 82;
 	public static final int BUTTON_FAVORITTE_SONG = 89;
 	public static final int BUTTON_FAVORITTE_CHART = 90;
 	public static final int BUTTON_SKINSELECT_7KEY = 170;

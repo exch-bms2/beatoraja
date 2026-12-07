@@ -280,6 +280,19 @@ public final class MainController {
 		return config;
 	}
 
+	public void toggleScreenMode() {
+		if (windowMode != null && windowMode.toggle()) {
+			config.setDisplaymode(Gdx.graphics.isFullscreen() ? Config.DisplayMode.FULLSCREEN : Config.DisplayMode.WINDOW);
+		}
+	}
+
+	public void toggleVsync() {
+		if (Gdx.graphics == null) return;
+		boolean enabled = !config.isVsync();
+		Gdx.graphics.setVSync(enabled);
+		config.setVsync(enabled);
+	}
+
 	public PlayerConfig getPlayerConfig() {
 		return player;
 	}
@@ -679,7 +692,7 @@ public final class MainController {
             }
             // fullscrees - windowed
             if (input.isActivated(KeyboardShortcut.SWITCH_SCREEN_MODE)) {
-                if (windowMode.toggle()) config.setDisplaymode(Gdx.graphics.isFullscreen() ? Config.DisplayMode.FULLSCREEN : Config.DisplayMode.WINDOW);
+                toggleScreenMode();
             }
 
             // if (input.getFunctionstate()[4] && input.getFunctiontime()[4] != 0) {

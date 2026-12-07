@@ -636,6 +636,8 @@ public class EventFactory {
 	            selector.play(OPTION_CHANGE);
 			}
 		}),
+		screen_mode(SkinProperty.BUTTON_SCREEN_MODE, (state) -> state.main.toggleScreenMode()),
+		vsync(SkinProperty.BUTTON_VSYNC, (state) -> state.main.toggleVsync()),
 		review_reactions(88, (state) -> state.main.openFavoriteReview()),
 		favorite_song(89, (state, arg1) -> {
 			final boolean next = arg1 >= 0;

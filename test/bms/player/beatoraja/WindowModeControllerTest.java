@@ -1,16 +1,25 @@
 package bms.player.beatoraja;
 
 import bms.player.beatoraja.WindowModeController.*;
+import bms.player.beatoraja.config.KeyConfiguration;
+import bms.player.beatoraja.skin.property.EventFactory;
+import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Graphics;
+import java.lang.reflect.Proxy;
+
+import static bms.player.beatoraja.input.KeyboardQueueTestSupport.*;
 
 /** Synthetic desktop topology and transition failures; no GLFW context or user configuration. */
 public final class WindowModeControllerTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         testRestoreAndResize();
         testFullscreenStartup();
         testFailures();
         testReentrantResize();
         testPlacement();
         testCompositorPlacement();
+        testSkinDisplayEvents();
         System.out.println("WindowModeControllerTest passed (logical restoration, startup fallback, monitor changes and failures)");
     }
 
@@ -110,6 +119,60 @@ public final class WindowModeControllerTest {
         };
         check(c.toggle() && c.toggle() && callbacks[0] == 2 && !c.isSwitching(),
                 "Complete outer transitions and release reentrancy guard");
+    }
+
+    private static void testSkinDisplayEvents() throws Exception {
+        var previousGraphics = Gdx.graphics;
+        var backend = new Fake();
+        var config = new Config();
+        config.setDisplaymode(Config.DisplayMode.WINDOW);
+        config.setVsync(false);
+        var main = allocate(MainController.class);
+        set(main, MainController.class, "config", config);
+        set(main, MainController.class, "windowMode", new WindowModeController(backend, 640, 480));
+        var state = new KeyConfiguration(main);
+        var screenEvent = EventFactory.getEvent(80);
+        var vsyncEvent = EventFactory.getEvent(82);
+        var screenIndex = IntegerPropertyFactory.getImageIndexProperty(80);
+        var vsyncIndex = IntegerPropertyFactory.getImageIndexProperty(82);
+        check(screenEvent == EventFactory.getEvent("screen_mode") && screenEvent.getEventId() == 80,
+                "Screen event resolves by ID and name");
+        check(vsyncEvent == EventFactory.getEvent("vsync") && vsyncEvent.getEventId() == 82,
+                "VSync event resolves by ID and name");
+        check(screenIndex == IntegerPropertyFactory.getImageIndexProperty("screen_mode")
+                && vsyncIndex == IntegerPropertyFactory.getImageIndexProperty("vsync"), "Named LR2 image indices");
+        boolean[] vsync = {false};
+        int[] vsyncCalls = {0};
+        Gdx.graphics = (Graphics) Proxy.newProxyInstance(Graphics.class.getClassLoader(), new Class<?>[]{Graphics.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("isFullscreen")) return backend.fullscreen;
+                    if (method.getName().equals("setVSync")) { vsync[0] = (boolean) args[0]; vsyncCalls[0]++; }
+                    return null;
+                });
+        try {
+            check(screenIndex.get(state) == 1 && vsyncIndex.get(state) == 0, "Initial LR2 window/off images");
+            screenEvent.exec(state);
+            check(backend.fullscreen && config.getDisplaymode() == Config.DisplayMode.FULLSCREEN
+                    && screenIndex.get(state) == 0, "Screen event updates backend, configuration and LR2 image");
+            main.toggleScreenMode(); // The same entry point used by F4.
+            check(!backend.fullscreen && screenIndex.get(state) == 1
+                    && backend.bounds.equals(new Bounds(100, 80, 1000, 700)), "F4 path restores bounds and LR2 image");
+            backend.failEnter = true;
+            screenEvent.exec(state);
+            check(config.getDisplaymode() == Config.DisplayMode.WINDOW && screenIndex.get(state) == 1,
+                    "Failed screen transition keeps the current configuration and image");
+            config.setDisplaymode(Config.DisplayMode.BORDERLESS);
+            check(screenIndex.get(state) == 1, "Borderless uses the LR2 window image");
+            int fps = config.getMaxFramePerSecond();
+            vsyncEvent.exec(state);
+            check(vsync[0] && config.isVsync() && vsyncIndex.get(state) == 1, "VSync immediately enables backend and setting");
+            vsyncEvent.exec(state);
+            check(!vsync[0] && !config.isVsync() && vsyncIndex.get(state) == 0 && vsyncCalls[0] == 2,
+                    "VSync immediately disables backend and setting");
+            check(config.getMaxFramePerSecond() == fps, "VSync toggles preserve the configured frame limit");
+        } finally {
+            Gdx.graphics = previousGraphics;
+        }
     }
 
     private static final class Fake implements Backend {
