@@ -869,7 +869,8 @@ public class Skin {
 	public static boolean supportsAllOffset(SkinType type) {
 		if (type == null) return false;
 		return switch (type) {
-			case PLAY_5KEYS, PLAY_7KEYS, PLAY_9KEYS, PLAY_10KEYS, PLAY_14KEYS, PLAY_24KEYS, PLAY_24KEYS_DOUBLE -> true;
+			case PLAY_5KEYS, PLAY_7KEYS, PLAY_9KEYS, PLAY_10KEYS, PLAY_14KEYS, PLAY_24KEYS, PLAY_24KEYS_DOUBLE,
+					PLAY_5KEYS_BATTLE, PLAY_7KEYS_BATTLE, PLAY_9KEYS_BATTLE, PLAY_24KEYS_BATTLE -> true;
 			default -> false;
 		};
 	}

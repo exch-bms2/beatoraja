@@ -46,7 +46,7 @@ public class ModeModifier extends PatternModifier {
 		}
 		switch (setting.convert()) {
 			case SEVEN_TO_NINE -> shuffleLanes(model, Algorithm.SEVEN_TO_NINE, afterMode);
-			case DOUBLE_MIRROR -> {
+			case DOUBLE_MIRROR, BATTLE -> {
 				model.setMode(afterMode);
 				// 1P 側のレーンを 2P 側に複製する
 				new PlayerBattleModifier().modify(model);

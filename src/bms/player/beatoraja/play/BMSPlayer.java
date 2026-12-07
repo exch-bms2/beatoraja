@@ -431,12 +431,14 @@ public class BMSPlayer extends MainState {
 	}
 
 	public SkinType getSkinType() {
-		for(SkinType type : SkinType.values()) {
-			if(type.getMode() == model.getMode()) {
-				return type;
-			}
-		}
-		return null;
+		return SkinType.getPlaySkinType(model.getMode(), isBattle());
+	}
+
+	/**
+	 * KEY MODE CONVERT の BATTLE でプレイしているか(1P/2P 対戦。BATTLE スキンを使う)
+	 */
+	public boolean isBattle() {
+		return playinfo != null && KeyModeConvert.get(playinfo.keyModeConvert) == KeyModeConvert.BATTLE;
 	}
 
 	public void create() {

@@ -412,7 +412,9 @@ public final class SkinPreviewSandboxTest {
 			final TimerManager timer = context.timer();
 			check(PreviewStates.supports(SkinType.PLAY_7KEYS) && PreviewStates.supports(SkinType.PLAY_14KEYS),
 					"play skins have a demo");
-			check(!PreviewStates.supports(SkinType.PLAY_7KEYS_BATTLE), "battle stays on the old preview");
+			check(PreviewStates.supports(SkinType.PLAY_7KEYS_BATTLE) && PreviewStates.supports(SkinType.PLAY_5KEYS_BATTLE)
+					&& PreviewStates.supports(SkinType.PLAY_24KEYS_BATTLE), "battle skins have a demo play");
+			check(!PreviewStates.supports(SkinType.PLAY_9KEYS_BATTLE), "9KEYS BATTLE stays on the old preview");
 			final MainState demo = PreviewStates.create(main, context, SkinType.PLAY_7KEYS);
 			check(demo instanceof BMSPlayer, "demo is a real BMSPlayer: " + demo.getClass().getSimpleName());
 			final BMSPlayer player = (BMSPlayer) demo;

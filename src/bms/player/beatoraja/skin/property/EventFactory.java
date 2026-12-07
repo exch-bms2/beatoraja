@@ -861,7 +861,7 @@ public class EventFactory {
 			}
 		}),
 		/**
-		 * KEY MODE CONVERT の変換先 0:OFF 1:7to9 2:DOUBLE MIRROR を循環
+		 * KEY MODE CONVERT の変換先 0:OFF 1:7to9 2:DOUBLE MIRROR 3:BATTLE を循環
 		 */
 		keymode_convert(355, (state, arg1) -> {
 			if(state instanceof MusicSelector) {
@@ -872,7 +872,7 @@ public class EventFactory {
 			}
 		}),
 		/**
-		 * DOUBLE MIRROR の皿 0:手動 1:AUTO を切り替え
+		 * DOUBLE MIRROR / BATTLE の皿 0:手動 1:AUTO を切り替え
 		 */
 		double_mirror_scratch(356, (state, arg1) -> {
 			if(state instanceof MusicSelector) {

@@ -358,7 +358,7 @@ public class PlayConfigurationView implements Initializable {
 		initComboBox(scoreop, scoreOptions);
 		initComboBox(scoreop2, scoreOptions);
 		initComboBox(doubleop, new String[] { "OFF", "FLIP" });
-		initComboBox(keymodeconvert, new String[] { "OFF", "7 to 9", "DOUBLE MIRROR" });
+		initComboBox(keymodeconvert, new String[] { "OFF", "7 to 9", "DOUBLE MIRROR", "BATTLE" });
 		initComboBox(doublemirrorscratch, new String[] { arg1.getString("DOUBLE_MIRROR_SCRATCH_MANUAL"), arg1.getString("DOUBLE_MIRROR_SCRATCH_AUTO") });
 		// 皿位置は 1〜6。コンボボックスの項目番号 = 皿位置 - 1
 		initComboBox(seventoninepattern, new String[] { "SC1KEY2~8", "SC1KEY3~9", "SC2KEY3~9", "SC8KEY1~7", "SC9KEY1~7", "SC9KEY2~8" });

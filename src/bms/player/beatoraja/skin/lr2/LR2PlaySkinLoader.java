@@ -896,7 +896,8 @@ public class LR2PlaySkinLoader extends LR2SkinCSVLoader<PlaySkin> {
 	}
 
 	public PlaySkin loadSkin(MainState player, SkinHeader header, IntIntMap option) throws IOException {
-		mode = type.getMode();
+		// BATTLE スキンは 2P のレーン(11〜17, 16)も定義するので、1P/2P を並べたモードでレーンを用意する
+		mode = type.getLaneMode();
 		note = new SkinSource[mode.key];
 		lnstart = new SkinSource[mode.key];
 		lnend = new SkinSource[mode.key];

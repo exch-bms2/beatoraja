@@ -47,7 +47,8 @@ public final class SkinCatalog {
         if (header.getSkinType() == type) return true;
         return header.getType() == SkinHeader.TYPE_LR2SKIN
                 && ((header.getSkinType() == SkinType.PLAY_7KEYS && type == SkinType.PLAY_5KEYS)
-                    || (header.getSkinType() == SkinType.PLAY_14KEYS && type == SkinType.PLAY_10KEYS));
+                    || (header.getSkinType() == SkinType.PLAY_14KEYS && type == SkinType.PLAY_10KEYS)
+                    || (header.getSkinType() == SkinType.PLAY_7KEYS_BATTLE && type == SkinType.PLAY_5KEYS_BATTLE));
     }
 
     public static boolean samePath(String first, String second) {

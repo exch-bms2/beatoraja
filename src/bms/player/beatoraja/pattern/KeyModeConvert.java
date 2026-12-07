@@ -21,6 +21,11 @@ public enum KeyModeConvert {
 	SEVEN_TO_NINE(RandomStage.BEFORE_CONVERT),
 	/** SP 譜面を左右に複製して DP にする。RANDOM は変換後の DP として 1P/2P 別に掛ける */
 	DOUBLE_MIRROR(RandomStage.AFTER_CONVERT),
+	/**
+	 * SP 譜面を左右に複製し、1P と 2P で対戦する(BATTLE スキンでプレイする)。
+	 * 譜面の作り方は DOUBLE MIRROR と同じで、RANDOM は変換後に 1P/2P 別に掛ける
+	 */
+	BATTLE(RandomStage.AFTER_CONVERT),
 	;
 
 	/**
@@ -68,7 +73,7 @@ public enum KeyModeConvert {
 		return switch (this) {
 			case OFF -> null;
 			case SEVEN_TO_NINE -> source == Mode.BEAT_7K ? Mode.POPN_9K : null;
-			case DOUBLE_MIRROR -> switch (source) {
+			case DOUBLE_MIRROR, BATTLE -> switch (source) {
 				case BEAT_5K -> Mode.BEAT_10K;
 				case BEAT_7K -> Mode.BEAT_14K;
 				case KEYBOARD_24K -> Mode.KEYBOARD_24K_DOUBLE;
@@ -83,7 +88,7 @@ public enum KeyModeConvert {
 	 * @param convert 変換の種類
 	 * @param sevenToNinePattern 7to9 の皿位置 1:SC1KEY2~8 2:SC1KEY3~9 3:SC2KEY3~9 4:SC8KEY1~7 5:SC9KEY1~7 6:SC9KEY2~8
 	 * @param sevenToNineType 7to9 の皿の処理 0:そのまま 1:連打回避 2:交互
-	 * @param doubleMirrorScratch DOUBLE MIRROR の皿 0:手動 1:AUTO
+	 * @param doubleMirrorScratch DOUBLE MIRROR / BATTLE の皿 0:手動 1:AUTO
 	 */
 	public record Setting(KeyModeConvert convert, int sevenToNinePattern, int sevenToNineType, int doubleMirrorScratch) {
 
@@ -174,7 +179,8 @@ public enum KeyModeConvert {
 			return switch (convert) {
 				case OFF -> AssistLevel.NONE;
 				case SEVEN_TO_NINE -> AssistLevel.LIGHT_ASSIST;
-				case DOUBLE_MIRROR -> doubleMirrorScratch == 1 ? AssistLevel.ASSIST : AssistLevel.LIGHT_ASSIST;
+				// BATTLE は 1P/2P のスコアを分けるまでは DOUBLE MIRROR と同じ扱いにして、通常のスコアとして残さない
+				case DOUBLE_MIRROR, BATTLE -> doubleMirrorScratch == 1 ? AssistLevel.ASSIST : AssistLevel.LIGHT_ASSIST;
 			};
 		}
 

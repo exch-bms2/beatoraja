@@ -229,17 +229,24 @@ public class SkinConfigurationView implements Initializable {
 					// header.getName()
 					// + " - " + header.getMode());
 					skinheader.add(header);
-					// 7/14key skinは5/10keyにも加える
+					// 7/14key skinは5/10keyにも、7key battle skinは5key battleにも加える
 					if(header.getType() == SkinHeader.TYPE_LR2SKIN &&
-							(header.getSkinType() == SkinType.PLAY_7KEYS || header.getSkinType() == SkinType.PLAY_14KEYS)) {
+							(header.getSkinType() == SkinType.PLAY_7KEYS || header.getSkinType() == SkinType.PLAY_14KEYS
+							|| header.getSkinType() == SkinType.PLAY_7KEYS_BATTLE)) {
 						header = loader.loadSkin(path, null);
 
 						if(header.getSkinType() == SkinType.PLAY_7KEYS && !header.getName().toLowerCase().contains("7key")) {
 							header.setName(header.getName() + " (7KEYS) ");
 						} else if(header.getSkinType() == SkinType.PLAY_14KEYS && !header.getName().toLowerCase().contains("14key")) {
 							header.setName(header.getName() + " (14KEYS) ");
+						} else if(header.getSkinType() == SkinType.PLAY_7KEYS_BATTLE && !header.getName().toLowerCase().contains("7key")) {
+							header.setName(header.getName() + " (7KEYS BATTLE) ");
 						}
-						header.setSkinType(header.getSkinType() == SkinType.PLAY_7KEYS ? SkinType.PLAY_5KEYS : SkinType.PLAY_10KEYS);
+						header.setSkinType(switch (header.getSkinType()) {
+							case PLAY_7KEYS -> SkinType.PLAY_5KEYS;
+							case PLAY_7KEYS_BATTLE -> SkinType.PLAY_5KEYS_BATTLE;
+							default -> SkinType.PLAY_10KEYS;
+						});
 						skinheader.add(header);
 					}
 

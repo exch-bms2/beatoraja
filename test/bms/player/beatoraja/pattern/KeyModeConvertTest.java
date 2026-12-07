@@ -8,7 +8,7 @@ import bms.player.beatoraja.pattern.PatternModifier.AssistLevel;
 import com.badlogic.gdx.utils.Json;
 
 /**
- * KEY MODE CONVERT: 旧設定・旧リプレイの読み替え、変換先、DOUBLE MIRROR の複製を確認する。
+ * KEY MODE CONVERT: 旧設定・旧リプレイの読み替え、変換先、DOUBLE MIRROR / BATTLE の複製を確認する。
  */
 public final class KeyModeConvertTest {
 
@@ -17,6 +17,7 @@ public final class KeyModeConvertTest {
         replayCompatibility();
         targets();
         doubleMirror();
+        battle();
         sevenToNine();
         legacySkinValues();
         System.out.println("KeyModeConvertTest passed");
@@ -138,6 +139,44 @@ public final class KeyModeConvertTest {
         var dp = model(Mode.BEAT_14K);
         new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 0), config).modify(dp);
         check(dp.getMode() == Mode.BEAT_14K, "DP charts are not converted");
+    }
+
+    /**
+     * BATTLE: 譜面の作り方・RANDOM の位置・アシストは DOUBLE MIRROR と同じ。設定とリプレイに残る
+     */
+    private static void battle() {
+        check(KeyModeConvert.BATTLE.id() == 3 && KeyModeConvert.get(3) == KeyModeConvert.BATTLE, "BATTLE id");
+        for (Mode source : Mode.values()) {
+            check(KeyModeConvert.BATTLE.target(source) == KeyModeConvert.DOUBLE_MIRROR.target(source), source + ": BATTLE target");
+        }
+        check(KeyModeConvert.BATTLE.randomStage() == KeyModeConvert.RandomStage.AFTER_CONVERT, "BATTLE random stage");
+        check(new Setting(KeyModeConvert.BATTLE, 3, 0, 0).assist() == AssistLevel.LIGHT_ASSIST
+                && new Setting(KeyModeConvert.BATTLE, 3, 0, 1).assist() == AssistLevel.ASSIST, "BATTLE assist until scores are split");
+
+        var config = config(new Json(), "{}");
+        config.setKeyModeConvert(KeyModeConvert.BATTLE.id());
+        check(config.getKeyModeConvert() == 3 && Setting.of(config).convert() == KeyModeConvert.BATTLE, "BATTLE in config");
+        check(Setting.of(config).legacyDoubleOption(1) == 1, "BATTLE keeps the DP option (skin ID 54)");
+
+        var replay = new ReplayData();
+        new Setting(KeyModeConvert.BATTLE, 3, 0, 1).writeTo(replay);
+        var read = Setting.fromReplay(replay, Setting.NONE);
+        check(read.convert() == KeyModeConvert.BATTLE && read.doubleMirrorScratch() == 1, "BATTLE replay round trip");
+
+        for (Mode source : new Mode[] {Mode.BEAT_5K, Mode.BEAT_7K, Mode.KEYBOARD_24K}) {
+            var mirror = model(source);
+            new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 0), config).modify(mirror);
+            var battle = model(source);
+            new ModeModifier(new Setting(KeyModeConvert.BATTLE, 3, 0, 0), config).modify(battle);
+            check(battle.getMode() == mirror.getMode(), source + ": BATTLE mode");
+            var a = mirror.getAllTimeLines();
+            var b = battle.getAllTimeLines();
+            for (int i = 0; i < a.length; i++) {
+                for (int lane = 0; lane < battle.getMode().key; lane++) {
+                    check((a[i].getNote(lane) == null) == (b[i].getNote(lane) == null), source + ": BATTLE chart lane " + lane);
+                }
+            }
+        }
     }
 
     private static void sevenToNine() {

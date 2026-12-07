@@ -732,7 +732,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 	protected S loadSkin(S skin, MainState state, IntIntMap option) throws IOException {
 		this.skin = skin;
 		this.state = state;
-		mode = skin.header.getSkinType().getMode();
+		mode = skin.header.getSkinType().getLaneMode();
 
 		for (CustomOption opt : skin.header.getCustomOptions()) {
 			int value = opt.getSelectedOption();
@@ -889,7 +889,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 		return switch(type) {
 			case MUSIC_SELECT -> new LR2SelectSkinLoader(src, c);
 			case DECIDE -> new LR2DecideSkinLoader(src, c);
-			case PLAY_5KEYS, PLAY_7KEYS, PLAY_9KEYS, PLAY_10KEYS, PLAY_14KEYS -> new LR2PlaySkinLoader(type, src, c);
+			case PLAY_5KEYS, PLAY_7KEYS, PLAY_9KEYS, PLAY_10KEYS, PLAY_14KEYS, PLAY_5KEYS_BATTLE, PLAY_7KEYS_BATTLE -> new LR2PlaySkinLoader(type, src, c);
 			case RESULT -> new LR2ResultSkinLoader(src, c);
 			case COURSE_RESULT -> new LR2CourseResultSkinLoader(src, c);
 			case SKIN_SELECT -> new LR2SkinSelectSkinLoader(src, c);
