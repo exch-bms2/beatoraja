@@ -407,10 +407,21 @@ public class SkinProperty {
 	public static final int NUMBER_BAD_PLUS_POOR_PLUS_MISS = 427;
 	public static final int NUMBER_TOTAL_RATE = 115;
 	public static final int NUMBER_TOTAL_RATE_AFTERDOT = 116;
+	/** BATTLE の 2P の値(LR2 の対戦相手の値)。BATTLE 以外は表示しない */
+	public static final int NUMBER_2P_POINT = 120;
 	public static final int NUMBER_TARGET_SCORE = 121;
 	public static final int NUMBER_TARGET_SCORE_RATE = 122;
 	public static final int NUMBER_TARGET_SCORE_RATE_AFTERDOT = 123;
+	public static final int NUMBER_2P_COMBO = 124;
+	public static final int NUMBER_2P_MAXCOMBO = 125;
+	public static final int NUMBER_2P_TOTALNOTES = 126;
+	public static final int NUMBER_2P_GROOVEGAUGE = 127;
 	public static final int NUMBER_DIFF_EXSCORE2 = 128;
+	public static final int NUMBER_2P_PERFECT = 130;
+	public static final int NUMBER_2P_GREAT = 131;
+	public static final int NUMBER_2P_GOOD = 132;
+	public static final int NUMBER_2P_BAD = 133;
+	public static final int NUMBER_2P_POOR = 134;
 	public static final int NUMBER_TARGET_TOTAL_RATE = 135;
 	public static final int NUMBER_TARGET_TOTAL_RATE_AFTERDOT = 136;
 
@@ -686,6 +697,15 @@ public class SkinProperty {
 
 	public static final int OPTION_PLAYABLEBAR = 5;
 
+	/** DP(ダブル)でプレイする(BATTLE を除く)。LR2 の「ダブル or ダブルバトル」 */
+	public static final int OPTION_PLAYSTYLE_DOUBLE = 10;
+	/** BATTLE でプレイする */
+	public static final int OPTION_PLAYSTYLE_BATTLE = 11;
+	/** DP または BATTLE でプレイする */
+	public static final int OPTION_PLAYSTYLE_DOUBLE_OR_BATTLE = 12;
+	/** BATTLE (LR2 の「ゴーストバトル or バトル」。ゴーストバトルは無いので BATTLE と同じ) */
+	public static final int OPTION_PLAYSTYLE_BATTLE_OR_GHOST_BATTLE = 13;
+
 	public static final int OPTION_TABLE_SONG = 1008;
 
 	public static final int OPTION_PANEL1 = 21;
@@ -887,18 +907,32 @@ public class SkinProperty {
 	public static final int OPTION_1P_BAD = 244;
 	public static final int OPTION_1P_POOR = 245;
 	public static final int OPTION_1P_MISS = 246;
+	/** 1P の POOR BGA の表示時間外(プレイ中のみ) */
+	public static final int OPTION_1P_POORBGA_OFF = 247;
+	/** 1P の POOR BGA の表示時間中 */
+	public static final int OPTION_1P_POORBGA_ON = 248;
 
 	public static final int OPTION_2P_PERFECT = 261;
 	public static final int OPTION_2P_GREAT = 262;
 	public static final int OPTION_2P_EARLY = 1262;
 	public static final int OPTION_2P_GOOD = 263;
 	public static final int OPTION_2P_LATE = 1263;
+	public static final int OPTION_2P_BAD = 264;
+	public static final int OPTION_2P_POOR = 265;
+	public static final int OPTION_2P_MISS = 266;
+	/** 2P の POOR BGA の表示時間外(BATTLE のプレイ中のみ) */
+	public static final int OPTION_2P_POORBGA_OFF = 267;
+	/** 2P の POOR BGA の表示時間中(BATTLE のプレイ中のみ) */
+	public static final int OPTION_2P_POORBGA_ON = 268;
 
 	public static final int OPTION_3P_PERFECT = 361;
 	public static final int OPTION_3P_GREAT = 362;
 	public static final int OPTION_3P_EARLY = 1362;
 	public static final int OPTION_3P_GOOD = 363;
 	public static final int OPTION_3P_LATE = 1363;
+	public static final int OPTION_3P_BAD = 364;
+	public static final int OPTION_3P_POOR = 365;
+	public static final int OPTION_3P_MISS = 366;
 
 	public static final int OPTION_1P_KEYS_EARLY = 1244;
 	public static final int OPTION_1P_KEYS_LATE = 1245;

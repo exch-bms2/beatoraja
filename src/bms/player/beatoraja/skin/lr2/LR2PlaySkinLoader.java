@@ -1011,6 +1011,12 @@ enum PlayCommand implements LR2SkinLoader.Command<LR2PlaySkinLoader> {
 	}),
 	LOADEND ((loader, str) -> {
 		loader.skin.setLoadend(Integer.parseInt(str[1]));
+	}),
+	/**
+	 * BATTLE で 1P と 2P を入れ替える。1P の入力でスキンの 2P 側のレーンを、2P の入力で 1P 側のレーンをプレイする
+	 */
+	FLIPSIDE ((loader, str) -> {
+		loader.skin.setFlipSide(true);
 	})
 	;
 

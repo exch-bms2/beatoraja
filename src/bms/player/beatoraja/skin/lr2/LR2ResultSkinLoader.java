@@ -56,6 +56,16 @@ enum ResultCommand implements LR2SkinLoader.Command<LR2ResultSkinLoader> {
 				values[8], values[9], values[10], values[11], values[12], values[13], values[14],
 				values[15], values[16], values[17], values[18], values[19], values[20], loader.readOffset(str, 21));
 	}),
+	/**
+	 * BATTLE の 2P のゲージグラフ。書式は #SRC_GAUGECHART_1P と同じ。BATTLE 以外では表示しない
+	 */
+	SRC_GAUGECHART_2P ((loader, str) -> {
+		ResultCommand.SRC_GAUGECHART_1P.execute(loader, str);
+		loader.gaugeobj.setPlayer(1);
+	}),
+	DST_GAUGECHART_2P ((loader, str) -> {
+		ResultCommand.DST_GAUGECHART_1P.execute(loader, str);
+	}),
 	SRC_NOTECHART_1P ((loader, str) -> {
 		//#SRC_NOTECHART_1P,(index),(gr),(x),(y),(w),(h),(div_x),(div_y),(cycle),(timer),field_w,field_h,(start),(end),delay,backTexOff,orderReverse,noGap
 		int[] values = loader.parseInt(str);

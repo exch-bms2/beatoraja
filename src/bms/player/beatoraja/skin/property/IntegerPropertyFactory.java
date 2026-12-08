@@ -35,6 +35,26 @@ public class IntegerPropertyFactory {
 		return TargetProperty.isTargetAvailable(state) ? value : Integer.MIN_VALUE;
 	}
 
+	/**
+	 * BATTLE の 2P のスコア。プレイ中は 2P の現在のスコア、リザルトは 2P の結果。BATTLE でなければ null
+	 */
+	private static ScoreData battle2PScore(MainState state) {
+		if (state instanceof BMSPlayer bp) {
+			return bp.isPlayerReady() && bp.getJudgeManager().isBattle() ? bp.getJudgeManager().getScoreData(1) : null;
+		}
+		if (state instanceof AbstractResult && KeyModeConvert.isBattle(state.resource.getReplayData())) {
+			return state.resource.getTargetScoreData();
+		}
+		return null;
+	}
+
+	private static IntegerProperty createBattle2PProperty(java.util.function.ToIntFunction<ScoreData> value) {
+		return (state) -> {
+			final ScoreData score = battle2PScore(state);
+			return score != null ? value.applyAsInt(score) : Integer.MIN_VALUE;
+		};
+	}
+
 	private static final int ID_LENGTH = 65536;
 	private static final IntegerProperty[] vcache = new IntegerProperty[ID_LENGTH];
 	private static final IntegerProperty[] icache = new IntegerProperty[ID_LENGTH];
@@ -245,6 +265,29 @@ public class IntegerPropertyFactory {
 		diff_exscore2(NUMBER_DIFF_EXSCORE2, createDiffRivalScoreProperty()),
 		target_total_rate(NUMBER_TARGET_TOTAL_RATE, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalRateInt())),
 		target_total_rate_afterdot(NUMBER_TARGET_TOTAL_RATE_AFTERDOT, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalRateAfterDot())),
+		point_2p(NUMBER_2P_POINT, createBattle2PProperty(ScoreDataProperty::computePoint)),
+		combo_2p(NUMBER_2P_COMBO, (state) -> {
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady() && bp.getJudgeManager().isBattle()) {
+				return bp.getJudgeManager().getCombo(1);
+			}
+			return Integer.MIN_VALUE;
+		}),
+		maxcombo_2p(NUMBER_2P_MAXCOMBO, createBattle2PProperty(ScoreData::getCombo)),
+		totalnotes_2p(NUMBER_2P_TOTALNOTES, createBattle2PProperty(ScoreData::getNotes)),
+		groovegauge_2p(NUMBER_2P_GROOVEGAUGE, (state) -> {
+			if (state instanceof BMSPlayer bp && bp.isPlayerReady() && bp.getJudgeManager().isBattle()) {
+				return (int) bp.getGauge(1).getValue();
+			}
+			if (state instanceof AbstractResult && state.resource.getBattleGrooveGauge() != null) {
+				return (int) state.resource.getBattleGrooveGauge().getValue();
+			}
+			return Integer.MIN_VALUE;
+		}),
+		perfect_2p(NUMBER_2P_PERFECT, createBattle2PProperty(score -> score.getJudgeCount(0))),
+		great_2p(NUMBER_2P_GREAT, createBattle2PProperty(score -> score.getJudgeCount(1))),
+		good_2p(NUMBER_2P_GOOD, createBattle2PProperty(score -> score.getJudgeCount(2))),
+		bad_2p(NUMBER_2P_BAD, createBattle2PProperty(score -> score.getJudgeCount(3))),
+		poor_2p(NUMBER_2P_POOR, createBattle2PProperty(score -> score.getJudgeCount(4))),
 		highscore(NUMBER_HIGHSCORE, createHighScoreProperty()),
 		target_score2(NUMBER_TARGET_SCORE2, (state) -> targetNumber(state, state.getScoreDataProperty().getRivalScore())),
 		diff_highscore(NUMBER_DIFF_HIGHSCORE, createDiffHighScoreProperty()),
@@ -1445,6 +1488,13 @@ public class IntegerPropertyFactory {
 		keymode_convert(355, (state) -> {
 			final KeyModeConvert.Setting setting = keyModeConvert(state);
 			return setting != null ? setting.convert().id() : Integer.MIN_VALUE;
+		}),
+		/**
+		 * LR2 の BATTLE ボタン(OFF/BATTLE/…)。KEY MODE CONVERT が BATTLE なら 1、それ以外は 0
+		 */
+		battle(56, (state) -> {
+			final KeyModeConvert.Setting setting = keyModeConvert(state);
+			return setting != null ? (setting.convert() == KeyModeConvert.BATTLE ? 1 : 0) : Integer.MIN_VALUE;
 		}),
 		double_mirror_scratch(356, (state) -> {
 			final KeyModeConvert.Setting setting = keyModeConvert(state);

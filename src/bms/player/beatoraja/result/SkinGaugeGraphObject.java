@@ -54,6 +54,10 @@ public class SkinGaugeGraphObject extends SkinObject {
 	private final int[] typetable = {0,1,2,3,4,5,3,4,5,3};
 
 	private int currentType = -1;
+	/**
+	 * 表示するプレイヤー側 0:1P 1:2P(BATTLE の 2P。BATTLE 以外は表示しない)
+	 */
+	private int player = 0;
 	private int color;
 	private FloatArray gaugehistory;
 	private FloatArray[] currentSource;
@@ -113,18 +117,55 @@ public class SkinGaugeGraphObject extends SkinObject {
 		}
 	}
 
+	/**
+	 * 表示するプレイヤー側を設定する(LR2 の #SRC_GAUGECHART_2P は 1)
+	 *
+	 * @param player 0:1P 1:2P
+	 */
+	public void setPlayer(int player) {
+		this.player = player == 1 ? 1 : 0;
+	}
+
+	public int getPlayer() {
+		return player;
+	}
+
 	public void prepare(long time, MainState state) {
 		render = time >= delay ? 1.0f : (float) time / delay;
+		if (player == 1 && (state.resource.getBattleGauge() == null || state.resource.getBattleGrooveGauge() == null)) {
+			draw = false;
+			return;
+		}
 		updateGraphData(state);
 		super.prepare(time, state);
 	}
 
 	boolean updateGraphData(MainState state) {
 		final PlayerResource resource = state.resource;
+		if (player == 1) {
+			// BATTLE の 2P: ゲージの種類の切り替え(F7 等)や時間軸付きの履歴は 1P 用なので、2P は終了時のゲージのまま描く
+			return updateGraphData(resource.getBattleGrooveGauge(), resource.getBattleGauge(),
+					resource.getBattleGrooveGauge().getType(), null);
+		}
 		var timed = state instanceof MusicResult result ? result.getDisplayGaugeHistory() : null;
 		var gauge = timed == null ? resource.getGrooveGauge() : timed.gauge();
 		var source = timed == null ? resource.getGauge() : timed.values();
 		int type = state instanceof AbstractResult result ? result.getGaugeType() : gauge.getType();
+		if (updateGraphData(gauge, source, type, timed)) {
+			if (state instanceof CourseResult) {
+				gaugehistory = new FloatArray();
+				for (FloatArray[] l : resource.getCourseGauge()) {
+					gaugehistory.addAll(l[currentType]);
+					section.add((section.size > 0 ? section.get(section.size - 1) : 0) + l[currentType].size);
+				}
+			}
+			return true;
+		}
+		return false;
+	}
+
+	private boolean updateGraphData(bms.player.beatoraja.play.AbstractGrooveGauge gauge, FloatArray[] source, int type,
+			GaugeHistory timed) {
 
 		if (currentType != type || currentSource != source || timedHistory != timed) {
 			redraw = true;
@@ -133,13 +174,6 @@ public class SkinGaugeGraphObject extends SkinObject {
 			timedHistory = timed;
 			gaugehistory = source[currentType];
 			section = new IntArray();
-			if (state instanceof CourseResult) {
-				gaugehistory = new FloatArray();
-				for (FloatArray[] l : resource.getCourseGauge()) {
-					gaugehistory.addAll(l[currentType]);
-					section.add((section.size > 0 ? section.get(section.size - 1) : 0) + l[currentType].size);
-				}
-			}
 			gg = gauge.getGauge(currentType);
 			return true;
 		}

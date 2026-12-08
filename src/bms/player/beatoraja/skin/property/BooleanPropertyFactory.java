@@ -8,6 +8,8 @@ import bms.player.beatoraja.decide.MusicDecide;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.ScoreData.SongTrophy;
 import bms.player.beatoraja.ir.RankingData;
+import bms.player.beatoraja.pattern.KeyModeConvert;
+import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.AbstractJudgeManager;
 import bms.player.beatoraja.play.AbstractGrooveGauge.Gauge;
@@ -237,12 +239,101 @@ public class BooleanPropertyFactory {
 
 	}
 	
+	/**
+	 * プレイスタイル(LR2 の OPTION 10〜13 用)
+	 */
+	enum PlayStyle {
+		SINGLE, DOUBLE, BATTLE;
+	}
+
+	/**
+	 * 現在の状態のプレイスタイル。プレイ・リザルトはプレイした内容、それ以外(選曲・決定)は
+	 * 選択中の譜面のモードと KEY MODE CONVERT の設定から決める
+	 */
+	static PlayStyle playStyle(MainState state) {
+		if (state instanceof BMSPlayer bp) {
+			if (bp.isBattle()) {
+				return PlayStyle.BATTLE;
+			}
+			return bp.getMode() != null && bp.getMode().player == 2 ? PlayStyle.DOUBLE : PlayStyle.SINGLE;
+		}
+		if (state instanceof AbstractResult) {
+			if (KeyModeConvert.isBattle(state.resource.getReplayData())) {
+				return PlayStyle.BATTLE;
+			}
+			final var model = state.resource.getBMSModel();
+			return model != null && model.getMode() != null && model.getMode().player == 2 ? PlayStyle.DOUBLE : PlayStyle.SINGLE;
+		}
+		Mode mode = null;
+		if (state instanceof MusicSelector selector) {
+			if (selector.getSelectedBar() instanceof SongBar song && song.getSongData() != null) {
+				mode = modeOf(song.getSongData().getMode());
+			}
+		} else if (state.resource.getSongdata() != null) {
+			mode = modeOf(state.resource.getSongdata().getMode());
+		}
+		KeyModeConvert.Setting setting = KeyModeConvert.Setting.of(state.resource.getPlayerConfig());
+		if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
+			setting = KeyModeConvert.Setting.fromReplay(state.resource.getChartOption(), setting);
+		}
+		final KeyModeConvert convert = setting.convert();
+		if (mode == null) {
+			return convert == KeyModeConvert.BATTLE ? PlayStyle.BATTLE : PlayStyle.SINGLE;
+		}
+		final Mode converted = convert.target(mode);
+		if (converted != null && convert == KeyModeConvert.BATTLE) {
+			return PlayStyle.BATTLE;
+		}
+		return (converted != null ? converted : mode).player == 2 ? PlayStyle.DOUBLE : PlayStyle.SINGLE;
+	}
+
+	private static Mode modeOf(int id) {
+		for (Mode mode : Mode.values()) {
+			if (mode.id == id) {
+				return mode;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * POOR BGA の表示時間中か(LR2 の OPTION 247/248, 267/268)。プレイ中以外は表示時間中・時間外のどちらでもない
+	 */
+	private static DrawProperty createPoorLayer(final int player, final boolean showing) {
+		return new DrawProperty(DrawConditionProperty.TYPE_NO_STATIC, (state) -> {
+			if (!(state instanceof BMSPlayer bp) || !bp.isPlayerReady()
+					|| (player == 1 && !bp.getJudgeManager().isBattle())) {
+				return false;
+			}
+			return bp.isPoorLayerShowing(player) == showing;
+		});
+	}
+
+	/**
+	 * リザルトの 2P(BATTLE の 2P、それ以外はターゲット)のランク。区切りは 1P と同じ
+	 */
+	private static DrawProperty createResult2PRank(int rank) {
+		final int[] values = { 0, 6, 9, 12, 15, 18, 21, 24, 28 };
+		final int low = values[rank];
+		final int high = values[rank + 1];
+		return new DrawProperty(DrawConditionProperty.TYPE_NO_STATIC, (state) -> {
+			if (!(state instanceof AbstractResult) || !TargetProperty.isTargetAvailable(state)) {
+				return false;
+			}
+			final float rate = state.getScoreDataProperty().getRivalScoreRate();
+			return rate >= low / 27.0f && (high > 27 || rate < high / 27.0f);
+		});
+	}
+
 	private static DrawProperty createNowJudge(final int player, final int type) {
 		return new DrawProperty(DrawConditionProperty.TYPE_NO_STATIC, (state) -> {
 			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
 				AbstractJudgeManager judge = bp.getJudgeManager();
 				if (type == 0) {
 					return judge.getNowJudge(player) == 1;
+				} else if (type >= 3) {
+					// 3:GREAT 4:GOOD 5:BAD 6:POOR 7:空POOR (LR2 の OPTION 242〜246, 262〜266)
+					return judge.getNowJudge(player) == type - 1;
 				} else if (type == 1) {
 					return judge.getNowJudge(player) > 1 && judge.getRecentJudgeTiming(player) > 0;
 				} else {
@@ -621,6 +712,33 @@ public class BooleanPropertyFactory {
 		judge_3p_perfect(361, createNowJudge(2, 0)),
 		judge_3p_early(1362, createNowJudge(2, 1)),
 		judge_3p_late(1363, createNowJudge(2, 2)),
+		judge_1p_great(OPTION_1P_GREAT, createNowJudge(0, 3)),
+		judge_1p_good(OPTION_1P_GOOD, createNowJudge(0, 4)),
+		judge_1p_bad(OPTION_1P_BAD, createNowJudge(0, 5)),
+		judge_1p_poor(OPTION_1P_POOR, createNowJudge(0, 6)),
+		judge_1p_miss(OPTION_1P_MISS, createNowJudge(0, 7)),
+		judge_2p_great(OPTION_2P_GREAT, createNowJudge(1, 3)),
+		judge_2p_good(OPTION_2P_GOOD, createNowJudge(1, 4)),
+		judge_2p_bad(OPTION_2P_BAD, createNowJudge(1, 5)),
+		judge_2p_poor(OPTION_2P_POOR, createNowJudge(1, 6)),
+		judge_2p_miss(OPTION_2P_MISS, createNowJudge(1, 7)),
+		judge_3p_great(OPTION_3P_GREAT, createNowJudge(2, 3)),
+		judge_3p_good(OPTION_3P_GOOD, createNowJudge(2, 4)),
+		judge_3p_bad(OPTION_3P_BAD, createNowJudge(2, 5)),
+		judge_3p_poor(OPTION_3P_POOR, createNowJudge(2, 6)),
+		judge_3p_miss(OPTION_3P_MISS, createNowJudge(2, 7)),
+		poorbga_1p_off(OPTION_1P_POORBGA_OFF, createPoorLayer(0, false)),
+		poorbga_1p_on(OPTION_1P_POORBGA_ON, createPoorLayer(0, true)),
+		poorbga_2p_off(OPTION_2P_POORBGA_OFF, createPoorLayer(1, false)),
+		poorbga_2p_on(OPTION_2P_POORBGA_ON, createPoorLayer(1, true)),
+		playstyle_double(OPTION_PLAYSTYLE_DOUBLE, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
+				(state) -> playStyle(state) == PlayStyle.DOUBLE),
+		playstyle_battle(OPTION_PLAYSTYLE_BATTLE, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
+				(state) -> playStyle(state) == PlayStyle.BATTLE),
+		playstyle_double_or_battle(OPTION_PLAYSTYLE_DOUBLE_OR_BATTLE, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
+				(state) -> playStyle(state) != PlayStyle.SINGLE),
+		playstyle_battle_or_ghost_battle(OPTION_PLAYSTYLE_BATTLE_OR_GHOST_BATTLE, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
+				(state) -> playStyle(state) == PlayStyle.BATTLE),
 		judge_k1_early(OPTION_1P_KEYS_EARLY, createSplitNowJudge(0, false, true)),
 		judge_k1_late(OPTION_1P_KEYS_LATE, createSplitNowJudge(0, false, false)),
 		judge_k2_early(OPTION_2P_KEYS_EARLY, createSplitNowJudge(1, false, true)),
@@ -705,6 +823,17 @@ public class BooleanPropertyFactory {
 		rank_result_1p_d(OPTION_RESULT_D_1P, createNowRank(2)),
 		rank_result_1p_e(OPTION_RESULT_E_1P, createNowRank(1)),
 		rank_result_1p_f(OPTION_RESULT_F_1P, createNowRank(0)),
+		rank_result_2p_aaa(OPTION_RESULT_AAA_2P, createResult2PRank(7)),
+		rank_result_2p_aa(OPTION_RESULT_AA_2P, createResult2PRank(6)),
+		rank_result_2p_a(OPTION_RESULT_A_2P, createResult2PRank(5)),
+		rank_result_2p_b(OPTION_RESULT_B_2P, createResult2PRank(4)),
+		rank_result_2p_c(OPTION_RESULT_C_2P, createResult2PRank(3)),
+		rank_result_2p_d(OPTION_RESULT_D_2P, createResult2PRank(2)),
+		rank_result_2p_e(OPTION_RESULT_E_2P, createResult2PRank(1)),
+		rank_result_2p_f(OPTION_RESULT_F_2P, createResult2PRank(0)),
+		// リザルトの 1P/2P の入れ替え(LR2 の #FLIPRESULT)は行わないので、常に「無効」
+		resultflip_disabled(OPTION_DISABLE_RESULTFLIP, DrawProperty.TYPE_STATIC_ALL, (state) -> true),
+		resultflip_enabled(OPTION_ENABLE_RESULTFLIP, DrawProperty.TYPE_STATIC_ALL, (state) -> false),
 		rank_now_1p_aaa(340, createNowRank(7)),
 		rank_now_1p_aa(341, createNowRank(6)),
 		rank_now_1p_a(342, createNowRank(5)),

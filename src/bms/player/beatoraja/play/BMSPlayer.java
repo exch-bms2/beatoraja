@@ -42,6 +42,11 @@ public class BMSPlayer extends MainState {
 	 * BATTLE でなければ null
 	 */
 	private BattleGauge battle2P;
+	/**
+	 * 1P/2P が最後にコンボを切った時間(TIMER_PLAY 基準の ms)。POOR BGA の表示時間の判定(LR2 の OPTION 247/248, 267/268)に使う。
+	 * Long.MIN_VALUE はまだ切っていない
+	 */
+	private final long[] poorLayerTime = { Long.MIN_VALUE, Long.MIN_VALUE };
 
 	/**
 	 * BATTLE の 2P のゲージとゲージログ
@@ -466,11 +471,22 @@ public class BMSPlayer extends MainState {
 	 * BATTLE なら 2P のゲージを作る。BATTLE でなければ 2P のゲージは無し
 	 */
 	private void createBattleGauge(int type) {
+		poorLayerTime[0] = poorLayerTime[1] = Long.MIN_VALUE;
 		if (isBattlePlay()) {
 			final AbstractGrooveGauge gauge = createPlayGauge(1, type);
 			battle2P = new BattleGauge(gauge, createGaugeLog(gauge), type);
 		} else {
 			battle2P = null;
+		}
+	}
+
+	/**
+	 * BATTLE でスキンが #FLIPSIDE を指定していれば、1P と 2P の入力を入れ替える。
+	 * 判定の初期化({@link AbstractJudgeManager#init})より前に呼ぶ
+	 */
+	private void applyFlipSide() {
+		if (isBattlePlay() && getSkin() instanceof PlaySkin skin && skin.isFlipSide()) {
+			laneProperty.swapPlayerSides();
 		}
 	}
 
@@ -509,6 +525,7 @@ public class BMSPlayer extends MainState {
 		keyinput = new KeyInputProccessor(this, laneProperty);
 
 		loadSkin(getSkinType());
+		applyFlipSide();
 
 		final SystemSoundManager.SoundType[] guideses = {GUIDESE_PG,GUIDESE_GR,GUIDESE_GD,GUIDESE_BD,GUIDESE_PR,GUIDESE_MS};
 		for(int i = 0;i < 6;i++) {
@@ -850,10 +867,16 @@ public class BMSPlayer extends MainState {
 							for(int i = 0; i < player.gaugelog.length; i++) {
 								player.gaugelog[i].add(0f);
 							}
+							if (battle2P != null) {
+								for (FloatArray log : battle2P.gaugelog) {
+									log.add(0f);
+								}
+							}
 						}
 					}
 					resource.setGauge(player.gaugelog);
 					resource.setGrooveGauge(player.gauge);
+					setBattleGaugeResult();
 					resource.setAssist(assist);
 					input.setEnable(true);
 					input.setStartTime(0);
@@ -887,6 +910,7 @@ public class BMSPlayer extends MainState {
 					saveConfig();
 					resource.setGauge(player.gaugelog);
 					resource.setGrooveGauge(player.gauge);
+					setBattleGaugeResult();
 					resource.setAssist(assist);
 					input.setEnable(true);
 					input.setStartTime(0);
@@ -932,6 +956,7 @@ public class BMSPlayer extends MainState {
 			}
 		}
 		laneProperty = new LaneProperty(model.getMode());
+		applyFlipSide();
 		final AbstractGrooveGauge gauge = createPlayGauge(0, gaugeType);
 		final FloatArray[] gaugelog = createGaugeLog(gauge);
 		createBattleGauge(gaugeType);
@@ -1566,6 +1591,9 @@ public class BMSPlayer extends MainState {
 		final AbstractJudgeManager judgem = players[player].judge;
 		if (judgem.getCombo() == 0) {
 			bga.setMisslayerTme(time);
+			if (player == 0) {
+				poorLayerTime[0] = time;
+			}
 		}
 		players[player].gauge.updateJudgment(judge, judgem.lastJudgmentDelta());
 		// System.out.println("Now count : " + notes + " - " + totalnotes);
@@ -1604,6 +1632,13 @@ public class BMSPlayer extends MainState {
 	}
 
 	/**
+	 * リザルトに渡す BATTLE の 2P のゲージ。BATTLE でなければ null にする
+	 */
+	private void setBattleGaugeResult() {
+		resource.setBattleGauge(battle2P != null ? battle2P.gauge : null, battle2P != null ? battle2P.gaugelog : null);
+	}
+
+	/**
 	 * BATTLE の 2P のゲージログ。BATTLE でなければ null
 	 */
 	public FloatArray[] getBattleGaugeLog() {
@@ -1620,6 +1655,27 @@ public class BMSPlayer extends MainState {
 		timer.switchTimer(TIMER_FULLCOMBO_2P, judgem.getPastNotes(1) == score.getNotes()
 				&& judgem.getPastNotes(1) == judgem.getCombo(1));
 		getScoreDataProperty().updateLiveRivalScore(score.getRuleScore());
+		if (judgem.getCombo(1) == 0) {
+			poorLayerTime[1] = time;
+		}
+	}
+
+	/**
+	 * POOR BGA の表示時間中か(LR2 の OPTION 248/268)。コンボを切ってから POOR BGA の表示時間
+	 * ({@link PlayerConfig#getMisslayerDuration()})の間を表示時間中とする。POOR BGA の画像の有無は問わない
+	 *
+	 * @param player 0:1P 1:2P(BATTLE のみ)
+	 */
+	public boolean isPoorLayerShowing(int player) {
+		if (player < 0 || player >= poorLayerTime.length || (player == 1 && battle2P == null)) {
+			return false;
+		}
+		final long start = poorLayerTime[player];
+		if (start == Long.MIN_VALUE || !timer.isTimerOn(TIMER_PLAY)) {
+			return false;
+		}
+		final long now = timer.getNowTime(TIMER_PLAY);
+		return now >= start && now < start + resource.getPlayerConfig().getMisslayerDuration();
 	}
 
 	public boolean isNoteEnd() {

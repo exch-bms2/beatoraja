@@ -134,4 +134,42 @@ public class LaneProperty {
 	public int[][] getScratchKeyAssign() {
 		return scratchToKey;
 	}
+
+	/**
+	 * 1P と 2P の入力キーを入れ替える(LR2 の #FLIPSIDE)。1P の入力キーで 2P のレーンを、2P の入力キーで 1P のレーンを操作する。
+	 * レーン・スキン上の位置・プレイヤー番号は変えない。
+	 *
+	 * <p>
+	 * 入力キーは前半が 1P、後半が 2P で同じ数ずつ並んでいる前提。既に持っている配列の中身を書き換えるので、
+	 * このオブジェクトを参照している入力処理にもそのまま反映される。
+	 * </p>
+	 *
+	 * @return 入れ替えたか。2 人用のモードでなければ何もしない
+	 */
+	public boolean swapPlayerSides() {
+		final int keys = keyToLane.length;
+		if (keys % 2 != 0 || laneToPlayer.length == 0 || laneToPlayer[laneToPlayer.length - 1] != 1) {
+			return false;
+		}
+		final int half = keys / 2;
+		final int[] original = keyToLane.clone();
+		for (int key = 0; key < keys; key++) {
+			keyToLane[key] = original[swapKey(key, half)];
+		}
+		for (int[] keysOfLane : laneToKey) {
+			for (int i = 0; i < keysOfLane.length; i++) {
+				keysOfLane[i] = swapKey(keysOfLane[i], half);
+			}
+		}
+		for (int[] keysOfScratch : scratchToKey) {
+			for (int i = 0; i < keysOfScratch.length; i++) {
+				keysOfScratch[i] = swapKey(keysOfScratch[i], half);
+			}
+		}
+		return true;
+	}
+
+	private static int swapKey(int key, int half) {
+		return key < half ? key + half : key - half;
+	}
 }
