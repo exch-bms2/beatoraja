@@ -24,12 +24,20 @@ public class SkinNote extends SkinObject {
 	private long time;
 
 	public SkinNote(SkinSource[] note, SkinSource[][] longnote, SkinSource[] minenote) {
+		setSources(note, longnote, minenote);
+        this.setDestination(0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0, 0, new int[0]);
+	}
+
+	/** Bind lane images once all LR2 SRC definitions have been read. */
+	public void setSources(SkinSource[] note, SkinSource[][] longnote, SkinSource[] minenote) {
+		if (lanes != null && lanes.length != 0) {
+			throw new IllegalStateException("Lane images already initialized");
+		}
 		lanes = new SkinLane[note.length];
 		for(int i = 0;i < lanes.length;i++) {
 			lanes[i] = new SkinLane(note[i],longnote[i], minenote[i]);
 		}
-		
-        this.setDestination(0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0, 0, new int[0]);
+
 	}
 
 	public void setLaneRegion(Rectangle[] region, float[] scale, int[] dstnote2, Skin skin) {

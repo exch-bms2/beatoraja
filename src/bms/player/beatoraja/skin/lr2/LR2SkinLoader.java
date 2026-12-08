@@ -108,7 +108,8 @@ public abstract class LR2SkinLoader extends SkinLoader {
 	}
 	
 	protected static File getPath(String skinpath, String imagepath, ObjectMap<String, String> filemap) {
-		return SkinLoader.getPath(imagepath.replace("LR2files\\Theme", skinpath).replace("\\", "/"), filemap);
+		// LR2 skins also contain unbalanced CSV quotes, e.g. parts\\Combo\\*.png".
+		return SkinLoader.getPath(imagepath.replace("\"", "").trim().replace("LR2files\\Theme", skinpath).replace("\\", "/"), filemap);
 	}
 
 	public abstract class CommandWord implements Command<LR2SkinLoader> {
