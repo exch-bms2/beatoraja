@@ -129,6 +129,14 @@ public final class PlayerResource {
 	 * ゲージの遷移ログ
 	 */
 	private FloatArray[] gauge;
+	/**
+	 * BATTLE の 2P のゲージ。BATTLE でなければ null
+	 */
+	private AbstractGrooveGauge battleGrooveGauge;
+	/**
+	 * BATTLE の 2P のゲージの遷移ログ。BATTLE でなければ null
+	 */
+	private FloatArray[] battleGauge;
 
 	private ReplayData replay;
 	
@@ -211,6 +219,8 @@ public final class PlayerResource {
 //		rscore = null;
 		tscore = null;
 		gauge = null;
+		battleGauge = null;
+		battleGrooveGauge = null;
 		courseReplay.clear();
 		coursegauge.clear();
 		combo = 0;
@@ -510,6 +520,28 @@ public final class PlayerResource {
 
 	public void setGauge(FloatArray[] gauge) {
 		this.gauge = gauge;
+	}
+
+	/**
+	 * BATTLE の 2P のゲージの遷移ログ。BATTLE でなければ null
+	 */
+	public FloatArray[] getBattleGauge() {
+		return battleGauge;
+	}
+
+	/**
+	 * BATTLE の 2P のゲージ。BATTLE でなければ null
+	 */
+	public AbstractGrooveGauge getBattleGrooveGauge() {
+		return battleGrooveGauge;
+	}
+
+	/**
+	 * BATTLE の 2P のゲージとその遷移ログを設定する。BATTLE でなければ両方 null
+	 */
+	public void setBattleGauge(AbstractGrooveGauge gauge, FloatArray[] log) {
+		this.battleGrooveGauge = gauge;
+		this.battleGauge = log;
 	}
 
 	public AbstractGrooveGauge getGrooveGauge() {

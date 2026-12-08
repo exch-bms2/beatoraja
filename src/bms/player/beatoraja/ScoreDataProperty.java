@@ -87,33 +87,8 @@ public class ScoreDataProperty {
         final int totalnotes = score != null ? score.getNotes() : 0;
         final int maximum = score != null ? score.getRuleMaxScore() : 0;
         final double progressMaximum = score != null ? score.getRuleProgressMaximum(notes) : 0;
-        if(totalnotes > 0) {
-            switch (score.getPlaymode()) {
-                case BEAT_5K:
-                case BEAT_10K:
-                    nowpoint = (int)(((long)100000 * score.getJudgeCount(0) + 100000 * score.getJudgeCount(1) + 50000 * score.getJudgeCount(2))
-                            / totalnotes);
-                    break;
-                case BEAT_7K:
-                case BEAT_14K:
-                    nowpoint = (int)(((long)150000 * score.getJudgeCount(0) + 100000 * score.getJudgeCount(1) + 20000 * score.getJudgeCount(2))
-                            / totalnotes) + (int)((long)50000 * score.getCombo() / totalnotes);
-                    break;
-                case POPN_5K:
-                case POPN_9K:
-                    nowpoint = (int)(((long)100000 * score.getJudgeCount(0) + 70000 * score.getJudgeCount(1) + 40000 * score.getJudgeCount(2))
-                            / totalnotes);
-                    break;
-                default:
-                    nowpoint = (int)(((long)1000000 * score.getJudgeCount(0) + 700000 * score.getJudgeCount(1) + 400000 * score.getJudgeCount(2))
-                            / totalnotes);
-                    break;
-            }
-        } else {
-            nowpoint = 0;
-        }
+        nowpoint = computePoint(score);
         nowscore = exscore;
-        if (score != null && score.getNativeScore() >= 0) nowpoint = exscore;
         rate = maximum == 0 ? 1.0f : (float) exscore / maximum;
         rateInt = (int)(rate * 100);
         rateAfterDot = ((int)(rate * 10000)) % 100;
@@ -228,6 +203,41 @@ public class ScoreDataProperty {
         // ゴーストとノーツ数が異なる場合（ランダム分岐でノーツ数が変わった場合）はゴーストを再生しない
         useBestGhost = bestGhost != null && bestGhost.length == totalnotes && maximumScore == totalnotes * 2;
         useRivalGhost = rivalGhost != null && rivalGhost.length == totalnotes && maximumScore == totalnotes * 2;
+    }
+
+    /**
+     * スコアの点数(SCORE)。プレイモードごとの配点で計算し、独自の点数を持つ判定方式では EX SCORE を返す
+     *
+     * @param score スコア。null は 0
+     */
+    public static int computePoint(ScoreData score) {
+        if (score == null) {
+            return 0;
+        }
+        if (score.getNativeScore() >= 0) {
+            return score.getRuleScore();
+        }
+        final int totalnotes = score.getNotes();
+        if(totalnotes > 0) {
+            switch (score.getPlaymode()) {
+                case BEAT_5K:
+                case BEAT_10K:
+                    return (int)(((long)100000 * score.getJudgeCount(0) + 100000 * score.getJudgeCount(1) + 50000 * score.getJudgeCount(2))
+                            / totalnotes);
+                case BEAT_7K:
+                case BEAT_14K:
+                    return (int)(((long)150000 * score.getJudgeCount(0) + 100000 * score.getJudgeCount(1) + 20000 * score.getJudgeCount(2))
+                            / totalnotes) + (int)((long)50000 * score.getCombo() / totalnotes);
+                case POPN_5K:
+                case POPN_9K:
+                    return (int)(((long)100000 * score.getJudgeCount(0) + 70000 * score.getJudgeCount(1) + 40000 * score.getJudgeCount(2))
+                            / totalnotes);
+                default:
+                    return (int)(((long)1000000 * score.getJudgeCount(0) + 700000 * score.getJudgeCount(1) + 400000 * score.getJudgeCount(2))
+                            / totalnotes);
+            }
+        }
+        return 0;
     }
 
     public int getNowScore() {

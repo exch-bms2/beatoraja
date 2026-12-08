@@ -884,6 +884,17 @@ public class EventFactory {
 		/**
 		 * DOUBLE MIRROR / BATTLE の皿 0:手動 1:AUTO を切り替え
 		 */
+		/**
+		 * LR2 の BATTLE ボタン: KEY MODE CONVERT の BATTLE を ON/OFF する(BATTLE 以外の変換中なら BATTLE にする)
+		 */
+		battle(56, (state, arg1) -> {
+			if(state instanceof MusicSelector) {
+				PlayerConfig config = state.resource.getPlayerConfig();
+				config.setKeyModeConvert(KeyModeConvert.get(config.getKeyModeConvert()) == KeyModeConvert.BATTLE
+						? KeyModeConvert.OFF.id() : KeyModeConvert.BATTLE.id());
+				state.play(OPTION_CHANGE);
+			}
+		}),
 		double_mirror_scratch(356, (state, arg1) -> {
 			if(state instanceof MusicSelector) {
 				PlayerConfig config = state.resource.getPlayerConfig();

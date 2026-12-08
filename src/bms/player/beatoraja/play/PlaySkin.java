@@ -27,6 +27,10 @@ public class PlaySkin extends Skin {
 	 * STATE_READYからSTATE_PLAYに移行するまでのマージン(ms)
 	 */
 	private int playstart;
+	/**
+	 * BATTLE で 1P と 2P の入力を入れ替えるか(LR2 の #FLIPSIDE)
+	 */
+	private boolean flipSide;
 
 	private SkinImage[] line = new SkinImage[0];
 	private SkinImage[] time = new SkinImage[0];
@@ -108,6 +112,14 @@ public class PlaySkin extends Skin {
 
 	public void setFinishMargin(int finishMargin) {
 		this.finishMargin = finishMargin;
+	}
+
+	public boolean isFlipSide() {
+		return flipSide;
+	}
+
+	public void setFlipSide(boolean flipSide) {
+		this.flipSide = flipSide;
 	}
 
 	public int getPlaystart() {
