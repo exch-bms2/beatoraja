@@ -110,6 +110,7 @@
 		{"id":"option-panel1", "src":7, "x":0, "y":0, "w":290, "h":309},
 		{"id":"option-panel2", "src":7, "x":298, "y":0, "w":300, "h":159},
 		{"id":"option-panel3", "src":7, "x":598, "y":0, "w":300, "h":188},
+		{"id":"option-battle-label", "src":7, "x":110, "y":32, "w":67, "h":15},
 
 		{"id":"option-selector101", "src":7, "x":3, "y":444, "w":67, "h":150},
 		{"id":"option-selector102", "src":7, "x":3, "y":429, "w":67, "h":150},
@@ -164,6 +165,7 @@
 		{"id":"option-random2", "ref":43, "images":["option-selector101","option-selector102","option-selector103",
 		"option-selector104","option-selector105","option-selector106","option-selector107","option-selector108","option-selector109","option-selector1010"]},
 		{"id":"option-dp", "ref":54, "images":["option-selector31","option-selector32","option-selector33", "option-selector34"]},
+		{"id":"option-battle", "ref":56, "images":["option-selector21","option-selector22"], "act":56},
 		{"id":"option-bga", "ref":72, "images":["option-selector31","option-selector32","option-selector33"]},
 	],
 	"value":[
@@ -813,6 +815,12 @@
 		]},
 		{"id":"option-dp", "op":[21], "dst":[
 			{"x":270, "y":594, "w":134, "h":120}
+		]},
+		{"id":"option-battle-label", "op":[21], "dst":[
+			{"x":486, "y":672, "w":134, "h":30}
+		]},
+		{"id":"option-battle", "op":[21], "dst":[
+			{"x":486, "y":632, "w":134, "h":30}
 		]},
 
 		{"id":"blank", "loop":300, "op":[22], "timer":22, "dst":[
