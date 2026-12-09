@@ -119,6 +119,24 @@ public final class PlayConfigurationViewTest {
         if (player.getSecondaryScoringRuleIds().length != 0) throw new AssertionError("Unchecking turns off secondary scoring");
         @SuppressWarnings("unchecked")
         var primary = (ComboBox<bms.player.beatoraja.play.SecondaryScoringRule>) loader.getNamespace().get("primaryScoringRule");
+        if (!primary.getItems().equals(List.of(
+                bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA,
+                bms.player.beatoraja.play.SecondaryScoringRule.LR2,
+                bms.player.beatoraja.play.SecondaryScoringRule.PULSUS,
+                bms.player.beatoraja.play.SecondaryScoringRule.ANGOLMOIS)))
+            throw new AssertionError("Primary choices must exclude timing-only comparisons: " + locale);
+        for (var comparison : List.of(bms.player.beatoraja.play.SecondaryScoringRule.RAINDROP,
+                bms.player.beatoraja.play.SecondaryScoringRule.BEMUSE)) {
+            var checkbox = (CheckBox) group.lookup("#secondaryScoring-" + comparison.id());
+            String description = locale.equals(Locale.JAPAN) ? "判定幅比較のみ" : "Timing window comparison only";
+            if (checkbox == null || !checkbox.getText().contains(description))
+                throw new AssertionError("Timing-only comparison must remain selectable and labeled: " + locale);
+            checkbox.setSelected(true);
+            view.commitSecondaryScoring(player);
+            view.updateSecondaryScoring(player);
+            if (!checkbox.isSelected() || !List.of(player.getSecondaryScoringRuleIds()).contains(comparison.id()))
+                throw new AssertionError("Timing-only comparison must persist and restore");
+        }
         if (primary.getValue() != bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA
                 || group.lookup("#secondaryScoring-beatoraja") != null)
             throw new AssertionError("beatoraja defaults to primary and has no secondary checkbox");
@@ -133,6 +151,15 @@ public final class PlayConfigurationViewTest {
         if (primary.getValue() != bms.player.beatoraja.play.SecondaryScoringRule.ANGOLMOIS)
             throw new AssertionError("Restore configured primary");
         primary.setValue(bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA);
+        for (var comparison : List.of(bms.player.beatoraja.play.SecondaryScoringRule.RAINDROP,
+                bms.player.beatoraja.play.SecondaryScoringRule.BEMUSE)) {
+            player.setPrimaryScoringRule(bms.model.Mode.BEAT_7K, comparison);
+            view.updateSecondaryScoring(player);
+            if (primary.getValue() != bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA
+                    || player.getPrimaryScoringRule(bms.model.Mode.BEAT_7K) != bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA
+                    || !((CheckBox) group.lookup("#secondaryScoring-" + comparison.id())).isSelected())
+                throw new AssertionError("Legacy timing-only primary must normalize without losing comparison choices");
+        }
     }
 
     private static void verifyControllerBackendSwitch(PlayConfigurationView view, FXMLLoader loader,

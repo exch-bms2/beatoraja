@@ -289,16 +289,15 @@ public class PlayConfigurationView implements Initializable {
 	void initSecondaryScoringRules(ResourceBundle resources) {
 		primaryScoringRule.setConverter(new javafx.util.StringConverter<SecondaryScoringRule>() {
 			@Override public String toString(SecondaryScoringRule rule) {
-				if (rule == null) return "";
-				return rule == SecondaryScoringRule.RAINDROP || rule == SecondaryScoringRule.BEMUSE
-						? rule.displayName() + " (" + resources.getString("SECONDARY_SCORING_" + rule.name()) + ")" : rule.displayName();
+				return rule != null ? rule.displayName() : "";
 			}
 			@Override public SecondaryScoringRule fromString(String value) { return SecondaryScoringRule.byId(value); }
 		});
 		primaryScoringRule.getItems().add(SecondaryScoringRule.BEATORAJA);
 		for (var rule : SecondaryScoringRule.values()) {
 			if (rule == SecondaryScoringRule.BEATORAJA) continue;
-			primaryScoringRule.getItems().add(rule);
+			if (rule != SecondaryScoringRule.RAINDROP && rule != SecondaryScoringRule.BEMUSE)
+				primaryScoringRule.getItems().add(rule);
 			var check = new CheckBox(rule.displayName() + " (" + resources.getString("SECONDARY_SCORING_" + rule.name()) + ")");
 			check.setId("secondaryScoring-" + rule.id());
 			secondaryScoringChecks.put(rule, check);
@@ -323,7 +322,14 @@ public class PlayConfigurationView implements Initializable {
 		updatingPrimaryScoring = true;
 		try {
 			var mode = playconfig.getValue() != null ? Mode.valueOf(playconfig.getValue().name()) : Mode.BEAT_7K;
-			primaryScoringRule.setValue(player.getPrimaryScoringRule(mode));
+			var rule = player.getPrimaryScoringRule(mode);
+			if (!primaryScoringRule.getItems().contains(rule)) {
+				// Older profiles could select timing-only comparisons as the primary rule.
+				// Keep their effective beatoraja rule and preserve the separate comparison choices.
+				rule = SecondaryScoringRule.BEATORAJA;
+				player.setPrimaryScoringRule(mode, rule);
+			}
+			primaryScoringRule.setValue(rule);
 			updateVisibleScoringRules();
 		} finally { updatingPrimaryScoring = false; }
 	}
