@@ -20,6 +20,7 @@ import bms.player.beatoraja.skin.property.TimerProperty;
 public final class ShareObservedValuesTest {
     public static void main(String[] args) throws Exception {
         check(System.getProperty("beatoraja.skin.shareObservedValues") == null, "test must run without the property");
+        System.setProperty("beatoraja.skin.shareObservedValues", "true");
         State state = KeyboardQueueTestSupport.allocate(State.class);
         TimerManager timer = new TimerManager();
         KeyboardQueueTestSupport.set(state, MainState.class, "timer", timer);

@@ -1,6 +1,7 @@
 # タイマーがオフのオブジェクトの描画条件を省略する
 
-既定で有効です。`-Dbeatoraja.skin.skipDrawWhenTimerOff=false`（Gradleでは `-PskipDrawWhenTimerOff=false`）で無効にでき、その場合はすべての描画条件を毎フレーム評価する従来の動作に戻ります。
+既定では無効です。0.9.0では描画条件の評価を省略せず、従来の呼び出し動作を保ちます。
+`-Dbeatoraja.skin.skipDrawWhenTimerOff=true`（Gradleでは `-PskipDrawWhenTimerOff=true`）で有効にできます。呼び出し先やメタメソッドの副作用までは判定できないため、使用するスキンで検証してから有効にしてください。
 
 ## 何をするか
 

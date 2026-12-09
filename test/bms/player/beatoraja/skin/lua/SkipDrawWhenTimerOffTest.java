@@ -15,13 +15,13 @@ import bms.player.beatoraja.skin.property.BooleanProperty;
 import bms.player.beatoraja.skin.property.TimerProperty;
 
 /**
- * Default-on skipping of draw conditions while an object's timer is definitely off:
+ * Opt-in skipping of draw conditions while an object's timer is definitely off:
  * the visible result must equal evaluating them, and stateful or impure code must still run.
  */
 public final class SkipDrawWhenTimerOffTest {
     public static void main(String[] args) throws Exception {
-        // On by default; the test must run without an opt-out.
         check(System.getProperty("beatoraja.skin.skipDrawWhenTimerOff") == null, "test must run without the property");
+        System.setProperty("beatoraja.skin.skipDrawWhenTimerOff", "true");
         State state = KeyboardQueueTestSupport.allocate(State.class);
         KeyboardQueueTestSupport.set(state, MainState.class, "timer", new TimerManager());
 

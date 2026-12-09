@@ -9,7 +9,8 @@
 
 `TimerProperty.getOrOff` を追加し、上の3か所で使う。戻り値はミリ秒で、オフのときは `Long.MIN_VALUE` である。
 - 既定の実装は従来どおり `isOff` と `get` で2回評価する。
-- 2回目の評価で値が変わらないことが保証できる、Javaで実装されたタイマーだけ1回にする。対象は `timer_observe_boolean`（`f` に代入が無い場合）、`timer_function`、`new_passive_timer` のタイマー。
+- Javaで実装された `timer_function`、`new_passive_timer` のタイマーは1回にする。
+- `timer_observe_boolean` は既定では従来どおりオン時に2回評価する。`-Dbeatoraja.skin.shareObservedValues=true` を明示した場合だけ、共有対象の監視関数を1回にする。代入が無いことだけでは、呼び出し先の副作用や値の不変性は保証できないためである。
 - 任意のLua関数のタイマーと、代入を含む `f` の `timer_observe_boolean` は、従来どおり2回評価する。
 
 あわせて、Javaで実装されたタイマーの値は、Luaの数値オブジェクトに包まずにJavaへ渡す（`ProbeableTimer.micro`）。Luaから呼んだときの値は変わらない。

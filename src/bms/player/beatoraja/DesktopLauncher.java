@@ -127,11 +127,16 @@ public final class DesktopLauncher {
     static List<String> gameCommand(String javaHome, String classpath, String os, List<String> vmArgs, String... args) {
         List<String> command = new ArrayList<>();
         command.add(Path.of(javaHome, "bin", os.startsWith("Windows") ? "java.exe" : "java").toString());
-        for (String arg : vmArgs) {
+        for (int i = 0; i < vmArgs.size(); i++) {
+            String arg = vmArgs.get(i);
             // Do not duplicate debugger ports/agents or carry JavaFX's first-thread setup over.
-            if ((arg.startsWith("-D") || arg.startsWith("-Xms") || arg.startsWith("-Xmx")
+            if (List.of("--module-path", "-p", "--add-modules", "--add-opens", "--add-exports").contains(arg)) {
+                command.add(arg);
+                if (i + 1 < vmArgs.size()) command.add(vmArgs.get(++i));
+            } else if ((arg.startsWith("-D") || arg.startsWith("-Xms") || arg.startsWith("-Xmx")
                     || arg.startsWith("-Xss") || arg.startsWith("-XX:") || arg.startsWith("--add-opens=")
-                    || arg.startsWith("--add-exports=") || arg.startsWith("--add-modules="))
+                    || arg.startsWith("--add-exports=") || arg.startsWith("--add-modules=")
+                    || arg.startsWith("--module-path="))
                     && !arg.startsWith("-D" + GAME_PROCESS + "=") && !arg.startsWith("-Djava.class.path=")) {
                 command.add(arg);
             }

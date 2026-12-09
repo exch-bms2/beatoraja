@@ -73,11 +73,11 @@ public abstract class SkinObject extends DisposableObject {
 	/**
 	 * An object whose timer is definitely off is hidden whatever its draw conditions return,
 	 * so side-effect free conditions are not evaluated then. This saves Lua calls for closed
-	 * skin menus. On by default; {@code -Dbeatoraja.skin.skipDrawWhenTimerOff=false} restores
-	 * evaluating every condition (see docs/skip-draw-when-timer-off.md).
+	 * skin menus. Opt-in only: the bytecode heuristic cannot detect indirect side effects.
+	 * Enable with {@code -Dbeatoraja.skin.skipDrawWhenTimerOff=true} after checking the skin.
 	 */
 	static final boolean SKIP_DRAW_WHEN_TIMER_OFF =
-			!"false".equalsIgnoreCase(System.getProperty("beatoraja.skin.skipDrawWhenTimerOff"));
+			Boolean.getBoolean("beatoraja.skin.skipDrawWhenTimerOff");
 	private BooleanProperty[] skippableChecked;
 	private boolean drawSkippable;
 	/**

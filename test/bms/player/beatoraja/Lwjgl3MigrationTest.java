@@ -26,6 +26,7 @@ public final class Lwjgl3MigrationTest {
             var command = DesktopLauncher.gameCommand("/jdk", "classpath", os, List.of(), "-s");
             check(!command.contains("-XstartOnFirstThread"), "No Mac flag on " + os);
         }
+        verifyModuleOptions();
         check(!javafx.application.Application.class.isAssignableFrom(DesktopLauncher.class), "Non-JavaFX entry point");
         verifyNvidiaWaylandWorkaround();
         verifyNvidiaWaylandConfig();
@@ -67,6 +68,20 @@ public final class Lwjgl3MigrationTest {
         check((int)(packed >> 32) == 7 && (int)packed == -5, "Mouse motion accumulated across frames");
         check(deltas.drain() == 0, "High-frequency polling must not repeat frame motion");
         System.out.println("Lwjgl3MigrationTest passed");
+    }
+
+    private static void verifyModuleOptions() {
+        for (String os : List.of("Linux", "Windows 11", "Mac OS X")) {
+            for (var options : List.of(
+                    List.of("--module-path=/JavaFX SDK/lib", "--add-modules=javafx.controls,javafx.fxml",
+                            "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED"),
+                    List.of("--module-path", "/JavaFX SDK/lib", "--add-modules", "javafx.controls,javafx.fxml",
+                            "--add-opens", "java.base/java.lang=ALL-UNNAMED", "--add-exports", "java.base/sun.nio.ch=ALL-UNNAMED"),
+                    List.of("-p", "/JavaFX SDK/lib", "--add-modules", "javafx.controls"))) {
+                var command = DesktopLauncher.gameCommand("/jdk", "app.jar", os, options);
+                check(command.subList(1, 1 + options.size()).equals(options), "Module options and their values retained on " + os);
+            }
+        }
     }
 
     private static void verifyNvidiaWaylandConfig() {

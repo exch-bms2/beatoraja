@@ -20,6 +20,7 @@ import bms.player.beatoraja.skin.property.TimerProperty;
  */
 public final class SingleTimerEvaluationTest {
     public static void main(String[] args) throws Exception {
+        System.setProperty("beatoraja.skin.shareObservedValues", "true");
         State state = KeyboardQueueTestSupport.allocate(State.class);
         TimerManager timer = new TimerManager();
         KeyboardQueueTestSupport.set(state, MainState.class, "timer", timer);

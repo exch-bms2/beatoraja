@@ -1,6 +1,7 @@
 # 同じ監視関数の結果を1フレームの中で共有する
 
-2026-11-27。既定で有効。`-Dbeatoraja.skin.shareObservedValues=false`（Gradleでは `-PshareObservedValues=false`）で無効にできる。
+既定では無効。既存スキンの呼び出し回数と同一フレーム内の変更を保つため、0.9.0では明示的に有効化した場合だけ適用する。
+`-Dbeatoraja.skin.shareObservedValues=true`（Gradleでは `-PshareObservedValues=true`）で有効にできる。下記の既知のリスクを確認し、使用するスキンで検証してから有効にすること。
 
 ## 背景
 

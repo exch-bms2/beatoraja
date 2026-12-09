@@ -16,10 +16,11 @@ public class TimerUtility {
 	/**
 	 * Observed functions that are the same code over the same upvalues, and store-free,
 	 * share one result per frame (skins create them in loops, e.g. ModernChic sidemenu.lua).
-	 * On by default; {@code -Dbeatoraja.skin.shareObservedValues=false} evaluates each one.
+	 * Opt-in only: indirect side effects and same-frame changes cannot be ruled out.
+	 * Enable with {@code -Dbeatoraja.skin.shareObservedValues=true} after checking the skin.
 	 */
 	static final boolean SHARE_OBSERVED_VALUES =
-			!"false".equalsIgnoreCase(System.getProperty("beatoraja.skin.shareObservedValues"));
+			Boolean.getBoolean("beatoraja.skin.shareObservedValues");
 
 	private final MainState state;
 	private final Map<ObservedKey, ObservedValue> observedValues = new HashMap<>();
@@ -208,7 +209,7 @@ public class TimerUtility {
 				@Override
 				boolean isRepeatable() {
 					// The first call already moved the state to match f(); a pure f gives the same answer.
-					return probeSafe;
+					return shared != null;
 				}
 			};
 		}

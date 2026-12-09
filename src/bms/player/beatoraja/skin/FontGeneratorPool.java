@@ -108,7 +108,9 @@ public final class FontGeneratorPool {
 		if (faceIndex < 0) {
 			throw new GdxRuntimeException("Invalid font face index: " + faceIndex);
 		}
-		FileHandle rawHandle = Gdx.files != null ? Gdx.files.internal(path) : new FileHandle(path);
+		// Skin paths may use Windows separators even on macOS/Linux. Normalize before I/O.
+		String portablePath = path.replace('\\', '/');
+		FileHandle rawHandle = Gdx.files != null ? Gdx.files.internal(portablePath) : new FileHandle(portablePath);
 		FileHandle file = SkinFontSource.resolveFontFile(rawHandle);
 		String stamp = file.type() + ":" + normalizePath(file.path()) + "#" + faceIndex + "@" + Math.max(0, weight)
 				+ "\n" + file.length() + ":" + file.lastModified();

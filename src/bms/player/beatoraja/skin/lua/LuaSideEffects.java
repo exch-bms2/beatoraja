@@ -5,12 +5,13 @@ import org.luaj.vm2.LuaClosure;
 import org.luaj.vm2.LuaValue;
 
 /**
- * Conservative check that a skin function does not store outside its own registers.
+ * Bytecode heuristic for the opt-in skin evaluation optimizations.
  * <p>
  * Draw conditions are usually pure, but some skins update counters or flags in them
  * (e.g. {@code delayTime = delayTime + 1}). Those must keep running every frame, so only
  * functions without upvalue, global or table stores may be skipped. Functions they call
- * are not inspected.
+ * are not inspected, and metatable operations can also have side effects. This is
+ * not a proof of purity; optimizations relying on it must remain opt-in.
  */
 final class LuaSideEffects {
 	private LuaSideEffects() {}
