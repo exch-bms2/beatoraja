@@ -47,7 +47,9 @@ import bms.player.beatoraja.skin.FontRenderRetirement;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
 import bms.player.beatoraja.song.*;
 import bms.player.beatoraja.stream.StreamController;
-import bms.tool.mdprocessor.MusicDownloadProcessor;
+import bms.player.beatoraja.download.DownloadRequest;
+import bms.player.beatoraja.download.DownloaderManifest;
+import bms.player.beatoraja.download.SongDownloadService;
 
 /**
  * アプリケーションのルートクラス
@@ -127,7 +129,13 @@ public final class MainController {
 
 	private Thread screenshot;
 
-	private MusicDownloadProcessor download;
+	/** 外部楽曲ダウンローダー。設定で有効にしていなければ null */
+	private SongDownloadService download;
+	/** ダウンロード後に楽曲データベースへ登録するフォルダ（メインスレッドのみ） */
+	private final Deque<String> downloadedFolders = new ArrayDeque<>();
+	private MessageRenderer.Message downloadMessage;
+	private String downloadMessageText;
+	private long downloadMessageTime;
 	
 	private StreamController streamController;
 
@@ -483,16 +491,14 @@ public final class MainController {
 
 		Gdx.gl.glClearColor(0, 0, 0, 1);
 
-		if (config.isEnableIpfs()) {
-			download = new MusicDownloadProcessor(config.getIpfsUrl(), (md5) -> {
-				SongData[] s = getSongDatabase().getSongDatas(md5);
-				String[] result = new String[s.length];
-				for(int i = 0;i < result.length;i++) {
-					result[i] = s[i].getPath();
-				}
-				return result;
-			});
-			download.start(null);
+		if (!config.getDownloader().isEmpty()) {
+			Optional<DownloaderManifest> manifest = DownloaderManifest.find(DownloaderManifest.DEFAULT_ROOT, config.getDownloader());
+			if (manifest.isPresent()) {
+				download = new SongDownloadService(manifest.get(), config::getBmsroot, VERSION.replaceFirst("^beatoraja ", ""));
+				download.start();
+			} else {
+				Logger.getGlobal().warning("ダウンローダーが見つかりません: " + config.getDownloader());
+			}
 		}
 
 		if(ir.length > 0) {
@@ -631,9 +637,8 @@ public final class MainController {
 			StartupDiagnostics.selectionFrame(timer.isTimerOn(bms.player.beatoraja.skin.SkinProperty.TIMER_STARTINPUT));
 		}
 
-		// TODO renderループに入れるのではなく、MusicDownloadProcessorのListenerとして実装したほうがいいのでは
-		if(download != null && download.isDownload()){
-			downloadIpfsMessageRenderer(download.getMessage());
+		if (download != null) {
+			processDownloadEvents();
 		}
 
 		if (favoriteOverlay != null) {
@@ -730,13 +735,13 @@ public final class MainController {
                 }
             }
 
-			if (download != null && download.getDownloadpath() != null) {
-            	this.updateSong(download.getDownloadpath());
-            	download.setDownloadpath(null);
-            }
 			if (updateSong != null && !updateSong.isAlive()) {
 				selector.getBarManager().updateBar();
 				updateSong = null;
+			}
+			// ダウンロードしたフォルダは、他の更新と重ならないよう1件ずつ登録する
+			if (!downloadedFolders.isEmpty() && updateSong == null) {
+				this.updateSong(downloadedFolders.poll());
 			}
         }
 	}
@@ -768,7 +773,7 @@ public final class MainController {
 		resource.dispose();
 		SkinLoader.getResource().dispose();
 		ShaderManager.dispose();
-		Optional.ofNullable(download).ifPresent(MusicDownloadProcessor::dispose);
+		Optional.ofNullable(download).ifPresent(SongDownloadService::close);
 		Optional.ofNullable(systemfont).ifPresent(BitmapFont::dispose);
 		systemfont = null;
 		Optional.ofNullable(messageRenderer).ifPresent(MessageRenderer::dispose);
@@ -869,8 +874,69 @@ public final class MainController {
 		return sound;
 	}
 
-	public MusicDownloadProcessor getMusicDownloadProcessor(){
+	/** 外部楽曲ダウンローダー。有効でなければ null */
+	public SongDownloadService getSongDownloadService() {
 		return download;
+	}
+
+	/**
+	 * 楽曲のダウンロードを要求する。
+	 *
+	 * @param tableUrl 楽曲を選んだ難易度表のURL。なければ null
+	 * @return 要求を送った、または既に処理中なら true。ダウンローダーを使えなければ false
+	 */
+	public boolean requestSongDownload(SongData song, String tableUrl) {
+		if (download == null) {
+			return false;
+		}
+		DownloadRequest request = DownloadRequest.of(song, tableUrl);
+		if (request == null) {
+			return false;
+		}
+		return switch (download.submit(request)) {
+		case QUEUED -> {
+			messageRenderer.addMessage("download requested: " + request.displayName(), 3000, Color.LIME, 1);
+			yield true;
+		}
+		case ALREADY_QUEUED -> true;
+		case UNAVAILABLE -> false;
+		};
+	}
+
+	/** ダウンローダーの結果を反映し、進捗を表示する（メインスレッド） */
+	private void processDownloadEvents() {
+		for (SongDownloadService.Event event : download.drainEvents()) {
+			if (event instanceof SongDownloadService.Completed completed) {
+				for (String folder : completed.folders()) {
+					if (!downloadedFolders.contains(folder)) {
+						downloadedFolders.add(folder);
+					}
+				}
+				messageRenderer.addMessage("download completed: " + completed.request().displayName(), 5000, Color.LIME, 1);
+			} else if (event instanceof SongDownloadService.Failed failed) {
+				messageRenderer.addMessage("download failed: " + failed.request().displayName() + " : "
+						+ failed.error().getMessage(), 8000, Color.RED, 1);
+			} else if (event instanceof SongDownloadService.Notice notice) {
+				messageRenderer.addMessage(notice.message(), 8000, notice.error() ? Color.RED : Color.LIME, 1);
+			}
+		}
+		// メッセージのフォントは作成時の文字だけを持つため、文言が変わったら作り直す（1秒に1回まで）
+		String status = download.getStatusText();
+		long now = System.currentTimeMillis();
+		if (status == null) {
+			if (downloadMessage != null) {
+				downloadMessage.stop();
+				downloadMessage = null;
+				downloadMessageText = null;
+			}
+		} else if (!status.equals(downloadMessageText) && now - downloadMessageTime >= 1000) {
+			if (downloadMessage != null) {
+				downloadMessage.stop();
+			}
+			downloadMessage = messageRenderer.addMessage(status, Color.LIME, 1);
+			downloadMessageText = status;
+			downloadMessageTime = now;
+		}
 	}
 
 	public MusicSelector getMusicSelector() {
@@ -992,15 +1058,6 @@ public final class MainController {
 		}
 	}
 
-	private UpdateThread downloadIpfs;
-
-	public void downloadIpfsMessageRenderer(String message) {
-		if (downloadIpfs == null || !downloadIpfs.isAlive()) {
-			downloadIpfs = new DownloadMessageThread(message);
-			downloadIpfs.start();
-		}
-	}
-
 	public static String getVersion() {
 		return VERSION;
 	}
@@ -1056,25 +1113,6 @@ public final class MainController {
 			if (td != null) {
 				accessor.getAccessor().write(td);
 				accessor.setTableData(td);
-			}
-			message.stop();
-		}
-	}
-
-	class DownloadMessageThread extends UpdateThread {
-		public DownloadMessageThread(String message) {
-			super(message);
-		}
-
-		public void run() {
-			Message message = messageRenderer.addMessage(this.message, Color.LIME, 1);
-			while (download != null && download.isDownload() && download.getMessage() != null) {
-				message.setText(download.getMessage());
-				try {
-					sleep(100);
-				} catch (InterruptedException e) {
-					e.printStackTrace();
-				}
 			}
 			message.stop();
 		}

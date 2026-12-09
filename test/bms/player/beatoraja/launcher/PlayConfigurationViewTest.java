@@ -44,6 +44,7 @@ public final class PlayConfigurationViewTest {
             if (!external.getTabs().stream().map(Tab::getText).toList().equals(List.of("OBS", "Discord", "Stream")))
                 throw new AssertionError("External tools must be grouped in their own tabs");
             verifyDiscordWebhookSettings(locale);
+            verifyDownloaderSelection(view, loader, locale);
             verifyReviewSyncSettings(locale);
             var player = new PlayerConfig();
             var field = PlayConfigurationView.class.getDeclaredField("player");
@@ -227,6 +228,24 @@ public final class PlayConfigurationViewTest {
         config.setIrname(name);
         config.setUserid("fixture");
         return config;
+    }
+
+    /** The downloader choice keeps a configured but missing downloader visible instead of silently dropping it. */
+    private static void verifyDownloaderSelection(PlayConfigurationView view, FXMLLoader loader, Locale locale) {
+        @SuppressWarnings("unchecked")
+        var downloader = (ComboBox<String>) loader.getNamespace().get("downloader");
+        if (downloader == null || ResourceBundle.getBundle("resources.UIResources", locale).getString("SONG_DOWNLOADER").isBlank())
+            throw new AssertionError("Downloader selection missing: " + locale);
+        var config = new Config();
+        config.setDownloader("missing-downloader");
+        view.updateDownloaders(config);
+        if (!downloader.getItems().get(0).isEmpty() || !"missing-downloader".equals(downloader.getValue())
+                || !downloader.getConverter().toString("missing-downloader").contains("not found")
+                || !downloader.getConverter().toString("").equals("-"))
+            throw new AssertionError("Downloader selection did not keep the configured id: " + locale);
+        config.setDownloader("");
+        view.updateDownloaders(config);
+        if (!"".equals(downloader.getValue())) throw new AssertionError("Empty downloader must select none: " + locale);
     }
 
     private static void verifyDiscordWebhookSettings(Locale locale) throws Exception {

@@ -253,8 +253,10 @@ public class Config implements Validatable {
 	/** Enables low-frequency resource summaries at main-state transitions. */
 	private boolean memoryDiagnostics = false;
 
+	/** ipfs フォルダを楽曲ルートに加える（従来の IPFS ダウンロード済み楽曲の読み込み用） */
 	private boolean enableIpfs = true;
-	private String ipfsurl = "https://gateway.ipfs.io/";
+	/** 有効にする外部楽曲ダウンローダーの id（downloader/&lt;id&gt;/）。空なら無効 */
+	private String downloader = "";
 
 	private int irSendCount = 5;
 
@@ -634,12 +636,12 @@ public class Config implements Validatable {
 		this.enableIpfs = enableIpfs;
 	}
 
-	public String getIpfsUrl() {
-		return ipfsurl;
+	public String getDownloader() {
+		return downloader;
 	}
 
-	public void setIpfsUrl(String ipfsUrl) {
-		this.ipfsurl = ipfsUrl;
+	public void setDownloader(String downloader) {
+		this.downloader = downloader;
 	}
 
 	public String getSongpath() {
@@ -752,8 +754,8 @@ public class Config implements Validatable {
 
 		bga = MathUtils.clamp(bga, 0, 2);
 		bgaExpand = MathUtils.clamp(bgaExpand, 0, 2);
-		if (ipfsurl == null || ipfsurl.isBlank() || ipfsurl.length() > MAX_CONFIG_PATH_LENGTH) {
-			ipfsurl = "https://gateway.ipfs.io/";
+		if (!bms.player.beatoraja.download.DownloaderManifest.isValidId(downloader)) {
+			downloader = "";
 		}
 
 		songpath = sanitizePath(songpath, SONGPATH_DEFAULT);

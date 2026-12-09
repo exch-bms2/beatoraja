@@ -5,15 +5,14 @@ import static bms.player.beatoraja.SystemSoundManager.SoundType.*;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.skin.property.EventFactory.EventType;
 
 import bms.player.beatoraja.external.DesktopActions;
 
-import com.badlogic.gdx.utils.Queue;
 import com.badlogic.gdx.graphics.Color;
 
 public enum MusicSelectCommand {
@@ -83,36 +82,23 @@ public enum MusicSelectCommand {
 			}
 		}
 	}),
-	DOWNLOAD_IPFS(selector -> {
-		Queue<DirectoryBar> dir = selector.getBarManager().getDirectory();
-		String[] acceptdomain = { "lnt.softether.net", "www.ribbit.xyz", "rattoto10.jounin.jp",
-				"flowermaster.web.fc2.com", "stellawingroad.web.fc2.com", "pmsdifficulty.xxxxxxxx.jp", "walkure.net",
-				"stellabms.xyz", "dpbmsdelta.web.fc2.com", "cgi.geocities.jp/asahi3jpn", "nekokan.dyndns.info" };
-		boolean startdownload = false;
-		for (DirectoryBar d : dir) {
-			if (d instanceof TableBar) {
-				String selecturl = ((TableBar) d).getUrl();
-				if (selecturl == null)
-					break;
-				for (String url : acceptdomain) {
-					if (selecturl.startsWith("http://" + url) || selecturl.startsWith("https://" + url)) {
-						Bar current = selector.getBarManager().getSelected();
-						if (current instanceof SongBar) {
-							final SongData song = ((SongBar) current).getSongData();
-							if (song != null && song.getIpfs() != null) {
-								selector.main.getMusicDownloadProcessor().start(song);
-								startdownload = true;
-							}
-						}
-						break;
-					}
-				}
-				if (!startdownload) {
-					Logger.getGlobal().info("ダウンロードは開始されませんでした。");
-				}
+	/**
+	 * 選択中の未所持楽曲を外部ダウンローダーへ要求する。ダウンローダーを使えなければ配布サイトを開く
+	 */
+	DOWNLOAD_SONG(selector -> {
+		Bar current = selector.getBarManager().getSelected();
+		if (!(current instanceof SongBar songBar) || songBar.getSongData() == null) {
+			return;
+		}
+		String tableUrl = null;
+		for (DirectoryBar d : selector.getBarManager().getDirectory()) {
+			if (d instanceof TableBar table) {
+				tableUrl = table.getUrl();
 				break;
 			}
-
+		}
+		if (!selector.main.requestSongDownload(songBar.getSongData(), tableUrl)) {
+			selector.executeEvent(EventType.open_download_site);
 		}
 	}),
 	/**
