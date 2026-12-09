@@ -1,0 +1,258 @@
+name: Java 17 Build and Distribution
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: java17-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Java 17 / ${{ matrix.id }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows-x64
+            os: windows-2022
+            python: python
+          - id: linux-x64
+            os: ubuntu-24.04
+            python: python3
+          # Existing FFmpeg/JInput natives do not establish ARM-native support.
+          - id: macos-x64
+            os: macos-15-intel
+            python: python3
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Java 17 with JavaFX
+        id: java
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: liberica
+          java-version: '17'
+          java-package: jdk+fx
+          architecture: x64
+      - name: Gradle cache and wrapper validation
+        id: gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+          dependency-graph: disabled
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Check clean-checkout build inputs and CI helpers
+        id: preflight
+        run: |
+          ${{ matrix.python }} .github/scripts/ci.py preflight
+          ${{ matrix.python }} -m unittest discover -s .github/tests -v
+      - name: Build, standalone regressions and distribution contents
+        id: build
+        run: |
+          mkdir -p build-gradle/ci
+          set -o pipefail
+          bash ./gradlew --no-daemon --stacktrace --console=plain --continue build 2>&1 | tee build-gradle/ci/build.log
+      - name: Extract ZIP, load natives and verify probe process exit
+        id: zip
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon --stacktrace --console=plain packagedZipSmokeTest 2>&1 | tee build-gradle/ci/zip.log
+      - name: Record verified and unverified coverage
+        if: always()
+        env:
+          CI_JOB_LABEL: ${{ matrix.id }}
+          CI_JAVA_OUTCOME: ${{ steps.java.outcome }}
+          CI_GRADLE_OUTCOME: ${{ steps.gradle.outcome }}
+          CI_JOB_OUTCOME: ${{ job.status }}
+          CI_PREFLIGHT_OUTCOME: ${{ steps.preflight.outcome }}
+          CI_BUILD_OUTCOME: ${{ steps.build.outcome }}
+          CI_ZIP_OUTCOME: ${{ steps.zip.outcome }}
+        run: ${{ matrix.python }} .github/scripts/ci.py report
+      - name: Preserve diagnostics, including failures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java17-${{ matrix.id }}-diagnostics
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            build-gradle/ci/
+            build-gradle/packaged-smoke/native-probe.log
+      - name: Preserve verified distribution ZIP
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: beatoraja-java17-${{ matrix.id }}
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+          path: build-gradle/distributions/*.zip
+
+  linux-gl:
+    name: Linux x64 / Xvfb and Mesa software GL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 'true'
+      GALLIUM_DRIVER: llvmpipe
+      LP_NUM_THREADS: '2'
+      MESA_DEBUG: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Java 17 with JavaFX
+        id: java
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: liberica
+          java-version: '17'
+          java-package: jdk+fx
+          architecture: x64
+      - name: Gradle cache and wrapper validation
+        id: gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+          dependency-graph: disabled
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Install virtual X11 display and software GL
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0 libxrandr2 libxinerama1 libxcursor1 libxi6 libgtk-3-0t64 libxtst6 libasound2t64
+      - name: Check clean-checkout inputs and CI helpers
+        id: preflight
+        run: |
+          python3 .github/scripts/ci.py preflight --gl
+          python3 -m unittest discover -s .github/tests -v
+      - name: Verify pixels, editing, focus callbacks and short resource lifetimes
+        id: gl
+        run: |
+          mkdir -p build-gradle/ci
+          env -u WAYLAND_DISPLAY xvfb-run --auto-servernum --error-file=build-gradle/ci/xvfb.log \
+            --server-args='-screen 0 1280x1024x24 -nolisten tcp' bash .github/scripts/linux-gl.sh
+      - name: Record verified and unverified coverage
+        if: always()
+        env:
+          CI_JOB_LABEL: linux-xvfb-mesa
+          CI_JAVA_OUTCOME: ${{ steps.java.outcome }}
+          CI_GRADLE_OUTCOME: ${{ steps.gradle.outcome }}
+          CI_JOB_OUTCOME: ${{ job.status }}
+          CI_PREFLIGHT_OUTCOME: ${{ steps.preflight.outcome }}
+          CI_GL_OUTCOME: ${{ steps.gl.outcome }}
+        run: python3 .github/scripts/ci.py report
+      - name: Preserve GL diagnostics and images, including failures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java17-linux-xvfb-mesa-diagnostics
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            build-gradle/ci/
+            build-gradle/gl-integration/*.png
+            build-gradle/state-endurance/*.png
+            build-gradle/state-endurance/*.csv
+            build-gradle/state-endurance/*.txt
+            build-gradle/state-endurance-failure/*.png
+            build-gradle/state-endurance-failure/*.csv
+            build-gradle/state-endurance-failure/*.txt
+            build-gradle/packaged-game/diagnostics/
+
+  x11-ime:
+    name: Linux x64 / optional X11 IME native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Java 17 with JavaFX
+        id: java
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: liberica
+          java-version: '17'
+          java-package: jdk+fx
+          architecture: x64
+      - name: Gradle cache and wrapper validation
+        id: gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+          dependency-graph: disabled
+          cache-read-only: ${{ github.event_name != 'push' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Install X11 build dependencies (no display server)
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y build-essential cmake python3 curl binutils libc-bin libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev
+      - name: Check clean-checkout build inputs and CI helpers
+        id: preflight
+        run: |
+          python3 .github/scripts/ci.py preflight --x11
+          python3 -m unittest discover -s .github/tests -v
+      - name: Compile pinned X11 native and run fake-server JNI regressions
+        id: native
+        run: |
+          mkdir -p build-gradle/ci
+          set -o pipefail
+          bash ./gradlew --no-daemon --stacktrace --console=plain buildX11Ime x11ImeNativeTest x11ImePatchTest 2>&1 | tee build-gradle/ci/x11-build.log
+      - name: Verify ELF, dependencies, exports and ZIP-only native ABI loading
+        id: artifact
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon --stacktrace --console=plain x11ImeArtifactTest -Px11Ime=true 2>&1 | tee build-gradle/ci/x11-artifact.log
+      - name: Record verified and unverified coverage
+        if: always()
+        env:
+          CI_JOB_LABEL: linux-x11-ime
+          CI_JAVA_OUTCOME: ${{ steps.java.outcome }}
+          CI_GRADLE_OUTCOME: ${{ steps.gradle.outcome }}
+          CI_JOB_OUTCOME: ${{ job.status }}
+          CI_PREFLIGHT_OUTCOME: ${{ steps.preflight.outcome }}
+          CI_NATIVE_OUTCOME: ${{ steps.native.outcome }}
+          CI_ARTIFACT_OUTCOME: ${{ steps.artifact.outcome }}
+        run: python3 .github/scripts/ci.py report
+      - name: Preserve native diagnostics, including failures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java17-linux-x11-ime-diagnostics
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            build-gradle/ci/
+            build-gradle/x11-artifact-check/*.json
+            build-gradle/x11-artifact-check/*.txt
+            build-gradle/x11-artifact-check/zip-probe/native-probe.log
+      - name: Preserve verified opt-in ZIP and native
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: beatoraja-java17-linux-x11-ime
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            build-gradle/distributions/*.zip
+            build-gradle/generated/x11-ime/libglfw-beatoraja-x11-ime.so
+            build-gradle/generated/x11-ime/GLFW-LICENSE.md
+            build-gradle/generated/x11-ime/GLFW-REVISION.txt

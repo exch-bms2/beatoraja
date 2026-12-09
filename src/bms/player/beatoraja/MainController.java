@@ -56,7 +56,7 @@ import bms.tool.mdprocessor.MusicDownloadProcessor;
  */
 public final class MainController {
 
-	private static final String VERSION = "beatoraja 0.8.9";
+	private static final String VERSION = "beatoraja 0.9.0";
 
 	public static final boolean debug = false;
 	public static final int debugTextXpos = 10;

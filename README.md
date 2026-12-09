@@ -1,4 +1,4 @@
-# beatoraja
+# beatoraja 0.9.0
 Codename beatoraja is a Cross-platform rhythm game based on Java and libGDX.
 It works on Windows, Mac OS, and Linux.
 
@@ -17,7 +17,7 @@ It works on Windows, Mac OS, and Linux.
 - import LunaticRave2 scores (clear lamp, score. not including score verifier like scorehash)
 
 # System Requirement
-- Java Runtime Environment 17 64bit (32bit is not recommended)
+- Java Runtime Environment 17 with JavaFX, 64bit recommended (for example Liberica Full).
 - OpenGL 3.1- (may not work under Windows 10 + Intel HD Graphics 2000/3000. See also https://github.com/LWJGL/lwjgl/issues/119)
 
 # How To Use
@@ -41,4 +41,4 @@ On JRE 32bit, maximum heap memory size is limited to 1.4G-1.6G. See http://www.o
 
 # Building
 - [Gradle build, tests, launch and distribution](docs/gradle-build.md)
-- The existing Ant build remains available in `build.xml`.
+- Use Gradle for this release. The legacy Ant build in `build.xml` is not synchronized with the current dependencies.

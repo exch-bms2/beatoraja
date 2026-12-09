@@ -13,7 +13,7 @@ plugins {
 }
 
 group = "bms.player"
-version = providers.gradleProperty("releaseVersion").getOrElse("0.9.0-SNAPSHOT")
+version = providers.gradleProperty("releaseVersion").getOrElse("0.9.0")
 
 // Ant owns build/ and release/. Neither build system cleans the other's output.
 layout.buildDirectory.set(layout.projectDirectory.dir("build-gradle"))
