@@ -60,7 +60,7 @@ final class DownloadedChartValidator {
 		boolean matched = false;
 		for (JsonValue v = files.child; v != null; v = v.next) {
 			String file = DownloaderProcess.string(v);
-			Path accepted = acceptFile(file, roots);
+			Path accepted = acceptFile(file);
 			if (accepted == null) {
 				continue;
 			}
@@ -87,7 +87,7 @@ final class DownloadedChartValidator {
 		return new ArrayList<>(folders);
 	}
 
-	private static Path acceptFile(String file, List<Root> roots) {
+	private static Path acceptFile(String file) {
 		if (file == null || file.isEmpty() || file.indexOf('\0') >= 0) {
 			skip(file, "パスが文字列ではありません");
 			return null;
@@ -144,14 +144,17 @@ final class DownloadedChartValidator {
 			try (InputStream in = Files.newInputStream(file)) {
 				byte[] buffer = new byte[64 * 1024];
 				int n;
+				long bytes = 0;
 				while ((n = in.read(buffer)) > 0) {
+					bytes += n;
+					if (bytes > MAX_CHART_BYTES || Thread.currentThread().isInterrupted()) return false;
 					sha256.update(buffer, 0, n);
 					md5.update(buffer, 0, n);
 				}
 			}
 			HexFormat hex = HexFormat.of();
-			return (request.sha256 != null && request.sha256.equals(hex.formatHex(sha256.digest())))
-					|| (request.md5 != null && request.md5.equals(hex.formatHex(md5.digest())));
+			return request.sha256 != null ? request.sha256.equals(hex.formatHex(sha256.digest()))
+					: request.md5.equals(hex.formatHex(md5.digest()));
 		} catch (IOException | NoSuchAlgorithmException e) {
 			return false;
 		}

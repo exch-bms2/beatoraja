@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -58,6 +60,17 @@ final class DownloaderProcess {
 	private final Map<Long, CompletableFuture<JsonValue>> pending = new ConcurrentHashMap<>();
 	private final AtomicLong nextId = new AtomicLong(1);
 	private final AtomicBoolean terminated = new AtomicBoolean();
+	// Pipe writes may block indefinitely. Never perform them on the caller or protocol reader.
+	private final ExecutorService writer = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "downloader-writer");
+		t.setDaemon(true);
+		return t;
+	});
+	private final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor(r -> {
+		Thread t = new Thread(r, "downloader-deadlines");
+		t.setDaemon(true);
+		return t;
+	});
 	private volatile boolean shuttingDown;
 
 	private DownloaderProcess(DownloaderManifest manifest, Process process, Listener listener,
@@ -115,7 +128,7 @@ final class DownloaderProcess {
 		}
 		if (timeout != null) {
 			try {
-				scheduler.schedule(() -> {
+				deadlines.schedule(() -> {
 					if (!future.isDone()) {
 						fail("応答がありません: " + method);
 					}
@@ -151,20 +164,18 @@ final class DownloaderProcess {
 	 */
 	void shutdown(Duration timeout) {
 		shuttingDown = true;
+		long deadline = System.nanoTime() + timeout.toNanos();
 		if (!terminated.get()) {
 			try {
 				call("shutdown", null, null).result().get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
 			} catch (Exception e) {
 				Logger.getGlobal().info("[downloader:" + manifest.id + "] shutdown に応答しませんでした: " + e);
 			}
 		}
 		try {
-			stdin.close();
-		} catch (IOException e) {
-			// 既に閉じている
-		}
-		try {
-			if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+			if (!process.waitFor(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS)) {
 				Logger.getGlobal().warning("[downloader:" + manifest.id + "] 終了しないため強制終了します");
 			}
 		} catch (InterruptedException e) {
@@ -175,13 +186,21 @@ final class DownloaderProcess {
 
 	private void send(JsonValue message) {
 		byte[] line = (message.toJson(OutputType.json) + "\n").getBytes(StandardCharsets.UTF_8);
+		if (terminated.get()) {
+			return;
+		}
 		try {
-			synchronized (stdin) {
-				stdin.write(line);
-				stdin.flush();
-			}
-		} catch (IOException e) {
-			fail("書き込みに失敗しました: " + e.getMessage());
+			writer.execute(() -> {
+				if (terminated.get()) return;
+				try {
+					stdin.write(line);
+					stdin.flush();
+				} catch (IOException e) {
+					fail("書き込みに失敗しました: " + e.getMessage());
+				}
+			});
+		} catch (RejectedExecutionException e) {
+			// Already terminated; fail() has completed pending calls.
 		}
 	}
 
@@ -196,6 +215,8 @@ final class DownloaderProcess {
 			f.completeExceptionally(new DownloaderException(DownloaderException.HOST_CRASHED,
 					"ダウンローダーが終了しました: " + reason));
 		}
+		deadlines.shutdownNow();
+		writer.shutdownNow();
 		destroyTree();
 		if (!shuttingDown) {
 			Logger.getGlobal().warning("[downloader:" + manifest.id + "] " + reason);
@@ -295,6 +316,10 @@ final class DownloaderProcess {
 			fail("応答の id が不正です");
 			return;
 		}
+		if ((message.get("result") == null) == (message.get("error") == null)) {
+			fail("応答には result または error の一方が必要です");
+			return;
+		}
 		CompletableFuture<JsonValue> future = pending.remove(id.asLong());
 		if (future == null) {
 			fail("送っていない id への応答を受け取りました: " + id.asLong());
@@ -305,7 +330,7 @@ final class DownloaderProcess {
 			future.completeExceptionally(toException(error));
 		} else {
 			JsonValue result = message.get("result");
-			future.complete(result != null && !result.isNull() ? result : new JsonValue(ValueType.object));
+			future.complete(result != null ? result : new JsonValue(ValueType.nullValue));
 		}
 	}
 

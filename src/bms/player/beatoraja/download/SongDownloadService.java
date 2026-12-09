@@ -94,6 +94,7 @@ public final class SongDownloadService implements AutoCloseable {
 	private DownloaderProcess process;
 	private int maxConcurrent = 1;
 	private int restarts;
+	private boolean started;
 	private final Deque<Job> waiting = new ArrayDeque<>();
 	private final Map<Long, Job> running = new HashMap<>();
 	private final Map<String, String> fallbackUrls = new LinkedHashMap<>();
@@ -116,7 +117,9 @@ public final class SongDownloadService implements AutoCloseable {
 	}
 
 	/** ダウンローダーを起動する（非同期） */
-	public void start() {
+	public synchronized void start() {
+		if (started || state == State.CLOSED || state == State.DISABLED) return;
+		started = true;
 		executor.execute(this::launch);
 	}
 
@@ -263,6 +266,14 @@ public final class SongDownloadService implements AutoCloseable {
 			handleTermination(null, "起動できません: " + e.getMessage());
 			return;
 		}
+		synchronized (this) {
+			if (state == State.CLOSED) {
+				p.shutdown(SHUTDOWN_TIMEOUT);
+				return;
+			}
+			// close() must also own the process while initialize is still pending.
+			process = p;
+		}
 		JsonValue result;
 		try {
 			result = p.call("initialize", initializeParams(protocol), DownloaderProcess.REQUEST_TIMEOUT).result()
@@ -282,6 +293,11 @@ public final class SongDownloadService implements AutoCloseable {
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			p.shutdown(SHUTDOWN_TIMEOUT);
+			return;
+		}
+		if (!result.isObject()) {
+			p.shutdown(SHUTDOWN_TIMEOUT);
+			disable("ダウンローダーの初期化応答が不正です");
 			return;
 		}
 		int concurrent = 1;

@@ -21,6 +21,9 @@ public final class FakeDownloader {
 	public static void main(String[] args) throws Exception {
 		BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
 		PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
+		String mode = args.length > 0 ? args[0] : "";
+		if (args.length > 1) java.nio.file.Files.writeString(java.nio.file.Path.of(args[1]),
+				Long.toString(ProcessHandle.current().pid()));
 		String slowId = null;
 		String line;
 		while ((line = in.readLine()) != null) {
@@ -31,6 +34,11 @@ public final class FakeDownloader {
 			}
 			switch (method) {
 			case "initialize" -> {
+				if (mode.equals("init-hang")) continue;
+				if (mode.equals("init-null")) {
+					out.println(result(id, "null"));
+					continue;
+				}
 				if (!line.contains("\"bmsRoots\":[\"") || !line.contains("\"protocolVersion\":1")) {
 					out.println(error(id, -32602, "bad initialize", null));
 				} else {
@@ -48,6 +56,7 @@ public final class FakeDownloader {
 				}
 			}
 			case "download" -> {
+				if (mode.equals("no-read")) Thread.sleep(60_000);
 				String title = find(line, "\"title\":\"([^\"]*)\"");
 				String path = find(line, "\"url\":\"((?:[^\"\\\\]|\\\\.)*)\"");
 				switch (String.valueOf(title)) {

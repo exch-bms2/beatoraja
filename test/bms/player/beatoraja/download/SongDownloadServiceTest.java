@@ -28,6 +28,8 @@ public final class SongDownloadServiceTest {
 			bmsRoot = Files.createDirectories(temp.resolve("bms"));
 			manifestValidation();
 			unsupportedProtocolDisables();
+			initializationLifecycle();
+			blockedPipeDoesNotBlockCaller();
 			downloadFlow();
 		} finally {
 			try (var paths = Files.walk(temp)) {
@@ -74,6 +76,65 @@ public final class SongDownloadServiceTest {
 		}
 	}
 
+	private static void initializationLifecycle() throws Exception {
+		Path root = Files.createDirectories(temp.resolve("lifecycle"));
+		Path pid = temp.resolve("initializing.pid");
+		writeManifest(root.resolve("initializing"), "[1]", fakeCommand("init-hang", pid.toString()));
+		SongDownloadService service = new SongDownloadService(DownloaderManifest.find(root, "initializing").orElseThrow(),
+				() -> new String[] { bmsRoot.toString() }, "test");
+		try {
+			service.start();
+			long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+			while ((!Files.exists(pid) || Files.size(pid) == 0) && System.nanoTime() < deadline) Thread.sleep(20);
+			check(Files.exists(pid), "initializing process started");
+			long child = Long.parseLong(Files.readString(pid));
+			service.close();
+			deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
+			while (ProcessHandle.of(child).map(ProcessHandle::isAlive).orElse(false) && System.nanoTime() < deadline)
+				Thread.sleep(20);
+			check(!ProcessHandle.of(child).map(ProcessHandle::isAlive).orElse(false),
+					"close terminates the process even while initialize is pending");
+		} finally {
+			service.close();
+		}
+		writeManifest(root.resolve("invalid"), "[1]", fakeCommand("init-null"));
+		try (SongDownloadService invalid = new SongDownloadService(DownloaderManifest.find(root, "invalid").orElseThrow(),
+				() -> new String[] { bmsRoot.toString() }, "test")) {
+			invalid.start();
+			awaitEvent(invalid, e -> e instanceof SongDownloadService.Notice n && n.error(), 5000);
+			check(!invalid.isAvailable(), "null initialize result disables the downloader");
+		}
+	}
+
+	private static void blockedPipeDoesNotBlockCaller() throws Exception {
+		Path root = Files.createDirectories(temp.resolve("blocked"));
+		writeManifest(root.resolve("fake"), "[1]", fakeCommand("no-read"));
+		var scheduler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+		DownloaderProcess process = DownloaderProcess.start(DownloaderManifest.find(root, "fake").orElseThrow(),
+				new DownloaderProcess.Listener() {
+					public void onProgress(long id, com.badlogic.gdx.utils.JsonValue params) { }
+					public void onTerminated(DownloaderProcess source, String reason) { }
+				}, scheduler);
+		var caller = java.util.concurrent.Executors.newSingleThreadExecutor();
+		try {
+			// Several MiB exceed the pipe buffer. The downloader stops reading at the first download.
+			caller.submit(() -> {
+				for (int i = 0; i < 512; i++) {
+					var params = new com.badlogic.gdx.utils.JsonValue(com.badlogic.gdx.utils.JsonValue.ValueType.object);
+					params.addChild("payload", new com.badlogic.gdx.utils.JsonValue("x".repeat(8192)));
+					process.call("download", params, java.time.Duration.ofMillis(1000));
+				}
+			}).get(3, java.util.concurrent.TimeUnit.SECONDS);
+			long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(4);
+			while (!process.isTerminated() && System.nanoTime() < deadline) Thread.sleep(20);
+			check(process.isTerminated(), "deadlines terminate a downloader blocked on stdin");
+		} finally {
+			process.shutdown(java.time.Duration.ofMillis(100));
+			caller.shutdownNow();
+			scheduler.shutdownNow();
+		}
+	}
+
 	private static void downloadFlow() throws Exception {
 		Path root = Files.createDirectories(temp.resolve("downloader"));
 		writeManifest(root.resolve("fake"), "[1]", fakeCommand());
@@ -111,6 +172,16 @@ public final class SongDownloadServiceTest {
 			Path other = chart(bmsRoot.resolve("mismatch"), "b.bms");
 			service.submit(new DownloadRequest(null, md5(chart), "ok", null, null, json(other), null, null, null, null));
 			check(awaitFailed(service).error().code == DownloaderException.HOST_REJECTED, "hash mismatch is rejected");
+
+			// SHA256 takes precedence when both hashes were supplied.
+			service.submit(new DownloadRequest("0".repeat(64), md5(chart), "ok", null, null, json(chart), null, null, null, null));
+			check(awaitFailed(service).error().code == DownloaderException.HOST_REJECTED,
+					"a matching md5 must not override a mismatched SHA256");
+
+			String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(chart)));
+			service.submit(new DownloadRequest(sha256, md5(chart), "ok", null, null, json(chart), null, null, null, null));
+			check(awaitEvent(service, e -> !(e instanceof SongDownloadService.Notice), 5000) instanceof SongDownloadService.Completed,
+					"a matching SHA256 is accepted when both hashes are present");
 
 			// 拒否: 楽曲ルートの外
 			Path outside = chart(temp.resolve("outside"), "c.bms");
@@ -188,10 +259,13 @@ public final class SongDownloadServiceTest {
 		return file.toAbsolutePath().toString();
 	}
 
-	private static String fakeCommand() throws Exception {
-		String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+	private static String fakeCommand(String... args) throws Exception {
+		String javaExecutable = Path.of(System.getProperty("java.home"), "bin", "java").toString();
 		String classes = Path.of(FakeDownloader.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
-		return "[" + quote(java) + ", \"-cp\", " + quote(classes) + ", \"" + FakeDownloader.class.getName() + "\"]";
+		List<String> command = new ArrayList<>(List.of(javaExecutable, "-cp", classes, FakeDownloader.class.getName()));
+		command.addAll(List.of(args));
+		return command.stream().map(SongDownloadServiceTest::quote)
+				.collect(java.util.stream.Collectors.joining(",", "[", "]"));
 	}
 
 	private static void writeManifest(Path dir, String protocol, String command) throws Exception {
