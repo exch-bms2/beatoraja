@@ -81,6 +81,13 @@ public class PlayConfig implements Cloneable {
 	 */
 	private boolean enablehidden = false;
 
+    /** LR2 buttons 50/51: 0 OFF, 1 HIDDEN, 2 SUDDEN, 3 HIDDEN+SUDDEN. */
+    private int noteVisibility;
+
+    public int getNoteVisibility() { return noteVisibility; }
+    public void setNoteVisibility(int value) { noteVisibility = MathUtils.clamp(value, 0, 3); }
+
+
 	/**
 	 * レーンカバー変化間隔(低速)
 	 */
@@ -266,6 +273,7 @@ public class PlayConfig implements Cloneable {
 		lanecover = clampFinite(lanecover, 0f, 1f, 0.2f);
 		lift = clampFinite(lift, 0f, 1f, 0.1f);
 		hidden = clampFinite(hidden, 0f, 1f, 0.1f);
+        noteVisibility = MathUtils.clamp(noteVisibility, 0, 3);
 		lanecovermarginlow = clampFinite(lanecovermarginlow, 0f, 1f, 0.001f);
 		lanecovermarginhigh = clampFinite(lanecovermarginhigh, 0f, 1f, 0.01f);
 		lanecoverswitchduration = MathUtils.clamp(lanecoverswitchduration, 0, 1000000);

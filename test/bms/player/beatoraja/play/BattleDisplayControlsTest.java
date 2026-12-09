@@ -17,6 +17,7 @@ import static bms.player.beatoraja.input.KeyboardQueueTestSupport.*;
 public final class BattleDisplayControlsTest {
     public static void main(String[] args) throws Exception {
         persistence();
+        visibilityOptions();
         defaultSkins();
         for (Mode mode : new Mode[]{Mode.BEAT_10K, Mode.BEAT_14K, Mode.KEYBOARD_24K_DOUBLE}) {
             controls(mode);
@@ -37,6 +38,58 @@ public final class BattleDisplayControlsTest {
             }
             check(rightCover, name + ": right cover uses the 2P slider value");
         }
+    }
+
+    private static void visibilityOptions() throws Exception {
+        var definition = new com.badlogic.gdx.utils.JsonReader().parse(java.nio.file.Files.readString(java.nio.file.Path.of("skin/default/select.json")));
+        for (int side = 0; side < 2; side++) {
+            String id = "note-visibility" + (side + 1) + "p";
+            boolean button = false, label = false;
+            for (var image : definition.get("image")) {
+                if ((id + "-button").equals(image.getString("id"))) button = image.getInt("act") == 50 + side;
+            }
+            for (var text : definition.get("text")) {
+                if (id.equals(text.getString("id"))) label = text.getInt("ref") == 84 + side;
+            }
+            check(button && label, "default select exposes each side's control and state");
+        }
+        var json = new Json();
+        check(json.fromJson(PlayConfig.class, "{}").getNoteVisibility() == 0, "old profiles default to OFF");
+        var mode = new PlayModeConfig(Mode.BEAT_14K);
+        var selector = allocate(Selection.class);
+        selector.configs = new PlayConfig[]{mode.getPlayconfig(), mode.getBattle2PPlayconfig()};
+        EventFactory.getEvent(50).exec(selector, 1, 0);
+        EventFactory.getEvent(51).exec(selector, 1, 0);
+        EventFactory.getEvent(51).exec(selector, 1, 0);
+        check(IntegerPropertyFactory.getImageIndexProperty(50).get(selector) == 1, "1P HIDDEN button value");
+        check(IntegerPropertyFactory.getImageIndexProperty(51).get(selector) == 2, "2P SUDDEN button value");
+        check(StringPropertyFactory.getStringProperty(84).get(selector).equals("HIDDEN"), "1P LR2 label");
+        check(StringPropertyFactory.getStringProperty(85).get(selector).equals("SUDDEN"), "2P LR2 label");
+        EventFactory.getEvent(51).exec(selector, -1, 0);
+        EventFactory.getEvent(51).exec(selector, -1, 0);
+        EventFactory.getEvent(51).exec(selector, -1, 0);
+        check(selector.configs[1].getNoteVisibility() == 3 && selector.configs[0].getNoteVisibility() == 1,
+                "reverse wrap and side isolation");
+        var restored = json.fromJson(PlayModeConfig.class, json.toJson(mode));
+        check(restored.getPlayconfig().getNoteVisibility() == 1 && restored.getBattle2PPlayconfig().getNoteVisibility() == 3,
+                "both settings persist per mode");
+        var f = new Fixture(Mode.BEAT_14K);
+        set(f.player, BMSPlayer.class, "restoredBattle2PConfig", restored.getBattle2PPlayconfig());
+        check(f.player.battle2PDisplayConfig().getNoteVisibility() == 3, "restore the 2P replay mask");
+        f.left.getPlayConfig().setNoteVisibility(2); f.right.getPlayConfig().setNoteVisibility(3);
+        var save = BMSPlayer.class.getDeclaredMethod("saveConfig"); save.setAccessible(true); save.invoke(f.player);
+        var replay = new ReplayData(); replay.config = f.left.getPlayConfig().clone(); replay.config2P = f.right.getPlayConfig().clone();
+        var roundTrip = json.fromJson(ReplayData.class, json.toJson(replay));
+        check(roundTrip.config.getNoteVisibility() == 2 && roundTrip.config2P.getNoteVisibility() == 3, "replay mask round trip");
+        check(f.settings.getMode14().getBattle2PPlayconfig().getNoteVisibility() == 3, "save the 2P mask");
+    }
+
+    private static final class Selection extends bms.player.beatoraja.select.MusicSelector {
+        PlayConfig[] configs;
+        private Selection() { super(null, false); }
+        @Override public PlayConfig getSelectedBarPlayConfig() { return configs[0]; }
+        @Override public PlayConfig getSelectedBarPlayConfig(int side) { return configs[side]; }
+        @Override public void play(SystemSoundManager.SoundType sound) { }
     }
 
     private static void persistence() {
@@ -129,6 +182,7 @@ public final class BattleDisplayControlsTest {
     }
 
     private static void drawing() throws Exception {
+        com.badlogic.gdx.utils.GdxNativesLoader.load();
         try (var gl = new MockTextureEnvironment()) {
             var texture = gl.createTexture();
             try {
@@ -156,7 +210,50 @@ public final class BattleDisplayControlsTest {
                 near(250, batch.draws.get(0).y()); near(400, batch.draws.get(1).y());
                 near(-120, f.player.getOffsetValue(SkinProperty.OFFSET_LANECOVER).y);
                 near(-240, f.player.getOffsetValue(SkinProperty.OFFSET_LANECOVER_2P).y);
+                visibilityDrawing(f, lanes, sprite);
             } finally { texture.dispose(); }
+        }
+    }
+
+    private static void visibilityDrawing(Fixture f, SkinNote.SkinLane[] lanes, Skin.SkinObjectRenderer sprite) throws Exception {
+        var previousGraphics = com.badlogic.gdx.Gdx.graphics;
+        var previousGL = com.badlogic.gdx.Gdx.gl;
+        var clips = new java.util.ArrayList<int[]>();
+        com.badlogic.gdx.Gdx.graphics = (com.badlogic.gdx.Graphics)java.lang.reflect.Proxy.newProxyInstance(
+                com.badlogic.gdx.Graphics.class.getClassLoader(), new Class<?>[]{com.badlogic.gdx.Graphics.class},
+                (proxy, method, args) -> switch(method.getName()) {
+                    case "getWidth", "getBackBufferWidth" -> 1280;
+                    case "getHeight", "getBackBufferHeight" -> 720;
+                    default -> method.invoke(previousGraphics, args);
+                });
+        com.badlogic.gdx.Gdx.gl = (com.badlogic.gdx.graphics.GL20)java.lang.reflect.Proxy.newProxyInstance(
+                com.badlogic.gdx.graphics.GL20.class.getClassLoader(), new Class<?>[]{com.badlogic.gdx.graphics.GL20.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("glScissor")) clips.add(new int[]{(int)args[0], (int)args[1], (int)args[2], (int)args[3]});
+                    return method.invoke(previousGL, args);
+                });
+        try {
+            var camera = new com.badlogic.gdx.graphics.OrthographicCamera(); camera.setToOrtho(false, 1280, 720);
+            set(sprite, Skin.SkinObjectRenderer.class, "camera", camera);
+            set(sprite, Skin.SkinObjectRenderer.class, "clipBounds", new Rectangle());
+            set(sprite, Skin.SkinObjectRenderer.class, "scissors", new com.badlogic.gdx.utils.Array<Rectangle>());
+            set(sprite.getSpriteBatch(), com.badlogic.gdx.graphics.g2d.SpriteBatch.class, "transformMatrix", new com.badlogic.gdx.math.Matrix4());
+            f.left.getPlayConfig().setNoteVisibility(1);
+            f.right.getPlayConfig().setNoteVisibility(3);
+            f.left.drawLane(sprite, 0, lanes, new SkinOffset[0], 0);
+            check(clips.size() == 2, "both sides apply their own scissor");
+            check(Arrays.equals(clips.get(0), new int[]{0,292,1280,288}), "HIDDEN uses 1P visible height");
+            check(Arrays.equals(clips.get(1), new int[]{0,226,1280,36}), "HIDDEN+SUDDEN uses 2P visible height");
+            check(com.badlogic.gdx.scenes.scene2d.utils.ScissorStack.peekScissors() == null, "no clip leaks into the rest of the skin");
+            clips.clear(); f.left.getPlayConfig().setNoteVisibility(2); f.right.getPlayConfig().setNoteVisibility(0);
+            f.left.drawLane(sprite, 0, lanes, new SkinOffset[0], 0);
+            check(clips.size() == 1 && Arrays.equals(clips.get(0), new int[]{0,100,1280,192}), "SUDDEN hides only 1P upper notes");
+            clips.clear(); f.left.getPlayConfig().setNoteVisibility(0);
+            f.left.drawLane(sprite, 0, lanes, new SkinOffset[0], 0);
+            check(clips.isEmpty(), "OFF does not clip");
+        } finally {
+            com.badlogic.gdx.Gdx.graphics = previousGraphics;
+            com.badlogic.gdx.Gdx.gl = previousGL;
         }
     }
 
@@ -197,6 +294,7 @@ public final class BattleDisplayControlsTest {
                 set(renderer, LaneRenderer.class, "config", settings);
                 set(renderer, LaneRenderer.class, "playconfig", (side == 0 ? saved : second).clone());
                 set(renderer, LaneRenderer.class, "side", side);
+                set(renderer, LaneRenderer.class, "visibilityClip", new Rectangle());
                 set(renderer, LaneRenderer.class, "hispeedmargin", .25f);
             }
             controls = new ControlInputProcessor(player, BMSPlayerMode.PLAY);

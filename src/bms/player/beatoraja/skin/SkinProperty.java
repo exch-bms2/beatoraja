@@ -229,6 +229,8 @@ public class SkinProperty {
 	public static final int BARGRAPH_RATE_EXSCORE = 147;
 
 	public static final int STRING_RIVAL = 1;
+    public static final int STRING_NOTE_VISIBILITY_1P = 84;
+    public static final int STRING_NOTE_VISIBILITY_2P = 85;
 	public static final int STRING_PLAYER = 2;
 	public static final int STRING_TITLE = 10;
 	public static final int STRING_SUBTITLE = 11;
@@ -1077,6 +1079,8 @@ public class SkinProperty {
 	public static final int OFFSET_MAX = 199;
 
 	public static final int BUTTON_MODE = 11;
+    public static final int BUTTON_NOTE_VISIBILITY_1P = 50;
+    public static final int BUTTON_NOTE_VISIBILITY_2P = 51;
 	public static final int BUTTON_SORT = 12;
 	public static final int BUTTON_KEYCONFIG = 13;
 	public static final int BUTTON_SKINSELECT = 14;

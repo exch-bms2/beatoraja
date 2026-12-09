@@ -111,6 +111,8 @@
 		{"id":"option-panel2", "src":7, "x":298, "y":0, "w":300, "h":159},
 		{"id":"option-panel3", "src":7, "x":598, "y":0, "w":300, "h":188},
 		{"id":"option-battle-label", "src":7, "x":110, "y":32, "w":67, "h":15},
+        {"id":"note-visibility1p-button", "src":0, "x":8, "y":0, "w":8, "h":8, "act":50},
+        {"id":"note-visibility2p-button", "src":0, "x":8, "y":0, "w":8, "h":8, "act":51},
 
 		{"id":"option-selector101", "src":7, "x":3, "y":444, "w":67, "h":150},
 		{"id":"option-selector102", "src":7, "x":3, "y":429, "w":67, "h":150},
@@ -202,6 +204,10 @@
 
 	"text":[
 		{"id":"dir", "font":0, "size":24, "ref":1000},
+        {"id":"note-visibility1p-label", "font":0, "size":18, "constantText":"1P"},
+        {"id":"note-visibility2p-label", "font":0, "size":18, "constantText":"2P"},
+        {"id":"note-visibility1p", "font":0, "size":16, "ref":84},
+        {"id":"note-visibility2p", "font":0, "size":16, "ref":85},
 		{"id":"genre", "font":0, "size":24, "ref":13},
 		{"id":"title", "font":0, "size":24, "ref":12},
 		{"id":"artist", "font":0, "size":24, "ref":16},
@@ -816,6 +822,12 @@
 		{"id":"option-dp", "op":[21], "dst":[
 			{"x":270, "y":594, "w":134, "h":120}
 		]},
+        {"id":"note-visibility1p-button", "op":[21], "dst":[{"x":56, "y":672, "w":190, "h":30, "r":48, "g":48, "b":48}]},
+        {"id":"note-visibility1p-label", "op":[21], "dst":[{"x":62, "y":678, "w":28, "h":18}]},
+        {"id":"note-visibility1p", "op":[21], "dst":[{"x":96, "y":678, "w":144, "h":18}]},
+        {"id":"note-visibility2p-button", "op":[21,11], "dst":[{"x":56, "y":632, "w":190, "h":30, "r":48, "g":48, "b":48}]},
+        {"id":"note-visibility2p-label", "op":[21,11], "dst":[{"x":62, "y":638, "w":28, "h":18}]},
+        {"id":"note-visibility2p", "op":[21,11], "dst":[{"x":96, "y":638, "w":144, "h":18}]},
 		{"id":"option-battle-label", "op":[21], "dst":[
 			{"x":486, "y":672, "w":134, "h":30}
 		]},

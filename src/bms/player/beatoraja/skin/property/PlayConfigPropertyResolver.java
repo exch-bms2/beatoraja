@@ -18,6 +18,20 @@ final class PlayConfigPropertyResolver {
         return song != null ? state.resource.getPlayerConfig().getPlayConfig(song.getMode()).getPlayconfig() : null;
     }
 
+    static PlayConfig get(MainState state, int side) {
+        if (side != 1) return get(state);
+        if (state instanceof MusicSelector selector) return selector.getSelectedBarPlayConfig(1);
+        if (state instanceof BMSPlayer player) {
+            var lane = player.getLanerender(1);
+            if (lane != null) return lane.getPlayConfig();
+        }
+        if (state instanceof AbstractResult) {
+            var replay = state.resource.getReplayData();
+            if (replay != null && replay.config2P != null) return replay.config2P;
+        }
+        return get(state);
+    }
+
     static PlayConfig get(MainState state) {
         if (state instanceof MusicSelector selector) {
             return selector.getSelectedBarPlayConfig();

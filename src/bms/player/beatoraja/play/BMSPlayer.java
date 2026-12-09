@@ -1233,6 +1233,7 @@ public class BMSPlayer extends MainState {
         base.setDuration(saved.getDuration());
         base.setLanecover(saved.getLanecover());
         base.setEnablelanecover(saved.isEnablelanecover());
+        base.setNoteVisibility(saved.getNoteVisibility());
         return base;
     }
 
@@ -1263,6 +1264,7 @@ public class BMSPlayer extends MainState {
         if (isBattle()) pc.setEnablelanecover(lanerender.isEnableLanecover());
 		pc.setLift(lanerender.getLiftRegion());
 		pc.setHidden(lanerender.getHiddenCover());
+        pc.setNoteVisibility(lanerender.getPlayConfig().getNoteVisibility());
 	}
 
 	public ScoreData createScoreData() {

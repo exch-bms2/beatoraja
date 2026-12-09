@@ -39,12 +39,26 @@ import java.util.stream.Stream;
  */
 public class EventFactory {
 	
+    private static BiConsumer<MainState, Integer> changeNoteVisibility(int side) {
+        return (state, direction) -> {
+            if (state instanceof MusicSelector selector) {
+                PlayConfig config = selector.getSelectedBarPlayConfig(side);
+                if (config != null) {
+                    config.setNoteVisibility(Math.floorMod(config.getNoteVisibility() + (direction >= 0 ? 1 : -1), 4));
+                    state.play(OPTION_CHANGE);
+                }
+            }
+        };
+    }
+
+
 	/**
 	 * ID指定によるイベント取得(組み込みまたはカスタムイベントとして登録したもの)
 	 * 
 	 * @param eventId イベントID
 	 * @return イベントオブジェクト
 	 */
+
 	public static Event getEvent(int eventId) {
 		Event patternEvent = EventPattern.get(eventId);
 		if (patternEvent != null) {
@@ -425,9 +439,10 @@ public class EventFactory {
 	            }				
 			}
 		}),
-	    /**
-	     * hispeedの変更
-	     */
+        /** 左右別のHIDDEN/SUDDEN表示方式 */
+        note_visibility1p(SkinProperty.BUTTON_NOTE_VISIBILITY_1P, changeNoteVisibility(0)),
+        note_visibility2p(SkinProperty.BUTTON_NOTE_VISIBILITY_2P, changeNoteVisibility(1)),
+        /** hispeedの変更 */
 		hispeed1p(57, (state, arg1) -> {
 			if(state instanceof MusicSelector selector) {
 	            PlayConfig pc = selector.getSelectedBarPlayConfig();	            

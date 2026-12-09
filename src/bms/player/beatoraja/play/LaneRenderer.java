@@ -62,6 +62,7 @@ public class LaneRenderer implements Disposable {
 	private PlayConfig playconfig;
 
 	private int currentduration;
+    private final Rectangle visibilityClip = new Rectangle();
 
 	private double basebpm;
 	private double nowbpm;
@@ -560,6 +561,18 @@ public class LaneRenderer implements Disposable {
 			}
 		}
 
+        final NoteVisibility visibility = main.getState() == BMSPlayer.STATE_PRACTICE
+                ? NoteVisibility.OFF : NoteVisibility.of(playconfig.getNoteVisibility());
+        final boolean visibilityClipped = visibility != NoteVisibility.OFF;
+        if (visibilityClipped) {
+            // Use this side's visible field, including its own lane-cover amount and shared lift.
+            float height = (float)((hu - hl) * (1 - lanecover));
+            float bottom = visibility.bottom((float)hl, height);
+            // Only this side's notes are drawn in this pass; do not crop horizontal beat/size effects.
+            visibilityClip.set(0, bottom, skin.getWidth(), visibility.top((float)hl, height) - bottom);
+            if (!sprite.pushClip(visibilityClip.x, visibilityClip.y, visibilityClip.width, visibilityClip.height)) return;
+        }
+        try {
 		sprite.setColor(Color.WHITE);
 		sprite.setBlend(0);
 		sprite.setType(SkinObjectRenderer.TYPE_NORMAL);
@@ -807,6 +820,9 @@ public class LaneRenderer implements Disposable {
 				}
 			}
 		}
+        } finally {
+            if (visibilityClipped) sprite.popClip();
+        }
 	}
 
 	public double getNowBPM() {

@@ -1265,6 +1265,14 @@ public class IntegerPropertyFactory {
 		effect1_target(27, (state) -> state.resource.getConfig().getAudioConfig().getEffectTarget(1)),
 		effect2_target(28, (state) -> state.resource.getConfig().getAudioConfig().getEffectTarget(2)),
 		equalizer(29, (state) -> (state.resource.getConfig().getAudioConfig().isEqualizerEnabled() ? 1 : 0)),
+        note_visibility1p(BUTTON_NOTE_VISIBILITY_1P, state -> {
+            var config = PlayConfigPropertyResolver.get(state, 0);
+            return config != null ? config.getNoteVisibility() : Integer.MIN_VALUE;
+        }),
+        note_visibility2p(BUTTON_NOTE_VISIBILITY_2P, state -> {
+            var config = PlayConfigPropertyResolver.get(state, 1);
+            return config != null ? config.getNoteVisibility() : Integer.MIN_VALUE;
+        }),
 		showjudgearea(303, (state) -> (state.resource.getPlayerConfig().isShowjudgearea() ? 1 : 0)),
 		markprocessednote(305, (state) -> (state.resource.getPlayerConfig().isMarkprocessednote() ? 1 : 0)),
 		bpmguide(306, (state) -> (state.resource.getPlayerConfig().isBpmguide() ? 1 : 0)),
