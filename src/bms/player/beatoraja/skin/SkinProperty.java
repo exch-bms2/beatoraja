@@ -279,6 +279,9 @@ public class SkinProperty {
 	public static final int STRING_PRACTICE_ITEM_VALUE16 = 1095;
 
 	public static final int NUMBER_HISPEED_LR2 = 10;
+    public static final int NUMBER_HISPEED_LR2_2P = 11;
+    public static final int NUMBER_LANECOVER_LR2_2P = 15;
+    public static final int NUMBER_DURATION_2P = 317;
 	public static final int NUMBER_HISPEED = 310;
 	public static final int NUMBER_HISPEED_AFTERDOT = 311;
 	public static final int NUMBER_DURATION = 312;
@@ -1045,6 +1048,7 @@ public class SkinProperty {
 	public static final int OFFSET_SCRATCHANGLE_2P = 2;
 	public static final int OFFSET_LIFT = 3;
 	public static final int OFFSET_LANECOVER = 4;
+    public static final int OFFSET_LANECOVER_2P = 6;
 	public static final int OFFSET_HIDDEN_COVER = 5;
 
 	public static final int OFFSET_ALL = 10;

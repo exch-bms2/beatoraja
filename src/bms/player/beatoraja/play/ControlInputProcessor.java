@@ -17,6 +17,16 @@ import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 public final class ControlInputProcessor {
 
 	private final BMSPlayer player;
+    private final int side;
+    private ControlInputProcessor battle2PControls;
+
+    private boolean startPressed(BMSPlayerInputProcessor input) {
+        return player.isBattle() ? input.startPressed(side) : input.startPressed();
+    }
+
+    private boolean selectPressed(BMSPlayerInputProcessor input) {
+        return player.isBattle() ? input.isSelectPressed(side) : input.isSelectPressed();
+    }
 
 	private boolean[] hschanged;
 	private long startpressedtime;
@@ -47,7 +57,13 @@ public final class ControlInputProcessor {
 	private boolean hispeedAutoAdjust;
 	private final boolean analogScratchHispeed;
 
-	public ControlInputProcessor(BMSPlayer player, BMSPlayerMode autoplay) {
+    public ControlInputProcessor(BMSPlayer player, BMSPlayerMode autoplay) {
+        this(player, autoplay, 0);
+        if (player.isBattle()) battle2PControls = new ControlInputProcessor(player, autoplay, 1);
+    }
+
+    private ControlInputProcessor(BMSPlayer player, BMSPlayerMode autoplay, int side) {
+        this.side = side;
 		this.player = player;
 		this.autoplay = autoplay;
 		hschanged = new boolean[BMSPlayerInputProcessor.KEYSTATE_SIZE];
@@ -73,11 +89,13 @@ public final class ControlInputProcessor {
 							-1, 1, -1, 1, -1, -1, 1, -1, 1, -1, 1, -1, -2, 2};
 		};
 
+        final int firstKey = player.isBattle() ? side * (keybinds.length / 2) : 0;
+        final int keyLimit = player.isBattle() ? (side + 1) * (keybinds.length / 2) : keybinds.length;
 		processStart = () -> {
-			final LaneRenderer lanerender = player.getLanerender();
+			final LaneRenderer lanerender = player.getLanerender(side);
 			final BMSPlayerInputProcessor input = player.main.getInputProcessor();
 			// change hi speed by START + Keys
-			for(int i = 0; i < keybinds.length; i++) {
+			for(int i = firstKey; i < keyLimit; i++) {
 				final boolean keystate = input.getKeyState(i);
 				switch(keybinds[i]) {
 					case -1 -> {
@@ -97,10 +115,10 @@ public final class ControlInputProcessor {
 			}
 		};
 		processSelect = () -> {
-			final LaneRenderer lanerender = player.getLanerender();
+			final LaneRenderer lanerender = player.getLanerender(side);
 			final BMSPlayerInputProcessor input = player.main.getInputProcessor();
 			// change duration by SELECT + Keys
-			for(int i = 0; i < keybinds.length; i++) {
+			for(int i = firstKey; i < keyLimit; i++) {
 				final boolean keystate = input.getKeyState(i);
 				switch(keybinds[i]) {
 					case -1 -> {
@@ -123,18 +141,21 @@ public final class ControlInputProcessor {
 
 	public void setEnableControl(boolean b) {
 		enableControl = b;
+        if (battle2PControls != null) battle2PControls.setEnableControl(b);
 	}
 
 	public void setEnableCursor(boolean b) {
 		enableCursor = b;
+        if (battle2PControls != null) battle2PControls.setEnableCursor(b);
 	}
 
 	public void input() {
-		final LaneRenderer lanerender = player.getLanerender();
+        if (battle2PControls != null) battle2PControls.input();
+		final LaneRenderer lanerender = player.getLanerender(side);
 		final BMSPlayerInputProcessor input = player.main.getInputProcessor();
 		// 各種コントロール入力判定
 		if (enableControl) {
-			if (enableCursor) {
+			if (enableCursor && side == 0) {
 				if (input.getControlKeyState(ControlKeys.UP)) {
 					if (!cursorpressed) {
 						setCoverValue(-0.01f);
@@ -150,11 +171,11 @@ public final class ControlInputProcessor {
 				}
 			}
 			// move lane cover by mouse wheel
-			if (input.getScroll() != 0) {
+			if (side == 0 && input.getScroll() != 0) {
 				setCoverValue(- input.getScroll() * 0.005f);
 				input.resetScroll();
 			}
-			if ((input.startPressed() && !input.isSelectPressed())
+			if ((startPressed(input) && !selectPressed(input))
 					|| (player.resource.getPlayerConfig().isWindowHold() && player.timer.isTimerOn(TIMER_PLAY) && !player.isNoteEnd())) {
 				if ((autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.PRACTICE) && startpressed) {
 					processStart.run();
@@ -175,7 +196,7 @@ public final class ControlInputProcessor {
 			} else {
 				startpressed = false;
 			}
-			if(input.isSelectPressed() && !input.startPressed()){
+			if(selectPressed(input) && !startPressed(input)){
 				if ((autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.PRACTICE) && selectpressed) {
 					processSelect.run();
 				} else if ((autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.PRACTICE) && !selectpressed) {
@@ -185,7 +206,7 @@ public final class ControlInputProcessor {
 			} else {
 				selectpressed = false;
 			}
-			if ((input.startPressed() && input.isSelectPressed())) {
+			if ((startPressed(input) && selectPressed(input))) {
 				if(!startAndSelectPressed) {
 					isChangeLift = !isChangeLift;
 				}
@@ -195,12 +216,11 @@ public final class ControlInputProcessor {
 			}
 		}
 		long now = System.currentTimeMillis();
-		if((input.startPressed() && input.isSelectPressed() && now - exitpressedtime > exitPressDuration )||
-				(player.isNoteEnd() && (input.startPressed() || input.isSelectPressed()))){
-			input.startChanged(false);
-			input.setSelectPressed(false);
+		if((startPressed(input) && selectPressed(input) && now - exitpressedtime > exitPressDuration )||
+				(player.isNoteEnd() && (startPressed(input) || selectPressed(input)))){
+			input.resetStartSelect();
 			player.stopPlay();
-		}else if(!(input.startPressed() && input.isSelectPressed())){
+		}else if(!(startPressed(input) && selectPressed(input))){
 			exitpressedtime = now;
 		}
 		// stop playing
@@ -231,7 +251,7 @@ public final class ControlInputProcessor {
 	 * 「レーンカバーがオフ」で「リフトとHIDDENが共にオン」の時は「START+SELECT短押し」で切り替え
 	 */
 	private void setCoverValue(float value) {
-		final LaneRenderer lanerender = player.getLanerender();
+		final LaneRenderer lanerender = player.getLanerender(side);
 		if(lanerender.isEnableLanecover() || (!lanerender.isEnableLift() && !lanerender.isEnableHidden())) {
 			lanerender.setLanecover(lanerender.getLanecover() + value);
 		} else if(lanerender.isEnableLift() && (!lanerender.isEnableHidden() || isChangeLift)) {
@@ -247,7 +267,7 @@ public final class ControlInputProcessor {
 
 	private void changeCoverValue(int key, boolean up) {
 		final BMSPlayerInputProcessor input = player.main.getInputProcessor();
-		final LaneRenderer lanerender = player.getLanerender();
+		final LaneRenderer lanerender = player.getLanerender(side);
 
 		// move lane cover by START + Scratch
 		if(input.isAnalogInput(key)) {
@@ -277,7 +297,7 @@ public final class ControlInputProcessor {
 	}
 
 	private void changeDuration(int key, boolean up) {
-		final LaneRenderer lanerender = player.getLanerender();
+		final LaneRenderer lanerender = player.getLanerender(side);
 		final BMSPlayerInputProcessor input = player.main.getInputProcessor();
 
 		// change duration by SELECT + Scratch

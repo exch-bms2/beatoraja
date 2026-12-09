@@ -119,7 +119,27 @@ public class IntegerPropertyFactory {
 	public enum ValueType {
 		
 		hispeed_lr2(NUMBER_HISPEED_LR2, createHispeedProperty(true, false)),
+        hispeed_lr2_2p(NUMBER_HISPEED_LR2_2P, (state) -> {
+            if (state instanceof BMSPlayer bp && bp.isPlayerReady()) return (int)(bp.getLanerender(1).getHispeed() * 100);
+            if (state instanceof MusicSelector selector) {
+                var pc = selector.getSelectedBarPlayConfig(1);
+                return pc != null ? (int)(pc.getHispeed() * 100) : Integer.MIN_VALUE;
+            }
+            return Integer.MIN_VALUE;
+        }),
 		notesdisplaytiming(12, (state) -> (state.resource.getPlayerConfig().getJudgetiming())), 
+        lanecover_lr2_2p(NUMBER_LANECOVER_LR2_2P, state -> {
+            if (state instanceof BMSPlayer bp && bp.isPlayerReady()) return (int)(bp.getLanerender(1).getLanecover() * 1000);
+            return Integer.MIN_VALUE;
+        }),
+        duration2p(NUMBER_DURATION_2P, state -> {
+            if (state instanceof BMSPlayer bp && bp.isPlayerReady()) return bp.getLanerender(1).getCurrentDuration();
+            if (state instanceof MusicSelector selector) {
+                var pc = selector.getSelectedBarPlayConfig(1);
+                return pc != null ? pc.getDuration() : Integer.MIN_VALUE;
+            }
+            return Integer.MIN_VALUE;
+        }),
 		lanecover1(NUMBER_LANECOVER1, (state) -> {
 			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
 				return (int) (bp.getLanerender().getLanecover() * 1000);
@@ -140,7 +160,7 @@ public class IntegerPropertyFactory {
 		}),
 		lanecover2(NUMBER_LANECOVER2, (state) -> {
 			if (state instanceof BMSPlayer bp && bp.isPlayerReady()) {
-				LaneRenderer laneRenderer = bp.getLanerender();
+				LaneRenderer laneRenderer = bp.getLanerender(1);
 				return (int)((1.0 - laneRenderer.getLiftRegion()) * laneRenderer.getLanecover() * 1000);
 			}
 			return Integer.MIN_VALUE;

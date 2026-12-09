@@ -823,14 +823,18 @@ public class MusicSelector extends MainState {
 		play = mode;
 	}
 
-	public PlayConfig getSelectedBarPlayConfig() {
+    public PlayConfig getSelectedBarPlayConfig() {
+        return getSelectedBarPlayConfig(0);
+    }
+
+    public PlayConfig getSelectedBarPlayConfig(int side) {
 		Bar current = manager.getSelected();
 		PlayConfig pc = null;
 		if (current instanceof SongBar song && song.existsSong()) {
-			pc = main.getPlayerConfig().getPlayConfig(song.getSongData().getMode()).getPlayconfig();
+			pc = selectedDisplayConfig(song.getSongData().getMode(), side);
 		} else if(current instanceof GradeBar grade && grade.existsAllSongs()) {
 			for(SongData song : grade.getSongDatas()) {
-				PlayConfig pc2 = main.getPlayerConfig().getPlayConfig(song.getMode()).getPlayconfig();
+				PlayConfig pc2 = selectedDisplayConfig(song.getMode(), side);
 				if(pc == null) {
 					pc = pc2;
 				}
@@ -840,11 +844,27 @@ public class MusicSelector extends MainState {
 				}
 			}
 		} else {
-			pc = main.getPlayerConfig().getPlayConfig(config.getMode()).getPlayconfig();
+			pc = selectedDisplayConfig(config.getMode() != null ? config.getMode().id : bms.model.Mode.BEAT_7K.id, side);
 		}
 		return pc;
 	}
 	
+    private PlayConfig selectedDisplayConfig(int modeId, int side) {
+        var profile = main.getPlayerConfig();
+        if (KeyModeConvert.get(profile.getKeyModeConvert())
+                == KeyModeConvert.BATTLE) {
+            for (bms.model.Mode source : bms.model.Mode.values()) {
+                if (source.id != modeId) continue;
+                var target = KeyModeConvert.BATTLE.target(source);
+                if (target != null) {
+                    var config = profile.getPlayConfig(target);
+                    return side == 1 ? config.getBattle2PPlayconfig() : config.getPlayconfig();
+                }
+            }
+        }
+        return profile.getPlayConfig(modeId).getPlayconfig();
+    }
+
 	public RankingData getCurrentRankingData() {
 		return currentir;
 	}

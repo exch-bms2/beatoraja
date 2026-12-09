@@ -24,6 +24,13 @@ public final class PlayModeConfig {
     public static final int MOUSE_SCRATCH_TIME_THRESHOLD_MAX = 10000;
 
     private PlayConfig playconfig = new PlayConfig();
+    /** BATTLE 2P speed/cover settings. Initialized from 1P for older profiles. */
+    private PlayConfig battle2PPlayconfig;
+
+    public PlayConfig getBattle2PPlayconfig() {
+        if (battle2PPlayconfig == null) battle2PPlayconfig = playconfig.clone();
+        return battle2PPlayconfig;
+    }
     /**
      * キーボード設定
      */
@@ -166,6 +173,7 @@ public final class PlayModeConfig {
         }
 
         playconfig.validate();
+        if (battle2PPlayconfig != null) battle2PPlayconfig.validate();
         validateInputs(mode);
     }
 

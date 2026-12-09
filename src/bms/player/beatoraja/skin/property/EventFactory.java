@@ -439,9 +439,17 @@ public class EventFactory {
             	}
 			}
 		}),
-	    /**
-	     * durationの変更
-	     */
+	    /** 2P側のハイスピード変更(BATTLE) */
+        hispeed2p(58, (state, arg1) -> {
+            if (state instanceof MusicSelector selector) {
+                PlayConfig pc = selector.getSelectedBarPlayConfig(1);
+                if (pc != null) {
+                    pc.setHispeed(MathUtils.clamp(pc.getHispeed() + (arg1 >= 0 ? pc.getHispeedMargin() : -pc.getHispeedMargin()), PlayConfig.HISPEED_MIN, PlayConfig.HISPEED_MAX));
+                    state.play(OPTION_CHANGE);
+                }
+            }
+        }),
+	    /** durationの変更 */
 		duration1p(59, (state, arg1, arg2) -> {
 			if(state instanceof MusicSelector selector) {
 	            PlayConfig pc = selector.getSelectedBarPlayConfig();	            

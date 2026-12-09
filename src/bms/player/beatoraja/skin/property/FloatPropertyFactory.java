@@ -139,10 +139,10 @@ public class FloatPropertyFactory {
 		};
 	}
 
-	private static FloatProperty createLanecover() {
+	private static FloatProperty createLanecover(int side) {
 		return (state) -> {
 			if (state instanceof BMSPlayer player && player.isPlayerReady() && player.getLanerender() != null) {
-				final PlayConfig pc = player.getLanerender().getPlayConfig();
+				final PlayConfig pc = player.getLanerender(side).getPlayConfig();
 				if (pc.isEnablelanecover()) {
 					float lane = pc.getLanecover();
 					if (pc.isEnablelift()) {
@@ -245,8 +245,8 @@ public class FloatPropertyFactory {
 						select.getBarManager().setSelectedPosition(value);
 					}
 				}),
-		lanecover(4, createLanecover()),
-		lanecover2(5, createLanecover()),
+		lanecover(4, createLanecover(0)),
+		lanecover2(5, createLanecover(1)),
 		music_progress(6, createMusicProgress()),
 		skinselect_position(7,
 				(state) -> ((state instanceof SkinConfiguration) ? ((SkinConfiguration) state).getSkinSelectPosition() : 0),

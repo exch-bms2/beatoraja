@@ -89,6 +89,9 @@ public class BMSPlayer extends MainState {
 	 * リプレイHS保存用 STATE READY時に保存
 	 */
 	private PlayConfig replayConfig;
+    private PlayConfig replayConfig2P;
+    private PlayConfig restoredBattle2PConfig;
+    private LaneRenderer battleLaneRenderer;
 
 	static final int TIME_MARGIN = 5000;
 
@@ -359,6 +362,7 @@ public class BMSPlayer extends MainState {
 		if(HSReplay != null && HSReplay.config != null) {
 			//保存されたHSオプションログからHSオプション再現
 			config.getPlayConfig(model.getMode()).setPlayconfig(HSReplay.config);
+            restoredBattle2PConfig = HSReplay.config2P != null ? HSReplay.config2P.clone() : HSReplay.config.clone();
 		}
 
 		Logger.getGlobal().info("ゲージ設定");
@@ -548,6 +552,7 @@ public class BMSPlayer extends MainState {
 			input.setEnable(false);
 		}
 		final LaneRenderer lanerender = new LaneRenderer(this, model);
+        initBattleLaneRenderer();
 		for (CourseData.CourseDataConstraint i : resource.getConstraint()) {
 			if (i == NO_SPEED) {
 				control.setEnableControl(false);
@@ -756,6 +761,7 @@ public class BMSPlayer extends MainState {
 			case STATE_READY -> {
 				if (timer.getNowTime(TIMER_READY) > skin.getPlaystart()) {
 					replayConfig = players[0].lanerender.getPlayConfig().clone();
+                    replayConfig2P = battleLaneRenderer != null ? battleLaneRenderer.getPlayConfig().clone() : null;
 					state = STATE_PLAY;
 					obsPlayEndNotified = false;
 					timer.setMicroTimer(TIMER_PLAY, micronow - starttimeoffset * 1000);
@@ -970,6 +976,7 @@ public class BMSPlayer extends MainState {
 			lanerender = new LaneRenderer(this, model);
 		}
 		players[0] = new PlayerProperty(lanerender, judge, gauge, gaugelog);
+        initBattleLaneRenderer();
 		judge.init(model, resource);
 		rhythm = new RhythmTimerProcessor(model, getSkin() instanceof PlaySkin skin
 				&& (skin.getNoteExpansionRate()[0] != 100 || skin.getNoteExpansionRate()[1] != 100));
@@ -1205,9 +1212,29 @@ public class BMSPlayer extends MainState {
 		return getLanerender(0);
 	}
 
-	public LaneRenderer getLanerender(int player) {
-		return players[player] != null ? players[player].lanerender : null;
-	}
+    public LaneRenderer getLanerender(int player) {
+        if (player == 1 && battleLaneRenderer != null) return battleLaneRenderer;
+        final int index = player >= 0 && player < players.length ? player : 0;
+        return players[index] != null ? players[index].lanerender : null;
+    }
+
+    private void initBattleLaneRenderer() {
+        if (!isBattlePlay()) return;
+        if (battleLaneRenderer == null) battleLaneRenderer = new LaneRenderer(this, model, 1);
+        else battleLaneRenderer.init(model);
+    }
+
+    PlayConfig battle2PDisplayConfig() {
+        final PlayModeConfig mode = resource.getPlayerConfig().getPlayConfig(model.getMode());
+        final PlayConfig base = mode.getPlayconfig().clone();
+        final PlayConfig saved = restoredBattle2PConfig != null ? restoredBattle2PConfig : mode.getBattle2PPlayconfig();
+        // HS-FIX and other modifiers remain common.
+        base.setHispeed(saved.getHispeed());
+        base.setDuration(saved.getDuration());
+        base.setLanecover(saved.getLanecover());
+        base.setEnablelanecover(saved.isEnablelanecover());
+        return base;
+    }
 
 	public LaneProperty getLaneProperty() {
 		return laneProperty;
@@ -1215,22 +1242,25 @@ public class BMSPlayer extends MainState {
 
 	private void saveConfig() {
 		saveConfig(0);
+        if (battleLaneRenderer != null) saveConfig(1);
 	}
 
 	private void saveConfig(int player) {
-		final LaneRenderer lanerender = players[player].lanerender;
+		final LaneRenderer lanerender = getLanerender(player);
 		for (CourseData.CourseDataConstraint c : resource.getConstraint()) {
 			if (c == NO_SPEED) {
 				return;
 			}
 		}
-		PlayConfig pc = resource.getPlayerConfig().getPlayConfig(model.getMode()).getPlayconfig();
-		if (pc.getFixhispeed() != PlayConfig.FIX_HISPEED_OFF) {
+        final PlayModeConfig mode = resource.getPlayerConfig().getPlayConfig(model.getMode());
+        PlayConfig pc = player == 1 ? mode.getBattle2PPlayconfig() : mode.getPlayconfig();
+		if (lanerender.getPlayConfig().getFixhispeed() != PlayConfig.FIX_HISPEED_OFF) {
 			pc.setDuration(lanerender.getDuration());
 		} else {
 			pc.setHispeed(lanerender.getHispeed());
 		}
 		pc.setLanecover(lanerender.getLanecover());
+        if (isBattle()) pc.setEnablelanecover(lanerender.isEnableLanecover());
 		pc.setLift(lanerender.getLiftRegion());
 		pc.setHidden(lanerender.getHiddenCover());
 	}
@@ -1318,6 +1348,7 @@ public class BMSPlayer extends MainState {
 		replay.doubleoption = playinfo.doubleoption;
 		KeyModeConvert.Setting.fromReplay(playinfo, KeyModeConvert.Setting.NONE).writeTo(replay);
 		replay.config = replayConfig;
+        replay.config2P = replayConfig2P;
 
 		score.setPassnotes(judge.getPastNotes());
 		score.setMinbp(score.getEbd() + score.getLbd() + score.getEpr() + score.getLpr() + score.getEms() + score.getLms() + score.getNotes() - judge.getPastNotes());
@@ -1471,6 +1502,7 @@ public class BMSPlayer extends MainState {
 
 	@Override
 	public void dispose() {
+        if (battleLaneRenderer != null) battleLaneRenderer.dispose();
 		stopJudging();
 		super.dispose();
 		for(PlayerProperty p : players) {

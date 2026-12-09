@@ -162,6 +162,8 @@ public final class ReplayData implements Validatable {
 	 * プレイコンフィグ
 	 */
 	public PlayConfig config;
+	/** Initial BATTLE 2P speed/cover settings; null in older replays. */
+	public PlayConfig config2P;
 	
 	public void shrink() {
 		if (keylog.length == 0) return;

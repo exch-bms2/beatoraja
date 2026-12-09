@@ -67,6 +67,15 @@ public class BMControllerInputProcessor extends BMSPlayerInputDevice {
 	 * 最後に押したボタン
 	 */
 	private int lastPressedButton = -1;
+    private int controlSide;
+
+    public synchronized void setControlSide(int side) {
+        if (controlSide != side) {
+            bmsPlayerInputProcessor.startChanged(controlSide, false);
+            bmsPlayerInputProcessor.setSelectPressed(controlSide, false);
+            controlSide = side;
+        }
+    }
 	private DeviceButtonCapture deviceButtonCapture;
 	private boolean deviceSelectionActive;
 	private long selectionReleasedAt = Long.MIN_VALUE;
@@ -254,11 +263,11 @@ public class BMControllerInputProcessor extends BMSPlayerInputDevice {
 		}
 
 		if (start >= 0 && start < BMKeys.MAXID && buttonchanged[start]) {
-			this.bmsPlayerInputProcessor.startChanged(buttonstate[start]);
+			this.bmsPlayerInputProcessor.startChanged(controlSide, buttonstate[start]);
 			buttonchanged[start] = false;
 		}
         if (select >= 0 && select < BMKeys.MAXID && buttonchanged[select]) {
-            this.bmsPlayerInputProcessor.setSelectPressed(buttonstate[select]);
+            this.bmsPlayerInputProcessor.setSelectPressed(controlSide, buttonstate[select]);
             buttonchanged[select] = false;
         }
 
@@ -286,8 +295,8 @@ public class BMControllerInputProcessor extends BMSPlayerInputDevice {
             forwardedEdges++;
             return;
         }
-        if (start == button) bmsPlayerInputProcessor.startChanged(down);
-        else if (select == button) bmsPlayerInputProcessor.setSelectPressed(down);
+        if (start == button) bmsPlayerInputProcessor.startChanged(controlSide, down);
+        else if (select == button) bmsPlayerInputProcessor.setSelectPressed(controlSide, down);
     }
 
     private QueuedController rawController() {
@@ -305,8 +314,8 @@ public class BMControllerInputProcessor extends BMSPlayerInputDevice {
                 bmsPlayerInputProcessor.setAnalogState(i, false, 0);
             }
         }
-        if (start >= 0 && start < buttonstate.length && buttonstate[start]) bmsPlayerInputProcessor.startChanged(false);
-        if (select >= 0 && select < buttonstate.length && buttonstate[select]) bmsPlayerInputProcessor.setSelectPressed(false);
+        if (start >= 0 && start < buttonstate.length && buttonstate[start]) bmsPlayerInputProcessor.startChanged(controlSide, false);
+        if (select >= 0 && select < buttonstate.length && buttonstate[select]) bmsPlayerInputProcessor.setSelectPressed(controlSide, false);
         Arrays.fill(buttonstate, false);
         Arrays.fill(buttonchanged, false);
         Arrays.fill(buttontime, Long.MIN_VALUE);

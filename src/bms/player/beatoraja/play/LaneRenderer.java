@@ -38,6 +38,7 @@ import static bms.player.beatoraja.skin.SkinProperty.*;
  */
 public class LaneRenderer implements Disposable {
 	
+	private final int side;
 	private float basehispeed;
 
 	private float hispeedmargin = 0.25f;
@@ -74,7 +75,12 @@ public class LaneRenderer implements Disposable {
 	//最大拡大から通常サイズに戻るまでの時間
 	private final float noteContractionTime = 150;
 
-	public LaneRenderer(BMSPlayer main, BMSModel model) {
+    public LaneRenderer(BMSPlayer main, BMSModel model) {
+        this(main, model, 0);
+    }
+
+    LaneRenderer(BMSPlayer main, BMSModel model, int side) {
+        this.side = side;
 
 		this.main = main;
 		notePositionSmoother = main.main.getConfig().isNotePositionSmoothingEnabled() ? new NotePositionSmoother() : null;
@@ -95,7 +101,7 @@ public class LaneRenderer implements Disposable {
 		}
 
 		this.config = main.resource.getPlayerConfig();
-		this.playconfig = config.getPlayConfig(model.getMode()).getPlayconfig().clone();
+		this.playconfig = side == 1 ? main.battle2PDisplayConfig() : config.getPlayConfig(model.getMode()).getPlayconfig().clone();
 
 		init(model);
 
@@ -339,6 +345,17 @@ public class LaneRenderer implements Disposable {
 	}
 
 	public void drawLane(SkinObjectRenderer sprite, long time, SkinLane[] lanes, SkinOffset[] offsets, int offsetcenter) {
+        if (main.isBattle() && main.getLanerender(1) != this && main.getLanerender(1) != null) {
+            final int half = lanes.length / 2;
+            drawLaneSide(sprite, time, lanes, offsets, offsetcenter, 0, half);
+            main.getLanerender(1).drawLaneSide(sprite, time, lanes, offsets, offsetcenter, half, lanes.length);
+        } else {
+            drawLaneSide(sprite, time, lanes, offsets, offsetcenter, 0, lanes.length);
+        }
+    }
+
+    private void drawLaneSide(SkinObjectRenderer sprite, long time, SkinLane[] lanes, SkinOffset[] offsets,
+            int offsetcenter, int firstLane, int laneLimit) {
 		final PlaySkin skin = (PlaySkin) main.getSkin();
 		final boolean anchored = offsetcenter >= 1 && offsetcenter <= 9;
 		float offsetX = 0;
@@ -381,8 +398,8 @@ public class LaneRenderer implements Disposable {
 		final double region = nscroll > 0 ? (240000 / nbpm / hispeed / speed) / nscroll : 0;
 		// double sect = (bpm / 60) * 4 * 1000;
 		// TODO hu,hlをレーン毎に変更
-		final double hu = lanes[0].region.y + lanes[0].region.height;
-		final double hl = playconfig.isEnablelift() ? lanes[0].region.y + lanes[0].region.height * playconfig.getLift() : lanes[0].region.y;
+		final double hu = lanes[firstLane].region.y + lanes[firstLane].region.height;
+		final double hl = playconfig.isEnablelift() ? lanes[firstLane].region.y + lanes[firstLane].region.height * playconfig.getLift() : lanes[firstLane].region.y;
 		final double rxhs = (hu - hl) * hispeed * speed;
 		final long noteTimeOffset = notePositionTimeOffset(microtime);
 		double noteYOffset = 0;
@@ -398,25 +415,28 @@ public class LaneRenderer implements Disposable {
 		final float lanecover = playconfig.isEnablelanecover() ? playconfig.getLanecover() : 0;
 		currentduration = (int) Math.round(region * (1 - lanecover));
 		
-		main.getOffsetValue(OFFSET_LIFT).y = (float) (hl - lanes[0].region.y);
-		main.getOffsetValue(OFFSET_LANECOVER).y = (float) ((hl - hu) * lanecover);
+		if (side == 0) main.getOffsetValue(OFFSET_LIFT).y = (float) (hl - lanes[firstLane].region.y);
+		main.getOffsetValue(side == 1 ? OFFSET_LANECOVER_2P : OFFSET_LANECOVER).y = (float) ((hl - hu) * lanecover);
+        if (!main.isBattle()) main.getOffsetValue(OFFSET_LANECOVER_2P).y = main.getOffsetValue(OFFSET_LANECOVER).y;
 		// TODO HIDDENとLIFT混在の必要性とHIDDENの必要性
-		final SkinOffset hidden = main.getOffsetValue(OFFSET_HIDDEN_COVER);
-		if (playconfig.isEnablehidden()) {
-			hidden.a = 0;
-			if (playconfig.isEnablelift()) {
-				hidden.y =  (1 - playconfig.getLift()) * playconfig.getHidden()
-						* skin.getLaneRegion()[0].height;
+		if (side == 0) {
+			final SkinOffset hidden = main.getOffsetValue(OFFSET_HIDDEN_COVER);
+			if (playconfig.isEnablehidden()) {
+				hidden.a = 0;
+				if (playconfig.isEnablelift()) {
+					hidden.y =  (1 - playconfig.getLift()) * playconfig.getHidden()
+							* skin.getLaneRegion()[0].height;
+				} else {
+					hidden.y = playconfig.getHidden() * skin.getLaneRegion()[0].height;
+				}
 			} else {
-				hidden.y = playconfig.getHidden() * skin.getLaneRegion()[0].height;
+				hidden.a = -255;
 			}
-		} else {
-			hidden.a = -255;
-		}
 
+		}
 		// 判定エリア表示
 		if (judgearea != null) {
-			judgearea.draw(sprite, microtime, lanes, rxhs, hl);
+			judgearea.draw(sprite, microtime, lanes, rxhs, hl, firstLane, laneLimit);
 		}
 
 		// draw section line
@@ -472,9 +492,11 @@ public class LaneRenderer implements Disposable {
 				}
 				if (showTimeline && (i > 0 && (tl.getTime() / 1000) > (timelines[i - 1].getTime() / 1000))) {
 					for (SkinImage line : skin.getTimeLine()) {
+                        if (main.isBattle() && (skin.getTimeLine().length <= side || line != skin.getTimeLine()[side])) continue;
 						line.draw(sprite, time, main, 0, (int) (y - hl));
 					}
 					for (Rectangle r : playerr) {
+                        if (main.isBattle() && (playerr.length <= side || r != playerr[side])) continue;
 						// TODO 数値もスキンベースへ移行
 						if(font != null) {
 							sprite.draw(font, String.format("%2d:%02d.%1d", tl.getTime() / 60000,
@@ -486,9 +508,11 @@ public class LaneRenderer implements Disposable {
 				if (config.isBpmguide() || showTimeline) {
 					if (tl.getBPM() != nbpm) {
 						for (SkinImage line : skin.getBPMLine()) {
+                        if (main.isBattle() && (skin.getBPMLine().length <= side || line != skin.getBPMLine()[side])) continue;
 							line.draw(sprite, time, main, 0, (int) (y - hl));
 						}
 						for (Rectangle r : playerr) {
+                        if (main.isBattle() && (playerr.length <= side || r != playerr[side])) continue;
 							// TODO 数値もスキンベースへ移行
 							if(font != null) {
 								sprite.draw(font, "BPM" + ((int) tl.getBPM()), r.x + r.width / 2, (float) (y + 20), Color.valueOf("00c000"));
@@ -499,9 +523,11 @@ public class LaneRenderer implements Disposable {
 					}
 					if (tl.getStop() > 0) {
 						for (SkinImage line : skin.getStopLine()) {
+                        if (main.isBattle() && (skin.getStopLine().length <= side || line != skin.getStopLine()[side])) continue;
 							line.draw(sprite, time, main, 0, (int) (y - hl));
 						}
 						for (Rectangle r : playerr) {
+                        if (main.isBattle() && (playerr.length <= side || r != playerr[side])) continue;
 							// TODO 数値もスキンベースへ移行
 							if(font != null) {
 								sprite.draw(font, "STOP " + ((int) tl.getStop()) + "ms", r.x + r.width / 2, (float) (y + 20), Color.valueOf("c0c000"));								
@@ -513,13 +539,14 @@ public class LaneRenderer implements Disposable {
 				// 小節線描画
 				if (tl.getSectionLine()) {
 					for (SkinImage line : skin.getLine()) {
+                        if (main.isBattle() && (skin.getLine().length <= side || line != skin.getLine()[side])) continue;
 						line.draw(sprite, time, main, 0, (int) (y - hl));
 					}
 				}
 				nbpm = tl.getBPM();
 			} else if (pos == i - 1) {
 				boolean b = true;
-				for (int lane = 0; lane < lanes.length; lane++) {
+				for (int lane = firstLane; lane < laneLimit; lane++) {
 					final Note note = tl.getNote(lane);
 					if (note != null && ((note instanceof LongNote ln && (ln.isEnd() ? ln : ln.getPair()).getMicroTime() >= microtime)
 							|| (config.isShowpastnote() && note instanceof NormalNote && note.getState() == 0))) {
@@ -587,7 +614,7 @@ public class LaneRenderer implements Disposable {
 			// Keep timeline traversal, visibility and lane state on the uncorrected clock.
 			final double noteY = tl.getMicroTime() > microtime ? y + noteYOffset : y;
 			// ノート描画
-			for (int lane = 0; lane < lanes.length; lane++) {
+			for (int lane = firstLane; lane < laneLimit; lane++) {
 				final float scale = lanes[lane].scale;
 				final Note note = tl.getNote(lane);
 				if (note != null) {
@@ -701,12 +728,12 @@ public class LaneRenderer implements Disposable {
 		
 		//PMS見逃しPOOR描画
 		// TODO dstnote2をレーン毎に変更
-		if (lanes[0].dstnote2 != Integer.MIN_VALUE) {
+		if (lanes[firstLane].dstnote2 != Integer.MIN_VALUE) {
 			//遅BADからノースピの速度で落下
 			final long badTime = Math.abs( main.getJudgeManager().getJudgeWindow().getTime(NoteType.NOTE, 4, false));
 			double stopTime;
-			double orgy2 = lanes[0].dstnote2;
-			if(orgy2 < -lanes[0].region.height) orgy2 = -lanes[0].region.height;
+			double orgy2 = lanes[firstLane].dstnote2;
+			if(orgy2 < -lanes[firstLane].region.height) orgy2 = -lanes[firstLane].region.height;
 			if(orgy2 > orgy) orgy2 = orgy;
 			final double rxhs2 = (hu - hl);
 			int nowPos = timelines.length - 1;
@@ -744,7 +771,7 @@ public class LaneRenderer implements Disposable {
 					}
 				}
 				// ノート描画
-				for (int lane = 0; lane < lanes.length; lane++) {
+				for (int lane = firstLane; lane < laneLimit; lane++) {
 					final float scale = lanes[lane].scale;
 					final Note note = tl.getNote(lane);
 					if (note != null) {
@@ -851,8 +878,8 @@ public class LaneRenderer implements Disposable {
 
 		}
 
-		private void draw(SkinObjectRenderer sprite, long microtime, SkinLane[] lanes, double rxhs, double hl) {
-			for (int lane = 0; lane < lanes.length; lane++) {
+		private void draw(SkinObjectRenderer sprite, long microtime, SkinLane[] lanes, double rxhs, double hl, int firstLane, int laneLimit) {
+			for (int lane = firstLane; lane < laneLimit; lane++) {
 				final JudgeWindow window = main.getJudgeManager().getJudgeWindow();
 				final NoteType type = main.getJudgeManager().isScratch(lane) ? NoteType.SCRATCH : NoteType.NOTE;
 				for (int i = pos; i < timelines.length; i++) {

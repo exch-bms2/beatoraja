@@ -162,8 +162,35 @@ public class BMSPlayerInputProcessor {
 	float scrollX;
 	float scrollY;
 
-	private boolean startPressed;
-	private boolean selectPressed;
+	private volatile boolean startPressed;
+	private volatile boolean selectPressed;
+    private volatile int controllerStartMask;
+    private volatile int controllerSelectMask;
+
+    /** Side-specific controller controls; keyboard/MIDI controls remain shared. */
+    public synchronized void startChanged(int side, boolean pressed) {
+        int bit = 1 << (side == 1 ? 1 : 0);
+        controllerStartMask = pressed && !overlayInput ? controllerStartMask | bit : controllerStartMask & ~bit;
+    }
+
+    public synchronized void setSelectPressed(int side, boolean pressed) {
+        int bit = 1 << (side == 1 ? 1 : 0);
+        controllerSelectMask = pressed && !overlayInput ? controllerSelectMask | bit : controllerSelectMask & ~bit;
+    }
+
+    /** Consume both controls when leaving play, including controller sources. */
+    public synchronized void resetStartSelect() {
+        startPressed = selectPressed = false;
+        controllerStartMask = controllerSelectMask = 0;
+    }
+
+    public boolean startPressed(int side) {
+        return startPressed || (controllerStartMask & (1 << side)) != 0;
+    }
+
+    public boolean isSelectPressed(int side) {
+        return selectPressed || (controllerSelectMask & (1 << side)) != 0;
+    }
 	private final SkinMouseInput skinMouseInput = new SkinMouseInput();
 
 	/** Observes mouse presses without consuming events handled by the skin or Stage. */
@@ -200,6 +227,7 @@ public class BMSPlayerInputProcessor {
 						configs[i].setName(controller.getName());
 					}
 					if(matchesControllerName(configs[i].getName(), controller.getName())) {
+						controller.setControlSide(i == 0 ? 0 : 1);
 						controller.setConfig(configs[i]);
 						controller.setEnable(true);
 						b[i] = true;
@@ -222,6 +250,7 @@ public class BMSPlayerInputProcessor {
 			setMidiConfig(config.getMidiConfig());
 			resetAllKeyState();
 			startPressed = selectPressed = false;
+            controllerStartMask = controllerSelectMask = 0;
 			Arrays.fill(isAnalog, false);
 			Arrays.fill(currentAnalogValue, 0);
 			Arrays.fill(lastAnalogValue, 0);
@@ -584,7 +613,7 @@ public class BMSPlayerInputProcessor {
 	}
 
 	public boolean startPressed() {
-		return startPressed;
+		return startPressed || controllerStartMask != 0;
 	}
 
 	public boolean isActivated(KeyboardShortcut action) {
@@ -592,7 +621,7 @@ public class BMSPlayerInputProcessor {
 	}
 	
 	public boolean isSelectPressed() {
-		return selectPressed;
+		return selectPressed || controllerSelectMask != 0;
 	}
 
 	public void setSelectPressed(boolean selectPressed) {
@@ -789,6 +818,7 @@ public class BMSPlayerInputProcessor {
 			for (int key = 0; key < keystate.length; key++)
 				if (keystate[key]) queuedKeyChanged(kbinput, now, key, false);
 			startPressed = selectPressed = mousepressed = mousedragged = false;
+            controllerStartMask = controllerSelectMask = 0;
 			mouseMoved = false;
 			scrollX = scrollY = 0;
 			Arrays.fill(isAnalog, false);
