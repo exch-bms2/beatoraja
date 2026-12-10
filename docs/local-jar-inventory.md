@@ -251,7 +251,7 @@ Sources:
 | --- | --- | --- |
 | `jbms-parser.jar` | Project-specific build; bundles Jackson databind/core `2.22.1`, annotations `2.22` | Publish the actual parser build separately; do not substitute an unrelated artifact |
 | `jbmstable-parser.jar` | Project-specific build; bundles Jackson `2.9.6` | Same publication issue; also overlaps Jackson packages in jbms-parser |
-| `luaj-jse.jar` | No version metadata; repository history records custom stack-cached LuaClosure / recursion fixes | Central `org.luaj:luaj-jse` only lists releases through `3.0.1`; do not erase custom behavior |
+| `luaj-jse.jar` | Local `luaj-beatoraja` build, commit `fd90e7f855a50b50d8b78b5c600ce4072ebed642`, Maven `0.1.0-SNAPSHOT`, Java 17; see [build record](bundled-luaj.md) | Project-specific VM fixes and optimizations; retain the restricted host facade and sandbox |
 | `jportaudio.jar` | No version metadata | Exact upstream revision/build not established; preserve JNI compatibility with shipped native libraries |
 | `jflac-codec-1.5.3.jar` | Embedded Maven metadata says `org.jflac:jflac-codec:1.5.3-SNAPSHOT` | Central metadata lists only 1.5.0, 1.5.1 and 1.5.2; 1.5.3 is not available at the expected coordinates |
 | `tarsosdsp-latest.jar` | Manifest `2.4-20161208` | Exact artifact not verified in Central; upstream documents its own repository, while third-party forks are not automatically equivalent |

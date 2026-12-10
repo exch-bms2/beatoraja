@@ -256,6 +256,7 @@ val fatJar by tasks.registering(Jar::class) {
 
 // The existing regression tests are standalone Java programs, not JUnit tests.
 val regressionClasses = listOf(
+    "bms.player.beatoraja.skin.lua.LuaRuntimeCompatibilityTest",
     "bms.player.beatoraja.select.SongReviewSelectionTest",
     "bms.player.beatoraja.skin.property.FavoriteEventTest",
     "bms.player.beatoraja.ir.IRFavoriteTest",
@@ -687,6 +688,14 @@ val packagedGameObserverJar = tasks.register<Jar>("packagedGameObserverJar") {
     include("bms/player/beatoraja/build/PackagedGameAgent*.class", "bms/player/beatoraja/build/PackagedGameSupport.class")
     manifest.attributes("Premain-Class" to "bms.player.beatoraja.build.PackagedGameAgent")
 }
+val luaFatJarSmokeTest by tasks.registering(JavaExec::class) {
+    group = "verification"
+    description = "Verify Lua execution and skin security boundaries using only the Fat JAR and test output."
+    dependsOn(fatJar, tasks.testClasses)
+    classpath = files(sourceSets.test.get().output, fatJar.flatMap { it.archiveFile })
+    mainClass.set("bms.player.beatoraja.skin.lua.LuaRuntimeCompatibilityTest")
+}
+
 val mp3FatJarSmokeTest by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Decode MP3 key sounds with only the Fat JAR and test output on the classpath."
@@ -698,7 +707,7 @@ val mp3FatJarSmokeTest by tasks.registering(JavaExec::class) {
 tasks.register<JavaExec>("fatJarSmokeTest") {
     group = "verification"
     description = "Verify merged dependency/native bytes, java -jar native startup and real IR worker isolation."
-    dependsOn(fatJar, tasks.distZip, tasks.testClasses, mp3FatJarSmokeTest)
+    dependsOn(fatJar, tasks.distZip, tasks.testClasses, mp3FatJarSmokeTest, luaFatJarSmokeTest)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("bms.player.beatoraja.build.FatJarSmokeTest")
     args(fatJar.get().archiveFile.get().asFile.absolutePath,
