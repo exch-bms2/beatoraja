@@ -65,9 +65,98 @@ public final class NoteOffsetCenterTest {
                 near(legacy.width(), zero.width()); near(legacy.height(), zero.height());
                 f.beat(-1);
                 verifyLegacyMigration(f);
+                constantLongNotes(new Fixture(new TextureRegion(texture)));
             } finally { texture.dispose(); }
         }
         System.out.println("NoteOffsetCenterTest passed (real SkinNote forwarding, normal/mine/hidden, LN/CN/HCN, held/CONSTANT, beat expansion, PMS and legacy geometry)");
+    }
+
+    private static void constantLongNotes(Fixture f) throws Exception {
+        f.beat(-1);
+        f.playConfig.setEnableConstant(true);
+        f.playConfig.setDuration(200);
+        for (int type : new int[]{LongNote.TYPE_LONGNOTE, LongNote.TYPE_CHARGENOTE, LongNote.TYPE_HELLCHARGENOTE}) {
+            for (int center : new int[]{0, 2, 5, 8}) {
+                for (int size : new int[]{-4, 0, 12}) {
+                    f.offset.h = size;
+                    f.offset.w = size;
+                    f.longChart(type);
+                    int startImage = type == LongNote.TYPE_HELLCHARGENOTE ? 5 : 1;
+                    int endImage = type == LongNote.TYPE_HELLCHARGENOTE ? 4 : 0;
+                    int bodyImage = type == LongNote.TYPE_HELLCHARGENOTE ? 7 : 3;
+                    Draw start = f.draw(center, 0, f.lane.longImage[startImage]);
+                    Draw body = findDraw(f, bodyImage);
+                    near(body.y(), start.y() + start.height());
+                    near(body.height(), 60);
+                    near(body.width(), start.width());
+                    near(body.y() + body.height(), start.y() + start.height() + 60);
+                    check(!hasDraw(f, endImage), "CONSTANT must not substitute a cap at the clipping boundary");
+
+                    // The end at 1500 ms enters the 200 ms window at exactly 1300 ms.
+                    f.draw(center, 299, f.lane.longImage[startImage]);
+                    check(!hasDraw(f, endImage), "End remains hidden one millisecond before the boundary");
+                    Draw enteredStart = f.draw(center, 300, f.lane.longImage[startImage]);
+                    Draw enteredBody = findDraw(f, bodyImage);
+                    near(enteredBody.y(), enteredStart.y() + enteredStart.height());
+                    if (type != LongNote.TYPE_LONGNOTE) {
+                        Draw end = findDraw(f, endImage);
+                        near(end.y(), enteredBody.y() + enteredBody.height());
+                        near(end.height(), enteredStart.height());
+                    } else check(!hasDraw(f, endImage), "LN retains its original uncapped end");
+                    f.draw(center, 301, f.lane.longImage[startImage]);
+                    check(hasDraw(f, endImage) == (type != LongNote.TYPE_LONGNOTE),
+                            "Normal endpoint rendering continues after entering the window");
+
+                    f.playConfig.setEnableConstant(false);
+                    Draw legacyStart = f.draw(center, 0, f.lane.longImage[startImage]);
+                    Draw legacyBody = findDraw(f, bodyImage);
+                    near(legacyBody.y(), legacyStart.y() + legacyStart.height());
+                    near(legacyBody.height(), 150 - legacyStart.height());
+                    check(hasDraw(f, endImage) == (type != LongNote.TYPE_LONGNOTE),
+                            "CONSTANT off retains full-length bodies and original caps");
+                    f.playConfig.setEnableConstant(true);
+
+                    f.longChart(type);
+                    TimeLine changed = Fixture.timeline(0.05, 1_100_000);
+                    changed.setBPM(240);
+                    TimeLine end = Fixture.timeline(0.45, 1_500_000);
+                    end.setBPM(240);
+                    end.setNote(0, ((LongNote) f.line.getNote(0)).getPair());
+                    set(f.renderer, LaneRenderer.class, "timelines", new TimeLine[]{f.line, changed, end});
+                    start = f.draw(center, 0, f.lane.longImage[startImage]);
+                    body = findDraw(f, bodyImage);
+                    near(body.y() + body.height(), start.y() + start.height() + 90);
+                    check(!hasDraw(f, endImage), "BPM change does not expose a clipped end");
+
+                    f.longChart(type);
+                    TimeLine stopped = Fixture.timeline(0.05, 1_100_000);
+                    stopped.setStop(200_000);
+                    end = Fixture.timeline(0.25, 1_700_000);
+                    end.setNote(0, ((LongNote) f.line.getNote(0)).getPair());
+                    set(f.renderer, LaneRenderer.class, "timelines", new TimeLine[]{f.line, stopped, end});
+                    start = f.draw(center, 0, f.lane.longImage[startImage]);
+                    body = findDraw(f, bodyImage);
+                    near(body.y() + body.height(), start.y() + start.height() + 30);
+                    check(!hasDraw(f, endImage), "Boundary within STOP must not advance the body or draw a cap");
+                    start = f.draw(center, 150, f.lane.longImage[startImage]);
+                    body = findDraw(f, bodyImage);
+                    near(body.y() + body.height(), start.y() + start.height() + 15);
+                    check(!hasDraw(f, endImage), "Only post-STOP movement counts while the current time is stopped");
+                    f.draw(center, 500, f.lane.longImage[startImage]);
+                    check(hasDraw(f, endImage) == (type != LongNote.TYPE_LONGNOTE),
+                            "End becomes visible on the exact time boundary after STOP");
+                }
+            }
+        }
+    }
+
+    private static boolean hasDraw(Fixture f, int image) {
+        return f.batch.draws.stream().anyMatch(draw -> draw.image() == f.lane.longImage[image]);
+    }
+
+    private static Draw findDraw(Fixture f, int image) {
+        return f.batch.draws.stream().filter(draw -> draw.image() == f.lane.longImage[image]).findFirst()
+                .orElseThrow(() -> new AssertionError("Missing LN image " + image));
     }
 
     private static void verifyLegacyMigration(Fixture f) throws Exception {

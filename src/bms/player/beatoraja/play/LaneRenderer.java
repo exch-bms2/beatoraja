@@ -560,6 +560,12 @@ public class LaneRenderer implements Disposable {
 			} else if (pos == i - 1) {
 				boolean b = true;
 				for (int lane = firstLane; lane < laneLimit; lane++) {
+					final Note previous = timelines[pos].getNote(lane);
+					if (enableConstant && previous instanceof LongNote ln && !ln.isEnd()
+							&& ln.getPair().getMicroTime() >= microtime) {
+						b = false;
+						break;
+					}
 					final Note note = tl.getNote(lane);
 					if (note != null && ((note instanceof LongNote ln && (ln.isEnd() ? ln : ln.getPair()).getMicroTime() >= microtime)
 							|| (config.isShowpastnote() && note instanceof NormalNote && note.getState() == 0))) {
@@ -726,7 +732,7 @@ public class LaneRenderer implements Disposable {
 										: lanes[lane].region.y - dscale;
 								this.drawLongNote(sprite, lanes[lane].longImage, dstx, (float) (dsty + dy), dstw,
 										(float) (dsty < bottom ? dsty - bottom : dy), dsth, lane,
-										ln);
+										ln, !enableConstant || ln.getPair().getMicroTime() <= lnLimit);
 							}
 							// System.out.println(dy);
 						}
@@ -854,7 +860,9 @@ public class LaneRenderer implements Disposable {
 	}
 
 	final private void drawLongNote(SkinObjectRenderer sprite, TextureRegion[] longImage, float x, float y, float width, float height, float scale,
-			int lane, LongNote ln) {
+			int lane, LongNote ln, boolean showEnd) {
+		// Fill the missing endpoint's area with body, keeping the resized start unchanged.
+		final float bodyHeight = showEnd ? height - scale : height;
 		if ((model.getLntype() == BMSModel.LNTYPE_HELLCHARGENOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
 				|| ln.getType() == LongNote.TYPE_HELLCHARGENOTE) {
 			// HCN
@@ -863,21 +871,21 @@ public class LaneRenderer implements Disposable {
 					longImage[judge.getProcessingLongNote(lane) == ln.getPair() ? 6
 							: (judge.getPassingLongNote(lane) == ln && ln.getState() != 0
 									? (judge.getHellChargeJudge(lane) ? 8 : 9) : 7)],
-					x, y - height + scale, width, height - scale);
-			sprite.draw(longImage[4], x, y, width, scale);
+					x, y - height + scale, width, bodyHeight);
+			if (showEnd) sprite.draw(longImage[4], x, y, width, scale);
 			sprite.draw(longImage[5], x, y - height, width, scale);
 		} else if ((model.getLntype() == BMSModel.LNTYPE_CHARGENOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
 				|| ln.getType() == LongNote.TYPE_CHARGENOTE) {
 			// CN
 			sprite.draw(longImage[main.getJudgeManager().getProcessingLongNote(lane) == ln.getPair() ? 2 : 3], x,
-					y - height + scale, width, height - scale);
-			sprite.draw(longImage[0], x, y, width, scale);
+					y - height + scale, width, bodyHeight);
+			if (showEnd) sprite.draw(longImage[0], x, y, width, scale);
 			sprite.draw(longImage[1], x, y - height, width, scale);
 		} else if ((model.getLntype() == BMSModel.LNTYPE_LONGNOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
 				|| ln.getType() == LongNote.TYPE_LONGNOTE) {
 			// LN
 			sprite.draw(longImage[main.getJudgeManager().getProcessingLongNote(lane) == ln.getPair() ? 2 : 3], x,
-					y - height + scale, width, height - scale);
+					y - height + scale, width, bodyHeight);
 			sprite.draw(longImage[1], x, y - height, width, scale);
 		}
 	}
