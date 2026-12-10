@@ -38,6 +38,15 @@ import java.util.stream.Stream;
  * @author excln
  */
 public class EventFactory {
+
+	private static void syncSongReviewFlags(SongData selected, SongData[] songs) {
+		for (SongData song : songs) {
+			if (selected.getSha256().equals(song.getSha256())) {
+				selected.getSongReview().setFavorite(song.getSongReview().getFavorite());
+				return;
+			}
+		}
+	}
 	
     private static BiConsumer<MainState, Integer> changeNoteVisibility(int side) {
         return (state, direction) -> {
@@ -739,6 +748,7 @@ public class EventFactory {
 					state.main.getMessageRenderer().addMessage(message, 1200, Color.GREEN, 1);
 				}
 				state.main.getSongDatabase().setSongReviews(songs);
+				syncSongReviewFlags(sd, songs);
 			};
 
 			if(state instanceof MusicSelector selector && selector.getSelectedBar() instanceof SongBar songbar) {
@@ -758,18 +768,18 @@ public class EventFactory {
 				if(sd == null) {
 					return;
 				}
-				int type = (sd.getSongReview().getFavorite() & SongData.FAVORITE_CHART) != 0 ? 1 : 0;
+				int type = (sd.getSongReview().getFavorite() & SongData.INVISIBLE_CHART) != 0 ? 1 : 0;
 				int favorite = sd.getSongReview().getFavorite();
 				String message = "";
 				switch (type) {
 					case 0 -> {
-						favorite |= SongData.FAVORITE_CHART;
-						favorite &= 0xffffffff ^ SongData.INVISIBLE_CHART;
-						message = "Added to Favorite Chart";
+						favorite |= SongData.INVISIBLE_CHART;
+						favorite &= ~SongData.FAVORITE_CHART;
+						message = "Added to Invisible Chart";
 					}
 					case 1 -> {
-						favorite &= 0xffffffff ^ (SongData.FAVORITE_CHART | SongData.INVISIBLE_CHART);
-						message = "Removed from Favorite Chart";
+						favorite &= ~SongData.INVISIBLE_CHART;
+						message = "Removed from Invisible Chart";
 					}
 				}
 				sd.getSongReview().setFavorite(favorite);
@@ -802,11 +812,11 @@ public class EventFactory {
 					switch (type) {
 						case 0 -> {
 							favorite |= SongData.INVISIBLE_SONG;
-							favorite &= 0xffffffff ^ (SongData.FAVORITE_CHART | SongData.FAVORITE_SONG);
+							favorite &= ~SongData.FAVORITE_SONG;
 							message = "Added to Invisible Song";
 						}
 						case 1 -> {
-							favorite &= 0xffffffff ^ (SongData.FAVORITE_CHART | SongData.FAVORITE_SONG | SongData.INVISIBLE_CHART | SongData.INVISIBLE_SONG);
+							favorite &= ~SongData.INVISIBLE_SONG;
 							message = "Removed from Invisible Song";
 						}
 					}
@@ -814,6 +824,7 @@ public class EventFactory {
 					state.main.getMessageRenderer().addMessage(message, 1200, Color.GREEN, 1);
 				}
 				state.main.getSongDatabase().setSongReviews(songs);
+				syncSongReviewFlags(sd, songs);
 			};
 
 			if(state instanceof MusicSelector selector && selector.getSelectedBar() instanceof SongBar songbar) {
