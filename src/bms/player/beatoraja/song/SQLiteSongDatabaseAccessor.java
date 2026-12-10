@@ -456,7 +456,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		return "(SELECT md5, song.sha256 AS sha256, title, subtitle, genre, artist, subartist,"
 				+ "COALESCE(review.tag, '') AS tag, path, folder, stagefile, banner, backbmp, preview, parent,"
 				+ "level, difficulty, maxbpm, minbpm, length, mode, judge, feature, content, song.date AS date,"
-				+ "COALESCE(review.favorite, 0) AS favorite, adddate, notes, charthash"
+				+ "((COALESCE(review.favorite, 0) & 3) | ((COALESCE(review.hidden, 0) & 3) << 2)) AS favorite, adddate, notes, charthash"
 				+ " FROM song LEFT OUTER JOIN reviewdb.review AS review ON song.sha256 = review.sha256)";
 	}
 

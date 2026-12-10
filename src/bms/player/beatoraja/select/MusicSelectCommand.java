@@ -115,7 +115,7 @@ public enum MusicSelectCommand {
 		} else if (current instanceof GradeBar) {
 			List<Bar> songbars = Arrays.asList(((GradeBar) current).getSongDatas()).stream().distinct()
 					.map(SongBar::new).collect(Collectors.toList());
-			bar.updateBar(new ContainerBar(current.getTitle(), songbars.toArray(new Bar[songbars.size()])));
+			bar.updateBar(new ContainerBar(selector, current.getTitle(), songbars.toArray(new Bar[songbars.size()])));
 			selector.play(FOLDER_OPEN);
 		}
 	});

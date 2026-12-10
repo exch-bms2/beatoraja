@@ -375,6 +375,14 @@ public final class BarManager {
 			l.removeAll(remove, true);
 		}
 
+		// Visibility is unconditional; MODE/difficulty fallback must never restore hidden charts.
+		if (!showInvisibleCharts) {
+			for (int i = l.size - 1; i >= 0; i--) {
+				if (l.get(i) instanceof SongBar song && song.getSongData() != null && (song.getSongData().getSongReview().getFavorite()
+						& (SongData.INVISIBLE_SONG | SongData.INVISIBLE_CHART)) != 0) l.removeIndex(i);
+			}
+		}
+
 		if (l.size > 0) {
 			final PlayerConfig config = select.resource.getPlayerConfig();
 			int modeIndex = 0;
@@ -398,8 +406,7 @@ public final class BarManager {
 					for (Bar b : l) {
 						if(b instanceof SongBar sb && sb.getSongData() != null) {
 							final SongData song = sb.getSongData();
-							if((!showInvisibleCharts && (song.getSongReview().getFavorite() & (SongData.INVISIBLE_SONG | SongData.INVISIBLE_CHART)) != 0)
-									|| !mode.matches(song.getMode())
+							if(!mode.matches(song.getMode())
 									|| !difficulty.matches(song)) {
 								remove.add(b);
 							}
