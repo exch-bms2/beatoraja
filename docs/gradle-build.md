@@ -299,7 +299,9 @@ Run `./gradlew dependencies --configuration runtimeClasspath` to inspect resolut
 
 The build explicitly names the existing bundled JARs rather than loading every
 JAR someone happens to place in `lib/`. It selects
-`luaj-jse-3.0.2-custom.jar` when present, otherwise `luaj-jse.jar`, but never both.
+`lib/luaj-jse.jar` by default. The old `luaj-jse-3.0.2-custom.jar` filename is
+not selected automatically. Use `-PluajJar=<path>` to explicitly select another
+VM JAR for comparison; only that JAR is added to the runtime classpath.
 The graphics upgrade separately resolves `gdx`, `gdx-freetype`, and
 `gdx-backend-lwjgl3` at 1.14.2. The backend's broad transitive native set is
 disabled; its required Java dependencies and the intended native classifiers

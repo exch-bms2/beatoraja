@@ -44,8 +44,7 @@ val bundledJars = listOf(
     "jbms-parser.jar", "jbmstable-parser.jar", "jflac-codec-1.5.3.jar", "jportaudio.jar",
     "tarsosdsp-latest.jar"
 )
-val luaJar = listOf("luaj-jse-3.0.2-custom.jar", "luaj-jse.jar")
-    .firstOrNull { file("lib/$it").isFile } ?: "luaj-jse-3.0.2-custom.jar"
+val luaJar = "luaj-jse.jar"
 // -PluajJar=<path> swaps the Lua VM jar for A/B measurement (see docs/lua-call-diagnostics.md).
 val luaJarOverride = providers.gradleProperty("luajJar").orNull?.let { file(it) }
 val localLibraries = bundledJars.map { file("lib/$it") } + (luaJarOverride ?: file("lib/$luaJar"))
