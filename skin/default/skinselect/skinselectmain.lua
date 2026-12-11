@@ -20,10 +20,11 @@ local function main()
     skin.skinSelect = {
         defaultType = 6, customOffsetStyle = 0, customPropertyCount = 6, sampleBMS = {}
     }
+    -- Mocha-Repository dark palette
     local c = {
-        bg = {14, 20, 29}, panel = {22, 30, 41}, field = {30, 40, 53},
-        line = {43, 55, 70}, text = {235, 241, 247}, muted = {151, 168, 187},
-        accent = {101, 222, 202}
+        bg = {33, 26, 23}, panel = {45, 36, 32}, field = {59, 47, 41},
+        line = {96, 76, 65}, text = {244, 232, 222}, muted = {203, 185, 171},
+        accent = {233, 185, 143}, well = {26, 20, 17}
     }
     local function place(id, x, y, w, h, color, extra)
         color = color or c.text
@@ -93,7 +94,7 @@ local function main()
     text("preview-heading", "PREVIEW", 232, 622, 200, 13, c.accent)
     text("preview-note", "クリックで一時停止 / 再開", 832, 622, 360, 13, c.muted, nil, 2)
     rect(231, 269, 602, 340, c.line)
-    rect(232, 270, 600, 338, {8, 12, 18})
+    rect(232, 270, 600, 338, c.well)
     place("skin-preview", 232, 270, 600, 337.5, {255, 255, 255})
     button("preview-pause-hit", 192, 232, 270, 600, 337.5, nil, 0, true)
 
