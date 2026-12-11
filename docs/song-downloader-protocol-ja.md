@@ -72,6 +72,17 @@ UTF-8（BOMなし）のJSONです。
 - 絶対パスはそのまま使います。
 - `/` か `\` を含む相対パスは `downloader/<id>/` を基準に解決します。`downloader/<id>/` の外を指すものは不正です。
 - 区切り文字を含まない名前は、`downloader/<id>/` に同名のファイルがあればそれを使い、なければ `PATH` から探します（`["python3", "dl.py"]` のような指定のため）。
+- `${java}` は、本体を動かしているJava（`java.home` の `bin/java`、Windowsでは `bin\java.exe`）に置き換えます。同梱JREでも別のJDKでも、本体と同じJavaで起動できます。置き換えるのは第1要素が `${java}` と完全に一致する場合だけで、引数の中の `${java}` はそのまま渡します。その場所にJavaの実行ファイルがない場合、マニフェストは不正です。
+
+Javaで書いたダウンローダーは、OSごとに同じコマンドを書けます。起動するJavaのバージョンは本体と同じです（0.9.0ではJava 17）。この指定に対応していない本体では、`${java}` を `PATH` 上のファイル名として探すため起動できません。
+
+```json
+"command": {
+  "windows": ["${java}", "-cp", "lib/*", "com.example.Downloader", "--stdio"],
+  "macos":   ["${java}", "-cp", "lib/*", "com.example.Downloader", "--stdio"],
+  "linux":   ["${java}", "-cp", "lib/*", "com.example.Downloader", "--stdio"]
+}
+```
 
 ダウンローダー自身の設定（配置先フォルダ、ゲートウェイURL等）は、ダウンローダーが独自に管理します。本体は関与しません。
 

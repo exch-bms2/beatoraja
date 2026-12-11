@@ -33,6 +33,8 @@ public final class DownloaderManifest {
 	private static final long MAX_MANIFEST_BYTES = 64 * 1024;
 	private static final int MAX_ARGUMENTS = 64;
 	private static final int MAX_ARGUMENT_LENGTH = 4096;
+	/** 実行ファイルに指定すると、本体を動かしている Java に置き換わる */
+	public static final String JAVA_PLACEHOLDER = "${java}";
 
 	public final String id;
 	public final String name;
@@ -156,7 +158,7 @@ public final class DownloaderManifest {
 		if (osCommand == null) {
 			throw new IllegalArgumentException("no command for " + currentOs());
 		}
-		List<String> command = resolveCommand(absoluteDirectory, osCommand);
+		List<String> command = resolveCommand(absoluteDirectory, osCommand, Path.of(System.getProperty("java.home")));
 		return new DownloaderManifest(id, name, version, absoluteDirectory, protocols, command);
 	}
 
@@ -197,12 +199,14 @@ public final class DownloaderManifest {
 	/**
 	 * 第1要素の実行ファイルを解決する。
 	 * <ul>
+	 * <li>{@value #JAVA_PLACEHOLDER} は本体を動かしている Java（{@code javaHome/bin/java}、Windows では {@code java.exe}）に置き換える。
+	 * 同梱 JRE でも別の JDK でも、本体と同じ Java で起動するため</li>
 	 * <li>絶対パスはそのまま使う</li>
 	 * <li>区切り文字を含む相対パスはマニフェストのディレクトリを基準に解決する（ディレクトリ外は不可）</li>
 	 * <li>区切り文字を含まない名前は、マニフェストのディレクトリにその名前のファイルがあればそれを、なければ PATH から探す</li>
 	 * </ul>
 	 */
-	private static List<String> resolveCommand(Path directory, JsonValue value) {
+	static List<String> resolveCommand(Path directory, JsonValue value, Path javaHome) {
 		if (!value.isArray() || value.size == 0 || value.size > MAX_ARGUMENTS) {
 			throw new IllegalArgumentException("command must be a non-empty array");
 		}
@@ -220,6 +224,14 @@ public final class DownloaderManifest {
 		String executable = args.get(0);
 		if (executable.isEmpty()) {
 			throw new IllegalArgumentException("empty executable");
+		}
+		if (executable.equals(JAVA_PLACEHOLDER)) {
+			Path java = javaHome.resolve("bin").resolve(currentOs().equals("windows") ? "java.exe" : "java");
+			if (!Files.isRegularFile(java)) {
+				throw new IllegalArgumentException("Java executable not found: " + java);
+			}
+			args.set(0, java.toString());
+			return List.copyOf(args);
 		}
 		Path path;
 		try {
