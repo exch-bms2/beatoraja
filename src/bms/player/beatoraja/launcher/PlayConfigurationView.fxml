@@ -474,6 +474,11 @@
                         <children>
                            <Label prefHeight="25.0" prefWidth="160.0" text="%SONG_DOWNLOADER" />
                            <ComboBox fx:id="downloader" prefHeight="25.0" prefWidth="260.0" />
+                           <Button fx:id="openDownloader" disable="true" mnemonicParsing="false" onAction="#openDownloaderGui" prefHeight="25.0" text="%OPEN_DOWNLOADER">
+                              <HBox.margin>
+                                 <Insets left="5.0" />
+                              </HBox.margin>
+                           </Button>
                         </children>
                      </HBox>
                 </VBox>
