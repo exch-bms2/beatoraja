@@ -1,6 +1,0 @@
-local t = require("play24main")
-if skin_config then
-	return t.main(false)
-else
-	return t.header(false)
-end
