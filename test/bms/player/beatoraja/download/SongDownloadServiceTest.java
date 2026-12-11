@@ -61,6 +61,35 @@ public final class SongDownloadServiceTest {
 		check(DownloaderManifest.find(root, "escape").isEmpty(), "executable outside the downloader directory is refused");
 		check(DownloaderManifest.find(root, "../good").isEmpty(), "id with path separators is refused");
 		javaPlaceholder(root);
+		guiCommand();
+	}
+
+	/** gui は任意で、command と同じ規則で解決する。不正な gui はダウンローダー自体を無効にしない */
+	private static void guiCommand() throws Exception {
+		Path root = Files.createDirectories(temp.resolve("gui-manifests"));
+		writeManifest(root.resolve("withgui"), "[1]", "[\"tool\"]", "{\"windows\":[\"${java}\",\"-version\"],"
+				+ "\"macos\":[\"${java}\",\"-version\"],\"linux\":[\"${java}\",\"-version\"]}");
+		writeManifest(root.resolve("nogui"), "[1]", "[\"tool\"]");
+		writeManifest(root.resolve("escapegui"), "[1]", "[\"tool\"]", "{\"windows\":[\"../x/gui\"],"
+				+ "\"macos\":[\"../x/gui\"],\"linux\":[\"../x/gui\"]}");
+		writeManifest(root.resolve("othergui"), "[1]", "[\"tool\"]", "{\"none\":[\"gui\"]}");
+		writeManifest(root.resolve("badgui"), "[1]", "[\"tool\"]", "\"gui\"");
+
+		List<String> ids = DownloaderManifest.discover(root).stream().map(m -> m.id).toList();
+		check(ids.equals(List.of("badgui", "escapegui", "nogui", "othergui", "withgui")),
+				"a broken gui does not hide the downloader: " + ids);
+		Path hostJava = Path.of(System.getProperty("java.home"), "bin",
+				DownloaderManifest.currentOs().equals("windows") ? "java.exe" : "java");
+		List<String> gui = DownloaderManifest.find(root, "withgui").orElseThrow().guiCommand().orElseThrow();
+		check(gui.equals(List.of(hostJava.toString(), "-version")), "gui resolves like command: " + gui);
+		Process process = new ProcessBuilder(gui).directory(root.resolve("withgui").toFile()).redirectErrorStream(true).start();
+		process.getInputStream().readAllBytes();
+		check(process.waitFor() == 0, "the resolved gui command starts");
+		for (String id : List.of("nogui", "escapegui", "othergui", "badgui")) {
+			DownloaderManifest manifest = DownloaderManifest.find(root, id).orElseThrow();
+			check(manifest.guiCommand().isEmpty(), id + ": no usable gui");
+			check(manifest.command().get(0).endsWith("tool"), id + ": command still resolves");
+		}
 	}
 
 	/** ${java} は本体を動かしている Java に置き換わり、同梱 JRE でもその Java で起動できる */
@@ -297,10 +326,15 @@ public final class SongDownloadServiceTest {
 	}
 
 	private static void writeManifest(Path dir, String protocol, String command) throws Exception {
+		writeManifest(dir, protocol, command, null);
+	}
+
+	/** {@code gui} は JSON の値をそのまま書く（null なら省略） */
+	private static void writeManifest(Path dir, String protocol, String command, String gui) throws Exception {
 		Files.createDirectories(dir);
 		Files.writeString(dir.resolve(DownloaderManifest.FILE_NAME), "{\"manifestVersion\":1,\"name\":\"Test\",\"version\":\"1\","
 				+ "\"protocol\":" + protocol + ",\"command\":{\"windows\":" + command + ",\"macos\":" + command
-				+ ",\"linux\":" + command + "}}");
+				+ ",\"linux\":" + command + "}" + (gui == null ? "" : ",\"gui\":" + gui) + "}");
 	}
 
 	private static String quote(String s) {

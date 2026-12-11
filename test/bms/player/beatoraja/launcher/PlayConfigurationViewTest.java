@@ -243,9 +243,14 @@ public final class PlayConfigurationViewTest {
                 || !downloader.getConverter().toString("missing-downloader").contains("not found")
                 || !downloader.getConverter().toString("").equals("-"))
             throw new AssertionError("Downloader selection did not keep the configured id: " + locale);
+        var open = (javafx.scene.control.Button) loader.getNamespace().get("openDownloader");
+        if (open == null || open.getText().isBlank() || open.getText().contains("%"))
+            throw new AssertionError("Localized downloader open button missing: " + locale);
+        if (!open.isDisable()) throw new AssertionError("A missing downloader has no screen to open: " + locale);
         config.setDownloader("");
         view.updateDownloaders(config);
         if (!"".equals(downloader.getValue())) throw new AssertionError("Empty downloader must select none: " + locale);
+        if (!open.isDisable()) throw new AssertionError("No downloader selected, nothing to open: " + locale);
     }
 
     private static void verifyDiscordWebhookSettings(Locale locale) throws Exception {

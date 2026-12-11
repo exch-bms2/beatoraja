@@ -238,6 +238,10 @@ public class PlayConfigurationView implements Initializable {
 	private CheckBox enableIpfs;
 	@FXML
 	private ComboBox<String> downloader;
+	@FXML
+	private Button openDownloader;
+	/** 選択肢のダウンローダー（ID → マニフェスト） */
+	private final Map<String, DownloaderManifest> downloaderManifests = new HashMap<>();
 
 	@FXML
 	private VBox skin;
@@ -352,6 +356,7 @@ public class PlayConfigurationView implements Initializable {
 	}
 
 	public void initialize(URL arg0, ResourceBundle arg1) {
+		downloader.valueProperty().addListener((observable, oldValue, newValue) -> updateOpenDownloader());
 		initSecondaryScoringRules(arg1);
 		controllerBackend.getItems().setAll(ControllerBackend.values());
 		final long t = System.currentTimeMillis();
@@ -443,9 +448,11 @@ public class PlayConfigurationView implements Initializable {
 		final Map<String, String> names = new HashMap<>();
 		final List<String> ids = new ArrayList<>();
 		ids.add("");
+		downloaderManifests.clear();
 		for (DownloaderManifest manifest : DownloaderManifest.discover(DownloaderManifest.DEFAULT_ROOT)) {
 			ids.add(manifest.id);
 			names.put(manifest.id, manifest.toString());
+			downloaderManifests.put(manifest.id, manifest);
 		}
 		if (!config.getDownloader().isEmpty() && !ids.contains(config.getDownloader())) {
 			ids.add(config.getDownloader());
@@ -466,6 +473,45 @@ public class PlayConfigurationView implements Initializable {
 		});
 		downloader.getItems().setAll(ids);
 		downloader.setValue(config.getDownloader());
+		updateOpenDownloader();
+	}
+
+	/** 選択中のダウンローダーに画面があるときだけ「開く」を押せるようにする */
+	private void updateOpenDownloader() {
+		openDownloader.setDisable(selectedDownloaderGui().isEmpty());
+	}
+
+	private Optional<List<String>> selectedDownloaderGui() {
+		DownloaderManifest manifest = downloaderManifests.get(downloader.getValue());
+		return manifest == null ? Optional.empty() : manifest.guiCommand();
+	}
+
+	/**
+	 * 選択中のダウンローダーの画面を、マニフェストの {@code gui} で起動する。
+	 * 終了は待たない。作業ディレクトリはダウンローダーのディレクトリ。
+	 */
+	@FXML
+	public void openDownloaderGui() {
+		DownloaderManifest manifest = downloaderManifests.get(downloader.getValue());
+		Optional<List<String>> gui = selectedDownloaderGui();
+		if (manifest == null || gui.isEmpty()) {
+			return;
+		}
+		try {
+			Process process = new ProcessBuilder(gui.get()).directory(manifest.directory.toFile())
+					.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+					.redirectError(ProcessBuilder.Redirect.DISCARD).start();
+			Logger.getGlobal().info("ダウンローダーの画面を起動しました: " + manifest);
+			process.onExit().thenAccept(p -> {
+				if (p.exitValue() != 0) {
+					Logger.getGlobal().warning("ダウンローダーの画面が終了コード " + p.exitValue() + " で終了しました: " + manifest);
+				}
+			});
+		} catch (IOException e) {
+			Logger.getGlobal().log(Level.WARNING, "ダウンローダーの画面を起動できません: " + manifest, e);
+			new Alert(Alert.AlertType.ERROR, ResourceBundle.getBundle("resources.UIResources").getString("OPEN_DOWNLOADER_FAILED")
+					+ "\n" + manifest + "\n" + e.getMessage(), ButtonType.OK).showAndWait();
+		}
 	}
 
 	public void update(Config config) {

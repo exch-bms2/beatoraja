@@ -43,15 +43,18 @@ public final class DownloaderManifest {
 	public final Path directory;
 	private final int[] protocols;
 	private final List<String> command;
+	/** 利用者が開く画面の起動コマンド。なければ null */
+	private final List<String> gui;
 
 	private DownloaderManifest(String id, String name, String version, Path directory, int[] protocols,
-			List<String> command) {
+			List<String> command, List<String> gui) {
 		this.id = id;
 		this.name = name;
 		this.version = version;
 		this.directory = directory;
 		this.protocols = protocols;
 		this.command = command;
+		this.gui = gui;
 	}
 
 	public static boolean isValidId(String id) {
@@ -158,8 +161,25 @@ public final class DownloaderManifest {
 		if (osCommand == null) {
 			throw new IllegalArgumentException("no command for " + currentOs());
 		}
-		List<String> command = resolveCommand(absoluteDirectory, osCommand, Path.of(System.getProperty("java.home")));
-		return new DownloaderManifest(id, name, version, absoluteDirectory, protocols, command);
+		Path javaHome = Path.of(System.getProperty("java.home"));
+		List<String> command = resolveCommand(absoluteDirectory, osCommand, javaHome);
+		List<String> gui = null;
+		JsonValue guiCommands = root.get("gui");
+		if (guiCommands != null) {
+			// 画面は任意の機能なので、不正でもダウンローダー自体は使えるようにする
+			try {
+				if (!guiCommands.isObject()) {
+					throw new IllegalArgumentException("gui must be an object");
+				}
+				JsonValue osGui = guiCommands.get(currentOs());
+				if (osGui != null) {
+					gui = resolveCommand(absoluteDirectory, osGui, javaHome);
+				}
+			} catch (IllegalArgumentException e) {
+				Logger.getGlobal().warning("ダウンローダーの画面の起動コマンドを使用しません: " + directory + " : " + e.getMessage());
+			}
+		}
+		return new DownloaderManifest(id, name, version, absoluteDirectory, protocols, command, gui);
 	}
 
 	/** 本体が対応するバージョンとの共通部分の最大値。共通部分がなければ -1。 */
@@ -178,6 +198,11 @@ public final class DownloaderManifest {
 	/** 起動コマンド（実行ファイルは解決済み） */
 	public List<String> command() {
 		return command;
+	}
+
+	/** 利用者が開く画面の起動コマンド（実行ファイルは解決済み）。マニフェストに現在の OS 用の {@code gui} がなければ空 */
+	public Optional<List<String>> guiCommand() {
+		return Optional.ofNullable(gui);
 	}
 
 	@Override
