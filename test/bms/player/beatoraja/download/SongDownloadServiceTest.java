@@ -46,18 +46,46 @@ public final class SongDownloadServiceTest {
 		writeManifest(root.resolve("good"), "[1]", "[\"tool\", \"--stdio\"]");
 		writeManifest(root.resolve("escape"), "[1]", "[\"../outside/tool\"]");
 		writeManifest(root.resolve("Bad_ID"), "[1]", "[\"tool\"]");
+		writeManifest(root.resolve("java"), "[1]", "[\"${java}\", \"-version\", \"${java}\"]");
+		writeManifest(root.resolve("notjava"), "[1]", "[\"x${java}\"]");
 		Files.createDirectories(root.resolve("broken"));
 		Files.writeString(root.resolve("broken").resolve(DownloaderManifest.FILE_NAME), "{\"manifestVersion\":1,");
 		Files.writeString(root.resolve("good").resolve("tool"), "");
 
 		List<String> ids = DownloaderManifest.discover(root).stream().map(m -> m.id).toList();
-		check(ids.equals(List.of("good")), "only the valid manifest is discovered: " + ids);
+		check(ids.equals(List.of("good", "java", "notjava")), "only the valid manifests are discovered: " + ids);
 		DownloaderManifest good = DownloaderManifest.find(root, "good").orElseThrow();
 		check(good.command().get(0).equals(root.resolve("good").resolve("tool").toAbsolutePath().normalize().toString()),
 				"local executable resolves against the manifest directory");
 		check(good.selectProtocol(1) == 1 && good.selectProtocol(2) == -1, "protocol negotiation");
 		check(DownloaderManifest.find(root, "escape").isEmpty(), "executable outside the downloader directory is refused");
 		check(DownloaderManifest.find(root, "../good").isEmpty(), "id with path separators is refused");
+		javaPlaceholder(root);
+	}
+
+	/** ${java} は本体を動かしている Java に置き換わり、同梱 JRE でもその Java で起動できる */
+	private static void javaPlaceholder(Path root) throws Exception {
+		Path hostJava = Path.of(System.getProperty("java.home"), "bin",
+				DownloaderManifest.currentOs().equals("windows") ? "java.exe" : "java");
+		List<String> command = DownloaderManifest.find(root, "java").orElseThrow().command();
+		check(command.equals(List.of(hostJava.toString(), "-version", "${java}")),
+				"${java} as the executable becomes the host's Java and later arguments stay as written: " + command);
+		Process process = new ProcessBuilder(command.subList(0, 2)).redirectErrorStream(true).start();
+		String version = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+		check(process.waitFor() == 0 && version.contains(System.getProperty("java.version")),
+				"the resolved Java starts and is the host's Java: " + version);
+
+		List<String> other = DownloaderManifest.find(root, "notjava").orElseThrow().command();
+		check(other.equals(List.of("x${java}")), "only an exact ${java} is replaced: " + other);
+
+		Path noJava = Files.createDirectories(temp.resolve("jre-without-java").resolve("bin"));
+		try {
+			DownloaderManifest.resolveCommand(root, new com.badlogic.gdx.utils.JsonReader().parse("[\"${java}\"]"),
+					noJava.getParent());
+			throw new AssertionError("a Java home without bin/java must be refused");
+		} catch (IllegalArgumentException expected) {
+			check(expected.getMessage().contains("Java executable not found"), expected.getMessage());
+		}
 	}
 
 	private static void unsupportedProtocolDisables() throws Exception {
