@@ -55,8 +55,36 @@ final class DownloadedChartValidator {
 		if (roots.isEmpty()) {
 			throw rejected("楽曲ルートフォルダが登録されていません");
 		}
-
 		Set<String> folders = new LinkedHashSet<>();
+		boolean matched = collect(files, roots, folders, real -> matchesHash(real, request));
+		if (!matched) {
+			throw rejected("要求した譜面が見つかりません");
+		}
+		return new ArrayList<>(folders);
+	}
+
+	/**
+	 * {@code library/added} 通知の {@code files} から、楽曲データベースへ登録するフォルダを求める。
+	 * {@link #validate} と同じ条件でファイルを選ぶが、要求がないためハッシュは照合しない。
+	 *
+	 * @return 更新するフォルダ（楽曲ルートの設定と同じ表記）。登録できるファイルがなければ空
+	 */
+	static List<String> addedFolders(JsonValue params, String[] bmsroot) {
+		JsonValue files = params != null && params.isObject() ? params.get("files") : null;
+		if (files == null || !files.isArray() || files.size > MAX_FILES) {
+			Logger.getGlobal().warning("library/added の files が不正なため無視します");
+			return List.of();
+		}
+		List<Root> roots = realRoots(bmsroot);
+		Set<String> folders = new LinkedHashSet<>();
+		if (!roots.isEmpty()) {
+			collect(files, roots, folders, real -> false);
+		}
+		return new ArrayList<>(folders);
+	}
+
+	/** 受け付けたファイルの親フォルダを {@code folders} に加え、{@code matches} が一度でも真ならtrueを返す */
+	private static boolean collect(JsonValue files, List<Root> roots, Set<String> folders, java.util.function.Predicate<Path> matches) {
 		boolean matched = false;
 		for (JsonValue v = files.child; v != null; v = v.next) {
 			String file = DownloaderProcess.string(v);
@@ -77,14 +105,11 @@ final class DownloadedChartValidator {
 				continue;
 			}
 			folders.add(root.configured.resolve(root.real.relativize(real.getParent())).toString());
-			if (!matched && matchesHash(real, request)) {
+			if (!matched && matches.test(real)) {
 				matched = true;
 			}
 		}
-		if (!matched) {
-			throw rejected("要求した譜面が見つかりません");
-		}
-		return new ArrayList<>(folders);
+		return matched;
 	}
 
 	private static Path acceptFile(String file) {

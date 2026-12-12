@@ -39,7 +39,8 @@ public final class FakeDownloader {
 					out.println(result(id, "null"));
 					continue;
 				}
-				if (!line.contains("\"bmsRoots\":[\"") || !line.contains("\"protocolVersion\":1")) {
+				if (!line.contains("\"bmsRoots\":[\"") || !line.contains("\"protocolVersion\":1")
+						|| !line.contains("\"capabilities\":{\"libraryAdded\":true}")) {
 					out.println(error(id, -32602, "bad initialize", null));
 				} else {
 					out.println(result(id, "{\"maxConcurrent\":4}"));
@@ -65,6 +66,14 @@ public final class FakeDownloader {
 					out.println("{\"jsonrpc\":\"2.0\",\"method\":\"download/progress\",\"params\":{\"id\":" + id
 							+ ",\"receivedBytes\":1048576,\"message\":\"progress\"}}");
 					out.println(result(id, "{\"files\":[\"" + path + "\"]}"));
+				}
+				case "added" -> {
+					// 要求とは別に配置した楽曲を知らせる。appendUrl には登録してはいけないパスを渡す
+					String other = find(line, "\"appendUrl\":\"((?:[^\"\\\\]|\\\\.)*)\"");
+					out.println("{\"jsonrpc\":\"2.0\",\"method\":\"library/added\",\"params\":{\"files\":[\"" + path + "\",\"" + other
+							+ "\",\"relative.bms\"]}}");
+					out.println("{\"jsonrpc\":\"2.0\",\"method\":\"library/added\",\"params\":{\"files\":\"not an array\"}}");
+					out.println(error(id, -32001, "not found", null));
 				}
 				case "notfound" -> out.println(error(id, -32001, "not found",
 						"{\"fallbackUrl\":\"https://example.com/song\"}"));
