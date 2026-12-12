@@ -913,6 +913,13 @@ public final class MainController {
 					}
 				}
 				messageRenderer.addMessage("download completed: " + completed.request().displayName(), 5000, Color.LIME, 1);
+			} else if (event instanceof SongDownloadService.LibraryAdded added) {
+				for (String folder : added.folders()) {
+					if (!downloadedFolders.contains(folder)) {
+						downloadedFolders.add(folder);
+					}
+				}
+				messageRenderer.addMessage("songs added by downloader: " + added.folders().size() + " folder(s)", 5000, Color.LIME, 1);
 			} else if (event instanceof SongDownloadService.Failed failed) {
 				messageRenderer.addMessage("download failed: " + failed.request().displayName() + " : "
 						+ failed.error().getMessage(), 8000, Color.RED, 1);
