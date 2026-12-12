@@ -53,7 +53,7 @@ public final class SongDownloadService implements AutoCloseable {
 	}
 
 	/** メインスレッドへ渡す出来事 */
-	public sealed interface Event permits Completed, Failed, Notice {
+	public sealed interface Event permits Completed, Failed, Notice, LibraryAdded {
 	}
 
 	/** ダウンロードと検証が終わった。{@code folders} を楽曲データベースへ登録する */
@@ -61,6 +61,10 @@ public final class SongDownloadService implements AutoCloseable {
 	}
 
 	public record Failed(DownloadRequest request, DownloaderException error) implements Event {
+	}
+
+	/** ダウンローダーが要求によらず楽曲を配置した（{@code library/added}）。{@code folders} を楽曲データベースへ登録する */
+	public record LibraryAdded(List<String> folders) implements Event {
 	}
 
 	/** ダウンローダー自体の状態の知らせ */
@@ -343,6 +347,9 @@ public final class SongDownloadService implements AutoCloseable {
 			}
 		}
 		params.addChild("bmsRoots", roots);
+		JsonValue capabilities = new JsonValue(ValueType.object);
+		capabilities.addChild("libraryAdded", new JsonValue(true));
+		params.addChild("capabilities", capabilities);
 		return params;
 	}
 
@@ -473,6 +480,14 @@ public final class SongDownloadService implements AutoCloseable {
 				job.totalBytes = total != null && total.isLong() ? total.asLong() : -1;
 				String message = DownloaderProcess.string(params.get("message"));
 				job.message = message != null ? DownloaderProcess.truncate(message.replaceAll("\\p{Cntrl}", " "), 200) : null;
+			}
+		}
+
+		@Override
+		public void onLibraryAdded(JsonValue params) {
+			List<String> folders = DownloadedChartValidator.addedFolders(params, bmsroot.get());
+			if (!folders.isEmpty()) {
+				events.add(new LibraryAdded(folders));
 			}
 		}
 

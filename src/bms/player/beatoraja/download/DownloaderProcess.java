@@ -40,6 +40,10 @@ final class DownloaderProcess {
 		/** {@code download/progress} 通知 */
 		void onProgress(long requestId, JsonValue params);
 
+		/** {@code library/added} 通知。ダウンローダーが要求によらず楽曲を配置した */
+		default void onLibraryAdded(JsonValue params) {
+		}
+
 		/** 異常終了。{@link #shutdown(Duration)} による終了では呼ばれない */
 		void onTerminated(DownloaderProcess source, String reason);
 	}
@@ -345,6 +349,15 @@ final class DownloaderProcess {
 					listener.onProgress(params.get("id").asLong(), params);
 				} catch (RuntimeException e) {
 					Logger.getGlobal().log(Level.WARNING, "ダウンロード進捗の処理に失敗しました", e);
+				}
+			}
+		}
+		case "library/added" -> {
+			if (params != null && params.isObject()) {
+				try {
+					listener.onLibraryAdded(params);
+				} catch (RuntimeException e) {
+					Logger.getGlobal().log(Level.WARNING, "楽曲の追加通知の処理に失敗しました", e);
 				}
 			}
 		}

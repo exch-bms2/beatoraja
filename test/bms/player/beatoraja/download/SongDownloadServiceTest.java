@@ -209,6 +209,17 @@ public final class SongDownloadServiceTest {
 					&& c.folders().equals(List.of(bmsRoot.resolve("[artist]song").toString())),
 					"completed download registers the chart folder: " + done);
 
+			// 要求によらない配置の通知: 楽曲ルート内の譜面のフォルダだけを登録する
+			Path added = chart(bmsRoot.resolve("added by gui"), "g.bms");
+			Path addedOutside = chart(temp.resolve("outside-added"), "h.bms");
+			service.submit(new DownloadRequest(null, md5(added), "added", null, null, json(added), json(addedOutside), null, null, null));
+			SongDownloadService.Event notified = awaitEvent(service, e -> e instanceof SongDownloadService.LibraryAdded, 15_000);
+			check(notified instanceof SongDownloadService.LibraryAdded a && a.folders().equals(List.of(bmsRoot.resolve("added by gui").toString())),
+					"library/added registers only folders inside the BMS root: " + notified);
+			check(awaitFailed(service).error().code == DownloaderException.NOT_FOUND, "the request itself still gets its answer");
+			check(service.drainEvents().stream().noneMatch(e -> e instanceof SongDownloadService.LibraryAdded),
+					"a library/added without a files array is ignored");
+
 			// 重複: 同じ譜面が応答待ちなら重ねて送らない
 			Path hangChart = chart(bmsRoot.resolve("hang"), "a.bme");
 			DownloadRequest hang = new DownloadRequest(null, md5(hangChart), "hang", null, null, json(hangChart), null, null, null, null);
