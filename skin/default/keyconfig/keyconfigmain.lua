@@ -8,7 +8,12 @@ local header = {
 	scene = 3000,
 	input = 500,
 	fadeout = 500,
-	property = {},
+	property = {
+		{name = "表示", item = {
+			{name = "コントローラー", op = 901},
+			{name = "一覧", op = 900}
+		}}
+	},
 	filepath = {}
 }
 
@@ -28,7 +33,8 @@ local function main()
 		line = {96, 76, 65}, text = {244, 232, 222}, muted = {203, 185, 171},
 		accent = {233, 185, 143}, well = {38, 30, 27}, wait = {120, 62, 50}
 	}
-	-- Destinations placed while `view` is set also need that option (3115: shortcut editor, -3115: key config).
+	-- Destinations placed while `view` is set also need those options
+	-- (3115: shortcut editor, -3115: key config, 900: list view, 901: controller view).
 	local view = nil
 	local function place(id, x, y, w, h, color, extra)
 		color = color or c.text
@@ -36,7 +42,8 @@ local function main()
 			r = color[1], g = color[2], b = color[3], a = color[4] or 255}}}
 		for k, v in pairs(extra or {}) do dest[k] = v end
 		if view then
-			local op = {view}
+			local op = {}
+			for _, o in ipairs(view) do table.insert(op, o) end
 			for _, o in ipairs(dest.op or {}) do table.insert(op, o) end
 			dest.op = op
 		end
@@ -73,7 +80,7 @@ local function main()
 	text("title", "キーコンフィグ", 40, 678, 240, 26, c.text, nil, 0, {-3115})
 	text("title-shortcut", "ショートカットキー", 40, 678, 300, 26, c.text, nil, 0, {3115})
 
-	view = -3115 -- key config
+	view = {-3115} -- key config
 
 	-- Mode: left half = previous, right half = next
 	button("mode", 143, 400, 668, 360, 40, nil, 2)
@@ -83,6 +90,7 @@ local function main()
 	text("mode-help", "左側で前のモード / 右側で次のモード", 1256, 681, 400, 13, c.muted, nil, 2)
 
 	-- Assignment list: target, keyboard, controller 1, controller 2, MIDI
+	view = {-3115, 900}
 	local listX, listW = 24, 832
 	local columns = {
 		{title = "キーボード", x = 196, event = 3140, ref = 3130, slot = 0},
@@ -117,6 +125,121 @@ local function main()
 	end
 	text("list-help", "行をクリックで選択、もう一度で割り当て / セルをクリックでそのデバイスだけ割り当て",
 		40, 80, listW - 32, 12, c.muted)
+
+	-- Controller view: click a key to select it, click it again to assign from any device
+	view = {-3115, 901}
+	rect(listX, 70, listW, 572, c.panel)
+	local kc = {white = {222, 210, 198}, black = {24, 19, 17}, ink = {33, 26, 23}, waiting = {214, 96, 74}}
+	-- One key. m: mode option (3100-3106), n: key number = row in the mode (1-), see docs/keyconfig-skin.md
+	local function key(m, n, x, y, w, h, body, ink, lines, caption)
+		local k, id = n - 1, "key-" .. m .. "-" .. n
+		rect(x - 4, y - 4, w + 8, h + 8, c.accent, {m, 3400 + k})
+		rect(x - 4, y - 4, w + 8, h + 8, kc.waiting, {m, 3500 + k})
+		rect(x, y, w, h, body, {m})
+		hit(id, 3300 + k, x, y, w, h, 0, {m})
+		if caption then text(id .. "-caption", caption, x + w / 2, y + h - 17, w - 6, 11, ink, nil, 1, {m}) end
+		if lines > 1 then
+			text(id .. "-kb", nil, x + w / 2, y + 22, w - 6, 12, ink, 3400 + k, 1, {m})
+			text(id .. "-c1", nil, x + w / 2, y + 6, w - 6, 11, ink, 3500 + k, 1, {m})
+		else
+			text(id .. "-kb", nil, x + w / 2, y + 8, w - 6, 11, ink, 3400 + k, 1, {m})
+		end
+	end
+	-- Beat keys: odd keys on the lower row (white), even keys raised (black)
+	local function keys(m, first, count, x, y, step, w, h, rise)
+		for i = 1, count do
+			local low = i % 2 == 1
+			key(m, first + i - 1, x + (i - 1) * step, low and y or y + rise, w, h,
+				low and kc.white or kc.black, low and kc.ink or c.text, 2, tostring(i))
+		end
+	end
+	-- Turntable: forward (upper half) and reverse (lower half)
+	local function scratch(m, first, x, y, w, h)
+		local half = h / 2 - 3
+		key(m, first, x, y + h - half, w, half, c.field, c.text, 2, "F-SCR")
+		key(m, first + 1, x, y, w, half, c.field, c.text, 2, "R-SCR")
+	end
+	local function startSelect(m, first)
+		key(m, first, 330, 556, 104, 58, c.field, c.text, 2, "START")
+		key(m, first + 1, 446, 556, 104, 58, c.field, c.text, 2, "SELECT")
+	end
+	-- Two octaves C1-B2 (24 keys), then wheel up / down
+	local WHITE = {[0] = 0, [2] = 1, [4] = 2, [5] = 3, [7] = 4, [9] = 5, [11] = 6}
+	local function piano(m, first, x, y, h, label)
+		local ww = 40
+		text("piano-label-" .. m .. "-" .. first, label, x, y + h + 8, 60, 13, c.muted, nil, 0, {m})
+		key(m, first + 24, x, y + h / 2 + 3, 60, h / 2 - 3, c.field, c.text, 1, "WHEEL+")
+		key(m, first + 25, x, y, 60, h / 2 - 3, c.field, c.text, 1, "WHEEL-")
+		local px0 = x + 76
+		for pass = 1, 2 do
+			for octave = 0, 1 do
+				local whites = 0
+				for s = 0, 11 do
+					local n = first + octave * 12 + s
+					local white = WHITE[s]
+					if white and pass == 1 then
+						key(m, n, px0 + (octave * 7 + white) * ww, y, ww - 2, h, kc.white, kc.ink, 2)
+					elseif not white and pass == 2 then
+						local bh = math.floor(h * 0.6)
+						key(m, n, px0 + (octave * 7 + whites) * ww - 14, y + h - bh, 26, bh, kc.black, c.text, 1)
+					end
+					if white then whites = white + 1 end
+				end
+			end
+		end
+	end
+
+	-- 5 KEYS (rows: 1-5 keys, 6-7 scratch, 8-9 START/SELECT)
+	scratch(3100, 6, 230, 330, 130, 130)
+	keys(3100, 1, 5, 380, 330, 50, 46, 110, 60)
+	startSelect(3100, 8)
+	-- 7 KEYS (1-7 keys, 8-9 scratch, 10-11)
+	scratch(3101, 8, 180, 330, 130, 130)
+	keys(3101, 1, 7, 330, 330, 50, 46, 110, 60)
+	startSelect(3101, 10)
+	-- 9 KEYS (1-9 buttons, 10-11)
+	keys(3102, 1, 9, 128, 330, 70, 64, 100, 70)
+	startSelect(3102, 10)
+	-- 10 KEYS (1P: 1-5 keys, 6-7 scratch / 2P: 8-12 keys, 13-14 scratch / 15-16)
+	scratch(3103, 6, 60, 330, 110, 130)
+	keys(3103, 1, 5, 186, 330, 50, 46, 110, 60)
+	keys(3103, 8, 5, 452, 330, 50, 46, 110, 60)
+	scratch(3103, 13, 714, 330, 110, 130)
+	startSelect(3103, 15)
+	-- 14 KEYS (1P: 1-7 keys, 8-9 scratch / 2P: 10-16 keys, 17-18 scratch / 19-20)
+	scratch(3104, 8, 36, 330, 90, 130)
+	keys(3104, 1, 7, 136, 330, 42, 38, 110, 60)
+	keys(3104, 10, 7, 454, 330, 42, 38, 110, 60)
+	scratch(3104, 17, 754, 330, 90, 130)
+	startSelect(3104, 19)
+	-- 24 KEYS (1-24 C1-B2, 25-26 wheel, 27-28)
+	piano(3105, 1, 122, 320, 160, "")
+	startSelect(3105, 27)
+	-- 24 KEYS DOUBLE (1P: 1-26, 2P: 27-52, 53-54)
+	piano(3106, 1, 122, 410, 116, "1P")
+	piano(3106, 27, 122, 256, 116, "2P")
+	startSelect(3106, 53)
+
+	-- Selected key: assignment per device (LR2 slots 150-153 / texts 40-43)
+	rect(listX + 16, 238, listW - 32, 1, c.line)
+	text("gk-heading", "選択中のキー", 40, 208, 120, 13, c.muted)
+	text("gk-target", nil, 160, 205, 400, 18, c.text, 3101)
+	local slots = {"キーボード", "コントローラー1", "コントローラー2", "MIDI"}
+	for i = 0, 3 do
+		local x, y, w, h = 40 + i * 202, 104, 192, 84
+		local op = i == 2 and {3110} or nil
+		local waitOp = {3111 + i}
+		if i == 2 then table.insert(waitOp, 3110) end
+		rect(x - 3, y - 3, w + 6, h + 6, kc.waiting, waitOp)
+		rect(x, y, w, h, c.field, op)
+		hit("gk-slot-" .. i, 150 + i, x, y, w, h, 0, op)
+		text("gk-slot-name-" .. i, slots[i + 1], x + 12, y + h - 24, w - 24, 12, c.muted, nil, 0, op)
+		text("gk-slot-value-" .. i, nil, x + w / 2, y + 20, w - 16, 18, c.text, 40 + i, 1, op)
+	end
+	text("gk-help", "キーをクリックで選択、もう一度で割り当て / 下の欄をクリックでそのデバイスだけ割り当て",
+		40, 80, listW - 32, 12, c.muted)
+
+	view = {-3115}
 
 	-- Selected target and status
 	local px, pw = 880, 376
@@ -159,7 +282,7 @@ local function main()
 	text("footer-device", "1 選曲入力   2/3 機器切替   4/5 押して選択   7/8/9 既定値   0 ショートカット",
 		1256, 20, 560, 13, c.muted, nil, 2)
 
-	view = 3115 -- shortcut editor
+	view = {3115} -- shortcut editor
 	text("shortcut-help", "ほかの画面で使うキーボードショートカットを変更します", 400, 681, 600, 14, c.muted)
 	rect(listX, 70, listW, 572, c.panel)
 	text("sc-head-name", "操作", 40, 616, 360, 13, c.muted)

@@ -121,6 +121,19 @@ public class EventFactory {
 					if (state instanceof KeyConfiguration keyconfig) keyconfig.startSlotAssign(index);
 				}, eventId)),
 		/** キーコンフィグ: 一覧の表示行を選ぶ(選択中の行なら入力待ち) */
+		/** キーコンフィグ: キー(今のモードの行)を選ぶ(選択中のキーなら入力待ち) */
+		KEYCONFIG_KEY(numberedIds(SkinProperty.BUTTON_KEYCONFIG_KEY1, KeyConfiguration.KEY_ROWS), "keyconfig_key",
+				(index, eventId) -> createZeroArgEvent(state -> {
+					if (state instanceof KeyConfiguration keyconfig) keyconfig.selectKey(index);
+				}, eventId)),
+		KEYCONFIG_KEY_KEYBOARD(keyAssignIds(SkinProperty.BUTTON_KEYCONFIG_KEY1_KEYBOARD), "keyconfig_key", "_keyboard",
+				keyAssign(KeyConfiguration.SLOT_KEYBOARD)),
+		KEYCONFIG_KEY_CONTROLLER1(keyAssignIds(SkinProperty.BUTTON_KEYCONFIG_KEY1_CONTROLLER1), "keyconfig_key", "_controller1",
+				keyAssign(KeyConfiguration.SLOT_CONTROLLER1)),
+		KEYCONFIG_KEY_CONTROLLER2(keyAssignIds(SkinProperty.BUTTON_KEYCONFIG_KEY1_CONTROLLER2), "keyconfig_key", "_controller2",
+				keyAssign(KeyConfiguration.SLOT_CONTROLLER2)),
+		KEYCONFIG_KEY_MIDI(keyAssignIds(SkinProperty.BUTTON_KEYCONFIG_KEY1_MIDI), "keyconfig_key", "_midi",
+				keyAssign(KeyConfiguration.SLOT_MIDI)),
 		KEYCONFIG_ROW(numberedIds(SkinProperty.BUTTON_KEYCONFIG_ROW1, KeyConfiguration.LIST_ROWS), "keyconfig_row",
 				(index, eventId) -> createZeroArgEvent(state -> {
 					if (state instanceof KeyConfiguration keyconfig) keyconfig.selectListRow(index);
@@ -144,15 +157,25 @@ public class EventFactory {
 		/** 数値 ID。null なら名前でだけ参照できる */
 		private final int[] ids;
 		private final String namePrefix;
+		private final String nameSuffix;
 		private final Event[] events;
 
 		EventPattern(int[] ids, String namePrefix, EventGenerator generator) {
-			this(ids, ids.length, namePrefix, generator);
+			this(ids, ids.length, namePrefix, "", generator);
+		}
+
+		EventPattern(int[] ids, String namePrefix, String nameSuffix, EventGenerator generator) {
+			this(ids, ids.length, namePrefix, nameSuffix, generator);
 		}
 
 		EventPattern(int[] ids, int count, String namePrefix, EventGenerator generator) {
+			this(ids, count, namePrefix, "", generator);
+		}
+
+		EventPattern(int[] ids, int count, String namePrefix, String nameSuffix, EventGenerator generator) {
 			this.ids = ids;
 			this.namePrefix = namePrefix;
+			this.nameSuffix = nameSuffix;
 			this.events = new Event[count];
 			for (int index = 0; index < count; index++) {
 				events[index] = generator.create(index, ids != null ? ids[index] : Integer.MIN_VALUE);
@@ -172,11 +195,12 @@ public class EventFactory {
 		}
 
 		private Event getByName(String name) {
-			if (name == null || !name.startsWith(namePrefix)) {
+			if (name == null || !name.startsWith(namePrefix) || !name.endsWith(nameSuffix)
+					|| name.length() <= namePrefix.length() + nameSuffix.length()) {
 				return null;
 			}
 			try {
-				int index = Integer.parseInt(name.substring(namePrefix.length())) - 1;
+				int index = Integer.parseInt(name.substring(namePrefix.length(), name.length() - nameSuffix.length())) - 1;
 				return index >= 0 && index < events.length ? events[index] : null;
 			} catch (NumberFormatException e) {
 				return null;
@@ -209,6 +233,16 @@ public class EventFactory {
 				ids[index] = firstId + index;
 			}
 			return ids;
+		}
+
+		private static int[] keyAssignIds(int firstId) {
+			return numberedIds(firstId, KeyConfiguration.KEY_ROWS);
+		}
+
+		private static EventGenerator keyAssign(int slot) {
+			return (index, eventId) -> createZeroArgEvent(state -> {
+				if (state instanceof KeyConfiguration keyconfig) keyconfig.startKeyAssign(index, slot);
+			}, eventId);
 		}
 
 		private static int[] listRowAssignIds(int firstId) {

@@ -88,6 +88,8 @@ public class KeyConfiguration extends MainState {
 	public static final int SLOT_COUNT = 8;
 	/** スキンの一覧に表示する行数 */
 	public static final int LIST_ROWS = 16;
+	/** スキンでキー(行)ごとに参照できる数。24KEY DOUBLE の 54 行を含む */
+	public static final int KEY_ROWS = 64;
 	private static final String[] SLOT_NAME = { "Keyboard", "Controller 1", "Controller 2", "MIDI" };
 
 	/** LR2 のページ(0: 7KEY, 1: 9KEY, 2: 5KEY)ごとの割り当て対象ボタン。並びは選択中キー画像(140-142)のコマ順(先頭の NONE を除く) */
@@ -766,8 +768,15 @@ public class KeyConfiguration extends MainState {
 
 	/** 一覧の表示行を選ぶ。選択中の行をもう一度選ぶと、どのデバイスでも受け付ける入力待ちにする */
 	public void selectListRow(int line) {
-		if (!idle()) return;
-		int row = listRow(line);
+		if (idle()) selectRow(listRow(line));
+	}
+
+	/** 一覧の表示行を選び、スロットのデバイスだけを受け付ける入力待ちにする */
+	public void startListRowAssign(int line, int slot) {
+		if (idle()) startRowAssign(listRow(line), slot);
+	}
+
+	private void selectRow(int row) {
 		if (row < 0) return;
 		if (row == cursorpos) {
 			setKeyAssignMode(row);
@@ -777,14 +786,54 @@ public class KeyConfiguration extends MainState {
 		}
 	}
 
-	/** 一覧の表示行を選び、スロットのデバイスだけを受け付ける入力待ちにする */
-	public void startListRowAssign(int line, int slot) {
-		if (!idle()) return;
-		int row = listRow(line);
+	private void startRowAssign(int row, int slot) {
 		if (row < 0 || !isSlotAvailable(slot)) return;
 		cursorpos = row;
 		cursorButton = 0;
 		startSlotAssign(slot);
+	}
+
+	// ---- キー(行)ごとの値。一覧と違いスクロールせず、key は今のモードの行(KEYS の index) ----
+
+	private int keyRow(int key) {
+		if (keyboardConfig == null) setMode(modeSlot);
+		return key >= 0 && key < KEY_ROWS && key < KEYS[mode].length ? key : -1;
+	}
+
+	/** 今のモードにキー(行)があるか */
+	public boolean hasKey(int key) {
+		return keyRow(key) >= 0;
+	}
+
+	public boolean isKeySelected(int key) {
+		int row = keyRow(key);
+		return row >= 0 && row == cursorpos;
+	}
+
+	/** キーが入力待ち中か */
+	public boolean isKeyWaiting(int key) {
+		return keyinput && isKeySelected(key);
+	}
+
+	public String getKeyLabel(int key) {
+		int row = keyRow(key);
+		return row >= 0 ? KEYS[mode][row] : "";
+	}
+
+	/** キーの、スロット(SLOT_KEYBOARD など)のデバイスへの割り当て名 */
+	public String getKeyText(int key, int slot) {
+		int row = keyRow(key);
+		return row >= 0 ? getAssignText(row, slot) : "";
+	}
+
+	/** キーを選ぶ。選択中のキーをもう一度選ぶと、どのデバイスでも受け付ける入力待ちにする */
+	public void selectKey(int key) {
+		if (idle()) selectRow(keyRow(key));
+	}
+
+	/** キーを選び、スロットのデバイスだけを受け付ける入力待ちにする */
+	public void startKeyAssign(int key, int slot) {
+		if (idle()) startRowAssign(keyRow(key), slot);
 	}
 
 	/** 入力待ちで受け付けるスロット。どのデバイスでも受け付けるとき、入力待ちでないときは -1 */
