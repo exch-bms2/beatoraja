@@ -280,6 +280,33 @@ public class SkinProperty {
 	public static final int STRING_PRACTICE_ITEM_VALUE1 = 1080;
 	public static final int STRING_PRACTICE_ITEM_VALUE16 = 1095;
 
+	// キーコンフィグ画面(beatoraja 独自)
+	/** 現在のモード名(例: 7 KEYS (2P)) */
+	public static final int STRING_KEYCONFIG_MODE = 3100;
+	/** 選択中の割り当て対象名(例: 1P-F-SCR) */
+	public static final int STRING_KEYCONFIG_TARGET = 3101;
+	/** コントローラー1 の機器名 */
+	public static final int STRING_KEYCONFIG_CONTROLLER1 = 3102;
+	/** コントローラー2 の機器名 */
+	public static final int STRING_KEYCONFIG_CONTROLLER2 = 3103;
+	/** 直前に入力したデバイス名 */
+	public static final int STRING_KEYCONFIG_INPUT_DEVICE = 3104;
+	/** 割り当て結果・案内のメッセージ */
+	public static final int STRING_KEYCONFIG_STATUS = 3105;
+	/** 選曲画面で使う入力の種別(7 KEYS / 9 KEYS / 14 KEYS) */
+	public static final int STRING_KEYCONFIG_MUSICSELECT_INPUT = 3106;
+	/** 選択中の行の位置(例: 3 / 11) */
+	public static final int STRING_KEYCONFIG_POSITION = 3107;
+	/** 一覧の表示行 1-16 の対象名 / キーボード / コントローラー1 / コントローラー2 / MIDI の割り当て名 */
+	public static final int STRING_KEYCONFIG_ROW1_LABEL = 3110;
+	public static final int STRING_KEYCONFIG_ROW1_KEYBOARD = 3130;
+	public static final int STRING_KEYCONFIG_ROW1_CONTROLLER1 = 3150;
+	public static final int STRING_KEYCONFIG_ROW1_CONTROLLER2 = 3170;
+	public static final int STRING_KEYCONFIG_ROW1_MIDI = 3190;
+	/** LR2互換: 選択中キーの割り当てスロット #0-#7 の割り当て名(40-47)。#0 キーボード, #1 コントローラー1, #2 コントローラー2, #3 MIDI */
+	public static final int STRING_KEYCONFIG_SLOT1 = 40;
+	public static final int STRING_KEYCONFIG_SLOT8 = 47;
+
 	public static final int NUMBER_HISPEED_LR2 = 10;
     public static final int NUMBER_HISPEED_LR2_2P = 11;
     public static final int NUMBER_LANECOVER_LR2_2P = 15;
@@ -1069,6 +1096,29 @@ public class SkinProperty {
 	public static final int OPTION_PRACTICE_ITEM1_SELECTED = 3020;
 	public static final int OPTION_PRACTICE_ITEM16_SELECTED = 3035;
 	public static final int OPTION_RESULT_LEVEL_REVIEW_EDITABLE = 3040;
+	/** LR2互換: キーコンフィグの 7KEY ページ(7KEYS / 14KEYS 編集中)。キーコンフィグ画面以外では {@link #OPTION_CONSTANT} */
+	public static final int OPTION_KEYCONFIG_PAGE_7KEY = 400;
+	/** LR2互換: キーコンフィグの 9KEY ページ */
+	public static final int OPTION_KEYCONFIG_PAGE_9KEY = 401;
+	/** LR2互換: キーコンフィグの 5KEY ページ(5KEYS / 10KEYS 編集中) */
+	public static final int OPTION_KEYCONFIG_PAGE_5KEY = 402;
+	/** キーコンフィグ: 編集中のモード(3100: 5KEYS, 3101: 7KEYS, 3102: 9KEYS, 3103: 10KEYS, 3104: 14KEYS, 3105: 24KEYS, 3106: 24KEYS DOUBLE) */
+	public static final int OPTION_KEYCONFIG_MODE_5KEYS = 3100;
+	public static final int OPTION_KEYCONFIG_MODE_24KEYS_DOUBLE = 3106;
+	/** キーコンフィグ: 独立した 2P 側の設定を編集中 */
+	public static final int OPTION_KEYCONFIG_2P_SIDE = 3107;
+	/** キーコンフィグ: 入力待ち中 */
+	public static final int OPTION_KEYCONFIG_WAITING_INPUT = 3108;
+	/** キーコンフィグ: 押下によるコントローラー選択中 */
+	public static final int OPTION_KEYCONFIG_DEVICE_SELECTING = 3109;
+	/** キーコンフィグ: コントローラー2 を設定できるモード */
+	public static final int OPTION_KEYCONFIG_CONTROLLER2 = 3110;
+	/** キーコンフィグ: キーボード / コントローラー1 / コントローラー2 / MIDI だけを受け付ける入力待ち中(3111-3114) */
+	public static final int OPTION_KEYCONFIG_WAITING_KEYBOARD = 3111;
+	/** キーコンフィグ: 一覧の表示行 1-16 に行がある(3120-3135) */
+	public static final int OPTION_KEYCONFIG_ROW1 = 3120;
+	/** キーコンフィグ: 一覧の表示行 1-16 が選択中(3140-3155) */
+	public static final int OPTION_KEYCONFIG_ROW1_SELECTED = 3140;
 
 	// オフセットのユーザー定義は40番以降を使用して下さい
 
@@ -1145,6 +1195,51 @@ public class SkinProperty {
 	public static final int BUTTON_PREVIEW_SEEK = 193;
 	/** スキン設定画面のプレビューのシナリオを切り替える(arg1 &gt;= 0 で次、&lt; 0 で前) */
 	public static final int BUTTON_PREVIEW_SCENARIO = 194;
+	/** LR2互換: キーコンフィグの割り当て対象を選ぶ(101-109 1P 鍵盤1-9, 110/111 1P 皿 左/右, 112/113 1P START/SELECT, 121-133 2P 同様) */
+	public static final int BUTTON_KEYCONFIG_1P_KEY1 = 101;
+	public static final int BUTTON_KEYCONFIG_1P_SELECT = 113;
+	public static final int BUTTON_KEYCONFIG_2P_KEY1 = 121;
+	public static final int BUTTON_KEYCONFIG_2P_SELECT = 133;
+	/** LR2互換: 7KEY / 9KEY / 5KEY ページの選択中キー表示。クリックで選択を前後に移動(arg1 &gt;= 0 で次) */
+	public static final int BUTTON_KEYCONFIG_CURSOR_7KEY = 140;
+	public static final int BUTTON_KEYCONFIG_CURSOR_9KEY = 141;
+	public static final int BUTTON_KEYCONFIG_CURSOR_5KEY = 142;
+	/** LR2互換: 現在のページ(0: 7KEY, 1: 9KEY, 2: 5KEY)。クリックでモードを切り替える(arg1 &gt;= 0 で次) */
+	public static final int BUTTON_KEYCONFIG_MODE = 143;
+	/** LR2互換: 割り当てスロット #0-#7。クリックでそのスロットのデバイスだけを受け付ける入力待ちにする */
+	public static final int BUTTON_KEYCONFIG_SLOT1 = 150;
+	public static final int BUTTON_KEYCONFIG_SLOT8 = 157;
+	/** キーコンフィグ: 選択を行の順に前後へ移動する(arg1 &gt;= 0 で次) */
+	public static final int BUTTON_KEYCONFIG_CURSOR = 3100;
+	/** キーコンフィグ: 選択中の対象をどのデバイスでも受け付ける入力待ちにする */
+	public static final int BUTTON_KEYCONFIG_ASSIGN = 3101;
+	/** キーコンフィグ: 選択中の対象の割り当てを削除する */
+	public static final int BUTTON_KEYCONFIG_DELETE = 3102;
+	/** キーコンフィグ: 入力待ち・コントローラー選択を取り消す */
+	public static final int BUTTON_KEYCONFIG_CANCEL = 3103;
+	/** キーコンフィグ: コントローラー1 / 2 を接続中の機器から順に切り替える */
+	public static final int BUTTON_KEYCONFIG_CONTROLLER1 = 3104;
+	public static final int BUTTON_KEYCONFIG_CONTROLLER2 = 3105;
+	/** キーコンフィグ: ボタンを押した機器をコントローラー1 / 2 にする */
+	public static final int BUTTON_KEYCONFIG_SELECT_CONTROLLER1 = 3106;
+	public static final int BUTTON_KEYCONFIG_SELECT_CONTROLLER2 = 3107;
+	/** キーコンフィグ: キーボード / コントローラー / MIDI の既定値に戻す */
+	public static final int BUTTON_KEYCONFIG_DEFAULT_KEYBOARD = 3108;
+	public static final int BUTTON_KEYCONFIG_DEFAULT_CONTROLLER = 3109;
+	public static final int BUTTON_KEYCONFIG_DEFAULT_MIDI = 3110;
+	/** キーコンフィグ: 選曲画面で使う入力を切り替える */
+	public static final int BUTTON_KEYCONFIG_MUSICSELECT_INPUT = 3111;
+	/** キーコンフィグ: ショートカット編集を開く */
+	public static final int BUTTON_KEYCONFIG_SHORTCUTS = 3112;
+	/** キーコンフィグ: 設定を保存して選曲画面へ戻る */
+	public static final int BUTTON_KEYCONFIG_BACK = 3113;
+	/** キーコンフィグ: 一覧の表示行 1-16 を選ぶ。選択中の行ならどのデバイスでも受け付ける入力待ちにする(3120-3135) */
+	public static final int BUTTON_KEYCONFIG_ROW1 = 3120;
+	/** キーコンフィグ: 一覧の表示行 1-16 を選び、キーボード / コントローラー1 / コントローラー2 / MIDI だけを受け付ける入力待ちにする */
+	public static final int BUTTON_KEYCONFIG_ROW1_KEYBOARD = 3140;
+	public static final int BUTTON_KEYCONFIG_ROW1_CONTROLLER1 = 3160;
+	public static final int BUTTON_KEYCONFIG_ROW1_CONTROLLER2 = 3180;
+	public static final int BUTTON_KEYCONFIG_ROW1_MIDI = 3200;
 	public static final int BUTTON_OPEN_IR_WEBSITE = 210;
 	public static final int BUTTON_SKIN_CUSTOMIZE1 = 220;
 	public static final int BUTTON_SKIN_CUSTOMIZE10 = 229;

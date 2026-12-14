@@ -37,6 +37,7 @@ public final class StringPropertyLookupTest {
     private static StringProperty reference(int value, Object[] patterns, Field first, Field properties,
             Object[] types, Field id, Field property) throws Exception {
         for (Object p : patterns) {
+            if (first.getInt(p) < 0) continue; // name-only pattern
             StringProperty[] entries = (StringProperty[]) properties.get(p);
             int index = value - first.getInt(p);
             if (index >= 0 && index < entries.length) return entries[index];
