@@ -23,6 +23,7 @@ public final class ConfigurationSkinCompatibilityTest {
         verifyFiles(fixture);
         verifyPreviewOffsets(fixture);
         verifyKeyEvents(fixture);
+        verifyDefaultKeyConfigSkin();
         System.out.println("ConfigurationSkinCompatibilityTest passed");
     }
 
@@ -351,6 +352,91 @@ public final class ConfigurationSkinCompatibilityTest {
         EventFactory.getEvent(143).exec(view, -1, 0);
         eq(view.getModeIndex(), 4, "LR2 skins skip 24 KEYS backwards");
         view.setSkin(null);
+        verifyListView(view);
+    }
+
+    /** List rows for the default skin: scrolling, selection and per-device cells. */
+    private static void verifyListView(KeyConfiguration view) throws Exception {
+        invoke(view, "setMode", new Class<?>[]{int.class}, 1); // 7 KEYS: 11 rows
+        set(view, KeyConfiguration.class, "cursorpos", 0);
+        set(view, KeyConfiguration.class, "scrollpos", 0);
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_ROW1 + 10).get(view), "row 11 exists");
+        check(!BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_ROW1 + 11).get(view), "row 12 empty");
+        check(BooleanPropertyFactory.getBooleanProperty("keyconfig_row1_selected").get(view), "row 1 selected");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_ROW1_LABEL + 7).get(view), "F-SCR", "row 8 label");
+        eq(StringPropertyFactory.getStringProperty("keyconfig_row8_label").get(view), "F-SCR", "row label by name");
+        var keyboard = (PlayModeConfig.KeyboardConfig) field(view, "keyboardConfig");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_ROW1_KEYBOARD + 2).get(view),
+                com.badlogic.gdx.Input.Keys.toString(keyboard.getKeyAssign()[2]), "row 3 keyboard");
+        eq(StringPropertyFactory.getStringProperty("keyconfig_row3_controller2").get(view), "", "no controller 2 in SP");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_POSITION).get(view), "1 / 11", "position");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_ROW1 + 4).exec(view);
+        eq((int) field(view, "cursorpos"), 4, "row click selects");
+        check(!(boolean) field(view, "keyinput"), "first click only selects");
+        EventFactory.getEvent("keyconfig_row5").exec(view);
+        check((boolean) field(view, "keyinput"), "second click assigns");
+        eq((int) field(view, "captureSlot"), -1, "row click accepts any device");
+        EventFactory.getEvent("keyconfig_cancel").exec(view);
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_ROW1_MIDI + 2).exec(view);
+        eq((int) field(view, "cursorpos"), 2, "cell click selects row");
+        eq((int) field(view, "captureSlot"), KeyConfiguration.SLOT_MIDI, "cell click limits device");
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_WAITING_KEYBOARD + 3).get(view), "waiting MIDI option");
+        check(!BooleanPropertyFactory.getBooleanProperty("keyconfig_waiting_slot1").get(view), "not waiting keyboard");
+        EventFactory.getEvent("keyconfig_cancel").exec(view);
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_ROW1_CONTROLLER2).exec(view);
+        check(!(boolean) field(view, "keyinput"), "no controller 2 cell in SP");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_ROW1 + 12).exec(view);
+        eq((int) field(view, "cursorpos"), 2, "empty row ignored");
+
+        invoke(view, "setMode", new Class<?>[]{int.class}, 6); // 24 KEYS DOUBLE: 54 rows, scrolls
+        set(view, KeyConfiguration.class, "cursorpos", 0);
+        set(view, KeyConfiguration.class, "scrollpos", 0);
+        for (int i = 0; i < 20; i++) EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_CURSOR).exec(view, 1, 0);
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_ROW1_SELECTED + 15).get(view), "cursor on last line");
+        var keys = (String[][]) staticField(KeyConfiguration.class, "KEYS");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_ROW1_LABEL).get(view), keys[6][5], "list scrolled");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_CURSOR).exec(view, -1, 0);
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_CURSOR).exec(view, -1, 0);
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_ROW1_LABEL).get(view), keys[6][5], "list keeps position");
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_ROW1_SELECTED + 13).get(view), "cursor line 14");
+        for (int i = 0; i < 35; i++) EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_CURSOR).exec(view, 1, 0);
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_ROW1_LABEL + 15).get(view), keys[6][53], "last row on last line");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_POSITION).get(view), "54 / 54", "last position");
+    }
+
+    /** The default key config skin only refers to IDs the key config screen defines. */
+    private static void verifyDefaultKeyConfigSkin() throws Exception {
+        var globals = org.luaj.vm2.lib.jse.JsePlatform.standardGlobals();
+        var module = globals.loadfile("skin/default/keyconfig/keyconfigmain.lua").call();
+        var skin = module.get("main").call();
+        eq(module.get("header").get("type").toint(), 8, "skin type");
+        var texts = skin.get("text");
+        check(texts.length() > 0, "texts");
+        for (int i = 1; i <= texts.length(); i++) {
+            int ref = texts.get(i).get("ref").optint(0);
+            if (ref != 0) check(StringPropertyFactory.getStringProperty(ref) != null, "text ref " + ref);
+        }
+        var destinations = skin.get("destination");
+        int conditions = 0;
+        for (int i = 1; i <= destinations.length(); i++) {
+            var op = destinations.get(i).get("op");
+            if (op.isnil()) continue;
+            for (int j = 1; j <= op.length(); j++) {
+                check(BooleanPropertyFactory.getBooleanProperty(op.get(j).toint()) != null, "op " + op.get(j));
+                conditions++;
+            }
+        }
+        check(conditions > 0, "conditions");
+        var images = skin.get("image");
+        var acts = new HashSet<Integer>();
+        for (int i = 1; i <= images.length(); i++) {
+            int act = images.get(i).get("act").optint(0);
+            if (act != 0) acts.add(act);
+        }
+        for (int act : new int[]{143, 3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108, 3109, 3110, 3111, 3112, 3113,
+                3120, 3135, 3140, 3155, 3160, 3180, 3200, 3215}) {
+            check(acts.contains(act), "act " + act);
+        }
     }
 
     private static int image(KeyConfiguration view, int id) {

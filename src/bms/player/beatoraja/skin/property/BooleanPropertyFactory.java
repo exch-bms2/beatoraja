@@ -120,21 +120,33 @@ public class BooleanPropertyFactory {
 	 * Groups numbered Boolean properties by their ID range and skin-facing name pattern.
 	 */
 	private enum BooleanPropertyPattern {
-		PRACTICE_ITEM(OPTION_PRACTICE_ITEM1, 16, "", false),
-		PRACTICE_ITEM_SELECTED(OPTION_PRACTICE_ITEM1_SELECTED, 16, "_selected", true);
-
-		private static final String PREFIX = "practice_item";
+		PRACTICE_ITEM(OPTION_PRACTICE_ITEM1, 16, "practice_item", "", index -> createPracticeItemProperty(index, false)),
+		PRACTICE_ITEM_SELECTED(OPTION_PRACTICE_ITEM1_SELECTED, 16, "practice_item", "_selected",
+				index -> createPracticeItemProperty(index, true)),
+		/** キーコンフィグ: 特定のデバイスだけを受け付ける入力待ち中(keyconfig_waiting_keyboard など) */
+		KEYCONFIG_WAITING_SLOT(OPTION_KEYCONFIG_WAITING_KEYBOARD, 4, "keyconfig_waiting_slot", "",
+				index -> new DrawProperty(DrawProperty.TYPE_NO_STATIC,
+						state -> state instanceof KeyConfiguration keyconfig && keyconfig.getCaptureSlot() == index)),
+		KEYCONFIG_ROW(OPTION_KEYCONFIG_ROW1, KeyConfiguration.LIST_ROWS, "keyconfig_row", "",
+				index -> new DrawProperty(DrawProperty.TYPE_NO_STATIC,
+						state -> state instanceof KeyConfiguration keyconfig && keyconfig.hasListRow(index))),
+		KEYCONFIG_ROW_SELECTED(OPTION_KEYCONFIG_ROW1_SELECTED, KeyConfiguration.LIST_ROWS, "keyconfig_row", "_selected",
+				index -> new DrawProperty(DrawProperty.TYPE_NO_STATIC,
+						state -> state instanceof KeyConfiguration keyconfig && keyconfig.isListRowSelected(index)));
 
 		private final int firstId;
+		private final String prefix;
 		private final String suffix;
 		private final BooleanProperty[] properties;
 
-		BooleanPropertyPattern(int firstId, int count, String suffix, boolean selected) {
+		BooleanPropertyPattern(int firstId, int count, String prefix, String suffix,
+				java.util.function.IntFunction<BooleanProperty> factory) {
 			this.firstId = firstId;
+			this.prefix = prefix;
 			this.suffix = suffix;
 			this.properties = new BooleanProperty[count];
 			for (int index = 0; index < count; index++) {
-				properties[index] = createPracticeItemProperty(index, selected);
+				properties[index] = factory.apply(index);
 			}
 		}
 
@@ -144,15 +156,15 @@ public class BooleanPropertyFactory {
 		}
 
 		private BooleanProperty getByName(String name) {
-			if (name == null || !name.startsWith(PREFIX) || !name.endsWith(suffix)) {
+			if (name == null || !name.startsWith(prefix) || !name.endsWith(suffix)) {
 				return null;
 			}
 			int end = name.length() - suffix.length();
-			if (end <= PREFIX.length()) {
+			if (end <= prefix.length()) {
 				return null;
 			}
 			try {
-				int index = Integer.parseInt(name.substring(PREFIX.length(), end)) - 1;
+				int index = Integer.parseInt(name.substring(prefix.length(), end)) - 1;
 				return index >= 0 && index < properties.length ? properties[index] : null;
 			} catch (NumberFormatException e) {
 				return null;

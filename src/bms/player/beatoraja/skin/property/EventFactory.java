@@ -120,6 +120,19 @@ public class EventFactory {
 				(index, eventId) -> createZeroArgEvent(state -> {
 					if (state instanceof KeyConfiguration keyconfig) keyconfig.startSlotAssign(index);
 				}, eventId)),
+		/** キーコンフィグ: 一覧の表示行を選ぶ(選択中の行なら入力待ち) */
+		KEYCONFIG_ROW(numberedIds(SkinProperty.BUTTON_KEYCONFIG_ROW1, KeyConfiguration.LIST_ROWS), "keyconfig_row",
+				(index, eventId) -> createZeroArgEvent(state -> {
+					if (state instanceof KeyConfiguration keyconfig) keyconfig.selectListRow(index);
+				}, eventId)),
+		KEYCONFIG_ROW_KEYBOARD(listRowAssignIds(SkinProperty.BUTTON_KEYCONFIG_ROW1_KEYBOARD), "keyconfig_keyboard",
+				listRowAssign(KeyConfiguration.SLOT_KEYBOARD)),
+		KEYCONFIG_ROW_CONTROLLER1(listRowAssignIds(SkinProperty.BUTTON_KEYCONFIG_ROW1_CONTROLLER1), "keyconfig_controller1_",
+				listRowAssign(KeyConfiguration.SLOT_CONTROLLER1)),
+		KEYCONFIG_ROW_CONTROLLER2(listRowAssignIds(SkinProperty.BUTTON_KEYCONFIG_ROW1_CONTROLLER2), "keyconfig_controller2_",
+				listRowAssign(KeyConfiguration.SLOT_CONTROLLER2)),
+		KEYCONFIG_ROW_MIDI(listRowAssignIds(SkinProperty.BUTTON_KEYCONFIG_ROW1_MIDI), "keyconfig_midi",
+				listRowAssign(KeyConfiguration.SLOT_MIDI)),
 		PRACTICE_ITEM(numberedIds(SkinProperty.BUTTON_PRACTICE_ITEM1, 16), "practice_item",
 				(index, eventId) -> createTwoArgEvent((state, arg1, arg2) -> state.executeEvent(eventId, arg1, arg2), eventId));
 
@@ -191,6 +204,16 @@ public class EventFactory {
 				ids[index] = firstId + index;
 			}
 			return ids;
+		}
+
+		private static int[] listRowAssignIds(int firstId) {
+			return numberedIds(firstId, KeyConfiguration.LIST_ROWS);
+		}
+
+		private static EventGenerator listRowAssign(int slot) {
+			return (index, eventId) -> createZeroArgEvent(state -> {
+				if (state instanceof KeyConfiguration keyconfig) keyconfig.startListRowAssign(index, slot);
+			}, eventId);
 		}
 
 		private static int[] keyConfigTargetIds() {

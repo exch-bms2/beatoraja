@@ -86,6 +86,8 @@ public class KeyConfiguration extends MainState {
 	public static final int SLOT_MIDI = 3;
 	/** LR2 のスロット数。#4 以降は対応するデバイスがなく常に空 */
 	public static final int SLOT_COUNT = 8;
+	/** スキンの一覧に表示する行数 */
+	public static final int LIST_ROWS = 16;
 	private static final String[] SLOT_NAME = { "Keyboard", "Controller 1", "Controller 2", "MIDI" };
 
 	/** LR2 のページ(0: 7KEY, 1: 9KEY, 2: 5KEY)ごとの割り当て対象ボタン。並びは選択中キー画像(140-142)のコマ順(先頭の NONE を除く) */
@@ -695,8 +697,13 @@ public class KeyConfiguration extends MainState {
 	/** 選択中の対象の、スロットのデバイスへの割り当て名。割り当てがないときは空文字 */
 	public String getSlotText(int slot) {
 		if (keyboardConfig == null) setMode(modeSlot);
-		if (!isSlotAvailable(slot) || cursorpos >= KEYSA[mode].length) return "";
-		int index = KEYSA[mode][cursorpos];
+		return getAssignText(cursorpos, slot);
+	}
+
+	/** 行の、スロットのデバイスへの割り当て名。割り当てがないときは空文字 */
+	private String getAssignText(int row, int slot) {
+		if (!isSlotAvailable(slot) || row < 0 || row >= KEYSA[mode].length) return "";
+		int index = KEYSA[mode][row];
 		switch (slot) {
 			case SLOT_KEYBOARD -> {
 				int key = getKeyboardKeyAssign(index);
@@ -719,6 +726,75 @@ public class KeyConfiguration extends MainState {
 	}
 
 	// ---- beatoraja 独自のスキン用の値 ----
+
+	/** 一覧の先頭に表示する行。選択中の行が一覧に入るように動かす */
+	private int listTop() {
+		if (keyboardConfig == null) setMode(modeSlot);
+		int rows = KEYS[mode].length;
+		if (cursorpos < scrollpos) scrollpos = cursorpos;
+		if (cursorpos >= scrollpos + LIST_ROWS) scrollpos = cursorpos - LIST_ROWS + 1;
+		scrollpos = Math.max(0, Math.min(scrollpos, rows - LIST_ROWS));
+		return scrollpos;
+	}
+
+	/** 一覧の表示行(0 から)が指す行。行がないときは -1 */
+	private int listRow(int line) {
+		int row = listTop() + line;
+		return line >= 0 && line < LIST_ROWS && row < KEYS[mode].length ? row : -1;
+	}
+
+	public boolean hasListRow(int line) {
+		return listRow(line) >= 0;
+	}
+
+	public boolean isListRowSelected(int line) {
+		int row = listRow(line);
+		return row >= 0 && row == cursorpos;
+	}
+
+	public String getListRowLabel(int line) {
+		int row = listRow(line);
+		return row >= 0 ? KEYS[mode][row] : "";
+	}
+
+	/** 一覧の表示行の、スロット(SLOT_KEYBOARD など)のデバイスへの割り当て名 */
+	public String getListRowText(int line, int slot) {
+		int row = listRow(line);
+		return row >= 0 ? getAssignText(row, slot) : "";
+	}
+
+	/** 一覧の表示行を選ぶ。選択中の行をもう一度選ぶと、どのデバイスでも受け付ける入力待ちにする */
+	public void selectListRow(int line) {
+		if (!idle()) return;
+		int row = listRow(line);
+		if (row < 0) return;
+		if (row == cursorpos) {
+			setKeyAssignMode(row);
+		} else {
+			cursorpos = row;
+			cursorButton = 0;
+		}
+	}
+
+	/** 一覧の表示行を選び、スロットのデバイスだけを受け付ける入力待ちにする */
+	public void startListRowAssign(int line, int slot) {
+		if (!idle()) return;
+		int row = listRow(line);
+		if (row < 0 || !isSlotAvailable(slot)) return;
+		cursorpos = row;
+		cursorButton = 0;
+		startSlotAssign(slot);
+	}
+
+	/** 入力待ちで受け付けるスロット。どのデバイスでも受け付けるとき、入力待ちでないときは -1 */
+	public int getCaptureSlot() {
+		return keyinput ? captureSlot : -1;
+	}
+
+	public String getPosition() {
+		if (keyboardConfig == null) setMode(modeSlot);
+		return (cursorpos + 1) + " / " + KEYS[mode].length;
+	}
 
 	/** 選択中の行(KEYS / KEYSA の index) */
 	public int getCursor() {

@@ -295,6 +295,14 @@ public class SkinProperty {
 	public static final int STRING_KEYCONFIG_STATUS = 3105;
 	/** 選曲画面で使う入力の種別(7 KEYS / 9 KEYS / 14 KEYS) */
 	public static final int STRING_KEYCONFIG_MUSICSELECT_INPUT = 3106;
+	/** 選択中の行の位置(例: 3 / 11) */
+	public static final int STRING_KEYCONFIG_POSITION = 3107;
+	/** 一覧の表示行 1-16 の対象名 / キーボード / コントローラー1 / コントローラー2 / MIDI の割り当て名 */
+	public static final int STRING_KEYCONFIG_ROW1_LABEL = 3110;
+	public static final int STRING_KEYCONFIG_ROW1_KEYBOARD = 3130;
+	public static final int STRING_KEYCONFIG_ROW1_CONTROLLER1 = 3150;
+	public static final int STRING_KEYCONFIG_ROW1_CONTROLLER2 = 3170;
+	public static final int STRING_KEYCONFIG_ROW1_MIDI = 3190;
 	/** LR2互換: 選択中キーの割り当てスロット #0-#7 の割り当て名(40-47)。#0 キーボード, #1 コントローラー1, #2 コントローラー2, #3 MIDI */
 	public static final int STRING_KEYCONFIG_SLOT1 = 40;
 	public static final int STRING_KEYCONFIG_SLOT8 = 47;
@@ -1105,6 +1113,12 @@ public class SkinProperty {
 	public static final int OPTION_KEYCONFIG_DEVICE_SELECTING = 3109;
 	/** キーコンフィグ: コントローラー2 を設定できるモード */
 	public static final int OPTION_KEYCONFIG_CONTROLLER2 = 3110;
+	/** キーコンフィグ: キーボード / コントローラー1 / コントローラー2 / MIDI だけを受け付ける入力待ち中(3111-3114) */
+	public static final int OPTION_KEYCONFIG_WAITING_KEYBOARD = 3111;
+	/** キーコンフィグ: 一覧の表示行 1-16 に行がある(3120-3135) */
+	public static final int OPTION_KEYCONFIG_ROW1 = 3120;
+	/** キーコンフィグ: 一覧の表示行 1-16 が選択中(3140-3155) */
+	public static final int OPTION_KEYCONFIG_ROW1_SELECTED = 3140;
 
 	// オフセットのユーザー定義は40番以降を使用して下さい
 
@@ -1219,6 +1233,13 @@ public class SkinProperty {
 	public static final int BUTTON_KEYCONFIG_SHORTCUTS = 3112;
 	/** キーコンフィグ: 設定を保存して選曲画面へ戻る */
 	public static final int BUTTON_KEYCONFIG_BACK = 3113;
+	/** キーコンフィグ: 一覧の表示行 1-16 を選ぶ。選択中の行ならどのデバイスでも受け付ける入力待ちにする(3120-3135) */
+	public static final int BUTTON_KEYCONFIG_ROW1 = 3120;
+	/** キーコンフィグ: 一覧の表示行 1-16 を選び、キーボード / コントローラー1 / コントローラー2 / MIDI だけを受け付ける入力待ちにする */
+	public static final int BUTTON_KEYCONFIG_ROW1_KEYBOARD = 3140;
+	public static final int BUTTON_KEYCONFIG_ROW1_CONTROLLER1 = 3160;
+	public static final int BUTTON_KEYCONFIG_ROW1_CONTROLLER2 = 3180;
+	public static final int BUTTON_KEYCONFIG_ROW1_MIDI = 3200;
 	public static final int BUTTON_OPEN_IR_WEBSITE = 210;
 	public static final int BUTTON_SKIN_CUSTOMIZE1 = 220;
 	public static final int BUTTON_SKIN_CUSTOMIZE10 = 229;

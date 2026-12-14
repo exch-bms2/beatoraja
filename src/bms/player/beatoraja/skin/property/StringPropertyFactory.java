@@ -127,6 +127,10 @@ public class StringPropertyFactory {
 		}
 	}
 
+	private static StringProperty listRowText(int line, int slot) {
+		return state -> state instanceof KeyConfiguration keyconfig ? keyconfig.getListRowText(line, slot) : "";
+	}
+
 	/**
 	 * Groups numbered String properties by their ID range and skin-facing name pattern.
 	 */
@@ -137,6 +141,17 @@ public class StringPropertyFactory {
 		KEYCONFIG_SLOT(STRING_KEYCONFIG_SLOT1, KeyConfiguration.SLOT_COUNT,
 				index -> state -> state instanceof KeyConfiguration keyconfig ? keyconfig.getSlotText(index) : "",
 				new NamePattern("keyconfig_slot", "")),
+		KEYCONFIG_ROW_LABEL(STRING_KEYCONFIG_ROW1_LABEL, KeyConfiguration.LIST_ROWS,
+				index -> state -> state instanceof KeyConfiguration keyconfig ? keyconfig.getListRowLabel(index) : "",
+				new NamePattern("keyconfig_row", "_label")),
+		KEYCONFIG_ROW_KEYBOARD(STRING_KEYCONFIG_ROW1_KEYBOARD, KeyConfiguration.LIST_ROWS,
+				index -> listRowText(index, KeyConfiguration.SLOT_KEYBOARD), new NamePattern("keyconfig_row", "_keyboard")),
+		KEYCONFIG_ROW_CONTROLLER1(STRING_KEYCONFIG_ROW1_CONTROLLER1, KeyConfiguration.LIST_ROWS,
+				index -> listRowText(index, KeyConfiguration.SLOT_CONTROLLER1), new NamePattern("keyconfig_row", "_controller1")),
+		KEYCONFIG_ROW_CONTROLLER2(STRING_KEYCONFIG_ROW1_CONTROLLER2, KeyConfiguration.LIST_ROWS,
+				index -> listRowText(index, KeyConfiguration.SLOT_CONTROLLER2), new NamePattern("keyconfig_row", "_controller2")),
+		KEYCONFIG_ROW_MIDI(STRING_KEYCONFIG_ROW1_MIDI, KeyConfiguration.LIST_ROWS,
+				index -> listRowText(index, KeyConfiguration.SLOT_MIDI), new NamePattern("keyconfig_row", "_midi")),
 		SKIN_CATEGORY(STRING_SKIN_CUSTOMIZE_CATEGORY1, 10, StringType::createSkincategory, new NamePattern("skincategory", "")),
 		SKIN_ITEM(STRING_SKIN_CUSTOMIZE_ITEM1, 10, StringType::createSkinitem, new NamePattern("skinitem", "")),
 		RANKING_NAME(STRING_RANKING1_NAME, 10, StringType::createRankingname, new NamePattern("rankingname", "")),
@@ -266,6 +281,7 @@ public class StringPropertyFactory {
 		keyconfig_input_device(STRING_KEYCONFIG_INPUT_DEVICE, keyConfig(KeyConfiguration::getInputDevice)),
 		keyconfig_status(STRING_KEYCONFIG_STATUS, keyConfig(KeyConfiguration::getStatus)),
 		keyconfig_musicselect_input(STRING_KEYCONFIG_MUSICSELECT_INPUT, keyConfig(KeyConfiguration::getMusicSelectInputName)),
+		keyconfig_position(STRING_KEYCONFIG_POSITION, keyConfig(KeyConfiguration::getPosition)),
 		primary_scoring_details(STRING_PRIMARY_SCORING_DETAILS, state -> state instanceof MusicResult result ? result.getPrimaryScoringDetails() : ""),
 		
 		rival(1, (state) -> {
