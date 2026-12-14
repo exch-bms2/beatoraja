@@ -133,7 +133,8 @@ public class KeyConfiguration extends MainState {
 
 	private boolean deletepressed = false;
 	private static final KeyboardShortcut[] SHORTCUTS = KeyboardShortcut.values();
-	private static final int SHORTCUT_VISIBLE_ROWS = 10;
+	/** スキンのショートカット一覧に表示する行数 */
+	public static final int SHORTCUT_VISIBLE_ROWS = 10;
 	private boolean editingShortcuts;
 	private boolean capturingShortcut;
 	private int shortcutCursor;
@@ -860,50 +861,42 @@ public class KeyConfiguration extends MainState {
 			int key = keyboard.getLastPressedKey();
 			boolean cancel = input.isControlKeyPressed(ControlKeys.ESCAPE);
 			if (cancel || key == Keys.ESCAPE) {
-				capturingShortcut = false;
-				shortcutStatus = "Assignment cancelled";
-				keyboard.suppressHeldControlKeys();
+				cancelShortcutCapture();
 			} else if (key != -1 && !KeyboardShortcut.isModifier(key)) {
 				setShortcut(action, KeyboardShortcut.chord(key, keyboard.getLastPressedModifiers()));
 			}
 			if (key != -1) keyboard.setLastPressedKey(-1);
 		} else if (input.isControlKeyPressed(ControlKeys.ESCAPE)) {
-			editingShortcuts = false;
-			shortcutStatus = "";
-			keyboard.suppressHeldControlKeys();
-			keyboard.setShortcutEditorActive(false);
+			closeShortcuts();
 			return;
 		} else if (input.isControlKeyPressed(ControlKeys.UP)) {
-			shortcutCursor = Math.floorMod(shortcutCursor - 1, SHORTCUTS.length);
+			moveShortcutCursor(-1);
 		} else if (input.isControlKeyPressed(ControlKeys.DOWN)) {
-			shortcutCursor = (shortcutCursor + 1) % SHORTCUTS.length;
+			moveShortcutCursor(1);
 		} else if (input.isControlKeyPressed(ControlKeys.ENTER)) {
-			keyboard.setLastPressedKey(-1);
-			capturingShortcut = true;
-			shortcutStatus = "Press a key with optional Ctrl, Shift or Alt (Esc to cancel)";
+			startShortcutCapture();
 		} else if (input.isControlKeyPressed(ControlKeys.DEL)) {
-			setShortcut(action, KeyboardShortcut.DISABLED);
+			disableShortcut();
 		} else if (input.isControlKeyPressed(ControlKeys.LEFT)) {
-			setShortcut(action, action.defaultBinding());
+			restoreShortcutDefault();
 		} else if (input.isControlKeyPressed(ControlKeys.RIGHT)) {
-			config.resetShortcuts();
-			shortcutStatus = "All shortcuts restored";
+			resetAllShortcuts();
 		}
 
 		Gdx.gl.glClearColor(0, 0, 0, 1);
 		Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-		if (titlefont == null) return;
+		if (titlefont == null || skinDrawsShortcuts()) return;
 		var sprite = main.getSpriteBatch();
 		float sx = (float) getSkin().getScaleX(), sy = (float) getSkin().getScaleY();
 		sprite.begin();
 		titlefont.setColor(Color.CYAN);
 		titlefont.draw(sprite, "Shortcut Keys", 80 * sx, 650 * sy);
-		titlefont.draw(sprite, (shortcutCursor + 1) + " / " + SHORTCUTS.length, 1010 * sx, 650 * sy);
-		shortcutScroll = Math.max(shortcutCursor - SHORTCUT_VISIBLE_ROWS + 1, Math.min(shortcutCursor, shortcutScroll));
-		for (int i = shortcutScroll; i < Math.min(SHORTCUTS.length, shortcutScroll + SHORTCUT_VISIBLE_ROWS); i++) {
+		titlefont.draw(sprite, getShortcutPosition(), 1010 * sx, 650 * sy);
+		int top = shortcutListTop();
+		for (int i = top; i < Math.min(SHORTCUTS.length, top + SHORTCUT_VISIBLE_ROWS); i++) {
 			var shortcut = SHORTCUTS[i];
 			int binding = config.getShortcutBinding(shortcut);
-			float y = (590 - (i - shortcutScroll) * 39) * sy;
+			float y = (590 - (i - top) * 39) * sy;
 			titlefont.setColor(i == shortcutCursor ? Color.YELLOW : Color.WHITE);
 			titlefont.draw(sprite, (i == shortcutCursor ? "> " : "   ") + shortcut.label(), 80 * sx, y);
 			titlefont.draw(sprite, formatShortcut(binding), 570 * sx, y);
@@ -915,6 +908,131 @@ public class KeyConfiguration extends MainState {
 				80 * sx, 112 * sy);
 		titlefont.draw(sprite, "Open KeyConfig: Ctrl+6 (fixed fallback)", 80 * sx, 78 * sy);
 		sprite.end();
+	}
+
+	// ---- ショートカット編集(スキンのイベント・キー操作から使う) ----
+
+	/**
+	 * スキンがショートカット編集画面も描くか。描かないスキン(LR2 スキンなど)では、Java で文字だけの画面を描く。
+	 */
+	public boolean skinDrawsShortcuts() {
+		return getSkin() instanceof KeyConfigurationSkin skin && skin.drawsShortcutEditor();
+	}
+
+	/** 今の画面でスキンを描くか。ショートカット編集中は、スキンが対応しているときだけ描く */
+	public boolean drawsSkin() {
+		return !editingShortcuts || skinDrawsShortcuts();
+	}
+
+	private boolean editingShortcutsIdle() {
+		return editingShortcuts && !capturingShortcut && config != null;
+	}
+
+	public void moveShortcutCursor(int direction) {
+		if (!editingShortcutsIdle()) return;
+		shortcutCursor = Math.floorMod(shortcutCursor + (direction >= 0 ? 1 : -1), SHORTCUTS.length);
+	}
+
+	/** 選択中のショートカットのキー入力待ちにする */
+	public void startShortcutCapture() {
+		if (!editingShortcutsIdle()) return;
+		keyboard.setLastPressedKey(-1);
+		capturingShortcut = true;
+		shortcutStatus = "Press a key with optional Ctrl, Shift or Alt (Esc to cancel)";
+	}
+
+	public void cancelShortcutCapture() {
+		if (!editingShortcuts || !capturingShortcut) return;
+		capturingShortcut = false;
+		shortcutStatus = "Assignment cancelled";
+		keyboard.suppressHeldControlKeys();
+	}
+
+	public void disableShortcut() {
+		if (!editingShortcutsIdle()) return;
+		setShortcut(SHORTCUTS[shortcutCursor], KeyboardShortcut.DISABLED);
+	}
+
+	public void restoreShortcutDefault() {
+		if (!editingShortcutsIdle()) return;
+		var action = SHORTCUTS[shortcutCursor];
+		setShortcut(action, action.defaultBinding());
+	}
+
+	public void resetAllShortcuts() {
+		if (!editingShortcutsIdle()) return;
+		config.resetShortcuts();
+		shortcutStatus = "All shortcuts restored";
+	}
+
+	/** ショートカット編集を閉じてキーコンフィグに戻る */
+	public void closeShortcuts() {
+		if (!editingShortcutsIdle()) return;
+		editingShortcuts = false;
+		shortcutStatus = "";
+		keyboard.suppressHeldControlKeys();
+		keyboard.setShortcutEditorActive(false);
+	}
+
+	/** 一覧の先頭に表示するショートカット。選択中のものが一覧に入るように動かす */
+	private int shortcutListTop() {
+		shortcutScroll = Math.max(shortcutCursor - SHORTCUT_VISIBLE_ROWS + 1, Math.min(shortcutCursor, shortcutScroll));
+		return shortcutScroll;
+	}
+
+	private int shortcutListRow(int line) {
+		int row = shortcutListTop() + line;
+		return line >= 0 && line < SHORTCUT_VISIBLE_ROWS && row < SHORTCUTS.length ? row : -1;
+	}
+
+	public boolean hasShortcutRow(int line) {
+		return shortcutListRow(line) >= 0;
+	}
+
+	public boolean isShortcutRowSelected(int line) {
+		int row = shortcutListRow(line);
+		return row >= 0 && row == shortcutCursor;
+	}
+
+	public String getShortcutRowLabel(int line) {
+		int row = shortcutListRow(line);
+		return row >= 0 ? SHORTCUTS[row].label() : "";
+	}
+
+	public String getShortcutRowBinding(int line) {
+		int row = shortcutListRow(line);
+		if (row < 0) return "";
+		if (config == null) setMode(modeSlot);
+		return formatShortcut(config.getShortcutBinding(SHORTCUTS[row]));
+	}
+
+	public String getShortcutRowScope(int line) {
+		int row = shortcutListRow(line);
+		return row >= 0 ? SHORTCUTS[row].scopeLabel() : "";
+	}
+
+	/** 一覧の表示行を選ぶ。選択中の行をもう一度選ぶと、キー入力待ちにする */
+	public void selectShortcutRow(int line) {
+		if (!editingShortcutsIdle()) return;
+		int row = shortcutListRow(line);
+		if (row < 0) return;
+		if (row == shortcutCursor) {
+			startShortcutCapture();
+		} else {
+			shortcutCursor = row;
+		}
+	}
+
+	public boolean isCapturingShortcut() {
+		return editingShortcuts && capturingShortcut;
+	}
+
+	public String getShortcutStatus() {
+		return shortcutStatus;
+	}
+
+	public String getShortcutPosition() {
+		return (shortcutCursor + 1) + " / " + SHORTCUTS.length;
 	}
 
 	public boolean isEditingShortcuts() {
