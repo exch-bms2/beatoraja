@@ -127,6 +127,10 @@ public class StringPropertyFactory {
 		}
 	}
 
+	private static StringProperty keyText(int key, int slot) {
+		return state -> state instanceof KeyConfiguration keyconfig ? keyconfig.getKeyText(key, slot) : "";
+	}
+
 	private static StringProperty listRowText(int line, int slot) {
 		return state -> state instanceof KeyConfiguration keyconfig ? keyconfig.getListRowText(line, slot) : "";
 	}
@@ -150,6 +154,17 @@ public class StringPropertyFactory {
 		KEYCONFIG_SHORTCUT_SCOPE(STRING_KEYCONFIG_SHORTCUT_ROW1_SCOPE, KeyConfiguration.SHORTCUT_VISIBLE_ROWS,
 				index -> state -> state instanceof KeyConfiguration keyconfig ? keyconfig.getShortcutRowScope(index) : "",
 				new NamePattern("keyconfig_shortcut", "_scope")),
+		KEYCONFIG_KEY_LABEL(STRING_KEYCONFIG_KEY1_LABEL, KeyConfiguration.KEY_ROWS,
+				index -> state -> state instanceof KeyConfiguration keyconfig ? keyconfig.getKeyLabel(index) : "",
+				new NamePattern("keyconfig_key", "_label")),
+		KEYCONFIG_KEY_KEYBOARD(STRING_KEYCONFIG_KEY1_KEYBOARD, KeyConfiguration.KEY_ROWS,
+				index -> keyText(index, KeyConfiguration.SLOT_KEYBOARD), new NamePattern("keyconfig_key", "_keyboard")),
+		KEYCONFIG_KEY_CONTROLLER1(STRING_KEYCONFIG_KEY1_CONTROLLER1, KeyConfiguration.KEY_ROWS,
+				index -> keyText(index, KeyConfiguration.SLOT_CONTROLLER1), new NamePattern("keyconfig_key", "_controller1")),
+		KEYCONFIG_KEY_CONTROLLER2(STRING_KEYCONFIG_KEY1_CONTROLLER2, KeyConfiguration.KEY_ROWS,
+				index -> keyText(index, KeyConfiguration.SLOT_CONTROLLER2), new NamePattern("keyconfig_key", "_controller2")),
+		KEYCONFIG_KEY_MIDI(STRING_KEYCONFIG_KEY1_MIDI, KeyConfiguration.KEY_ROWS,
+				index -> keyText(index, KeyConfiguration.SLOT_MIDI), new NamePattern("keyconfig_key", "_midi")),
 		KEYCONFIG_ROW_LABEL(STRING_KEYCONFIG_ROW1_LABEL, KeyConfiguration.LIST_ROWS,
 				index -> state -> state instanceof KeyConfiguration keyconfig ? keyconfig.getListRowLabel(index) : "",
 				new NamePattern("keyconfig_row", "_label")),
