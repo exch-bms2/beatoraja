@@ -2,7 +2,7 @@
 
 キーコンフィグ画面（skin type 8）は、スキンで描けます。数値 ID は LR2 のキーコンフィグスキンと同じ意味です。LR2 にない機能には、beatoraja 独自の ID（3100 番台）を使います。
 
-既定スキン `skin/default/keyconfig/keyconfig.luaskin` は、行 × デバイスの一覧型です（スキン設定画面と同じ Mocha-Repository のダークテーマ）。スキンに描画オブジェクトが 1 つもないときは、これまでどおり文字だけの画面を描きます。ショートカット編集画面（[0]）は、スキンを使わずに描きます。
+既定スキン `skin/default/keyconfig/keyconfig.luaskin` は、スキン設定画面と同じ Mocha-Repository のダークテーマです。カスタムオプション「表示」で、コントローラーの絵のキーをクリックして割り当てる「コントローラー」（既定、op 901）と、行 × デバイスの「一覧」（op 900）を切り替えます。スキンに描画オブジェクトが 1 つもないときは、これまでどおり文字だけの画面を描きます。ショートカット編集画面（[0]）は、スキンを使わずに描きます。
 
 ## マルチキーバインドとスロット
 
@@ -61,6 +61,9 @@ LR2 では、1 つのキーに最大 8 個の入力を割り当てられます�
 | 3140〜3155 | `keyconfig_row1_selected`〜`16` | 一覧の表示行 1〜16 が選択中 |
 | 3160〜3169 | `keyconfig_shortcut1`〜`10` | ショートカット一覧の表示行 1〜10 に行がある |
 | 3170〜3179 | `keyconfig_shortcut1_selected`〜`10` | ショートカット一覧の表示行 1〜10 が選択中 |
+| 3300〜3363 | `keyconfig_key1`〜`64` | キー 1〜64 が今のモードにある |
+| 3400〜3463 | `keyconfig_key1_selected`〜 | キー 1〜64 が選択中 |
+| 3500〜3563 | `keyconfig_key1_waiting`〜 | キー 1〜64 が入力待ち中 |
 
 ### TEXT
 
@@ -83,6 +86,11 @@ LR2 では、1 つのキーに最大 8 個の入力を割り当てられます�
 | 3210〜3219 | `keyconfig_shortcut1_label`〜 | ショートカット一覧の表示行 1〜10 の操作名 |
 | 3220〜3229 | `keyconfig_shortcut1_binding`〜 | 同じく割り当てたキー |
 | 3230〜3239 | `keyconfig_shortcut1_scope`〜 | 同じく有効な画面 |
+| 3300〜3363 | `keyconfig_key1_label`〜 | キー 1〜64 の名前 |
+| 3400〜3463 | `keyconfig_key1_keyboard`〜 | キー 1〜64 のキーボードの割り当て名 |
+| 3500〜3563 | `keyconfig_key1_controller1`〜 | 同じくコントローラー1 |
+| 3600〜3663 | `keyconfig_key1_controller2`〜 | 同じくコントローラー2 |
+| 3700〜3763 | `keyconfig_key1_midi`〜 | 同じく MIDI |
 | なし | `key1`〜`key54` | 行 n の割り当て名（いずれかのデバイスのもの）。名前でだけ参照できる |
 | なし | `keyconfig_slot1`〜`keyconfig_slot8` | TEXT 40〜47 と同じ |
 
@@ -112,6 +120,11 @@ LR2 では、1 つのキーに最大 8 個の入力を割り当てられます�
 | 3180〜3195 | `keyconfig_controller2_1`〜`16` | 同じくコントローラー2 |
 | 3200〜3215 | `keyconfig_midi1`〜`16` | 同じく MIDI |
 | 3220〜3229 | `keyconfig_shortcut1`〜`10` | ショートカット一覧の表示行を選ぶ。選択中の行をもう一度選ぶと、キー入力待ちにする |
+| 3300〜3363 | `keyconfig_key1`〜`64` | キーを選ぶ。選択中のキーをもう一度選ぶと、どのデバイスでも受け付ける入力待ちにする |
+| 3400〜3463 | `keyconfig_key1_keyboard`〜 | キーを選び、キーボードだけを受け付ける入力待ちにする |
+| 3500〜3563 | `keyconfig_key1_controller1`〜 | 同じくコントローラー1 |
+| 3600〜3663 | `keyconfig_key1_controller2`〜 | 同じくコントローラー2 |
+| 3700〜3763 | `keyconfig_key1_midi`〜 | 同じく MIDI |
 | なし | `keyassign1`〜`keyassign54` | 行 n をどのデバイスでも受け付ける入力待ちにする。名前でだけ参照できる |
 | なし | `keyconfig_target1`〜`keyconfig_target26` | BUTTON 101〜113、121〜133 と同じ |
 | なし | `keyconfig_slot1`〜`keyconfig_slot8` | BUTTON 150〜157 と同じ |
@@ -119,6 +132,22 @@ LR2 では、1 つのキーに最大 8 個の入力を割り当てられます�
 ## 一覧表示
 
 一覧は 16 行（`KeyConfiguration.LIST_ROWS`）です。選択中の行が一覧に入るように、Java 側が先頭行を動かします。モードの行数が 16 より少ないときは、行のない表示行の OPTION（3120〜）が false になります。
+
+## キーごとの ID（グラフィカルなスキン向け）
+
+コントローラーの絵の上に各キーを置くスキン向けに、キー（今のモードの行）ごとの ID があります。一覧の表示行（3110〜、3120〜）と違ってスクロールせず、キー n はいつも今のモードの n 行目を指します。モードごとの絵は、OPTION 3100〜3106 で切り替えてください。今のモードにないキーの OPTION 3300〜 は false、文字列は空になり、イベントは何もしません。
+
+LR2 の 101〜113 / 121〜133 と違い、選択中のキーをもう一度クリックすると入力待ちになります。選択中のキーのデバイス別の割り当ては、LR2 と同じ 150〜153（スロット）と 40〜43（文字列）で扱えます。
+
+| モード | キー番号 |
+|---|---|
+| 5 KEYS | 1〜5: 鍵盤、6: F-SCR、7: R-SCR、8: START、9: SELECT |
+| 7 KEYS | 1〜7: 鍵盤、8: F-SCR、9: R-SCR、10: START、11: SELECT |
+| 9 KEYS | 1〜9: ボタン、10: START、11: SELECT |
+| 10 KEYS | 1P 1〜5: 鍵盤、6・7: F-SCR・R-SCR / 2P 8〜12: 鍵盤、13・14: F-SCR・R-SCR / 15: START、16: SELECT |
+| 14 KEYS | 1P 1〜7: 鍵盤、8・9: F-SCR・R-SCR / 2P 10〜16: 鍵盤、17・18: F-SCR・R-SCR / 19: START、20: SELECT |
+| 24 KEYS | 1〜24: C1〜B2、25: WHEEL-UP、26: WHEEL-DOWN、27: START、28: SELECT |
+| 24 KEYS DOUBLE | 1P 1〜26（24 KEYS と同じ並び） / 2P 27〜52 / 53: START、54: SELECT |
 
 ## ショートカット編集
 

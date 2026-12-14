@@ -297,6 +297,12 @@ public class SkinProperty {
 	public static final int STRING_KEYCONFIG_MUSICSELECT_INPUT = 3106;
 	/** 選択中の行の位置(例: 3 / 11) */
 	public static final int STRING_KEYCONFIG_POSITION = 3107;
+	/** キーコンフィグ: キー(今のモードの行)1-64 の名前 / キーボード / コントローラー1 / コントローラー2 / MIDI の割り当て名 */
+	public static final int STRING_KEYCONFIG_KEY1_LABEL = 3300;
+	public static final int STRING_KEYCONFIG_KEY1_KEYBOARD = 3400;
+	public static final int STRING_KEYCONFIG_KEY1_CONTROLLER1 = 3500;
+	public static final int STRING_KEYCONFIG_KEY1_CONTROLLER2 = 3600;
+	public static final int STRING_KEYCONFIG_KEY1_MIDI = 3700;
 	/** ショートカット編集: 案内・結果のメッセージ */
 	public static final int STRING_KEYCONFIG_SHORTCUT_STATUS = 3108;
 	/** ショートカット編集: 選択中の位置(例: 3 / 25) */
@@ -1127,6 +1133,10 @@ public class SkinProperty {
 	public static final int OPTION_KEYCONFIG_ROW1 = 3120;
 	/** キーコンフィグ: 一覧の表示行 1-16 が選択中(3140-3155) */
 	public static final int OPTION_KEYCONFIG_ROW1_SELECTED = 3140;
+	/** キーコンフィグ: キー(今のモードの行)1-64 がある(3300-3363) / 選択中(3400-3463) / 入力待ち中(3500-3563) */
+	public static final int OPTION_KEYCONFIG_KEY1 = 3300;
+	public static final int OPTION_KEYCONFIG_KEY1_SELECTED = 3400;
+	public static final int OPTION_KEYCONFIG_KEY1_WAITING = 3500;
 	/** キーコンフィグ: ショートカット編集中。これを描画条件に使うスキンは、ショートカット編集画面も描く */
 	public static final int OPTION_KEYCONFIG_SHORTCUT_EDITOR = 3115;
 	/** ショートカット編集: キー入力待ち中 */
@@ -1256,6 +1266,13 @@ public class SkinProperty {
 	public static final int BUTTON_KEYCONFIG_ROW1_CONTROLLER1 = 3160;
 	public static final int BUTTON_KEYCONFIG_ROW1_CONTROLLER2 = 3180;
 	public static final int BUTTON_KEYCONFIG_ROW1_MIDI = 3200;
+	/** キーコンフィグ: キー(今のモードの行)1-64 を選ぶ。選択中のキーなら入力待ちにする(3300-3363) */
+	public static final int BUTTON_KEYCONFIG_KEY1 = 3300;
+	/** キーコンフィグ: キー 1-64 を選び、そのデバイスだけを受け付ける入力待ちにする */
+	public static final int BUTTON_KEYCONFIG_KEY1_KEYBOARD = 3400;
+	public static final int BUTTON_KEYCONFIG_KEY1_CONTROLLER1 = 3500;
+	public static final int BUTTON_KEYCONFIG_KEY1_CONTROLLER2 = 3600;
+	public static final int BUTTON_KEYCONFIG_KEY1_MIDI = 3700;
 	/** ショートカット編集: 選択を前後に移動する(arg1 &gt;= 0 で次) */
 	public static final int BUTTON_KEYCONFIG_SHORTCUT_CURSOR = 3114;
 	/** ショートカット編集: 選択中のショートカットのキー入力待ちにする */

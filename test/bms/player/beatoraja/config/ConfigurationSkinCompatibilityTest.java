@@ -354,6 +354,7 @@ public final class ConfigurationSkinCompatibilityTest {
         view.setSkin(null);
         verifyListView(view);
         verifyShortcutEditor(view);
+        verifyKeyView(view);
     }
 
     /** Shortcut editor values and events, and which skins draw the editor themselves. */
@@ -442,6 +443,53 @@ public final class ConfigurationSkinCompatibilityTest {
     }
 
     /** List rows for the default skin: scrolling, selection and per-device cells. */
+    /** Per-key values for graphical skins: they follow the mode's rows and do not scroll. */
+    private static void verifyKeyView(KeyConfiguration view) throws Exception {
+        invoke(view, "setMode", new Class<?>[]{int.class}, 6); // 24 KEYS DOUBLE: 54 rows
+        set(view, KeyConfiguration.class, "cursorpos", 40);
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_KEY1 + 53).get(view), "key 54 exists");
+        check(!BooleanPropertyFactory.getBooleanProperty("keyconfig_key55").get(view), "no key 55");
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_KEY1_SELECTED + 40).get(view), "key 41 selected");
+        check(BooleanPropertyFactory.getBooleanProperty("keyconfig_key41_selected").get(view), "selected by name");
+        check(!BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_KEY1_WAITING + 40).get(view), "not waiting");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_KEY1_LABEL + 53).get(view), "SELECT", "key 54 label");
+        eq(StringPropertyFactory.getStringProperty("keyconfig_key1_label").get(view), "1P-C1", "key label by name");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_KEY1_LABEL).get(view), "1P-C1",
+                "key strings do not scroll");
+
+        invoke(view, "setMode", new Class<?>[]{int.class}, 1); // 7 KEYS
+        set(view, KeyConfiguration.class, "cursorpos", 0);
+        var keyboard = (PlayModeConfig.KeyboardConfig) field(view, "keyboardConfig");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_KEY1_KEYBOARD + 2).get(view),
+                com.badlogic.gdx.Input.Keys.toString(keyboard.getKeyAssign()[2]), "key 3 keyboard");
+        eq(StringPropertyFactory.getStringProperty("keyconfig_key3_keyboard").get(view),
+                com.badlogic.gdx.Input.Keys.toString(keyboard.getKeyAssign()[2]), "key keyboard by name");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_KEY1_CONTROLLER2 + 2).get(view), "", "no controller 2 in SP");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_KEY1_LABEL + 11).get(view), "", "no key 12 in 7 KEYS");
+
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_KEY1 + 7).exec(view);
+        eq(view.getCursor(), 7, "key click selects");
+        check(!view.isWaitingInput(), "first click only selects");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_KEY1 + 11).exec(view);
+        eq(view.getCursor(), 7, "missing key ignored");
+        EventFactory.getEvent("keyconfig_key8").exec(view);
+        check(view.isWaitingInput() && view.getCaptureSlot() == -1, "second click waits for any device");
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_KEY1_WAITING + 7).get(view), "key 8 waiting");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_KEY1 + 2).exec(view);
+        eq(view.getCursor(), 7, "keys locked while waiting");
+        view.cancel();
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_KEY1_MIDI + 4).exec(view);
+        check(view.isWaitingInput() && view.getCaptureSlot() == KeyConfiguration.SLOT_MIDI && view.getCursor() == 4, "key MIDI assign");
+        view.cancel();
+        EventFactory.getEvent("keyconfig_key2_controller1").exec(view);
+        check(view.isWaitingInput() && view.getCaptureSlot() == KeyConfiguration.SLOT_CONTROLLER1 && view.getCursor() == 1,
+                "key controller 1 assign by name");
+        view.cancel();
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_KEY1_CONTROLLER2).exec(view);
+        check(!view.isWaitingInput(), "no controller 2 in SP");
+        set(view, KeyConfiguration.class, "cursorpos", 0);
+    }
+
     private static void verifyListView(KeyConfiguration view) throws Exception {
         invoke(view, "setMode", new Class<?>[]{int.class}, 1); // 7 KEYS: 11 rows
         set(view, KeyConfiguration.class, "cursorpos", 0);
@@ -503,12 +551,20 @@ public final class ConfigurationSkinCompatibilityTest {
             if (ref != 0) check(StringPropertyFactory.getStringProperty(ref) != null, "text ref " + ref);
         }
         var destinations = skin.get("destination");
+        var customOptions = new HashSet<Integer>();
+        var properties = module.get("header").get("property");
+        for (int i = 1; i <= properties.length(); i++) {
+            var items = properties.get(i).get("item");
+            for (int j = 1; j <= items.length(); j++) customOptions.add(items.get(j).get("op").toint());
+        }
+        check(customOptions.equals(Set.of(900, 901)), "view options");
         int conditions = 0;
         for (int i = 1; i <= destinations.length(); i++) {
             var op = destinations.get(i).get("op");
             if (op.isnil()) continue;
             for (int j = 1; j <= op.length(); j++) {
-                check(BooleanPropertyFactory.getBooleanProperty(op.get(j).toint()) != null, "op " + op.get(j));
+                int option = Math.abs(op.get(j).toint());
+                check(customOptions.contains(option) || BooleanPropertyFactory.getBooleanProperty(option) != null, "op " + op.get(j));
                 conditions++;
             }
         }
@@ -520,7 +576,29 @@ public final class ConfigurationSkinCompatibilityTest {
             if (act != 0) acts.add(act);
         }
         check(destinationsWith(destinations, 3115) > 0 && destinationsWith(destinations, -3115) > 0, "both views");
-        for (int act : new int[]{3114, 3115, 3116, 3117, 3118, 3119, 3220, 3229, 143, 3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108, 3109, 3110, 3111, 3112, 3113,
+        check(destinationsWith(destinations, 900) > 0 && destinationsWith(destinations, 901) > 0, "list and controller views");
+        // The controller view has one click area for every row of every mode, and none beyond.
+        var imageActs = new java.util.HashMap<String, Integer>();
+        for (int i = 1; i <= images.length(); i++) {
+            imageActs.put(images.get(i).get("id").tojstring(), images.get(i).get("act").optint(0));
+        }
+        var keys = (String[][]) staticField(KeyConfiguration.class, "KEYS");
+        for (int mode = 0; mode < keys.length; mode++) {
+            int modeOption = SkinProperty.OPTION_KEYCONFIG_MODE_5KEYS + mode;
+            var rows = new java.util.TreeSet<Integer>();
+            for (int i = 1; i <= destinations.length(); i++) {
+                var destination = destinations.get(i);
+                Integer act = imageActs.get(destination.get("id").tojstring());
+                if (act == null || act < SkinProperty.BUTTON_KEYCONFIG_KEY1 || act >= SkinProperty.BUTTON_KEYCONFIG_KEY1 + KeyConfiguration.KEY_ROWS) continue;
+                var op = destination.get("op");
+                boolean inMode = false;
+                for (int j = 1; !op.isnil() && j <= op.length(); j++) inMode |= op.get(j).toint() == modeOption;
+                if (inMode) check(rows.add(act - SkinProperty.BUTTON_KEYCONFIG_KEY1), "key placed twice: mode " + mode + " act " + act);
+            }
+            eq(rows.size(), keys[mode].length, "controller view keys in mode " + mode);
+            eq(rows.last(), keys[mode].length - 1, "controller view last key in mode " + mode);
+        }
+        for (int act : new int[]{150, 151, 152, 153, 3114, 3115, 3116, 3117, 3118, 3119, 3220, 3229, 143, 3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108, 3109, 3110, 3111, 3112, 3113,
                 3120, 3135, 3140, 3155, 3160, 3180, 3200, 3215}) {
             check(acts.contains(act), "act " + act);
         }
