@@ -4,6 +4,7 @@ import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 
 import bms.player.beatoraja.skin.SkinHeader;
+import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.SystemFontFactory;
 
@@ -75,7 +76,32 @@ public class KeyConfiguration extends MainState {
 
 	private static final String[] SELECTKEY = { "7 KEYS", "9 KEYS", "14 KEYS" };
 
+	/** 割り当てスロット: キーボード(マウス皿を含む) */
+	public static final int SLOT_KEYBOARD = 0;
+	/** 割り当てスロット: コントローラー1 */
+	public static final int SLOT_CONTROLLER1 = 1;
+	/** 割り当てスロット: コントローラー2 */
+	public static final int SLOT_CONTROLLER2 = 2;
+	/** 割り当てスロット: MIDI */
+	public static final int SLOT_MIDI = 3;
+	/** LR2 のスロット数。#4 以降は対応するデバイスがなく常に空 */
+	public static final int SLOT_COUNT = 8;
+	private static final String[] SLOT_NAME = { "Keyboard", "Controller 1", "Controller 2", "MIDI" };
+
+	/** LR2 のページ(0: 7KEY, 1: 9KEY, 2: 5KEY)ごとの割り当て対象ボタン。並びは選択中キー画像(140-142)のコマ順(先頭の NONE を除く) */
+	private static final int[][] LR2_PAGE_BUTTONS = {
+			{ 101, 102, 103, 104, 105, 106, 107, 110, 111, 112, 113,
+					121, 122, 123, 124, 125, 126, 127, 130, 131, 132, 133 },
+			{ 101, 102, 103, 104, 105, 106, 107, 108, 109, 112, 113 },
+			{ 101, 102, 103, 104, 105, 110, 111, 112, 113, 121, 122, 123, 124, 125, 130, 131, 132, 133 } };
+	/** MODE ごとの 1 プレイヤーあたりの鍵盤数(24KEYS 系は LR2 に対応ページがないので 0) */
+	private static final int[] LR2_KEYS = { 5, 7, 9, 5, 7, 0, 0 };
+
 	private int cursorpos = 0;
+	/** LR2 スキンで最後に選んだ割り当て対象ボタン。START/SELECT のように同じ行に複数のボタンがあるときの表示に使う */
+	private int cursorButton = 0;
+	/** 入力待ちで受け付けるスロット。-1 はすべてのデバイス */
+	private int captureSlot = -1;
 	private int scrollpos = 0;
 	private boolean keyinput = false;
 	private int deviceSelectionSlot = -1;
@@ -125,6 +151,8 @@ public class KeyConfiguration extends MainState {
 		deviceSelectionSlot = -1;
 		assignmentDevice = "";
 		assignmentResult = "";
+		captureSlot = -1;
+		cursorButton = 0;
 		setMode(0);
 		loadSkin(SkinType.KEY_CONFIG);
 		if(getSkin() == null) {
@@ -172,9 +200,8 @@ public class KeyConfiguration extends MainState {
 			return;
 		}
 		if (!keyinput && deviceSelectionSlot < 0 && input.isControlKeyPressed(ControlKeys.NUM0)) {
-			editingShortcuts = true;
-			keyboard.setShortcutEditorActive(true);
-			renderShortcuts();
+			openShortcuts();
+			if (editingShortcuts) renderShortcuts();
 			return;
 		}
 		var detectedControllers = input.getBMInputProcessor();
@@ -191,18 +218,15 @@ public class KeyConfiguration extends MainState {
 			}
 			controllers = detectedControllers;
 		}
-		final SpriteBatch sprite = main.getSpriteBatch();
-		final float scaleX = (float) getSkin().getScaleX();
-		final float scaleY = (float) getSkin().getScaleY();
 
 		Gdx.gl.glClearColor(0, 0, 0, 1);
 		Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
 		if (deviceSelectionSlot < 0 && input.isControlKeyPressed(ControlKeys.LEFT)) {
-			setMode(Math.floorMod(modeSlot - 1, modeCount()));
+			changeMode(-1);
 		}
 		if (deviceSelectionSlot < 0 && input.isControlKeyPressed(ControlKeys.RIGHT)) {
-			setMode((modeSlot + 1) % modeCount());
+			changeMode(1);
 		}
 
 		String[] keys = KEYS[mode];
@@ -210,8 +234,7 @@ public class KeyConfiguration extends MainState {
 
 		if (deviceSelectionSlot >= 0) {
 			if (input.isControlKeyPressed(ControlKeys.ESCAPE) || keyboard.getLastPressedKey() == Keys.ESCAPE) {
-				finishDeviceSelection();
-				assignmentResult = "Device selection cancelled";
+				cancel();
 			} else {
 				for (var controller : controllers) {
 					if (controller.takeDeviceSelectionButton() < 0) continue;
@@ -224,26 +247,35 @@ public class KeyConfiguration extends MainState {
 			}
 		} else if (keyinput) {
 			if (input.isControlKeyPressed(ControlKeys.ESCAPE) || keyboard.getLastPressedKey() == Keys.ESCAPE) {
-				keyinput = false;
-				assignmentResult = "Assignment cancelled";
+				cancel();
 			}
-			if (keyinput && input.getKeyBoardInputProcesseor().getLastPressedKey() != -1) {
-				keyinput = !setKeyboardKeyAssign(keysa[cursorpos]);
-				if (!keyinput) keyboard.suppressHeldControlKeys();
+			if (keyinput && keyboard.getLastPressedKey() != -1) {
+				if (accepts(SLOT_KEYBOARD)) {
+					keyinput = !setKeyboardKeyAssign(keysa[cursorpos]);
+					if (!keyinput) keyboard.suppressHeldControlKeys();
+				} else {
+					keyboard.setLastPressedKey(-1);
+				}
 			}
-			if (keyinput && input.getKeyBoardInputProcesseor().getMouseScratchInput().getLastMouseScratch() != -1) {
-				setMouseScratchKeyAssign(keysa[cursorpos], input.getKeyBoardInputProcesseor());
-				// System.out.println(input.getKeyBoardInputProcesseor().getLastMouseScratch());
-				keyinput = false;
+			if (keyinput && keyboard.getMouseScratchInput().getLastMouseScratch() != -1) {
+				if (accepts(SLOT_KEYBOARD)) {
+					setMouseScratchKeyAssign(keysa[cursorpos], keyboard);
+					keyinput = false;
+				} else {
+					keyboard.getMouseScratchInput().setLastMouseScratch(-1);
+				}
 			}
 			for (BMControllerInputProcessor bmc : controllers) {
 				if (!keyinput) break;
 				int button = bmc.takeLastPressedButton();
 				if (button < 0) continue;
-				int slot = assignController(controllerConfigs, keysa[cursorpos], bmc.getName(), button, this::resetKeyAssign);
+				if (captureSlot == SLOT_KEYBOARD || captureSlot == SLOT_MIDI) continue;
+				int onlySlot = captureSlot == SLOT_CONTROLLER1 ? 0 : captureSlot == SLOT_CONTROLLER2 ? 1 : -1;
+				int slot = assignController(controllerConfigs, keysa[cursorpos], bmc.getName(), button, this::resetKeyAssign, onlySlot);
 				assignmentDevice = displayDeviceName(bmc.getName());
 				assignmentResult = "#" + button + " " + BMControllerInputProcessor.BMKeys.toString(button)
-						+ (slot >= 0 ? " - Assigned to Controller " + (slot + 1) : " - Device not selected");
+						+ (slot >= 0 ? " - Assigned to Controller " + (slot + 1)
+								: onlySlot >= 0 ? " - Not Controller " + (onlySlot + 1) : " - Device not selected");
 				if (assignmentDiagnostics) Logger.getGlobal().info("KeyConfig controller assignment: device="
 						+ bmc.getAssignmentTraceId() + ", name=" + assignmentDevice + ", logical=" + button
 						+ ", target=" + keys[cursorpos] + ", slot=" + (slot + 1)
@@ -251,91 +283,81 @@ public class KeyConfiguration extends MainState {
 				if (slot >= 0) keyinput = false;
 			}
 			if (keyinput && midiinput.hasLastPressedKey()) {
-				setMidiKeyAssign(keysa[cursorpos]);
-				keyinput = false;
+				if (accepts(SLOT_MIDI)) {
+					setMidiKeyAssign(keysa[cursorpos]);
+					keyinput = false;
+				} else {
+					midiinput.clearLastPressedKey();
+				}
 			}
 			if (input.isControlKeyPressed(ControlKeys.DEL)) {
 				deletepressed = true;
 			}
-			if (!keyinput) stopAssignmentTrace();
+			if (!keyinput) finishAssignment();
 		} else {
 			if (input.isControlKeyPressed(ControlKeys.UP)) {
-				cursorpos = (cursorpos + keys.length - 1) % keys.length;
+				moveCursor(-1);
 			}
 			if (input.isControlKeyPressed(ControlKeys.DOWN)) {
-				cursorpos = (cursorpos + 1) % keys.length;
+				moveCursor(1);
 			}
 			if (input.isControlKeyPressed(ControlKeys.NUM1)) {
-				config.setMusicselectinput((config.getMusicselectinput() + 1) % 3);
+				changeMusicSelectInput(1);
 			}
 			// change contronnler device 1
 			if (input.isControlKeyPressed(ControlKeys.NUM2)) {
-				if (controllers.length > 0) {
-					int index = 0;
-					for (; index < controllers.length; index++) {
-						if (controllers[index].getName().equals(pc.getController()[0].getName())) {
-							break;
-						}
-					}
-					pc.getController()[0]
-							.setName(controllers[index == controllers.length ? 0 : (index + 1) % controllers.length].getName());
-					pc.setController(pc.getController());
-				}
+				cycleController(0);
 			}
 			// change contronnler device 2
 			if (input.isControlKeyPressed(ControlKeys.NUM3)) {
-				if (controllers.length > 0 && pc.getController().length > 1) {
-					int index = 0;
-					for (; index < controllers.length; index++) {
-						if (controllers[index].getName().equals(pc.getController()[1].getName())) {
-							break;
-						}
-					}
-					pc.getController()[1]
-							.setName(controllers[index == controllers.length ? 0 : (index + 1) % controllers.length].getName());
-					pc.setController(pc.getController());
-				}
+				cycleController(1);
 			}
 
 			if (input.isControlKeyPressed(ControlKeys.NUM7)) {
-				keyboardConfig.setKeyAssign(MODE_HINT[mode], true);
-				keyboardConfig.getMouseScratchConfig().setKeyAssign(MODE_HINT[mode]);
-				for (int i = 0; i < controllerConfigs.length; i++) {
-					controllerConfigs[i].setKeyAssign(MODE_HINT[mode], i, false);
-				}
-				midiconfig.setKeyAssign(MODE_HINT[mode], false);
+				restoreDefault(SLOT_KEYBOARD);
 			}
 			if (input.isControlKeyPressed(ControlKeys.NUM8)) {
-				keyboardConfig.setKeyAssign(MODE_HINT[mode], false);
-				keyboardConfig.getMouseScratchConfig().setKeyAssign(MODE_HINT[mode]);
-				for (int i = 0; i < controllerConfigs.length; i++) {
-					controllerConfigs[i].setKeyAssign(MODE_HINT[mode], i, true);
-				}
-				midiconfig.setKeyAssign(MODE_HINT[mode], false);
+				restoreDefault(SLOT_CONTROLLER1);
 			}
 			if (input.isControlKeyPressed(ControlKeys.NUM9)) {
-				keyboardConfig.setKeyAssign(MODE_HINT[mode], false);
-				keyboardConfig.getMouseScratchConfig().setKeyAssign(MODE_HINT[mode]);
-				for (int i = 0; i < controllerConfigs.length; i++) {
-					controllerConfigs[i].setKeyAssign(MODE_HINT[mode], i, false);
-				}
-				midiconfig.setKeyAssign(MODE_HINT[mode], true);
+				restoreDefault(SLOT_MIDI);
 			}
 
 			if (input.isControlKeyPressed(ControlKeys.NUM4)) {
-				startDeviceSelection(0);
-			} else if (input.isControlKeyPressed(ControlKeys.NUM5) && controllerConfigs.length > 1) {
-				startDeviceSelection(1);
+				selectControllerByPress(0);
+			} else if (input.isControlKeyPressed(ControlKeys.NUM5)) {
+				selectControllerByPress(1);
 			} else if (input.isControlKeyPressed(ControlKeys.ENTER)) {
 				setKeyAssignMode(cursorpos);
 			}
 
 			if (input.isControlKeyPressed(ControlKeys.DEL)) {
-				if(!deletepressed) deleteKeyAssign(keysa[cursorpos]);
+				if(!deletepressed) deleteAssign();
 				deletepressed = true;
 			} else deletepressed = false;
 		}
 
+		if (cursorpos < scrollpos) {
+			scrollpos = cursorpos;
+		} else if (cursorpos - scrollpos > 24) {
+			scrollpos = cursorpos - 24;
+		}
+		if (drawsLegacyView()) {
+			drawLegacyView(keys, keysa);
+		}
+	}
+
+	/**
+	 * スキンが描画オブジェクトを持たないときだけ、従来の文字だけの画面を描く。
+	 */
+	private boolean drawsLegacyView() {
+		return !(getSkin() instanceof KeyConfigurationSkin skin) || !skin.drawsKeyConfiguration();
+	}
+
+	private void drawLegacyView(String[] keys, int[] keysa) {
+		final SpriteBatch sprite = main.getSpriteBatch();
+		final float scaleX = (float) getSkin().getScaleX();
+		final float scaleY = (float) getSkin().getScaleY();
 		sprite.begin();
 		if(titlefont != null) {
 			titlefont.setColor(Color.CYAN);
@@ -360,7 +382,7 @@ public class KeyConfiguration extends MainState {
 
 			titlefont.draw(sprite, "[7] Restore to Default (Keyboard)", 750 * scaleX, 150 * scaleY);
 			titlefont.draw(sprite, "[8] Restore to Default (Controller)", 750 * scaleX, 120 * scaleY);
-			titlefont.draw(sprite, "[9] Restore to Default (MIDI)", 750 * scaleX, 90 * scaleY);			
+			titlefont.draw(sprite, "[9] Restore to Default (MIDI)", 750 * scaleX, 90 * scaleY);
 			titlefont.draw(sprite, "[0] Shortcut Keys", 750 * scaleX, 60 * scaleY);
 			if (!assignmentResult.isEmpty()) {
 				titlefont.setColor(keyinput ? Color.YELLOW : Color.WHITE);
@@ -372,11 +394,6 @@ public class KeyConfiguration extends MainState {
 		}
 
 		sprite.end();
-		if (cursorpos < scrollpos) {
-			scrollpos = cursorpos;
-		} else if (cursorpos - scrollpos > 24) {
-			scrollpos = cursorpos - 24;
-		}
 		for (int i = scrollpos; i < keys.length; i++) {
 			int y = 576 - (i - scrollpos) * 24;
 			if (i == cursorpos) {
@@ -407,6 +424,358 @@ public class KeyConfiguration extends MainState {
 			}
 			sprite.end();
 		}
+	}
+
+	// ---- スキンのイベント・キー操作から使う操作 ----
+
+	/** 入力・スキンの準備ができていて、ほかの操作の途中でもないとき true */
+	private boolean idle() {
+		return input != null && controllers != null && midiinput != null && !editingShortcuts && !keyinput
+				&& deviceSelectionSlot < 0;
+	}
+
+	/** 編集するモードを切り替える。LR2 スキンでは LR2 にページのない 24KEYS 系を飛ばす */
+	public void changeMode(int direction) {
+		if (config == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0) return;
+		int count = modeCount();
+		int slot = modeSlot;
+		for (int i = 0; i < count; i++) {
+			slot = Math.floorMod(slot + (direction >= 0 ? 1 : -1), count);
+			if (!skipsMode(slot)) break;
+		}
+		setMode(slot);
+	}
+
+	private boolean skipsMode(int slot) {
+		return getSkin() instanceof KeyConfigurationSkin skin && skin.isLr2Layout()
+				&& lr2Page(modeIdAt(slot, config.isIndependentPlaySides()) % MODE.length) < 0;
+	}
+
+	/** 選択を行の順に前後へ移動する */
+	public void moveCursor(int direction) {
+		if (keyboardConfig == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0) return;
+		int length = KEYS[mode].length;
+		cursorpos = Math.floorMod(cursorpos + (direction >= 0 ? 1 : -1), length);
+	}
+
+	public void changeMusicSelectInput(int direction) {
+		if (!idle()) return;
+		config.setMusicselectinput(Math.floorMod(config.getMusicselectinput() + (direction >= 0 ? 1 : -1), SELECTKEY.length));
+	}
+
+	/** コントローラー1 / 2 (device = 0 / 1) を接続中の機器から順に切り替える */
+	public void cycleController(int device) {
+		if (!idle() || controllers.length == 0 || pc.getController().length <= device) return;
+		int index = 0;
+		for (; index < controllers.length; index++) {
+			if (controllers[index].getName().equals(pc.getController()[device].getName())) {
+				break;
+			}
+		}
+		pc.getController()[device]
+				.setName(controllers[index == controllers.length ? 0 : (index + 1) % controllers.length].getName());
+		pc.setController(pc.getController());
+	}
+
+	/** ボタンを押した機器をコントローラー1 / 2 (device = 0 / 1) にする */
+	public void selectControllerByPress(int device) {
+		if (!idle() || device >= controllerConfigs.length) return;
+		startDeviceSelection(device);
+	}
+
+	/** キーボード / コントローラー / MIDI (SLOT_KEYBOARD / SLOT_CONTROLLER1 / SLOT_MIDI) の既定値に戻す */
+	public void restoreDefault(int device) {
+		if (!idle()) return;
+		keyboardConfig.setKeyAssign(MODE_HINT[mode], device == SLOT_KEYBOARD);
+		keyboardConfig.getMouseScratchConfig().setKeyAssign(MODE_HINT[mode]);
+		for (int i = 0; i < controllerConfigs.length; i++) {
+			controllerConfigs[i].setKeyAssign(MODE_HINT[mode], i, device == SLOT_CONTROLLER1 || device == SLOT_CONTROLLER2);
+		}
+		midiconfig.setKeyAssign(MODE_HINT[mode], device == SLOT_MIDI);
+	}
+
+	/** 選択中の対象の割り当てを削除する */
+	public void deleteAssign() {
+		if (!idle()) return;
+		deleteKeyAssign(KEYSA[mode][cursorpos]);
+	}
+
+	/** 入力待ち・コントローラー選択を取り消す */
+	public void cancel() {
+		if (deviceSelectionSlot >= 0) {
+			finishDeviceSelection();
+			assignmentResult = "Device selection cancelled";
+		} else if (keyinput) {
+			keyinput = false;
+			assignmentResult = "Assignment cancelled";
+			finishAssignment();
+		}
+	}
+
+	public void openShortcuts() {
+		if (!idle()) return;
+		editingShortcuts = true;
+		keyboard.setShortcutEditorActive(true);
+	}
+
+	/** 設定を保存して選曲画面へ戻る */
+	public void back() {
+		if (!idle()) return;
+		returnToMusicSelect();
+	}
+
+	/**
+	 * スロットのデバイスだけを受け付ける入力待ちにする(LR2 のスロット #0-#7)。
+	 * 割り当てると、ほかのデバイスの同じキーへの割り当ては今までどおり消える。
+	 */
+	public void startSlotAssign(int slot) {
+		if (!idle() || !isSlotAvailable(slot)) return;
+		setKeyAssignMode(cursorpos);
+		if (!keyinput) return;
+		captureSlot = slot;
+		assignmentDevice = SLOT_NAME[slot];
+		assignmentResult = "";
+	}
+
+	private boolean accepts(int slot) {
+		return captureSlot < 0 || captureSlot == slot;
+	}
+
+	private void finishAssignment() {
+		captureSlot = -1;
+		stopAssignmentTrace();
+	}
+
+	// ---- LR2 キーコンフィグスキン互換 ----
+
+	/**
+	 * MODE の index に対応する LR2 のページ(0: 7KEY, 1: 9KEY, 2: 5KEY)。対応するページがないとき -1
+	 */
+	static int lr2Page(int mode) {
+		return switch (mode) {
+			case 1, 4 -> 0;
+			case 2 -> 1;
+			case 0, 3 -> 2;
+			default -> -1;
+		};
+	}
+
+	/**
+	 * LR2 の割り当て対象ボタン(101-113, 121-133)が指す行(KEYS / KEYSA の index)を返す。
+	 * 今のモードで使わないボタンは -1。
+	 * シングルプレイのモードでは 1P 側のボタンだけを使う。独立した 2P 側を編集中は 2P 側のボタンだけを使う。
+	 */
+	static int lr2ButtonRow(int mode, boolean rightSide, int button) {
+		final int player, code;
+		if (button >= SkinProperty.BUTTON_KEYCONFIG_1P_KEY1 && button <= SkinProperty.BUTTON_KEYCONFIG_1P_SELECT) {
+			player = 0;
+			code = button - SkinProperty.BUTTON_KEYCONFIG_1P_KEY1 + 1;
+		} else if (button >= SkinProperty.BUTTON_KEYCONFIG_2P_KEY1 && button <= SkinProperty.BUTTON_KEYCONFIG_2P_SELECT) {
+			player = 1;
+			code = button - SkinProperty.BUTTON_KEYCONFIG_2P_KEY1 + 1;
+		} else {
+			return -1;
+		}
+		if (mode < 0 || mode >= LR2_KEYS.length || LR2_KEYS[mode] == 0) return -1;
+		final boolean doublePlay = mode == 3 || mode == 4;
+		if (!doublePlay && player != (rightSide ? 1 : 0)) return -1;
+		final int rows = KEYSA[mode].length;
+		if (code == 12) return rows - 2;
+		if (code == 13) return rows - 1;
+		final int keys = LR2_KEYS[mode];
+		final boolean scratch = mode != 2;
+		final int local;
+		if (code >= 1 && code <= keys) {
+			local = code - 1;
+		} else if (scratch && (code == 10 || code == 11)) {
+			local = keys + code - 10;
+		} else {
+			return -1;
+		}
+		return (doublePlay ? player * (keys + 2) : 0) + local;
+	}
+
+	/** LR2 のページ。キーコンフィグスキンの OPTION 400-402 と BUTTON 143 に使う */
+	public int getLr2Page() {
+		return lr2Page(mode);
+	}
+
+	private int currentLr2Button() {
+		if (cursorButton != 0 && lr2ButtonRow(mode, editingRightSide, cursorButton) == cursorpos) {
+			return cursorButton;
+		}
+		int page = lr2Page(mode);
+		if (page < 0) return 0;
+		for (int button : LR2_PAGE_BUTTONS[page]) {
+			if (lr2ButtonRow(mode, editingRightSide, button) == cursorpos) return button;
+		}
+		return 0;
+	}
+
+	/** LR2 の割り当て対象ボタン(101-113, 121-133)を選ぶ */
+	public void selectLr2Button(int button) {
+		if (keyboardConfig == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0) return;
+		int row = lr2ButtonRow(mode, editingRightSide, button);
+		if (row < 0) return;
+		cursorpos = row;
+		cursorButton = button;
+	}
+
+	/** LR2 のページのコマ順で選択を前後に移動する。LR2 のページがないモードでは行の順に移動する */
+	public void moveLr2Cursor(int direction) {
+		if (keyboardConfig == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0) return;
+		int page = lr2Page(mode);
+		if (page < 0) {
+			moveCursor(direction);
+			return;
+		}
+		int[] buttons = LR2_PAGE_BUTTONS[page];
+		int current = 0;
+		int position = -1;
+		for (int i = 0; i < buttons.length; i++) {
+			if (buttons[i] == currentLr2Button()) position = i;
+		}
+		for (int i = 1; i <= buttons.length; i++) {
+			int next = Math.floorMod(position + (direction >= 0 ? i : -i), buttons.length);
+			if (position < 0 && direction < 0) next = Math.floorMod(-i, buttons.length);
+			if (lr2ButtonRow(mode, editingRightSide, buttons[next]) >= 0) {
+				current = buttons[next];
+				break;
+			}
+		}
+		if (current != 0) selectLr2Button(current);
+	}
+
+	/**
+	 * LR2 キーコンフィグスキンのボタン(101-157)の画像 index。表示しないときは Integer.MIN_VALUE
+	 */
+	public int getLr2ImageIndex(int id) {
+		if (keyboardConfig == null) setMode(modeSlot);
+		if (id >= SkinProperty.BUTTON_KEYCONFIG_SLOT1 && id <= SkinProperty.BUTTON_KEYCONFIG_SLOT8) {
+			int slot = id - SkinProperty.BUTTON_KEYCONFIG_SLOT1;
+			if (!isSlotAvailable(slot)) return Integer.MIN_VALUE;
+			return keyinput && captureSlot == slot ? 1 : 0;
+		}
+		int page = lr2Page(mode);
+		if (id == SkinProperty.BUTTON_KEYCONFIG_MODE) {
+			return page >= 0 ? page : Integer.MIN_VALUE;
+		}
+		if (id >= SkinProperty.BUTTON_KEYCONFIG_CURSOR_7KEY && id <= SkinProperty.BUTTON_KEYCONFIG_CURSOR_5KEY) {
+			if (page != id - SkinProperty.BUTTON_KEYCONFIG_CURSOR_7KEY) return Integer.MIN_VALUE;
+			int button = currentLr2Button();
+			int[] buttons = LR2_PAGE_BUTTONS[page];
+			for (int i = 0; i < buttons.length; i++) {
+				if (buttons[i] == button) return i + 1;
+			}
+			return 0;
+		}
+		if (lr2ButtonRow(mode, editingRightSide, id) < 0) return Integer.MIN_VALUE;
+		return id == currentLr2Button() ? 1 : 0;
+	}
+
+	/** LR2 のボタン ID(101-157)のうち、画像 index を持つもの */
+	public static boolean isLr2ImageIndexId(int id) {
+		return (id >= SkinProperty.BUTTON_KEYCONFIG_1P_KEY1 && id <= SkinProperty.BUTTON_KEYCONFIG_1P_SELECT)
+				|| (id >= SkinProperty.BUTTON_KEYCONFIG_2P_KEY1 && id <= SkinProperty.BUTTON_KEYCONFIG_2P_SELECT)
+				|| (id >= SkinProperty.BUTTON_KEYCONFIG_CURSOR_7KEY && id <= SkinProperty.BUTTON_KEYCONFIG_MODE)
+				|| (id >= SkinProperty.BUTTON_KEYCONFIG_SLOT1 && id <= SkinProperty.BUTTON_KEYCONFIG_SLOT8);
+	}
+
+	/** スロットに対応するデバイスがあるか(#0 キーボード, #1 コントローラー1, #2 コントローラー2(DP など), #3 MIDI) */
+	public boolean isSlotAvailable(int slot) {
+		if (controllerConfigs == null) return false;
+		return switch (slot) {
+			case SLOT_KEYBOARD, SLOT_MIDI -> true;
+			case SLOT_CONTROLLER1 -> controllerConfigs.length > 0;
+			case SLOT_CONTROLLER2 -> controllerConfigs.length > 1;
+			default -> false;
+		};
+	}
+
+	/** 選択中の対象の、スロットのデバイスへの割り当て名。割り当てがないときは空文字 */
+	public String getSlotText(int slot) {
+		if (keyboardConfig == null) setMode(modeSlot);
+		if (!isSlotAvailable(slot) || cursorpos >= KEYSA[mode].length) return "";
+		int index = KEYSA[mode][cursorpos];
+		switch (slot) {
+			case SLOT_KEYBOARD -> {
+				int key = getKeyboardKeyAssign(index);
+				String name = getMouseScratchKeyString(index, key != -1 ? keyboardKeyName(key) : "");
+				return name != null ? name : "";
+			}
+			case SLOT_CONTROLLER1, SLOT_CONTROLLER2 -> {
+				int button = getControllerKeyAssign(slot - SLOT_CONTROLLER1, index);
+				return button != -1 ? BMControllerInputProcessor.BMKeys.toString(button) : "";
+			}
+			case SLOT_MIDI -> {
+				MidiConfig.Input midi = getMidiKeyAssign(index);
+				String name = midi != null ? midi.toString() : null;
+				return name != null ? name : "";
+			}
+			default -> {
+				return "";
+			}
+		}
+	}
+
+	// ---- beatoraja 独自のスキン用の値 ----
+
+	/** 選択中の行(KEYS / KEYSA の index) */
+	public int getCursor() {
+		return cursorpos;
+	}
+
+	public int getModeIndex() {
+		return config != null ? mode : -1;
+	}
+
+	public boolean isEditingRightSide() {
+		return editingRightSide;
+	}
+
+	public boolean isWaitingInput() {
+		return keyinput;
+	}
+
+	public boolean isSelectingDevice() {
+		return deviceSelectionSlot >= 0;
+	}
+
+	public boolean hasController2() {
+		if (keyboardConfig == null) setMode(modeSlot);
+		return controllerConfigs.length > 1;
+	}
+
+	public String getModeName() {
+		if (keyboardConfig == null) setMode(modeSlot);
+		return MODE[mode] + (editingRightSide ? " (2P)" : "");
+	}
+
+	public String getTargetName() {
+		if (keyboardConfig == null) setMode(modeSlot);
+		return cursorpos < KEYS[mode].length ? KEYS[mode][cursorpos] : "";
+	}
+
+	public String getControllerName(int device) {
+		if (keyboardConfig == null) setMode(modeSlot);
+		return device < pc.getController().length ? pc.getController()[device].getName() : "";
+	}
+
+	public String getInputDevice() {
+		return assignmentDevice;
+	}
+
+	public String getStatus() {
+		if (keyinput && assignmentResult.isEmpty()) {
+			return captureSlot >= 0 ? "Waiting for " + SLOT_NAME[captureSlot] + " input (Esc to cancel)"
+					: "Waiting for input (Esc to cancel)";
+		}
+		return assignmentResult;
+	}
+
+	public String getMusicSelectInputName() {
+		if (keyboardConfig == null) setMode(modeSlot);
+		return SELECTKEY[config.getMusicselectinput()];
 	}
 
 	private void renderShortcuts() {
@@ -545,6 +914,7 @@ public class KeyConfiguration extends MainState {
 		midiinput.clearLastPressedKey();
 		assignmentDevice = "";
 		assignmentResult = "";
+		captureSlot = -1;
 		cursorpos = index;
 		keyinput = true;
 	}
@@ -746,7 +1116,19 @@ public class KeyConfiguration extends MainState {
 
 	static int assignController(ControllerConfig[] configs, int index, String device, int button,
 			java.util.function.IntConsumer reset) {
+		return assignController(configs, index, device, button, reset, -1);
+	}
+
+	/**
+	 * 押されたボタンを、その機器が選ばれているコントローラー枠に割り当てる。
+	 * onlySlot が 0 以上なら、その枠の機器のときだけ割り当てる。
+	 *
+	 * @return 割り当てた枠。割り当てなかったときは -1
+	 */
+	static int assignController(ControllerConfig[] configs, int index, String device, int button,
+			java.util.function.IntConsumer reset, int onlySlot) {
 		for (int slot = 0; slot < configs.length; slot++) {
+			if (onlySlot >= 0 && slot != onlySlot) continue;
 			var config = configs[slot];
 			if (!device.equals(config.getName())) continue;
 			reset.accept(index);

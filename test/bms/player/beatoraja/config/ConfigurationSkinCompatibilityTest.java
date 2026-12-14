@@ -197,33 +197,168 @@ public final class ConfigurationSkinCompatibilityTest {
     private static void verifyKeyEvents(Fixture f) throws Exception {
         var view = new KeyConfiguration(f.main);
         EventFactory.getEvent(101).exec(view); // Events during loading must safely wait for input initialization.
+        EventFactory.getEvent("keyassign1").exec(view);
+        check(!(boolean) field(view, "keyinput"), "assignment waits for input initialization");
         var input = f.main.getInputProcessor();
         set(view, KeyConfiguration.class, "input", input);
         set(view, KeyConfiguration.class, "controllers", input.getBMInputProcessor());
         set(view, KeyConfiguration.class, "midiinput", input.getMidiInputProcessor());
         invoke(view, "setMode", new Class<?>[]{int.class}, 0);
-        for (Object event : new Object[]{101, "keyassign1"}) {
-            set(view, KeyConfiguration.class, "keyinput", false);
-            if (event instanceof Integer id) EventFactory.getEvent(id).exec(view);
-            else EventFactory.getEvent((String) event).exec(view);
-            check((boolean) field(view, "keyinput"), "assignment capture starts " + event);
-            eq((int) field(view, "cursorpos"), 0, "assignment row " + event);
-        }
+        // The names keep the row meaning; the numbers 101- now follow LR2 (select a target, no capture).
+        set(view, KeyConfiguration.class, "cursorpos", 3);
+        EventFactory.getEvent(101).exec(view);
+        check(!(boolean) field(view, "keyinput"), "LR2 target button only selects");
+        eq((int) field(view, "cursorpos"), 0, "LR2 1P KEY1 row");
+        set(view, KeyConfiguration.class, "cursorpos", 3);
+        EventFactory.getEvent("keyassign1").exec(view);
+        check((boolean) field(view, "keyinput"), "assignment capture starts keyassign1");
+        eq((int) field(view, "cursorpos"), 0, "assignment row keyassign1");
         set(view, KeyConfiguration.class, "keyinput", false);
         EventFactory.getEvent(164).exec(view);
-        check(!(boolean) field(view, "keyinput"), "out-of-mode assignment ignored");
+        check(!(boolean) field(view, "keyinput"), "164 is no longer a row assignment");
         invoke(view, "setMode", new Class<?>[]{int.class}, 6); // 24-key double, including SELECT as row 54.
-        for (Object event : new Object[]{164, "keyassign54"}) {
-            set(view, KeyConfiguration.class, "keyinput", false);
-            if (event instanceof Integer id) EventFactory.getEvent(id).exec(view);
-            else EventFactory.getEvent((String) event).exec(view);
-            check((boolean) field(view, "keyinput"), "last assignment capture " + event);
-            eq((int) field(view, "cursorpos"), 53, "last assignment row");
-        }
+        EventFactory.getEvent("keyassign54").exec(view);
+        check((boolean) field(view, "keyinput"), "last assignment capture");
+        eq((int) field(view, "cursorpos"), 53, "last assignment row");
         set(view, KeyConfiguration.class, "keyinput", false);
         set(view, KeyConfiguration.class, "editingShortcuts", true);
         EventFactory.getEvent("keyassign1").exec(view);
         check(!(boolean) field(view, "keyinput"), "shortcut editor keeps input capture");
+        set(view, KeyConfiguration.class, "editingShortcuts", false);
+        check(StringPropertyFactory.getStringProperty("key1") != null, "row name key1");
+        check(StringPropertyFactory.getStringProperty("key54") != null, "row name key54");
+        check(StringPropertyFactory.getStringProperty(48) == null && StringPropertyFactory.getStringProperty(240) == null,
+                "row strings are name-only");
+        verifyLr2KeyConfig(view);
+    }
+
+    /** LR2 key config skin IDs: pages, target buttons, cursor frames and device slots. */
+    private static void verifyLr2KeyConfig(KeyConfiguration view) throws Exception {
+        // Target buttons map to rows of the current mode.
+        int[][] table = {
+                // mode, rightSide, button, row
+                {1, 0, 101, 0}, {1, 0, 107, 6}, {1, 0, 110, 7}, {1, 0, 111, 8}, {1, 0, 112, 9}, {1, 0, 113, 10},
+                {1, 0, 108, -1}, {1, 0, 121, -1}, {1, 1, 121, 0}, {1, 1, 101, -1}, {1, 1, 133, 10},
+                {4, 0, 121, 9}, {4, 0, 127, 15}, {4, 0, 130, 16}, {4, 0, 131, 17}, {4, 0, 132, 18}, {4, 0, 133, 19},
+                {4, 0, 112, 18},
+                {0, 0, 105, 4}, {0, 0, 110, 5}, {0, 0, 111, 6}, {0, 0, 106, -1}, {0, 0, 112, 7},
+                {3, 0, 121, 7}, {3, 0, 130, 12}, {3, 0, 131, 13}, {3, 0, 132, 14}, {3, 0, 133, 15},
+                {2, 0, 109, 8}, {2, 0, 110, -1}, {2, 0, 112, 9}, {2, 0, 113, 10}, {2, 0, 121, -1},
+                {5, 0, 101, -1}, {6, 0, 121, -1}, {1, 0, 114, -1}, {1, 0, 140, -1}};
+        for (int[] row : table) {
+            eq(KeyConfiguration.lr2ButtonRow(row[0], row[1] != 0, row[2]), row[3],
+                    "LR2 button " + row[2] + " in mode " + row[0] + (row[1] != 0 ? " 2P" : ""));
+        }
+        var keys = (String[][]) staticField(KeyConfiguration.class, "KEYS");
+        eq(keys[4][KeyConfiguration.lr2ButtonRow(4, false, 130)], "2P-F-SCR", "14K 2P SC LEFT label");
+        eq(keys[3][KeyConfiguration.lr2ButtonRow(3, false, 125)], "2P-5 KEY", "10K 2P KEY5 label");
+        eq(keys[0][KeyConfiguration.lr2ButtonRow(0, false, 111)], "R-SCR", "5K SC RIGHT label");
+
+        invoke(view, "setMode", new Class<?>[]{int.class}, 1); // 7 KEYS
+        set(view, KeyConfiguration.class, "cursorpos", 0);
+        check(BooleanPropertyFactory.getBooleanProperty(400).get(view), "7KEY page");
+        check(!BooleanPropertyFactory.getBooleanProperty(401).get(view), "not 9KEY page");
+        check(!BooleanPropertyFactory.getBooleanProperty(402).get(view), "not 5KEY page");
+        check(BooleanPropertyFactory.getBooleanProperty("keyconfig_mode_7keys").get(view), "7 KEYS mode option");
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_MODE_5KEYS + 1).get(view), "mode option id");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_MODE).get(view), "7 KEYS", "mode name");
+        eq(StringPropertyFactory.getStringProperty("keyconfig_target").get(view), "1 KEY", "target name");
+        eq(image(view, 143), 0, "page frame");
+        eq(image(view, 101), 1, "selected target");
+        eq(image(view, 102), 0, "other target");
+        eq(image(view, 121), Integer.MIN_VALUE, "2P target hidden in 7 KEYS");
+        eq(image(view, 140), 1, "cursor frame");
+        eq(image(view, 141), Integer.MIN_VALUE, "other page cursor hidden");
+        EventFactory.getEvent(140).exec(view, 1, 0);
+        eq((int) field(view, "cursorpos"), 1, "cursor next");
+        eq(image(view, 140), 2, "cursor next frame");
+        EventFactory.getEvent(140).exec(view, -1, 0);
+        EventFactory.getEvent(140).exec(view, -1, 0);
+        eq((int) field(view, "cursorpos"), 10, "cursor wraps to SELECT");
+        eq(image(view, 140), 11, "SELECT frame");
+        EventFactory.getEvent(140).exec(view, 1, 0);
+        eq((int) field(view, "cursorpos"), 0, "cursor skips unused 2P targets");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_CURSOR).exec(view, 1, 0);
+        eq((int) field(view, "cursorpos"), 1, "row cursor");
+
+        // 14 KEYS: both START buttons select the same row; the frame follows the clicked one.
+        invoke(view, "setMode", new Class<?>[]{int.class}, 4);
+        EventFactory.getEvent(132).exec(view);
+        eq((int) field(view, "cursorpos"), 18, "2P START row");
+        eq(image(view, 140), 21, "2P START frame");
+        eq(image(view, 132), 1, "2P START selected");
+        eq(image(view, 112), 0, "1P START not selected");
+        EventFactory.getEvent("keyconfig_target1").exec(view);
+        eq((int) field(view, "cursorpos"), 0, "target by name");
+
+        // Slots: #0 keyboard, #1 controller 1, #2 controller 2 (DP), #3 MIDI, #4- unused.
+        var keyboard = (PlayModeConfig.KeyboardConfig) field(view, "keyboardConfig");
+        eq(StringPropertyFactory.getStringProperty(40).get(view),
+                com.badlogic.gdx.Input.Keys.toString(keyboard.getKeyAssign()[0]), "keyboard slot text");
+        eq(StringPropertyFactory.getStringProperty(44).get(view), "", "unused slot text");
+        eq(StringPropertyFactory.getStringProperty("keyconfig_slot5").get(view), "", "unused slot by name");
+        eq(image(view, 150), 0, "keyboard slot");
+        eq(image(view, 152), 0, "controller 2 slot in DP");
+        eq(image(view, 154), Integer.MIN_VALUE, "unused slot hidden");
+        EventFactory.getEvent(154).exec(view);
+        check(!(boolean) field(view, "keyinput"), "unused slot ignored");
+        EventFactory.getEvent(151).exec(view);
+        check((boolean) field(view, "keyinput"), "controller 1 slot capture");
+        eq((int) field(view, "captureSlot"), KeyConfiguration.SLOT_CONTROLLER1, "capture slot");
+        eq(image(view, 151), 1, "capturing slot frame");
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_WAITING_INPUT).get(view), "waiting option");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_STATUS).get(view),
+                "Waiting for Controller 1 input (Esc to cancel)", "waiting status");
+        EventFactory.getEvent(140).exec(view, 1, 0);
+        eq((int) field(view, "cursorpos"), 0, "cursor locked while waiting");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_CANCEL).exec(view);
+        check(!(boolean) field(view, "keyinput"), "cancel");
+        eq((int) field(view, "captureSlot"), -1, "capture slot reset");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_ASSIGN).exec(view);
+        eq((int) field(view, "captureSlot"), -1, "any-device capture");
+        EventFactory.getEvent("keyconfig_cancel").exec(view);
+
+        invoke(view, "setMode", new Class<?>[]{int.class}, 1);
+        eq(image(view, 152), Integer.MIN_VALUE, "no controller 2 slot in SP");
+        check(!BooleanPropertyFactory.getBooleanProperty("keyconfig_controller2").get(view), "controller 2 option");
+
+        // Controller assignment can be limited to one controller slot.
+        var configs = new PlayModeConfig.ControllerConfig[]{new PlayModeConfig.ControllerConfig(), new PlayModeConfig.ControllerConfig()};
+        configs[0].setName("A"); configs[1].setName("B");
+        configs[0].setKeyAssign(new int[]{-1}); configs[1].setKeyAssign(new int[]{-1});
+        eq(KeyConfiguration.assignController(configs, 0, "A", 3, i -> {}, 1), -1, "wrong controller for slot");
+        eq(KeyConfiguration.assignController(configs, 0, "B", 3, i -> {}, 1), 1, "controller for slot");
+        eq(configs[1].getKeyAssign()[0], 3, "slot assignment");
+
+        // LR2 pages: 9 KEYS and 5 KEYS, and skipping 24 KEYS modes for LR2 skins.
+        invoke(view, "setMode", new Class<?>[]{int.class}, 2);
+        check(BooleanPropertyFactory.getBooleanProperty(401).get(view) && !BooleanPropertyFactory.getBooleanProperty(400).get(view), "9KEY page");
+        eq(image(view, 143), 1, "9KEY page frame");
+        invoke(view, "setMode", new Class<?>[]{int.class}, 3);
+        check(BooleanPropertyFactory.getBooleanProperty(402).get(view), "10 KEYS uses 5KEY page");
+        invoke(view, "setMode", new Class<?>[]{int.class}, 5);
+        eq(image(view, 143), Integer.MIN_VALUE, "24 KEYS has no LR2 page");
+        check(!BooleanPropertyFactory.getBooleanProperty(400).get(view), "24 KEYS no 7KEY page");
+        var skin = new KeyConfigurationSkin(header());
+        view.setSkin(skin);
+        invoke(view, "setMode", new Class<?>[]{int.class}, 4);
+        EventFactory.getEvent(143).exec(view, 1, 0);
+        eq(view.getModeIndex(), 5, "beatoraja skins reach 24 KEYS");
+        skin.setLr2Layout(true);
+        invoke(view, "setMode", new Class<?>[]{int.class}, 4);
+        EventFactory.getEvent(143).exec(view, 1, 0);
+        eq(view.getModeIndex(), 0, "LR2 skins skip 24 KEYS");
+        EventFactory.getEvent(143).exec(view, -1, 0);
+        eq(view.getModeIndex(), 4, "LR2 skins skip 24 KEYS backwards");
+        view.setSkin(null);
+    }
+
+    private static int image(KeyConfiguration view, int id) {
+        return IntegerPropertyFactory.getImageIndexProperty(id).get(view);
+    }
+
+    private static Object staticField(Class<?> owner, String name) throws Exception {
+        Field field = owner.getDeclaredField(name); field.setAccessible(true); return field.get(null);
     }
 
     private static SkinHeader header() {

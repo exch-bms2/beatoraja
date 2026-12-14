@@ -106,25 +106,45 @@ public class EventFactory {
 	 * Groups numbered Events by their IDs and skin-facing name pattern.
 	 */
 	private enum EventPattern {
-		KEY_ASSIGN(keyAssignIds(), "keyassign",
+		/** 行 n を入力待ちにする(名前 keyassign1-54 のみ。数値 ID 101- は LR2 互換の割り当て対象ボタン) */
+		KEY_ASSIGN(null, 54, "keyassign",
 				(index, eventId) -> createZeroArgEvent(EventType.changeKeyAssign(index), eventId)),
+		/** LR2互換: 割り当て対象を選ぶ(101-113: 1P, 121-133: 2P) */
+		KEYCONFIG_TARGET(keyConfigTargetIds(), 26, "keyconfig_target",
+				(index, eventId) -> createZeroArgEvent(state -> {
+					if (state instanceof KeyConfiguration keyconfig) keyconfig.selectLr2Button(eventId);
+				}, eventId)),
+		/** LR2互換: 割り当てスロット #0-#7(150-157)へのデバイスを限定した入力待ち */
+		KEYCONFIG_SLOT(numberedIds(SkinProperty.BUTTON_KEYCONFIG_SLOT1, KeyConfiguration.SLOT_COUNT), KeyConfiguration.SLOT_COUNT,
+				"keyconfig_slot",
+				(index, eventId) -> createZeroArgEvent(state -> {
+					if (state instanceof KeyConfiguration keyconfig) keyconfig.startSlotAssign(index);
+				}, eventId)),
 		PRACTICE_ITEM(numberedIds(SkinProperty.BUTTON_PRACTICE_ITEM1, 16), "practice_item",
 				(index, eventId) -> createTwoArgEvent((state, arg1, arg2) -> state.executeEvent(eventId, arg1, arg2), eventId));
 
+		/** 数値 ID。null なら名前でだけ参照できる */
 		private final int[] ids;
 		private final String namePrefix;
 		private final Event[] events;
 
 		EventPattern(int[] ids, String namePrefix, EventGenerator generator) {
+			this(ids, ids.length, namePrefix, generator);
+		}
+
+		EventPattern(int[] ids, int count, String namePrefix, EventGenerator generator) {
 			this.ids = ids;
 			this.namePrefix = namePrefix;
-			this.events = new Event[ids.length];
-			for (int index = 0; index < ids.length; index++) {
-				events[index] = generator.create(index, ids[index]);
+			this.events = new Event[count];
+			for (int index = 0; index < count; index++) {
+				events[index] = generator.create(index, ids != null ? ids[index] : Integer.MIN_VALUE);
 			}
 		}
 
 		private Event getById(int eventId) {
+			if (ids == null) {
+				return null;
+			}
 			for (int index = 0; index < ids.length; index++) {
 				if (ids[index] == eventId) {
 					return events[index];
@@ -173,13 +193,12 @@ public class EventFactory {
 			return ids;
 		}
 
-		private static int[] keyAssignIds() {
-			int[] ids = new int[54];
-			for (int index = 0; index < 39; index++) {
-				ids[index] = 101 + index;
-			}
-			for (int index = 39; index < ids.length; index++) {
-				ids[index] = 150 + index - 39;
+		private static int[] keyConfigTargetIds() {
+			int count = SkinProperty.BUTTON_KEYCONFIG_1P_SELECT - SkinProperty.BUTTON_KEYCONFIG_1P_KEY1 + 1;
+			int[] ids = new int[count * 2];
+			for (int index = 0; index < count; index++) {
+				ids[index] = SkinProperty.BUTTON_KEYCONFIG_1P_KEY1 + index;
+				ids[count + index] = SkinProperty.BUTTON_KEYCONFIG_2P_KEY1 + index;
 			}
 			return ids;
 		}
@@ -299,6 +318,31 @@ public class EventFactory {
 				configuration.changePreviewScenario(arg1);
 			}
 		}),
+		/** LR2互換: 7KEY / 9KEY / 5KEY ページの選択中キー。選択を前後に移動する(arg1 &gt;= 0 で次) */
+		keyconfig_cursor_7key(SkinProperty.BUTTON_KEYCONFIG_CURSOR_7KEY, keyConfig((keyconfig, arg1) -> keyconfig.moveLr2Cursor(arg1))),
+		keyconfig_cursor_9key(SkinProperty.BUTTON_KEYCONFIG_CURSOR_9KEY, keyConfig((keyconfig, arg1) -> keyconfig.moveLr2Cursor(arg1))),
+		keyconfig_cursor_5key(SkinProperty.BUTTON_KEYCONFIG_CURSOR_5KEY, keyConfig((keyconfig, arg1) -> keyconfig.moveLr2Cursor(arg1))),
+		/** LR2互換: キーコンフィグのモードを切り替える(arg1 &gt;= 0 で次) */
+		keyconfig_mode(SkinProperty.BUTTON_KEYCONFIG_MODE, keyConfig((keyconfig, arg1) -> keyconfig.changeMode(arg1))),
+		/** キーコンフィグ: 選択を行の順に前後へ移動する(arg1 &gt;= 0 で次) */
+		keyconfig_cursor(SkinProperty.BUTTON_KEYCONFIG_CURSOR, keyConfig((keyconfig, arg1) -> keyconfig.moveCursor(arg1))),
+		keyconfig_assign(SkinProperty.BUTTON_KEYCONFIG_ASSIGN, keyConfig(keyconfig -> keyconfig.setKeyAssignMode(keyconfig.getCursor()))),
+		keyconfig_delete(SkinProperty.BUTTON_KEYCONFIG_DELETE, keyConfig(KeyConfiguration::deleteAssign)),
+		keyconfig_cancel(SkinProperty.BUTTON_KEYCONFIG_CANCEL, keyConfig(KeyConfiguration::cancel)),
+		keyconfig_controller1(SkinProperty.BUTTON_KEYCONFIG_CONTROLLER1, keyConfig(keyconfig -> keyconfig.cycleController(0))),
+		keyconfig_controller2(SkinProperty.BUTTON_KEYCONFIG_CONTROLLER2, keyConfig(keyconfig -> keyconfig.cycleController(1))),
+		keyconfig_select_controller1(SkinProperty.BUTTON_KEYCONFIG_SELECT_CONTROLLER1, keyConfig(keyconfig -> keyconfig.selectControllerByPress(0))),
+		keyconfig_select_controller2(SkinProperty.BUTTON_KEYCONFIG_SELECT_CONTROLLER2, keyConfig(keyconfig -> keyconfig.selectControllerByPress(1))),
+		keyconfig_default_keyboard(SkinProperty.BUTTON_KEYCONFIG_DEFAULT_KEYBOARD,
+				keyConfig(keyconfig -> keyconfig.restoreDefault(KeyConfiguration.SLOT_KEYBOARD))),
+		keyconfig_default_controller(SkinProperty.BUTTON_KEYCONFIG_DEFAULT_CONTROLLER,
+				keyConfig(keyconfig -> keyconfig.restoreDefault(KeyConfiguration.SLOT_CONTROLLER1))),
+		keyconfig_default_midi(SkinProperty.BUTTON_KEYCONFIG_DEFAULT_MIDI,
+				keyConfig(keyconfig -> keyconfig.restoreDefault(KeyConfiguration.SLOT_MIDI))),
+		keyconfig_musicselect_input(SkinProperty.BUTTON_KEYCONFIG_MUSICSELECT_INPUT,
+				keyConfig((keyconfig, arg1) -> keyconfig.changeMusicSelectInput(arg1))),
+		keyconfig_shortcuts(SkinProperty.BUTTON_KEYCONFIG_SHORTCUTS, keyConfig(KeyConfiguration::openShortcuts)),
+		keyconfig_back(SkinProperty.BUTTON_KEYCONFIG_BACK, keyConfig(KeyConfiguration::back)),
 		play(15, (state) -> {
 			if(state instanceof MusicSelector) {
 				((MusicSelector) state).selectSong(BMSPlayerMode.PLAY);
@@ -1080,6 +1124,18 @@ public class EventFactory {
 	    	};
 	    }
 	    
+	    private static Consumer<MainState> keyConfig(final Consumer<KeyConfiguration> action) {
+	    	return (state) -> {
+	    		if (state instanceof KeyConfiguration keyconfig) action.accept(keyconfig);
+	    	};
+	    }
+
+	    private static BiConsumer<MainState, Integer> keyConfig(final BiConsumer<KeyConfiguration, Integer> action) {
+	    	return (state, arg1) -> {
+	    		if (state instanceof KeyConfiguration keyconfig) action.accept(keyconfig, arg1);
+	    	};
+	    }
+
 	    private static Consumer<MainState> changeKeyAssign(final int index) {
 	    	return (state) -> {
 	    		if(state instanceof KeyConfiguration) {

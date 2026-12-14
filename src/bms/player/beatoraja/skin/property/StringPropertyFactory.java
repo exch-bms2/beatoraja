@@ -131,8 +131,12 @@ public class StringPropertyFactory {
 	 * Groups numbered String properties by their ID range and skin-facing name pattern.
 	 */
 	private enum StringPropertyPattern {
-		KEY_1_TO_10(40, 10, StringType::createKeyname, new NamePattern("key", "")),
-		KEY_11_TO_54(240, 44, index -> StringType.createKeyname(index + 10), new NamePattern("key", "", value -> value - 11)),
+		/** 行 n の割り当て名(名前 key1-54 のみ。数値 ID 40-47 は LR2 互換のスロット) */
+		KEY(-1, 54, StringType::createKeyname, new NamePattern("key", "")),
+		/** LR2互換: 選択中キーの割り当てスロット #0-#7 の割り当て名 */
+		KEYCONFIG_SLOT(STRING_KEYCONFIG_SLOT1, KeyConfiguration.SLOT_COUNT,
+				index -> state -> state instanceof KeyConfiguration keyconfig ? keyconfig.getSlotText(index) : "",
+				new NamePattern("keyconfig_slot", "")),
 		SKIN_CATEGORY(STRING_SKIN_CUSTOMIZE_CATEGORY1, 10, StringType::createSkincategory, new NamePattern("skincategory", "")),
 		SKIN_ITEM(STRING_SKIN_CUSTOMIZE_ITEM1, 10, StringType::createSkinitem, new NamePattern("skinitem", "")),
 		RANKING_NAME(STRING_RANKING1_NAME, 10, StringType::createRankingname, new NamePattern("rankingname", "")),
@@ -159,6 +163,7 @@ public class StringPropertyFactory {
 		static {
 			// Preserve declaration-order precedence if ranges overlap.
 			for (StringPropertyPattern pattern : PATTERNS) {
+				if (pattern.firstId < 0) continue; // 名前でだけ参照できる
 				for (int index = 0; index < pattern.properties.length; index++) {
 					int id = pattern.firstId + index;
 					if (!BY_ID.containsKey(id)) BY_ID.put(id, pattern.properties[index]);
@@ -254,6 +259,13 @@ public class StringPropertyFactory {
 				? result.getDisplayScoringRuleName() : scoringRuleName(state, false)),
 		configured_primary_scoring_rule(STRING_CONFIGURED_PRIMARY_SCORING_RULE, state -> scoringRuleName(state, true)),
 		scoring_rule(STRING_SCORING_RULE, state -> state instanceof MusicResult result ? result.getDisplayScoringSummary() : ""),
+		keyconfig_mode(STRING_KEYCONFIG_MODE, keyConfig(KeyConfiguration::getModeName)),
+		keyconfig_target(STRING_KEYCONFIG_TARGET, keyConfig(KeyConfiguration::getTargetName)),
+		keyconfig_controller1(STRING_KEYCONFIG_CONTROLLER1, keyConfig(keyconfig -> keyconfig.getControllerName(0))),
+		keyconfig_controller2(STRING_KEYCONFIG_CONTROLLER2, keyConfig(keyconfig -> keyconfig.getControllerName(1))),
+		keyconfig_input_device(STRING_KEYCONFIG_INPUT_DEVICE, keyConfig(KeyConfiguration::getInputDevice)),
+		keyconfig_status(STRING_KEYCONFIG_STATUS, keyConfig(KeyConfiguration::getStatus)),
+		keyconfig_musicselect_input(STRING_KEYCONFIG_MUSICSELECT_INPUT, keyConfig(KeyConfiguration::getMusicSelectInputName)),
 		primary_scoring_details(STRING_PRIMARY_SCORING_DETAILS, state -> state instanceof MusicResult result ? result.getPrimaryScoringDetails() : ""),
 		
 		rival(1, (state) -> {
@@ -508,6 +520,10 @@ public class StringPropertyFactory {
 			};
 		}
 		
+		private static StringProperty keyConfig(final java.util.function.Function<KeyConfiguration, String> getter) {
+			return (state) -> state instanceof KeyConfiguration keyconfig ? getter.apply(keyconfig) : "";
+		}
+
 		private static StringProperty createKeyname(final int index) {
 			return (state) -> {
 				if (state instanceof KeyConfiguration keyconfig) {
