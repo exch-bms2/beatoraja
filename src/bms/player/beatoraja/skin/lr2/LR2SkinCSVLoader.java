@@ -895,6 +895,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 			case RESULT -> new LR2ResultSkinLoader(src, c);
 			case COURSE_RESULT -> new LR2CourseResultSkinLoader(src, c);
 			case SKIN_SELECT -> new LR2SkinSelectSkinLoader(src, c);
+			case KEY_CONFIG -> new LR2KeyConfigSkinLoader(src, c);
 			default -> null;
 		};
 	}

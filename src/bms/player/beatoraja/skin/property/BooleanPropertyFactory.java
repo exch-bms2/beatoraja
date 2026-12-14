@@ -19,6 +19,7 @@ import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.SkinProperty;
+import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.song.SongData;
 
 import java.util.function.Predicate;
@@ -119,21 +120,33 @@ public class BooleanPropertyFactory {
 	 * Groups numbered Boolean properties by their ID range and skin-facing name pattern.
 	 */
 	private enum BooleanPropertyPattern {
-		PRACTICE_ITEM(OPTION_PRACTICE_ITEM1, 16, "", false),
-		PRACTICE_ITEM_SELECTED(OPTION_PRACTICE_ITEM1_SELECTED, 16, "_selected", true);
-
-		private static final String PREFIX = "practice_item";
+		PRACTICE_ITEM(OPTION_PRACTICE_ITEM1, 16, "practice_item", "", index -> createPracticeItemProperty(index, false)),
+		PRACTICE_ITEM_SELECTED(OPTION_PRACTICE_ITEM1_SELECTED, 16, "practice_item", "_selected",
+				index -> createPracticeItemProperty(index, true)),
+		/** キーコンフィグ: 特定のデバイスだけを受け付ける入力待ち中(keyconfig_waiting_keyboard など) */
+		KEYCONFIG_WAITING_SLOT(OPTION_KEYCONFIG_WAITING_KEYBOARD, 4, "keyconfig_waiting_slot", "",
+				index -> new DrawProperty(DrawProperty.TYPE_NO_STATIC,
+						state -> state instanceof KeyConfiguration keyconfig && keyconfig.getCaptureSlot() == index)),
+		KEYCONFIG_ROW(OPTION_KEYCONFIG_ROW1, KeyConfiguration.LIST_ROWS, "keyconfig_row", "",
+				index -> new DrawProperty(DrawProperty.TYPE_NO_STATIC,
+						state -> state instanceof KeyConfiguration keyconfig && keyconfig.hasListRow(index))),
+		KEYCONFIG_ROW_SELECTED(OPTION_KEYCONFIG_ROW1_SELECTED, KeyConfiguration.LIST_ROWS, "keyconfig_row", "_selected",
+				index -> new DrawProperty(DrawProperty.TYPE_NO_STATIC,
+						state -> state instanceof KeyConfiguration keyconfig && keyconfig.isListRowSelected(index)));
 
 		private final int firstId;
+		private final String prefix;
 		private final String suffix;
 		private final BooleanProperty[] properties;
 
-		BooleanPropertyPattern(int firstId, int count, String suffix, boolean selected) {
+		BooleanPropertyPattern(int firstId, int count, String prefix, String suffix,
+				java.util.function.IntFunction<BooleanProperty> factory) {
 			this.firstId = firstId;
+			this.prefix = prefix;
 			this.suffix = suffix;
 			this.properties = new BooleanProperty[count];
 			for (int index = 0; index < count; index++) {
-				properties[index] = createPracticeItemProperty(index, selected);
+				properties[index] = factory.apply(index);
 			}
 		}
 
@@ -143,15 +156,15 @@ public class BooleanPropertyFactory {
 		}
 
 		private BooleanProperty getByName(String name) {
-			if (name == null || !name.startsWith(PREFIX) || !name.endsWith(suffix)) {
+			if (name == null || !name.startsWith(prefix) || !name.endsWith(suffix)) {
 				return null;
 			}
 			int end = name.length() - suffix.length();
-			if (end <= PREFIX.length()) {
+			if (end <= prefix.length()) {
 				return null;
 			}
 			try {
-				int index = Integer.parseInt(name.substring(PREFIX.length(), end)) - 1;
+				int index = Integer.parseInt(name.substring(prefix.length(), end)) - 1;
 				return index >= 0 && index < properties.length ? properties[index] : null;
 			} catch (NumberFormatException e) {
 				return null;
@@ -486,6 +499,25 @@ public class BooleanPropertyFactory {
 	
 	public enum BooleanType {
 
+		keyconfig_page_9key(OPTION_KEYCONFIG_PAGE_9KEY, DrawProperty.TYPE_NO_STATIC,
+				state -> state instanceof KeyConfiguration keyconfig && keyconfig.getLr2Page() == 1),
+		keyconfig_page_5key(OPTION_KEYCONFIG_PAGE_5KEY, DrawProperty.TYPE_NO_STATIC,
+				state -> state instanceof KeyConfiguration keyconfig && keyconfig.getLr2Page() == 2),
+		keyconfig_mode_5keys(OPTION_KEYCONFIG_MODE_5KEYS, keyConfigMode(0)),
+		keyconfig_mode_7keys(OPTION_KEYCONFIG_MODE_5KEYS + 1, keyConfigMode(1)),
+		keyconfig_mode_9keys(OPTION_KEYCONFIG_MODE_5KEYS + 2, keyConfigMode(2)),
+		keyconfig_mode_10keys(OPTION_KEYCONFIG_MODE_5KEYS + 3, keyConfigMode(3)),
+		keyconfig_mode_14keys(OPTION_KEYCONFIG_MODE_5KEYS + 4, keyConfigMode(4)),
+		keyconfig_mode_24keys(OPTION_KEYCONFIG_MODE_5KEYS + 5, keyConfigMode(5)),
+		keyconfig_mode_24keys_double(OPTION_KEYCONFIG_MODE_24KEYS_DOUBLE, keyConfigMode(6)),
+		keyconfig_2p_side(OPTION_KEYCONFIG_2P_SIDE, DrawProperty.TYPE_NO_STATIC,
+				state -> state instanceof KeyConfiguration keyconfig && keyconfig.isEditingRightSide()),
+		keyconfig_waiting_input(OPTION_KEYCONFIG_WAITING_INPUT, DrawProperty.TYPE_NO_STATIC,
+				state -> state instanceof KeyConfiguration keyconfig && keyconfig.isWaitingInput()),
+		keyconfig_device_selecting(OPTION_KEYCONFIG_DEVICE_SELECTING, DrawProperty.TYPE_NO_STATIC,
+				state -> state instanceof KeyConfiguration keyconfig && keyconfig.isSelectingDevice()),
+		keyconfig_controller2(OPTION_KEYCONFIG_CONTROLLER2, DrawProperty.TYPE_NO_STATIC,
+				state -> state instanceof KeyConfiguration keyconfig && keyconfig.hasController2()),
 		result_level_review_editable(OPTION_RESULT_LEVEL_REVIEW_EDITABLE, DrawProperty.TYPE_NO_STATIC,
 				state -> state instanceof MusicResult result && result.getEditableLevelReview() != null),
 		table_song(OPTION_TABLE_SONG, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
@@ -973,8 +1005,12 @@ public class BooleanPropertyFactory {
 		trophy_option_exrandom(OPTION_CLEAR_EXRANDOM, new TrophyDrawCondition(SongTrophy.EX_RANDOM)),
 		trophy_option_exsrandom(OPTION_CLEAR_EXSRANDOM, new TrophyDrawCondition(SongTrophy.EX_S_RANDOM)),
 
+		/** キーコンフィグ画面では LR2 互換の 7KEY ページ({@link SkinProperty#OPTION_KEYCONFIG_PAGE_7KEY}) */
 		constant(OPTION_CONSTANT, new DrawProperty(DrawProperty.TYPE_NO_STATIC,
 				state -> {
+					if (state instanceof KeyConfiguration keyconfig) {
+						return keyconfig.getLr2Page() == 0;
+					}
 					if (state instanceof MusicSelector || state instanceof MusicDecide || state instanceof BMSPlayer || state instanceof AbstractResult) {
 						final PlayConfig pc = PlayConfigPropertyResolver.get(state);
 						return pc != null && pc.isEnableConstant();
@@ -992,6 +1028,11 @@ public class BooleanPropertyFactory {
 		 */
 		private final BooleanProperty property;
 		
+		private static BooleanProperty keyConfigMode(int mode) {
+			return new DrawProperty(DrawProperty.TYPE_NO_STATIC,
+					state -> state instanceof KeyConfiguration keyconfig && keyconfig.getModeIndex() == mode);
+		}
+
 		private BooleanType(int id, BooleanProperty property) {
 			this.id = id;
 			this.property = property;

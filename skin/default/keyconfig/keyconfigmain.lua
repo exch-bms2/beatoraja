@@ -1,17 +1,5 @@
-
-local function append_all(list, list1)
-	for i, v in ipairs(list1) do
-		table.insert(list, v)
-	end
-end
-
-local property = {
-}
-
-
-local filepath = {
-}
-
+-- Key configuration screen. Coordinates use the skin's bottom-left origin.
+-- IDs are listed in docs/keyconfig-skin.md.
 local header = {
 	type = 8,
 	name = "beatoraja default (lua)",
@@ -20,28 +8,146 @@ local header = {
 	scene = 3000,
 	input = 500,
 	fadeout = 500,
-	property = property,
-	filepath = filepath
+	property = {},
+	filepath = {}
 }
 
-local function main()
+local ROWS = 16 -- KeyConfiguration.LIST_ROWS
 
+local function main()
 	local skin = {}
-	for k, v in pairs(header) do
-		skin[k] = v
+	for k, v in pairs(header) do skin[k] = v end
+	skin.source = {{id = "palette", path = "palette.png"}}
+	skin.font = {{id = 0, path = "../../../font/VL-Gothic-Regular.ttf"}}
+	skin.image = {{id = "white", src = "palette", x = 0, y = 0, w = 1, h = 1}}
+	skin.imageset, skin.value, skin.text, skin.slider, skin.destination = {}, {}, {}, {}, {}
+
+	-- Mocha-Repository dark palette (same as the skin configuration screen)
+	local c = {
+		bg = {33, 26, 23}, panel = {45, 36, 32}, field = {59, 47, 41},
+		line = {96, 76, 65}, text = {244, 232, 222}, muted = {203, 185, 171},
+		accent = {233, 185, 143}, well = {38, 30, 27}, wait = {120, 62, 50}
+	}
+	local function place(id, x, y, w, h, color, extra)
+		color = color or c.text
+		local dest = {id = id, dst = {{x = x, y = y, w = w, h = h,
+			r = color[1], g = color[2], b = color[3], a = color[4] or 255}}}
+		for k, v in pairs(extra or {}) do dest[k] = v end
+		table.insert(skin.destination, dest)
+	end
+	local function rect(x, y, w, h, color, op) place("white", x, y, w, h, color, op and {op = op} or nil) end
+	local function text(id, label, x, y, w, size, color, ref, align, op)
+		table.insert(skin.text, {id = id, font = 0, size = size, align = align or 0,
+			constantText = label, ref = ref or 0, overflow = 1})
+		place(id, x, y, w, size, color, op and {op = op} or nil)
+	end
+	-- A click area with a hover highlight. click: 0 = arg 1, 2 = left half -1 / right half +1
+	local function hit(id, event, x, y, w, h, click, op)
+		table.insert(skin.image, {id = id, src = "palette", x = 0, y = 0, w = 1, h = 1,
+			act = event, click = click or 0})
+		place(id, x, y, w, h, {255, 255, 255, 0}, op and {op = op} or nil)
+		place("white", x, y, w, h, {c.line[1], c.line[2], c.line[3], 110},
+			{mouseRect = {x = 0, y = 0, w = w, h = h}, op = op})
+	end
+	local function button(id, event, x, y, w, h, label, click, op)
+		rect(x, y, w, h, c.field, op)
+		hit(id, event, x, y, w, h, click, op)
+		if label then
+			text(id .. "-text", label, x + w / 2, y + (h - 15) / 2, w - 12, 15, c.text, nil, 1, op)
+		end
 	end
 
+	rect(0, 0, 1280, 720, c.bg)
+	rect(0, 656, 1280, 64, c.panel)
+	rect(0, 656, 1280, 1, c.line)
+	rect(0, 0, 1280, 56, c.panel)
+	rect(0, 56, 1280, 1, c.line)
+	rect(24, 678, 4, 22, c.accent)
+	text("title", "キーコンフィグ", 40, 678, 240, 26, c.text)
 
-	skin.source = {}
-	skin.font = {}
+	-- Mode: left half = previous, right half = next
+	button("mode", 143, 400, 668, 360, 40, nil, 2)
+	text("mode-prev", "<", 416, 679, 24, 18, c.accent)
+	text("mode-name", nil, 580, 679, 280, 18, c.text, 3100, 1)
+	text("mode-next", ">", 720, 679, 24, 18, c.accent)
+	text("mode-help", "左側で前のモード / 右側で次のモード", 1256, 681, 400, 13, c.muted, nil, 2)
 
-	skin.image = {}
+	-- Assignment list: target, keyboard, controller 1, controller 2, MIDI
+	local listX, listW = 24, 832
+	local columns = {
+		{title = "キーボード", x = 196, event = 3140, ref = 3130, slot = 0},
+		{title = "コントローラー1", x = 362, event = 3160, ref = 3150, slot = 1},
+		{title = "コントローラー2", x = 528, event = 3180, ref = 3170, slot = 2, op = 3110},
+		{title = "MIDI", x = 694, event = 3200, ref = 3190, slot = 3}
+	}
+	local cellW, rowH, top = 154, 32, 572
+	rect(listX, 70, listW, 572, c.panel)
+	text("head-target", "対象", 40, 616, 140, 13, c.muted)
+	for i, col in ipairs(columns) do
+		text("head-" .. i, col.title, col.x + cellW / 2, 616, cellW, 13, c.muted, nil, 1, col.op and {col.op} or nil)
+	end
+	rect(listX, 608, listW, 1, c.line)
+	for i = 1, ROWS do
+		local y = top - (i - 1) * rowH
+		local exists, selected = 3119 + i, 3139 + i
+		if i % 2 == 0 then rect(listX, y, listW, rowH, c.well, {exists}) end
+		rect(listX, y, listW, rowH, c.field, {selected})
+		rect(listX, y, listW, rowH, c.wait, {selected, 3108})
+		rect(listX, y, 4, rowH, c.accent, {selected})
+		hit("row-" .. i, 3119 + i, listX, y, 166, rowH, 0, {exists})
+		text("row-label-" .. i, nil, 40, y + 8, 148, 15, c.text, 3109 + i, 0, {exists})
+		for j, col in ipairs(columns) do
+			local op = {exists}
+			if col.op then table.insert(op, col.op) end
+			rect(col.x + 2, y + 3, cellW - 4, rowH - 6, c.accent, {selected, 3111 + col.slot})
+			hit("cell-" .. j .. "-" .. i, col.event + i - 1, col.x + 2, y + 3, cellW - 4, rowH - 6, 0, op)
+			text("cell-text-" .. j .. "-" .. i, nil, col.x + cellW / 2, y + 8, cellW - 12, 15, c.text,
+				col.ref + i - 1, 1, op)
+		end
+	end
+	text("list-help", "行をクリックで選択、もう一度で割り当て / セルをクリックでそのデバイスだけ割り当て",
+		40, 80, listW - 32, 12, c.muted)
 
-	skin.imageset = {}
-	skin.value = {}
-	skin.text = {}
-	skin.slider = {}
-	skin.destination = {}
+	-- Selected target and status
+	local px, pw = 880, 376
+	rect(px, 70, pw, 572, c.panel)
+	text("target-heading", "選択中", px + 20, 610, 160, 13, c.muted)
+	text("position", nil, px + pw - 20, 610, 160, 13, c.muted, 3107, 2)
+	text("target", nil, px + 20, 576, pw - 40, 24, c.text, 3101)
+	text("device", nil, px + 20, 548, pw - 40, 14, c.muted, 3104)
+	text("status", nil, px + 20, 526, pw - 40, 15, c.accent, 3105)
+	button("assign", 3101, px + 20, 474, 108, 34, "割り当て")
+	button("delete", 3102, px + 134, 474, 108, 34, "削除")
+	button("cancel", 3103, px + 248, 474, 108, 34, "取り消し")
+
+	-- Controllers
+	rect(px + 20, 456, pw - 40, 1, c.line)
+	text("c1-heading", "コントローラー1", px + 20, 430, 200, 13, c.muted)
+	text("c1-name", nil, px + 20, 406, pw - 40, 15, c.text, 3102)
+	button("c1-next", 3104, px + 20, 364, 164, 32, "次の機器")
+	button("c1-press", 3106, px + 192, 364, 164, 32, "押して選択")
+	text("c2-heading", "コントローラー2", px + 20, 334, 200, 13, c.muted, nil, 0, {3110})
+	text("c2-name", nil, px + 20, 310, pw - 40, 15, c.text, 3103, 0, {3110})
+	button("c2-next", 3105, px + 20, 268, 164, 32, "次の機器", 0, {3110})
+	button("c2-press", 3107, px + 192, 268, 164, 32, "押して選択", 0, {3110})
+
+	-- Music select input, defaults, shortcuts
+	rect(px + 20, 252, pw - 40, 1, c.line)
+	text("select-heading", "選曲画面の入力", px + 20, 226, 200, 13, c.muted)
+	button("select-input", 3111, px + 20, 184, pw - 40, 32, nil, 2)
+	text("select-prev", "<", px + 32, 192, 16, 16, c.accent)
+	text("select-value", nil, px + pw / 2, 192, 240, 16, c.text, 3106, 1)
+	text("select-next", ">", px + pw - 48, 192, 16, 16, c.accent)
+	text("default-heading", "既定値に戻す", px + 20, 158, 200, 13, c.muted)
+	button("default-kb", 3108, px + 20, 116, 108, 32, "キーボード")
+	button("default-ctrl", 3109, px + 134, 116, 108, 32, "コントローラー")
+	button("default-midi", 3110, px + 248, 116, 108, 32, "MIDI")
+	button("shortcuts", 3112, px + 20, 80, 164, 28, "ショートカット")
+	button("back", 3113, px + 192, 80, 164, 28, "保存して戻る")
+
+	text("footer-keys", "↑↓ 選択   ←→ モード   Enter 割り当て   Del 削除   Esc 保存して戻る", 24, 20, 640, 15, c.text)
+	text("footer-device", "1 選曲入力   2/3 機器切替   4/5 押して選択   7/8/9 既定値   0 ショートカット",
+		1256, 20, 560, 13, c.muted, nil, 2)
 	return skin
 end
 

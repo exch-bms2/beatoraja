@@ -15,6 +15,7 @@ import com.badlogic.gdx.Gdx;
 
 import bms.model.BMSModel;
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.ir.IRScoreData;
 import bms.player.beatoraja.ir.RankingData;
@@ -1092,6 +1093,12 @@ public class IntegerPropertyFactory {
 				}
 				return 0;
 			};
+		}
+
+		if (KeyConfiguration.isLr2ImageIndexId(optionid)) {
+			// LR2互換: キーコンフィグの割り当て対象・選択中キー・ページ・スロット
+			result = (state) -> state instanceof KeyConfiguration keyconfig
+					? keyconfig.getLr2ImageIndex(optionid) : Integer.MIN_VALUE;
 		}
 
 		if (SkinPropertyMapper.isSkinSelectTypeId(optionid)) {
