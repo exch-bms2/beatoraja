@@ -538,7 +538,7 @@ public final class MainController {
 		current.render();
 		final MainState drawnState = current;
 		sprite.begin();
-		if (current.getSkin() != null && (current != keyconfig || !keyconfig.isEditingShortcuts())) {
+		if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin())) {
 			current.getSkin().updateCustomObjects(current);
 			current.getSkin().drawAllObjects(sprite, current);
 		}
@@ -670,13 +670,13 @@ public final class MainController {
             // event - move pressed
             if (input.isMousePressed()) {
                 input.setMousePressed();
-                if (current != keyconfig || !keyconfig.isEditingShortcuts())
+                if (current != keyconfig || keyconfig.drawsSkin())
                     current.getSkin().mousePressed(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
             }
             // event - move dragged
             if (input.isMouseDragged()) {
                 input.setMouseDragged();
-                if (current != keyconfig || !keyconfig.isEditingShortcuts())
+                if (current != keyconfig || keyconfig.drawsSkin())
                     current.getSkin().mouseDragged(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
             }
 

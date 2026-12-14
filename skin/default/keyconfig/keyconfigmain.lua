@@ -28,11 +28,18 @@ local function main()
 		line = {96, 76, 65}, text = {244, 232, 222}, muted = {203, 185, 171},
 		accent = {233, 185, 143}, well = {38, 30, 27}, wait = {120, 62, 50}
 	}
+	-- Destinations placed while `view` is set also need that option (3115: shortcut editor, -3115: key config).
+	local view = nil
 	local function place(id, x, y, w, h, color, extra)
 		color = color or c.text
 		local dest = {id = id, dst = {{x = x, y = y, w = w, h = h,
 			r = color[1], g = color[2], b = color[3], a = color[4] or 255}}}
 		for k, v in pairs(extra or {}) do dest[k] = v end
+		if view then
+			local op = {view}
+			for _, o in ipairs(dest.op or {}) do table.insert(op, o) end
+			dest.op = op
+		end
 		table.insert(skin.destination, dest)
 	end
 	local function rect(x, y, w, h, color, op) place("white", x, y, w, h, color, op and {op = op} or nil) end
@@ -63,7 +70,10 @@ local function main()
 	rect(0, 0, 1280, 56, c.panel)
 	rect(0, 56, 1280, 1, c.line)
 	rect(24, 678, 4, 22, c.accent)
-	text("title", "キーコンフィグ", 40, 678, 240, 26, c.text)
+	text("title", "キーコンフィグ", 40, 678, 240, 26, c.text, nil, 0, {-3115})
+	text("title-shortcut", "ショートカットキー", 40, 678, 300, 26, c.text, nil, 0, {3115})
+
+	view = -3115 -- key config
 
 	-- Mode: left half = previous, right half = next
 	button("mode", 143, 400, 668, 360, 40, nil, 2)
@@ -148,6 +158,47 @@ local function main()
 	text("footer-keys", "↑↓ 選択   ←→ モード   Enter 割り当て   Del 削除   Esc 保存して戻る", 24, 20, 640, 15, c.text)
 	text("footer-device", "1 選曲入力   2/3 機器切替   4/5 押して選択   7/8/9 既定値   0 ショートカット",
 		1256, 20, 560, 13, c.muted, nil, 2)
+
+	view = 3115 -- shortcut editor
+	text("shortcut-help", "ほかの画面で使うキーボードショートカットを変更します", 400, 681, 600, 14, c.muted)
+	rect(listX, 70, listW, 572, c.panel)
+	text("sc-head-name", "操作", 40, 616, 360, 13, c.muted)
+	text("sc-head-key", "キー", 540, 616, 200, 13, c.muted, nil, 1)
+	text("sc-head-scope", "有効な画面", 660, 616, 180, 13, c.muted)
+	rect(listX, 608, listW, 1, c.line)
+	local scRowH, scTop = 52, 552
+	for i = 1, 10 do
+		local y = scTop - (i - 1) * scRowH
+		local exists, selected = 3159 + i, 3169 + i
+		if i % 2 == 0 then rect(listX, y, listW, scRowH, c.well, {exists}) end
+		rect(listX, y, listW, scRowH, c.field, {selected})
+		rect(listX, y, listW, scRowH, c.wait, {selected, 3116})
+		rect(listX, y, 4, scRowH, c.accent, {selected})
+		hit("sc-row-" .. i, 3219 + i, listX, y, listW, scRowH, 0, {exists})
+		text("sc-name-" .. i, nil, 40, y + 17, 400, 16, c.text, 3209 + i, 0, {exists})
+		text("sc-key-" .. i, nil, 540, y + 17, 220, 16, c.accent, 3219 + i, 1, {exists})
+		text("sc-scope-" .. i, nil, 660, y + 18, 180, 14, c.muted, 3229 + i, 0, {exists})
+	end
+	text("sc-list-help", "行をクリックで選択、もう一度でキーを割り当て", 40, 80, listW - 32, 12, c.muted)
+
+	rect(px, 70, pw, 572, c.panel)
+	text("sc-target-heading", "選択中", px + 20, 610, 160, 13, c.muted)
+	text("sc-position", nil, px + pw - 20, 610, 160, 13, c.muted, 3109, 2)
+	text("sc-status", nil, px + 20, 560, pw - 40, 15, c.accent, 3108)
+	text("sc-waiting", "Ctrl / Shift / Alt と組み合わせて押せます", px + 20, 532, pw - 40, 13, c.muted, nil, 0, {3116})
+	button("sc-prev", 3114, px + 20, 474, 164, 34, "前へ", 1)
+	button("sc-next", 3114, px + 192, 474, 164, 34, "次へ", 0)
+	button("sc-assign", 3115, px + 20, 420, pw - 40, 40, "キーを割り当て")
+	button("sc-disable", 3116, px + 20, 368, 164, 34, "無効にする")
+	button("sc-default", 3117, px + 192, 368, 164, 34, "既定に戻す")
+	rect(px + 20, 348, pw - 40, 1, c.line)
+	button("sc-reset-all", 3118, px + 20, 296, pw - 40, 34, "すべて既定に戻す")
+	button("sc-cancel", 3119, px + 20, 80, pw - 40, 34, "取り消し", 0, {3116})
+	button("sc-close", 3119, px + 20, 80, pw - 40, 34, "キーコンフィグに戻る", 0, {-3116})
+
+	text("sc-footer-keys", "↑↓ 選択   Enter 割り当て   Del 無効   ← 既定   → すべて既定   Esc 戻る", 24, 20, 760, 15, c.text)
+	text("sc-footer-fallback", "キーコンフィグを開く  Ctrl+6（固定）", 1256, 20, 420, 13, c.muted, nil, 2)
+	view = nil
 	return skin
 end
 

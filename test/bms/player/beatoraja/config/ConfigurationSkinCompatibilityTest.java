@@ -353,6 +353,92 @@ public final class ConfigurationSkinCompatibilityTest {
         eq(view.getModeIndex(), 4, "LR2 skins skip 24 KEYS backwards");
         view.setSkin(null);
         verifyListView(view);
+        verifyShortcutEditor(view);
+    }
+
+    /** Shortcut editor values and events, and which skins draw the editor themselves. */
+    private static void verifyShortcutEditor(KeyConfiguration view) throws Exception {
+        var originalInput = com.badlogic.gdx.Gdx.input;
+        var originalKeyboard = field(view, "keyboard");
+        com.badlogic.gdx.Gdx.input = (com.badlogic.gdx.Input) java.lang.reflect.Proxy.newProxyInstance(
+                com.badlogic.gdx.Input.class.getClassLoader(), new Class<?>[]{com.badlogic.gdx.Input.class},
+                (proxy, method, arguments) -> method.getReturnType() == boolean.class ? false
+                        : method.getReturnType() == int.class ? 0
+                        : method.getReturnType() == long.class ? 0L
+                        : method.getReturnType() == float.class ? 0f : null);
+        try {
+            var input = bms.player.beatoraja.input.KeyboardQueueTestSupport.input(
+                    (PlayModeConfig.KeyboardConfig) field(view, "keyboardConfig"));
+            set(view, KeyConfiguration.class, "keyboard", field(input, "kbinput"));
+            verifyShortcutEditorEvents(view);
+        } finally {
+            set(view, KeyConfiguration.class, "keyboard", originalKeyboard);
+            com.badlogic.gdx.Gdx.input = originalInput;
+        }
+    }
+
+    private static void verifyShortcutEditorEvents(KeyConfiguration view) throws Exception {
+        var shortcuts = bms.player.beatoraja.input.keyboard.KeyboardShortcut.values();
+        var player = (PlayerConfig) field(view, "config");
+        check(!BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_EDITOR).get(view), "not editing");
+        check(!BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_ROW1).get(view), "no rows outside editor");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_ASSIGN).exec(view);
+        check(!(boolean) field(view, "capturingShortcut"), "shortcut events wait for the editor");
+        set(view, KeyConfiguration.class, "shortcutCursor", 0);
+        set(view, KeyConfiguration.class, "shortcutScroll", 0);
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUTS).exec(view);
+        check(view.isEditingShortcuts(), "open shortcut editor");
+        check(BooleanPropertyFactory.getBooleanProperty("keyconfig_shortcut_editor").get(view), "editor option");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_ASSIGN).exec(view);
+        check(!(boolean) field(view, "keyinput"), "key config events wait while editing shortcuts");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_SHORTCUT_ROW1_LABEL).get(view),
+                shortcuts[0].label(), "first shortcut label");
+        eq(StringPropertyFactory.getStringProperty("keyconfig_shortcut1_binding").get(view),
+                KeyConfiguration.formatShortcut(player.getShortcutBinding(shortcuts[0])), "first shortcut binding");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_SHORTCUT_ROW1_SCOPE + 1).get(view),
+                shortcuts[1].scopeLabel(), "second shortcut scope");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_SHORTCUT_POSITION).get(view),
+                "1 / " + shortcuts.length, "shortcut position");
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_ROW1_SELECTED).get(view), "first row selected");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_ROW1 + 2).exec(view);
+        eq((int) field(view, "shortcutCursor"), 2, "row click selects");
+        check(!(boolean) field(view, "capturingShortcut"), "first click only selects");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_DISABLE).exec(view);
+        eq(player.getShortcutBinding(shortcuts[2]), bms.player.beatoraja.input.keyboard.KeyboardShortcut.DISABLED, "disable");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_DEFAULT).exec(view);
+        eq(player.getShortcutBinding(shortcuts[2]), shortcuts[2].defaultBinding(), "default");
+        EventFactory.getEvent("keyconfig_shortcut3").exec(view);
+        check((boolean) field(view, "capturingShortcut"), "second click captures");
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_CAPTURING).get(view), "capturing option");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_CURSOR).exec(view, 1, 0);
+        eq((int) field(view, "shortcutCursor"), 2, "cursor locked while capturing");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_CLOSE).exec(view);
+        check(!(boolean) field(view, "capturingShortcut") && view.isEditingShortcuts(), "close cancels capture first");
+        for (int i = 0; i < 12; i++) EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_CURSOR).exec(view, 1, 0);
+        int cursor = (int) field(view, "shortcutCursor");
+        int top = Math.max(0, cursor - KeyConfiguration.SHORTCUT_VISIBLE_ROWS + 1);
+        check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_ROW1_SELECTED + cursor - top).get(view),
+                "selected row follows scrolling");
+        eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_SHORTCUT_ROW1_LABEL).get(view),
+                shortcuts[top].label(), "shortcut list scrolled");
+
+        // Skins without the shortcut editor option keep the Java editor and hide the skin while editing.
+        var skin = new KeyConfigurationSkin(header());
+        var plain = new Probe(); plain.setDrawCondition(new int[]{SkinProperty.OPTION_KEYCONFIG_WAITING_INPUT});
+        skin.add(plain);
+        view.setSkin(skin);
+        check(!view.skinDrawsShortcuts() && !view.drawsSkin(), "plain skin hidden in shortcut editor");
+        var editorSkin = new KeyConfigurationSkin(header());
+        var editor = new Probe(); editor.setDrawCondition(new int[]{SkinProperty.OPTION_KEYCONFIG_SHORTCUT_EDITOR});
+        editorSkin.add(plain); editorSkin.add(editor);
+        view.setSkin(editorSkin);
+        check(view.skinDrawsShortcuts() && view.drawsSkin(), "editor skin draws shortcut editor");
+        view.setSkin(null);
+
+        EventFactory.getEvent("keyconfig_shortcut_close").exec(view);
+        check(!view.isEditingShortcuts(), "close shortcut editor");
+        check(view.drawsSkin(), "skin drawn outside shortcut editor");
+        EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_RESET_ALL).exec(view);
     }
 
     /** List rows for the default skin: scrolling, selection and per-device cells. */
@@ -433,10 +519,20 @@ public final class ConfigurationSkinCompatibilityTest {
             int act = images.get(i).get("act").optint(0);
             if (act != 0) acts.add(act);
         }
-        for (int act : new int[]{143, 3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108, 3109, 3110, 3111, 3112, 3113,
+        check(destinationsWith(destinations, 3115) > 0 && destinationsWith(destinations, -3115) > 0, "both views");
+        for (int act : new int[]{3114, 3115, 3116, 3117, 3118, 3119, 3220, 3229, 143, 3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108, 3109, 3110, 3111, 3112, 3113,
                 3120, 3135, 3140, 3155, 3160, 3180, 3200, 3215}) {
             check(acts.contains(act), "act " + act);
         }
+    }
+
+    private static int destinationsWith(LuaValue destinations, int option) {
+        int count = 0;
+        for (int i = 1; i <= destinations.length(); i++) {
+            var op = destinations.get(i).get("op");
+            for (int j = 1; !op.isnil() && j <= op.length(); j++) if (op.get(j).toint() == option) { count++; break; }
+        }
+        return count;
     }
 
     private static int image(KeyConfiguration view, int id) {
