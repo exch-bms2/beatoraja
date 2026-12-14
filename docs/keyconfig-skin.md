@@ -55,8 +55,12 @@ LR2 では、1 つのキーに最大 8 個の入力を割り当てられます�
 | 3109 | `keyconfig_device_selecting` | 押下でコントローラーを選択中 |
 | 3110 | `keyconfig_controller2` | コントローラー2 を設定できるモード |
 | 3111〜3114 | `keyconfig_waiting_slot1`〜`4` | キーボード / コントローラー1 / コントローラー2 / MIDI だけを受け付ける入力待ち中 |
+| 3115 | `keyconfig_shortcut_editor` | ショートカット編集中 |
+| 3116 | `keyconfig_shortcut_capturing` | ショートカット編集でキー入力待ち中 |
 | 3120〜3135 | `keyconfig_row1`〜`16` | 一覧の表示行 1〜16 に行がある |
 | 3140〜3155 | `keyconfig_row1_selected`〜`16` | 一覧の表示行 1〜16 が選択中 |
+| 3160〜3169 | `keyconfig_shortcut1`〜`10` | ショートカット一覧の表示行 1〜10 に行がある |
+| 3170〜3179 | `keyconfig_shortcut1_selected`〜`10` | ショートカット一覧の表示行 1〜10 が選択中 |
 
 ### TEXT
 
@@ -69,11 +73,16 @@ LR2 では、1 つのキーに最大 8 個の入力を割り当てられます�
 | 3105 | `keyconfig_status` | 割り当て結果・入力待ちの案内 |
 | 3106 | `keyconfig_musicselect_input` | 選曲画面で使う入力 |
 | 3107 | `keyconfig_position` | 選択中の行の位置（例: `3 / 11`） |
+| 3108 | `keyconfig_shortcut_status` | ショートカット編集の案内・結果 |
+| 3109 | `keyconfig_shortcut_position` | 選択中のショートカットの位置 |
 | 3110〜3125 | `keyconfig_row1_label`〜 | 一覧の表示行 1〜16 の対象名 |
 | 3130〜3145 | `keyconfig_row1_keyboard`〜 | 一覧の表示行 1〜16 のキーボードの割り当て名 |
 | 3150〜3165 | `keyconfig_row1_controller1`〜 | 同じくコントローラー1 |
 | 3170〜3185 | `keyconfig_row1_controller2`〜 | 同じくコントローラー2 |
 | 3190〜3205 | `keyconfig_row1_midi`〜 | 同じく MIDI |
+| 3210〜3219 | `keyconfig_shortcut1_label`〜 | ショートカット一覧の表示行 1〜10 の操作名 |
+| 3220〜3229 | `keyconfig_shortcut1_binding`〜 | 同じく割り当てたキー |
+| 3230〜3239 | `keyconfig_shortcut1_scope`〜 | 同じく有効な画面 |
 | なし | `key1`〜`key54` | 行 n の割り当て名（いずれかのデバイスのもの）。名前でだけ参照できる |
 | なし | `keyconfig_slot1`〜`keyconfig_slot8` | TEXT 40〜47 と同じ |
 
@@ -91,11 +100,18 @@ LR2 では、1 つのキーに最大 8 個の入力を割り当てられます�
 | 3111 | `keyconfig_musicselect_input` | 選曲画面で使う入力を切り替える |
 | 3112 | `keyconfig_shortcuts` | ショートカット編集を開く |
 | 3113 | `keyconfig_back` | 設定を保存して選曲画面へ戻る |
+| 3114 | `keyconfig_shortcut_cursor` | ショートカットの選択を移動する（arg1 が 0 以上で次、負で前） |
+| 3115 | `keyconfig_shortcut_assign` | 選択中のショートカットのキー入力待ちにする |
+| 3116 | `keyconfig_shortcut_disable` | 選択中のショートカットを無効にする |
+| 3117 | `keyconfig_shortcut_default` | 選択中のショートカットを既定に戻す |
+| 3118 | `keyconfig_shortcut_reset_all` | すべてのショートカットを既定に戻す |
+| 3119 | `keyconfig_shortcut_close` | 入力待ちを取り消す。入力待ちでなければキーコンフィグに戻る |
 | 3120〜3135 | `keyconfig_row1`〜`16` | 一覧の表示行を選ぶ。選択中の行をもう一度選ぶと、どのデバイスでも受け付ける入力待ちにする |
 | 3140〜3155 | `keyconfig_keyboard1`〜`16` | 一覧の表示行を選び、キーボードだけを受け付ける入力待ちにする |
 | 3160〜3175 | `keyconfig_controller1_1`〜`16` | 同じくコントローラー1 |
 | 3180〜3195 | `keyconfig_controller2_1`〜`16` | 同じくコントローラー2 |
 | 3200〜3215 | `keyconfig_midi1`〜`16` | 同じく MIDI |
+| 3220〜3229 | `keyconfig_shortcut1`〜`10` | ショートカット一覧の表示行を選ぶ。選択中の行をもう一度選ぶと、キー入力待ちにする |
 | なし | `keyassign1`〜`keyassign54` | 行 n をどのデバイスでも受け付ける入力待ちにする。名前でだけ参照できる |
 | なし | `keyconfig_target1`〜`keyconfig_target26` | BUTTON 101〜113、121〜133 と同じ |
 | なし | `keyconfig_slot1`〜`keyconfig_slot8` | BUTTON 150〜157 と同じ |
@@ -103,6 +119,12 @@ LR2 では、1 つのキーに最大 8 個の入力を割り当てられます�
 ## 一覧表示
 
 一覧は 16 行（`KeyConfiguration.LIST_ROWS`）です。選択中の行が一覧に入るように、Java 側が先頭行を動かします。モードの行数が 16 より少ないときは、行のない表示行の OPTION（3120〜）が false になります。
+
+## ショートカット編集
+
+ショートカット編集画面（`keyconfig_shortcuts`、3112 で開く）は、OPTION 3115 を描画条件に使うオブジェクトがスキンにあるときだけスキンで描きます。そうでないスキン（LR2 スキンなど）では、編集中はスキンを描かず、これまでどおり Java が文字だけの画面を描きます。スキンで描く場合、キーコンフィグ側のオブジェクトには `-3115` を付けて、編集中に隠してください。
+
+ショートカット編集中は、キーコンフィグ側のイベント（割り当て・モード切り替えなど）は何もしません。ショートカット一覧は 10 行（`KeyConfiguration.SHORTCUT_VISIBLE_ROWS`）です。
 
 ## 以前の ID からの変更
 

@@ -297,6 +297,14 @@ public class SkinProperty {
 	public static final int STRING_KEYCONFIG_MUSICSELECT_INPUT = 3106;
 	/** 選択中の行の位置(例: 3 / 11) */
 	public static final int STRING_KEYCONFIG_POSITION = 3107;
+	/** ショートカット編集: 案内・結果のメッセージ */
+	public static final int STRING_KEYCONFIG_SHORTCUT_STATUS = 3108;
+	/** ショートカット編集: 選択中の位置(例: 3 / 25) */
+	public static final int STRING_KEYCONFIG_SHORTCUT_POSITION = 3109;
+	/** ショートカット編集: 一覧の表示行 1-10 の名前 / キー / 有効な画面 */
+	public static final int STRING_KEYCONFIG_SHORTCUT_ROW1_LABEL = 3210;
+	public static final int STRING_KEYCONFIG_SHORTCUT_ROW1_BINDING = 3220;
+	public static final int STRING_KEYCONFIG_SHORTCUT_ROW1_SCOPE = 3230;
 	/** 一覧の表示行 1-16 の対象名 / キーボード / コントローラー1 / コントローラー2 / MIDI の割り当て名 */
 	public static final int STRING_KEYCONFIG_ROW1_LABEL = 3110;
 	public static final int STRING_KEYCONFIG_ROW1_KEYBOARD = 3130;
@@ -1119,6 +1127,14 @@ public class SkinProperty {
 	public static final int OPTION_KEYCONFIG_ROW1 = 3120;
 	/** キーコンフィグ: 一覧の表示行 1-16 が選択中(3140-3155) */
 	public static final int OPTION_KEYCONFIG_ROW1_SELECTED = 3140;
+	/** キーコンフィグ: ショートカット編集中。これを描画条件に使うスキンは、ショートカット編集画面も描く */
+	public static final int OPTION_KEYCONFIG_SHORTCUT_EDITOR = 3115;
+	/** ショートカット編集: キー入力待ち中 */
+	public static final int OPTION_KEYCONFIG_SHORTCUT_CAPTURING = 3116;
+	/** ショートカット編集: 一覧の表示行 1-10 に行がある(3160-3169) */
+	public static final int OPTION_KEYCONFIG_SHORTCUT_ROW1 = 3160;
+	/** ショートカット編集: 一覧の表示行 1-10 が選択中(3170-3179) */
+	public static final int OPTION_KEYCONFIG_SHORTCUT_ROW1_SELECTED = 3170;
 
 	// オフセットのユーザー定義は40番以降を使用して下さい
 
@@ -1240,6 +1256,20 @@ public class SkinProperty {
 	public static final int BUTTON_KEYCONFIG_ROW1_CONTROLLER1 = 3160;
 	public static final int BUTTON_KEYCONFIG_ROW1_CONTROLLER2 = 3180;
 	public static final int BUTTON_KEYCONFIG_ROW1_MIDI = 3200;
+	/** ショートカット編集: 選択を前後に移動する(arg1 &gt;= 0 で次) */
+	public static final int BUTTON_KEYCONFIG_SHORTCUT_CURSOR = 3114;
+	/** ショートカット編集: 選択中のショートカットのキー入力待ちにする */
+	public static final int BUTTON_KEYCONFIG_SHORTCUT_ASSIGN = 3115;
+	/** ショートカット編集: 選択中のショートカットを無効にする */
+	public static final int BUTTON_KEYCONFIG_SHORTCUT_DISABLE = 3116;
+	/** ショートカット編集: 選択中のショートカットを既定に戻す */
+	public static final int BUTTON_KEYCONFIG_SHORTCUT_DEFAULT = 3117;
+	/** ショートカット編集: すべてのショートカットを既定に戻す */
+	public static final int BUTTON_KEYCONFIG_SHORTCUT_RESET_ALL = 3118;
+	/** ショートカット編集: キー入力待ちを取り消す。入力待ちでなければ編集を閉じる */
+	public static final int BUTTON_KEYCONFIG_SHORTCUT_CLOSE = 3119;
+	/** ショートカット編集: 一覧の表示行 1-10 を選ぶ。選択中の行ならキー入力待ちにする(3220-3229) */
+	public static final int BUTTON_KEYCONFIG_SHORTCUT_ROW1 = 3220;
 	public static final int BUTTON_OPEN_IR_WEBSITE = 210;
 	public static final int BUTTON_SKIN_CUSTOMIZE1 = 220;
 	public static final int BUTTON_SKIN_CUSTOMIZE10 = 229;

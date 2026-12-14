@@ -133,6 +133,11 @@ public class EventFactory {
 				listRowAssign(KeyConfiguration.SLOT_CONTROLLER2)),
 		KEYCONFIG_ROW_MIDI(listRowAssignIds(SkinProperty.BUTTON_KEYCONFIG_ROW1_MIDI), "keyconfig_midi",
 				listRowAssign(KeyConfiguration.SLOT_MIDI)),
+		KEYCONFIG_SHORTCUT_ROW(numberedIds(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_ROW1, KeyConfiguration.SHORTCUT_VISIBLE_ROWS),
+				"keyconfig_shortcut",
+				(index, eventId) -> createZeroArgEvent(state -> {
+					if (state instanceof KeyConfiguration keyconfig) keyconfig.selectShortcutRow(index);
+				}, eventId)),
 		PRACTICE_ITEM(numberedIds(SkinProperty.BUTTON_PRACTICE_ITEM1, 16), "practice_item",
 				(index, eventId) -> createTwoArgEvent((state, arg1, arg2) -> state.executeEvent(eventId, arg1, arg2), eventId));
 
@@ -366,6 +371,16 @@ public class EventFactory {
 				keyConfig((keyconfig, arg1) -> keyconfig.changeMusicSelectInput(arg1))),
 		keyconfig_shortcuts(SkinProperty.BUTTON_KEYCONFIG_SHORTCUTS, keyConfig(KeyConfiguration::openShortcuts)),
 		keyconfig_back(SkinProperty.BUTTON_KEYCONFIG_BACK, keyConfig(KeyConfiguration::back)),
+		keyconfig_shortcut_cursor(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_CURSOR,
+				keyConfig((keyconfig, arg1) -> keyconfig.moveShortcutCursor(arg1))),
+		keyconfig_shortcut_assign(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_ASSIGN, keyConfig(KeyConfiguration::startShortcutCapture)),
+		keyconfig_shortcut_disable(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_DISABLE, keyConfig(KeyConfiguration::disableShortcut)),
+		keyconfig_shortcut_default(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_DEFAULT, keyConfig(KeyConfiguration::restoreShortcutDefault)),
+		keyconfig_shortcut_reset_all(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_RESET_ALL, keyConfig(KeyConfiguration::resetAllShortcuts)),
+		keyconfig_shortcut_close(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_CLOSE, keyConfig(keyconfig -> {
+			if (keyconfig.isCapturingShortcut()) keyconfig.cancelShortcutCapture();
+			else keyconfig.closeShortcuts();
+		})),
 		play(15, (state) -> {
 			if(state instanceof MusicSelector) {
 				((MusicSelector) state).selectSong(BMSPlayerMode.PLAY);
