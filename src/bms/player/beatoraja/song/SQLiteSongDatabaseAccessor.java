@@ -490,29 +490,19 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 	 */
 	public SongData[] getSongDatas(String[] hashes) {
 		try {
-			StringBuilder md5str = new StringBuilder();
-			StringBuilder sha256str = new StringBuilder();
-			for (String hash : hashes) {
-				if (!isHexHash(hash)) {
-					// 16 進以外は保存済みのハッシュと一致し得ないので、SQL に入れない(難易度表など外部の値をそのまま埋め込まない)。
-					// Non-hex strings can never match a stored hash; keep them (e.g. from external tables) out of the SQL.
-					continue;
-				}
-				if (hash.length() > 32) {
-					if (sha256str.length() > 0) {
-						sha256str.append(',');
-					}
-					sha256str.append('\'').append(hash).append('\'');
-				} else {
-					if (md5str.length() > 0) {
-						md5str.append(',');
-					}
-					md5str.append('\'').append(hash).append('\'');
-				}
-			}
-			List<SongData> m = qr.query("SELECT * FROM song WHERE md5 IN (" + md5str.toString() + ") OR sha256 IN ("
-					+ sha256str.toString() + ")", songhandler);
-			
+			// 16 進以外は保存済みのハッシュと一致し得ないので、SQL に入れない(難易度表など外部の値をそのまま埋め込まない)。
+			// Non-hex strings can never match a stored hash; keep them (e.g. from external tables) out of the SQL.
+			final List<String> valid = Stream.of(hashes).filter(SQLiteSongDatabaseAccessor::isHexHash).toList();
+			List<SongData> m = queryByHashes(qr, valid, group -> {
+				var bySha256 = group.stream().collect(Collectors.partitioningBy(hash -> hash.length() > 32));
+				return "SELECT * FROM song WHERE md5 IN (" + quoteHashes(bySha256.get(false)) + ") OR sha256 IN ("
+						+ quoteHashes(bySha256.get(true)) + ")";
+			}, songhandler);
+			// MD5 と SHA-256 の両方で指定された曲は、分けた検索の両方から返り得る。
+			// A song asked for by both its MD5 and its SHA-256 can come from two groups.
+			final Set<String> paths = new HashSet<>();
+			m.removeIf(song -> song.getPath() != null && !paths.add(song.getPath()));
+
 			// 検索並び順保持。以前は比較のたびに hashes 全体を走査していた(曲数の二乗 × log)。位置の表を一度だけ作る。
 			// 規則は従来どおり: 重複したハッシュは最後の位置、SHA-256 と MD5 の位置の小さい方、安定な降順。
 			// Keep the search order. Comparisons used to scan all hashes (n^2 log n); build the position table once.
