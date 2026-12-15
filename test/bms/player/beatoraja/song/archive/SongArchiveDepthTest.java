@@ -170,7 +170,7 @@ public final class SongArchiveDepthTest {
         }
     }
 
-    private static void writeArchive(Path archive, Map<String, byte[]> entries) throws IOException {
+    static void writeArchive(Path archive, Map<String, byte[]> entries) throws IOException {
         if (archive.toString().endsWith(".ZIP")) {
             try (var zip = new ZipOutputStream(Files.newOutputStream(archive))) {
                 for (var entry : entries.entrySet()) {
