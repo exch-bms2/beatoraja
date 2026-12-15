@@ -6,8 +6,11 @@ import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileSystemLoopException;
+import java.nio.file.FileVisitOption;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
@@ -823,14 +826,13 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				return false;
 			}
 			Logger.getGlobal().info("songdata.db updater : " + songUpdaterType);
-			final List<Path> paths = path == null ? Stream.of(bmsroot).map(p -> Paths.get(p)).toList()
-					: List.of(Paths.get(path));
 			if (songUpdaterType == SongUpdaterType.LEGACY && !scanSongArchives) {
 				// 性能比較用。進捗と書き込みの保留には対応しない。 / For comparison only: no progress, no held writes.
-				new LegacySongDatabaseUpdater(task.isRebuild(), bmsroot, info).updateSongDatas(paths.stream());
+				new LegacySongDatabaseUpdater(task.isRebuild(), bmsroot, info)
+						.updateSongDatas(path == null ? Stream.of(bmsroot).map(p -> Paths.get(p)) : Stream.of(Paths.get(path)));
 				return true;
 			}
-			return new BatchedSongDatabaseUpdater(task, info).updateSongDatas(paths);
+			return new BatchedSongDatabaseUpdater(task, info).updateSongDatas();
 		} finally {
 			task.phase(SongUpdateTask.Phase.ENDED);
 		}
@@ -858,18 +860,25 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 
 		public BatchedSongDatabaseUpdater(SongUpdateTask task, SongInformationAccessor info) {
 			this.task = task;
-			this.bmsroot = task.bmsroot();
+			this.bmsroot = Stream.of(task.bmsroot()).map(root -> normalize(Paths.get(root)).toString())
+					.distinct().toArray(String[]::new);
 			this.info = info;
+		}
+
+		/** データベースに登録する表記に揃える。"." は絶対パスにする。 / The spelling stored in the database; "." becomes absolute. */
+		private static Path normalize(Path path) {
+			final Path normalized = path.normalize();
+			return normalized.toString().isEmpty() ? normalized.toAbsolutePath() : normalized;
 		}
 
 		/**
 		 * データベースを更新する
 		 * 
-		 * @param paths
-		 *            更新するディレクトリ(ルートディレクトリでなくても可)
 		 * @return 最後まで更新したかどうか
 		 */
-		public boolean updateSongDatas(List<Path> paths) {
+		public boolean updateSongDatas() {
+			final List<Path> paths = task.path() == null ? Stream.of(bmsroot).map(p -> Paths.get(p)).toList()
+					: List.of(normalize(Paths.get(task.path())));
 			long time = System.currentTimeMillis();
 			boolean completed = false;
 			try (Connection conn = ds.getConnection();
@@ -907,34 +916,42 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 							if (scanSongArchives && songArchiveExtractMode == SongArchiveExtractMode.SONG_DIRECTORY) {
 								migrateSongArchives(p, property);
 							}
-							BMSFolder folder = scanDirectory(p);
+							BMSFolder folder = scan(p);
+							if (task.path() == null) {
+								folder.updateFolder = !isRegisteredRoot(folder, property);
+							}
 							total += folder.countCharts();
 							folders.add(folder);
 						} catch (IOException e) {
+							// 外付けドライブが外れている場合など。登録済みの行は残す。 / E.g. a disconnected drive; its rows are kept.
 							Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
+							property.keepPrefix(storedFolder(p));
 						}
 					}
 					task.total(total);
 					task.phase(SongUpdateTask.Phase.UPDATING);
 					for (int i = 0; i < folders.size(); i++) {
-						try {
-							// 処理済みのツリーは手放す。 / Let go of processed trees.
-							folders.set(i, null).processDirectory(property);
-						} catch (IOException | SQLException | IllegalArgumentException | ReflectiveOperationException | IntrospectionException e) {
-							Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
-						}
+						// 処理済みのツリーは手放す。 / Let go of processed trees.
+						folders.set(i, null).process(property);
+					}
+					if (task.path() != null && !folders.isEmpty()) {
+						addMissingParents(paths.get(0), property);
 					}
 					property.flush();
 					task.phase(SongUpdateTask.Phase.FINISHING);
 					if (task.isRebuild()) {
+						// 読めなかったフォルダの行は、なくなったとは限らないので残す。 / Rows of unreadable folders may still be valid.
+						final String outdated = " WHERE adddate IS NOT ?" + notUnder(property.keptPrefixes);
+						final List<Object> param = new ArrayList<>(List.of((int) property.updatetime));
+						property.keptPrefixes.forEach(prefix -> param.addAll(List.of(prefix, prefix)));
 						property.add(batch -> {
-							batch.update("DELETE FROM folder WHERE adddate IS NOT ?", (int) property.updatetime);
-							batch.update("DELETE FROM song WHERE adddate IS NOT ?", (int) property.updatetime);
+							batch.update("DELETE FROM folder" + outdated, param.toArray());
+							batch.update("DELETE FROM song" + outdated, param.toArray());
 						});
 					}
 					property.add(batch -> finishResourceUpdate(batch.conn));
 					property.flush();
-					completed = true;
+					completed = !property.failed;
 				} catch (CancellationException e) {
 					Logger.getGlobal().info("楽曲更新を中断しました");
 					property.flushCancelled();
@@ -952,27 +969,90 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			return completed;
 		}
 
-		/** ルートディレクトリに含まれないフォルダの削除 */
+		/**
+		 * ルートディレクトリに含まれないフォルダの削除。登録時と同じ表記の、区切り文字までを含むルートで比べる。
+		 * LIKE では "bms" が "bms2" にも一致し、表記が違うと登録済みの曲がすべて消える。
+		 *
+		 * Compares with the roots as stored, including the separator: with LIKE, "bms" also matches "bms2", and a root
+		 * spelled differently from the stored paths would delete every song below it.
+		 */
 		private void deleteOutsideRoots(SongDatabaseUpdaterProperty property) {
-			StringBuilder dsql = new StringBuilder();
-			Object[] param = new Object[bmsroot.length];
-			for (int i = 0; i < bmsroot.length; i++) {
-				dsql.append("path NOT LIKE ?");
-				param[i] = bmsroot[i] + "%";
-				if (i < bmsroot.length - 1) {
-					dsql.append(" AND ");
+			final List<String> prefixes = Stream.of(bmsroot).map(root -> storedFolder(Paths.get(root))).toList();
+			final Object[] param = prefixes.stream().flatMap(prefix -> Stream.of(prefix, prefix)).toArray();
+			final String outside = notUnder(prefixes);
+			property.add(batch -> {
+				batch.update("DELETE FROM folder WHERE path NOT LIKE 'LR2files%' AND path NOT LIKE '%.lr2folder'" + outside,
+						param);
+				batch.update("DELETE FROM song WHERE path IS NOT NULL" + outside, param);
+			});
+		}
+
+		/** どの接頭辞でも始まらないという条件。1つにつき同じ値を2つ渡す。 / Matches paths under none of the prefixes; takes each prefix twice. */
+		private static String notUnder(Collection<String> prefixes) {
+			return " AND substr(path, 1, length(?)) <> ?".repeat(prefixes.size());
+		}
+
+		/** 全更新で、変更のないルート直下の譜面を毎回解析し直さないための確認。 / Avoids decoding charts directly in an unchanged root on every update. */
+		private boolean isRegisteredRoot(BMSFolder folder, SongDatabaseUpdaterProperty property) {
+			try {
+				return qr.query(property.conn, "SELECT date, adddate, parent FROM folder WHERE path = ?", folderhandler,
+						storedFolder(folder.path)).stream().anyMatch(record -> record.getDate() == folder.getLastModifiedTime()
+								&& property.isCurrent(record.getAdddate())
+								&& parentCrc(folder.path, bmsroot).equals(record.getParent()));
+			} catch (SQLException e) {
+				return false;
+			}
+		}
+
+		/**
+		 * 1フォルダだけの更新で、ルートまでの未登録の親フォルダを足す。ないと、選曲画面でルートからたどれない。
+		 * 日付は入れず、次の全体の更新で登録し直す。
+		 *
+		 * Adds missing folders between an updated folder and its root; without them the select screen cannot reach it.
+		 * They carry no date, so the next full update registers them properly.
+		 */
+		private void addMissingParents(Path path, SongDatabaseUpdaterProperty property) throws SQLException {
+			for (Path parent = path.getParent(); parent != null; parent = parent.getParent()) {
+				final Path folderPath = parent;
+				if (Stream.of(bmsroot).noneMatch(folderPath::startsWith)) {
+					return;
+				}
+				if (qr.query(property.conn, "SELECT path FROM folder WHERE path = ?", folderhandler, storedFolder(folderPath)).isEmpty()) {
+					final FolderData folder = new FolderData();
+					folder.setTitle((folderPath.getFileName() != null ? folderPath.getFileName() : folderPath).toString());
+					folder.setPath(storedFolder(folderPath));
+					folder.setParent(parentCrc(folderPath, bmsroot));
+					folder.setDate(-1);
+					folder.setAdddate((int) property.updatetime);
+					property.addFolder(folder);
 				}
 			}
-			property.add(batch -> {
-				batch.update("DELETE FROM folder WHERE path NOT LIKE 'LR2files%' AND path NOT LIKE '%.lr2folder' AND "
-						+ dsql, param);
-				batch.update("DELETE FROM song WHERE " + dsql, param);
-			});
+		}
+
+		/** フォルダか、アーカイブ内を指すパスを探索する。 / Scans a folder, or the archive a virtual path points into. */
+		private BMSFolder scan(Path start) throws IOException {
+			final Path archive = scanSongArchives ? SongArchives.archivePath(start) : null;
+			if (archive == null || !Files.isRegularFile(archive)) {
+				return scanDirectory(start);
+			}
+			final BMSFolder folder = scanArchive(archive, Files.getLastModifiedTime(archive).toMillis() / 1000);
+			if (!folder.containsChartFiles()) {
+				throw new IOException("楽曲アーカイブに譜面がありません : " + archive);
+			}
+			task.addFound(folder.bmsfiles.size());
+			return folder;
+		}
+
+		private BMSFolder scanArchive(Path file, long lastModifiedTime) throws IOException {
+			SongArchives.ArchiveContents contents = SongArchives.readContents(file);
+			BMSFolder archive = createArchiveFolder(file, bmsroot, lastModifiedTime, contents.rootDirectory());
+			archive.addArchiveFiles(file, contents);
+			return archive;
 		}
 
 		private BMSFolder scanDirectory(Path start) throws IOException {
 			Map<Path, BMSFolder> folders = new LinkedHashMap<>();
-			Files.walkFileTree(start, new SimpleFileVisitor<Path>() {
+			Files.walkFileTree(start, FOLLOW_LINKS, Integer.MAX_VALUE, new SimpleFileVisitor<Path>() {
 				@Override
 				public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
 					task.checkCancelled();
@@ -1003,10 +1083,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 						final int charts = parent.bmsfiles.size();
 						if (scanSongArchives && SongArchives.isSupportedArchive(file)) {
 							try {
-								SongArchives.ArchiveContents contents = SongArchives.readContents(file);
-								BMSFolder archive = createArchiveFolder(file, bmsroot, attrs.lastModifiedTime().toMillis() / 1000,
-										contents.rootDirectory());
-								archive.addArchiveFiles(file, contents);
+								BMSFolder archive = scanArchive(file, attrs.lastModifiedTime().toMillis() / 1000);
 								if (archive.containsChartFiles()) {
 									parent.dirs.add(archive);
 									task.addFound(archive.bmsfiles.size());
@@ -1024,7 +1101,21 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 
 				@Override
 				public FileVisitResult visitFileFailed(Path file, IOException e) {
-					Logger.getGlobal().warning("楽曲ファイル探索中の例外:" + file + " : " + e.getMessage());
+					Logger.getGlobal().warning("楽曲ファイル探索中の例外:" + file + " : " + e);
+					final BMSFolder parent = folders.get(file.getParent());
+					if (parent != null && !(e instanceof NoSuchFileException) && !(e instanceof FileSystemLoopException)) {
+						parent.unreadable.add(storedPath(file));
+						parent.unreadable.add(storedFolder(file));
+					}
+					return FileVisitResult.CONTINUE;
+				}
+
+				@Override
+				public FileVisitResult postVisitDirectory(Path dir, IOException e) {
+					if (e != null) {
+						Logger.getGlobal().warning("楽曲フォルダ探索中の例外:" + dir + " : " + e);
+						folders.get(dir).partlyListed = true;
+					}
 					return FileVisitResult.CONTINUE;
 				}
 			});
@@ -1038,7 +1129,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 
 		private void migrateSongArchives(Path start, SongDatabaseUpdaterProperty property) throws IOException {
 			List<Path> archives = new ArrayList<>();
-			Files.walkFileTree(start, new SimpleFileVisitor<Path>() {
+			Files.walkFileTree(start, FOLLOW_LINKS, Integer.MAX_VALUE, new SimpleFileVisitor<Path>() {
 				@Override
 				public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
 					task.checkCancelled();
@@ -1057,6 +1148,17 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 					if (SongArchives.isSupportedArchive(file)) {
 						archives.add(file);
 					}
+					return FileVisitResult.CONTINUE;
+				}
+
+				@Override
+				public FileVisitResult visitFileFailed(Path file, IOException e) {
+					// 続く探索で記録する。 / Logged by the scan that follows.
+					return FileVisitResult.CONTINUE;
+				}
+
+				@Override
+				public FileVisitResult postVisitDirectory(Path dir, IOException e) {
 					return FileVisitResult.CONTINUE;
 				}
 			});
@@ -1464,10 +1566,47 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		}
 	}
 
+	/** リンク先のフォルダも読む。 / Linked folders are read too. */
+	private static final Set<FileVisitOption> FOLLOW_LINKS = EnumSet.of(FileVisitOption.FOLLOW_LINKS);
+
+	/** データベースに登録するパス / The path as stored in the database. */
+	private String storedPath(Path path) {
+		return (path.startsWith(root) ? root.relativize(path) : path).toString();
+	}
+
+	/** フォルダの登録パス。区切り文字で終わる。 / A folder's path as stored, ending with a separator. */
+	private String storedFolder(Path path) {
+		final String stored = storedPath(path);
+		return stored.endsWith(File.separator) ? stored : stored + File.separatorChar;
+	}
+
+	/** 親フォルダのCRC。ドライブ直下など、親がないフォルダは最上位に置く。 / CRC of the parent; a folder without one, such as a drive, is at the top. */
+	private String parentCrc(Path path, String[] bmsroot) {
+		final Path parent = path.getParent() != null ? path.getParent() : path.toAbsolutePath().getParent();
+		return parent != null ? SongUtils.crc32(parent.toString(), bmsroot, root.toString()) : SongUtils.ROOT_CRC;
+	}
+
+	/**
+	 * prefix のフォルダの直下かどうか。CRC32 は別のフォルダと一致することがあり、複数のルートの親は同じ値になるので、パスでも確かめる。
+	 *
+	 * Whether a stored path is directly in a folder. Different folders can share a CRC32, and the parents of all roots do.
+	 */
+	private static boolean isDirectChild(String path, String prefix) {
+		if (path == null || !path.startsWith(prefix)) {
+			return false;
+		}
+		final int separator = path.indexOf(File.separatorChar, prefix.length());
+		return separator < 0 || separator == path.length() - 1;
+	}
+
 	private class BMSFolder {
 		
 		public final Path path;
 		public boolean updateFolder = true;
+		/** 読めなかった直下のファイルとフォルダの登録パス。なくなったとは限らないので行を消さない。 / Stored paths of unreadable children; their rows are kept. */
+		private final Set<String> unreadable = new HashSet<>();
+		/** 一覧の途中で失敗した。何がなくなったか分からないので行を消さない。 / Listing failed midway, so nothing is known to be gone. */
+		private boolean partlyListed;
 		private boolean txt = false;
 		private final List<ChartFile> bmsfiles = new ArrayList<ChartFile>();
 		private final List<BMSFolder> dirs = new ArrayList<BMSFolder>();
@@ -1482,7 +1621,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		}
 
 		public BMSFolder(Path path, String[] bmsroot, long lastModifiedTime) {
-			this(path, bmsroot, lastModifiedTime, path.getFileName().toString());
+			this(path, bmsroot, lastModifiedTime, (path.getFileName() != null ? path.getFileName() : path).toString());
 		}
 
 		private BMSFolder(Path path, String[] bmsroot, long lastModifiedTime, String title) {
@@ -1539,23 +1678,47 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			return containsChartFiles() ? bmsfiles.size() : dirs.stream().mapToInt(BMSFolder::countCharts).sum();
 		}
 
-		private void processDirectory(SongDatabaseUpdaterProperty property)
-				throws IOException, SQLException, ReflectiveOperationException, IllegalArgumentException, InvocationTargetException, IntrospectionException {
+		/** 1つのフォルダの失敗で更新全体を止めない。 / A failure in one folder does not stop the update. */
+		private void process(SongDatabaseUpdaterProperty property) {
+			if (!property.processed.add(path)) {
+				// 別のルートの中にあるルート。 / A root inside another root.
+				property.task.addProcessed(countCharts());
+				return;
+			}
+			try {
+				processDirectory(property);
+			} catch (CancellationException e) {
+				throw e;
+			} catch (SQLException | RuntimeException e) {
+				Logger.getGlobal().log(java.util.logging.Level.SEVERE, "楽曲データベース更新時の例外:" + path, e);
+				property.failed = true;
+				property.keepPrefix(storedFolder(path));
+			}
+		}
+
+		private void processDirectory(SongDatabaseUpdaterProperty property) throws SQLException {
 			property.task.checkCancelled();
+			final String prefix = storedFolder(path);
+			unreadable.forEach(property::keepPrefix);
+			if (partlyListed) {
+				property.keepPrefix(prefix);
+			}
 			Path archive = SongArchives.archivePath(path);
 			final List<SongData> records;
 			if (archive != null) {
 				String archiveName = archive.startsWith(root) ? root.relativize(archive).toString() : archive.toString();
 				// Include old nested records using an indexed, case-sensitive prefix range.
 				// '"' immediately follows the virtual-path marker '!' in binary order.
-				records = qr.query(property.conn, "SELECT path, date, adddate, preview, content FROM song WHERE path >= ? AND path < ?", songhandler,
+				records = qr.query(property.conn, "SELECT path, parent, date, adddate, preview, content FROM song WHERE path >= ? AND path < ?", songhandler,
 						archiveName + "!", archiveName + "\"");
 			} else {
-				records = qr.query(property.conn, "SELECT path, date, adddate, preview, content FROM song WHERE folder = ?", songhandler,
+				records = qr.query(property.conn, "SELECT path, parent, date, adddate, preview, content FROM song WHERE folder = ?", songhandler,
 						SongUtils.crc32(path.toString(), bmsroot, root.toString()));
+				records.removeIf(record -> !isDirectChild(record.getPath(), prefix));
 			}
 			final List<FolderData> folders = qr.query(property.conn, "SELECT path,date,adddate FROM folder WHERE parent = ?",
 					folderhandler, SongUtils.crc32(path.toString(), bmsroot, root.toString()));
+			folders.removeIf(folder -> !isDirectChild(folder.getPath(), prefix));
 
 			final boolean containsBMS = bmsfiles.size() > 0;
 			property.task.addUpdated(this.processBMSFolder(records, property));
@@ -1563,8 +1726,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 
 			final int len = folders.size();
 			dirs.forEach(bf -> {
-				final String s = (bf.path.startsWith(root) ? root.relativize(bf.path).toString() : bf.path.toString())
-						+ File.separatorChar;
+				final String s = storedFolder(bf.path);
 				for (int i = 0; i < len;i++) {
 					final FolderData record = folders.get(i);
 					if (record != null && record.getPath().equals(s)) {
@@ -1580,28 +1742,15 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			});
 
 			if(!containsBMS) {
-				dirs.forEach(bf -> {
-					try {
-						bf.processDirectory(property);
-					} catch (IOException | SQLException | IllegalArgumentException | ReflectiveOperationException | IntrospectionException e) {
-						Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
-					}					
-				});
+				dirs.forEach(bf -> bf.process(property));
 			}
 
 			// folderテーブルの更新
 			if (updateFolder) {
-				final String s = (path.startsWith(root) ? root.relativize(path).toString() : path.toString())
-						+ File.separatorChar;
-				// System.out.println("folder更新 : " + s);
-				Path parentpath = path.getParent();
-				if(parentpath == null) {
-					parentpath = path.toAbsolutePath().getParent();
-				}
 				FolderData folder = new FolderData();
 				folder.setTitle(title);
-				folder.setPath(s);
-				folder.setParent(SongUtils.crc32(parentpath.toString() , bmsroot, root.toString()));
+				folder.setPath(prefix);
+				folder.setParent(parentCrc(path, bmsroot));
 				folder.setDate((int) getLastModifiedTime());
 				folder.setAdddate((int) property.updatetime);
 				
@@ -1609,7 +1758,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			}
 			// ディレクトリ内に存在しないフォルダレコードを削除
 			for (FolderData folder : folders) {
-				if (folder == null) {
+				if (folder == null || partlyListed || unreadable.contains(folder.getPath())) {
 					continue;
 				}
 				property.add(batch -> {
@@ -1617,7 +1766,12 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 					batch.deletePrefix("song", folder.getPath());
 				});
 			}
-			property.flushIfFull();
+			try {
+				property.flushIfFull();
+			} catch (SQLException e) {
+				// 溜めたまま次の機会に書く。最後まで書けなければ更新の失敗になる。 / Stays queued for the next flush; the last one reports failure.
+				Logger.getGlobal().warning("楽曲データベースの書き込みを後で再試行します : " + e.getMessage());
+			}
 		}
 		
 		private int processBMSFolder(List<SongData> records, SongDatabaseUpdaterProperty property) {
@@ -1630,12 +1784,13 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			List<UpdateTarget> fullRechecks = new ArrayList<>();
 			List<UpdateTarget> storedRechecks = new ArrayList<>();
 			final int len = records.size();
+			final Map<Path, String> parents = new HashMap<>();
 			for (ChartFile chart : bmsfiles) {
 				Path chartPath = chart.path();
 				long lastModifiedTime = chart.lastModifiedTime();
 				boolean update = true;
 				int previousContent = -1;
-				final String pathname = (chartPath.startsWith(root) ? root.relativize(chartPath).toString() : chartPath.toString());
+				final String pathname = storedPath(chartPath);
 				for (int i = 0;i < len;i++) {
 					final SongData record = records.get(i);
 					if (record != null && record.getPath().equals(pathname)) {
@@ -1653,6 +1808,12 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 									| SongData.CONTENT_MISSING_IMAGE)) != 0) {
 								// Missing files may have been added to a subfolder.
 								storedRechecks.add(unchanged);
+							}
+
+							// ルートの追加や削除で、最上位に表示するフォルダが変わる。 / Adding or removing roots changes what is at the top level.
+							final String parent = parents.computeIfAbsent(chartPath.getParent(), folder -> parentCrc(folder, bmsroot));
+							if (!parent.equals(record.getParent())) {
+								property.add(batch -> batch.update("UPDATE song SET parent=? WHERE path=?", parent, pathname));
 							}
 
 							String oldpp = record.getPreview() == null ? "" : record.getPreview();
@@ -1743,7 +1904,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 					sd.setTag(tag != null ? tag : "");
 					sd.setPath(decoded.target().pathname());
 					sd.setFolder(SongUtils.crc32(decoded.target().path().getParent().toString(), bmsroot, root.toString()));
-					sd.setParent(SongUtils.crc32(decoded.target().path().getParent().getParent().toString(), bmsroot, root.toString()));
+					sd.setParent(parentCrc(decoded.target().path().getParent(), bmsroot));
 					sd.setDate((int) decoded.target().lastModifiedTime());
 					sd.setFavorite(favorite != null ? favorite.intValue() : 0);
 					sd.setAdddate((int) property.updatetime);
@@ -1760,7 +1921,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			}
 			// ディレクトリ内のファイルに存在しないレコードを削除
 			for (SongData record : records) {
-				if (record == null) {
+				if (record == null || partlyListed || unreadable.contains(record.getPath())) {
 					continue;
 				}
 				property.deleteSong(record.getPath());
@@ -1951,12 +2112,21 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		private final Connection conn;
 		private final ArrayDeque<Write> writes = new ArrayDeque<>();
 		private ForkJoinPool decoders;
+		/** 処理したフォルダ / folders already processed */
+		private final Set<Path> processed = new HashSet<>();
+		/** 確認できなかったフォルダ。全更新でも下の行を消さない。 / Folders that could not be checked; a rebuild keeps their rows. */
+		private final Set<String> keptPrefixes = new LinkedHashSet<>();
+		private boolean failed;
 
 		SongDatabaseUpdaterProperty(SongUpdateTask task, Connection conn, SongInformationAccessor info) {
 			this.task = task;
 			this.conn = conn;
 			this.info = info;
 			this.updatetime = task.isRebuild() ? task.rebuildTime() : System.currentTimeMillis() / 1000;
+		}
+
+		private void keepPrefix(String prefix) {
+			keptPrefixes.add(prefix);
 		}
 
 		/** 全更新ではこの更新で登録し直した行だけが最新。 / In a rebuild only rows it has rewritten are current. */

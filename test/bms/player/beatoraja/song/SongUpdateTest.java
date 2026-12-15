@@ -27,6 +27,14 @@ public final class SongUpdateTest {
 			verifyRebuild(Files.createDirectory(root.resolve("rebuild")));
 			verifyFolderRemoval(Files.createDirectory(root.resolve("removal")));
 			verifyBusyDatabase(Files.createDirectory(root.resolve("busy")));
+			verifyRootSpelling(Files.createDirectory(root.resolve("spelling")));
+			verifySimilarAndNestedRoots(Files.createDirectory(root.resolve("nested")));
+			verifySharedCrc(Files.createDirectory(root.resolve("crc")));
+			verifyLinksAndUnreadableFolders(Files.createDirectory(root.resolve("links")));
+			verifyMissingRoot(Files.createDirectory(root.resolve("missing")));
+			verifySingleArchive(Files.createDirectory(root.resolve("archive")));
+			verifyDownloadedFolder(Files.createDirectory(root.resolve("download")));
+			verifyTopLevelCrc();
 			verifyQueue();
 		} finally {
 			try (var paths = Files.walk(root)) {
@@ -133,6 +141,174 @@ public final class SongUpdateTest {
 		}
 		thread.join(30000);
 		check(completed[0] && count(dir, "song") == 1, "retried while another connection was writing");
+	}
+
+	/** A root spelled differently from the stored paths must not delete its own songs. */
+	private static void verifyRootSpelling(Path dir) throws Exception {
+		Path songs = Files.createDirectory(dir.resolve("songs"));
+		writeSong(songs, "song", 1);
+		String separator = java.io.File.separator;
+		for (String root : List.of(songs + separator, dir + separator + separator + "songs", dir + separator + "." + separator + "songs")) {
+			var db = new SQLiteSongDatabaseAccessor(dir.resolve("songdata.db").toString(), new String[] { root });
+			for (int i = 0; i < 3; i++) {
+				check(update(db, null, false, root) && count(dir, "song") == 1, "update " + i + " keeps the songs of " + root);
+			}
+		}
+	}
+
+	private static void verifySimilarAndNestedRoots(Path dir) throws Exception {
+		writeSong(Files.createDirectory(dir.resolve("bms")), "a", 1);
+		writeSong(Files.createDirectory(dir.resolve("bms2")), "b", 2);
+		String bms = dir.resolve("bms").toString(), bms2 = dir.resolve("bms2").toString(), pack = dir.resolve("p/pack").toString();
+		var db = database(dir, dir);
+		update(db, null, false, bms, bms2);
+		check(count(dir, "song") == 2, "both roots registered");
+		update(db, null, false, bms);
+		check(count(dir, "song") == 1 && count(dir, "folder") == 2, "bms2 removed although its name starts with bms");
+
+		writeSong(Files.createDirectories(dir.resolve("p/pack")), "c", 3);
+		writeSong(Files.createDirectory(dir.resolve("p/other")), "d", 4);
+		update(db, null, false, bms, pack);
+		check(query(dir, "SELECT COUNT(*) FROM folder WHERE title = 'pack' AND parent = '" + SongUtils.ROOT_CRC + "'") == 1,
+				"a root is at the top level");
+		for (int i = 0; i < 3; i++) {
+			check(update(db, null, i == 2, bms, pack, dir.resolve("p").toString()) && count(dir, "song") == 3,
+					"update " + i + " keeps the other roots");
+			check(query(dir, "SELECT COUNT(*) FROM folder WHERE parent = '" + SongUtils.ROOT_CRC + "'") == 2,
+					"a root inside another root is shown there");
+		}
+	}
+
+	/** Different folders can share a CRC32, which large libraries do run into. */
+	private static void verifySharedCrc(Path dir) throws Exception {
+		Path songs = Files.createDirectory(dir.resolve("songs"));
+		writeSong(songs, "a", 1);
+		writeSong(songs, "b", 2);
+		var db = database(dir, songs);
+		update(db, null, false, songs.toString());
+		// A record of another folder that shares this folder's CRC.
+		Path other = Files.createDirectories(dir.resolve("other"));
+		String root = other.toString();
+		writeSong(other, "c", 3);
+		update(db, null, false, songs.toString(), root);
+		String crc = SongUtils.crc32(songs.resolve("a").toString(), new String[0], ".");
+		execute(dir, "UPDATE song SET folder = '" + crc + "' WHERE path LIKE '%other%'");
+		update(db, songs.resolve("a").toString(), false, songs.toString(), root);
+		check(count(dir, "song") == 3, "a folder with the same CRC keeps its charts");
+	}
+
+	private static void verifyLinksAndUnreadableFolders(Path dir) throws Exception {
+		if (!Files.getFileStore(dir).supportsFileAttributeView("posix")) {
+			return;
+		}
+		Path songs = Files.createDirectory(dir.resolve("songs")), real = Files.createDirectory(dir.resolve("real"));
+		writeSong(songs, "a", 1);
+		writeSong(real, "b", 2);
+		Files.createSymbolicLink(songs.resolve("link"), real);
+		Files.createSymbolicLink(songs.resolve("loop"), songs);
+		Files.createSymbolicLink(songs.resolve("dangling"), dir.resolve("nothing"));
+		var db = database(dir, songs);
+		check(update(db, null, false, songs.toString()) && count(dir, "song") == 2, "linked folders are read, loops are not");
+
+		writeSong(songs, "gone", 3);
+		update(db, null, false, songs.toString());
+		Files.delete(songs.resolve("gone/chart.bms"));
+		Files.delete(songs.resolve("gone"));
+		var permissions = Files.getPosixFilePermissions(songs.resolve("a"));
+		Files.setPosixFilePermissions(songs.resolve("a"), java.util.Set.of());
+		try {
+			if (Files.isReadable(songs.resolve("a"))) {
+				return; // root
+			}
+			for (boolean rebuild : new boolean[] { false, true }) {
+				update(db, null, rebuild, songs.toString());
+				check(count(dir, "song") == 2 && query(dir, "SELECT COUNT(*) FROM folder WHERE title = 'gone'") == 0,
+						"only the unreadable folder is kept, rebuild " + rebuild);
+			}
+		} finally {
+			Files.setPosixFilePermissions(songs.resolve("a"), permissions);
+		}
+	}
+
+	private static void verifyMissingRoot(Path dir) throws Exception {
+		Path songs = Files.createDirectory(dir.resolve("songs")), drive = Files.createDirectory(dir.resolve("drive"));
+		writeSong(songs, "a", 1);
+		writeSong(drive, "b", 2);
+		var db = database(dir, songs);
+		update(db, null, false, songs.toString(), drive.toString());
+		Files.move(drive, dir.resolve("disconnected"));
+		for (boolean rebuild : new boolean[] { false, true }) {
+			update(db, null, rebuild, songs.toString(), drive.toString());
+			check(count(dir, "song") == 2, "songs of a disconnected root are kept, rebuild " + rebuild);
+		}
+		update(db, null, false, songs.toString());
+		check(count(dir, "song") == 1, "they go when the root is removed from the settings");
+	}
+
+	/** The select screen updates an archive's folder bar by its virtual path. */
+	private static void verifySingleArchive(Path dir) throws Exception {
+		Path songs = Files.createDirectory(dir.resolve("songs")), archive = songs.resolve("pack.zip");
+		writeArchive(archive, "a");
+		var db = new SQLiteSongDatabaseAccessor(dir.resolve("songdata.db").toString(), roots(songs), null,
+				SQLiteSongDatabaseAccessor.SongUpdaterType.BATCHED, true);
+		update(db, null, false, songs.toString());
+		check(count(dir, "song") == 1, "archive registered");
+		writeArchive(archive, "a", "b");
+		Files.setLastModifiedTime(archive, java.nio.file.attribute.FileTime.fromMillis(1_000_000_000_000L));
+		update(db, db.getFolderDatas("title", "pack.zip")[0].getPath(), false, songs.toString());
+		check(count(dir, "song") == 2, "the archive alone is updated");
+	}
+
+	/** A folder registered alone, as after a download, can be reached from its root. */
+	private static void verifyDownloadedFolder(Path dir) throws Exception {
+		Path songs = Files.createDirectory(dir.resolve("songs"));
+		writeSong(songs, "a", 1);
+		var db = database(dir, songs);
+		update(db, null, false, songs.toString());
+		Path added = writeSong(Files.createDirectories(songs.resolve("downloads/pack")), "b", 2).getParent();
+		check(update(db, added.toString(), false, songs.toString()) && count(dir, "song") == 2, "downloaded song registered");
+		check(count(dir, "folder") == 5, "songs, a, downloads, pack and b");
+		Path parent = songs;
+		for (String name : List.of("downloads", "pack", "b")) {
+			String crc = SongUtils.crc32(parent.toString(), new String[0], ".");
+			check(query(dir, "SELECT COUNT(*) FROM folder WHERE title = '" + name + "' AND parent = '" + crc + "'") == 1,
+					name + " is listed in " + parent);
+			parent = parent.resolve(name);
+		}
+		update(db, null, false, songs.toString());
+		check(count(dir, "folder") == 5 && query(dir, "SELECT COUNT(*) FROM folder WHERE date < 0") == 0, "the next update dates them");
+	}
+
+	private static void verifyTopLevelCrc() {
+		Path drive = Path.of("").toAbsolutePath().getRoot(), here = Path.of("").toAbsolutePath();
+		check(!SongUtils.crc32(drive.resolve("x").toString(), new String[] { drive.toString() }, ".").equals(SongUtils.ROOT_CRC),
+				"a drive can be a root");
+		check(SongUtils.crc32("songs", new String[] { Path.of("songs", "pack").toString() }, ".").equals(SongUtils.ROOT_CRC),
+				"the parent of a relative root is the top level");
+		check(SongUtils.crc32(here.toString(), new String[] { "songs" }, ".").equals(SongUtils.ROOT_CRC), "so is the working folder");
+	}
+
+	private static boolean update(SQLiteSongDatabaseAccessor db, String path, boolean rebuild, String... roots) {
+		// A rebuild time no earlier row has.
+		return db.updateSongDatas(new SongUpdateTask(path, roots, rebuild ? SongUpdateTask.newRebuildTime() + 100
+				: SongUpdateTask.DIFFERENTIAL, WRITABLE), null);
+	}
+
+	private static void writeArchive(Path archive, String... names) throws Exception {
+		try (var zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(archive))) {
+			for (String name : names) {
+				zip.putNextEntry(new java.util.zip.ZipEntry(name + ".bms"));
+				zip.write(("#PLAYER 1\n#TITLE " + name + "\n#BPM 120\n#TOTAL 100\n#WAV01 a.wav\n#00111:01\n").getBytes());
+				zip.closeEntry();
+			}
+		}
+	}
+
+	private static void execute(Path dir, String sql) throws Exception {
+		try (var connection = DriverManager.getConnection("jdbc:sqlite:" + dir.resolve("songdata.db"));
+				var statement = connection.createStatement()) {
+			statement.executeUpdate(sql);
+		}
 	}
 
 	private static void verifyQueue() throws Exception {
