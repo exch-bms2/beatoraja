@@ -267,6 +267,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.video.VideoClassWarmupTest",
     "bms.player.beatoraja.PooledSQLiteDataSourceTest",
     "bms.player.beatoraja.song.HashLookupTest",
+    "bms.player.beatoraja.BulkHashLookupTest",
     "bms.player.beatoraja.skin.property.AssignedLanePropertyTest",
     "bms.player.beatoraja.skin.property.PlayerNotReadyPropertyTest",
     "bms.player.beatoraja.skin.FallbackOrderTest",

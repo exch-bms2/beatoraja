@@ -2,7 +2,10 @@ package bms.player.beatoraja.song;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Logger;
 
 import bms.player.beatoraja.Validatable;
@@ -91,24 +94,25 @@ public class SongInformationAccessor extends SQLiteDatabaseAccessor {
 
 	public void getInformation(SongData[] songs) {
 		try {
-			StringBuilder str = new StringBuilder(songs.length * 64);
+			final List<String> hashes = new ArrayList<>(songs.length);
 			for (SongData song : songs) {
 				if(song.getSha256() != null) {
-					if (str.length() > 0) {
-						str.append(',');
-					}
-					str.append('\'').append(song.getSha256()).append('\'');
+					hashes.add(song.getSha256());
 				}
 			}
 
-			List<SongInformation> infos = Validatable.removeInvalidElements(qr
-					.query("SELECT * FROM information WHERE sha256 IN (" + str.toString() + ")", songhandler));
+			List<SongInformation> infos = Validatable.removeInvalidElements(queryByHashes(qr, hashes,
+					group -> "SELECT * FROM information WHERE sha256 IN (" + quoteHashes(group) + ")", songhandler));
+			// 曲ごとに一覧を先頭から探すと、数万曲では曲数の二乗の比較になる。
+			// Scanning the list for every song would take songs x songs comparisons for large lists.
+			final Map<String, SongInformation> bySha256 = new HashMap<>(infos.size() * 2);
+			for(SongInformation info : infos) {
+				bySha256.putIfAbsent(info.getSha256(), info);
+			}
 			for(SongData song : songs) {
-				for(SongInformation info : infos) {
-					if(info.getSha256().equals(song.getSha256())) {
-						song.setInformation(info);
-						break;
-					}
+				final SongInformation info = bySha256.get(song.getSha256());
+				if(info != null) {
+					song.setInformation(info);
 				}
 			}
 		} catch (SQLException | RuntimeException e) {
