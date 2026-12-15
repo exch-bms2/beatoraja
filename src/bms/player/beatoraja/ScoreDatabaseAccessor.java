@@ -174,29 +174,25 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 	 * プレイヤースコアデータを取得する
 	 */
 	public void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode) {
-		StringBuilder str = new StringBuilder(songs.length * 68);
-		getScoreDatas(collector, songs, mode, str, true);
-		str.setLength(0);
-		getScoreDatas(collector, songs, 0, str, false);
+		getScoreDatas(collector, songs, mode, true);
+		getScoreDatas(collector, songs, 0, false);
 	}
 	
-	private void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode, StringBuilder str, boolean hasln) {
+	private void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode, boolean hasln) {
 		try {
+			final List<String> hashes = new ArrayList<>(songs.length);
 			for (SongData song : songs) {
 				if((hasln && song.hasUndefinedLongNote()) || (!hasln && !song.hasUndefinedLongNote())) {
 					if (!bms.player.beatoraja.song.SQLiteSongDatabaseAccessor.isHexHash(song.getSha256())) {
 						// 16 進以外は一致し得ない。SQL に入れずに「スコアなし」で返す。 / Cannot match; reported below as no score.
 						continue;
 					}
-					if (str.length() > 0) {
-						str.append(',');
-					}
-					str.append('\'').append(song.getSha256()).append('\'');					
+					hashes.add(song.getSha256());
 				}
 			}
 
-			List<ScoreData> scores = Validatable.removeInvalidElements(qr
-					.query("SELECT * FROM score WHERE sha256 IN (" + str.toString() + ") AND mode = " + mode, scoreHandler));
+			List<ScoreData> scores = Validatable.removeInvalidElements(queryByHashes(qr, hashes,
+					group -> "SELECT * FROM score WHERE sha256 IN (" + quoteHashes(group) + ") AND mode = " + mode, scoreHandler));
 			// 以前は曲ごとにスコア一覧を先頭から探していた(曲数 × スコア数)。最初に見つかったものを使う規則は同じ。
 			// Each song used to scan the whole score list (songs x scores); the first match still wins.
 			final java.util.Map<String, ScoreData> bySha256 = new java.util.HashMap<>(scores.size() * 2);

@@ -7,7 +7,10 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.apache.commons.dbutils.QueryRunner;
 import org.apache.commons.dbutils.ResultSetHandler;
@@ -20,6 +23,12 @@ import org.apache.commons.dbutils.handlers.MapListHandler;
  * @author exch
  */
 public abstract class SQLiteDatabaseAccessor {
+
+	/**
+	 * 1 つの SQL に入れるハッシュの数。SQLite は 1,000,000 バイトを超える SQL を拒否する(SHA-256 で約 14,900 件)。
+	 * Hashes per statement. SQLite rejects statements over 1,000,000 bytes (about 14,900 SHA-256 values).
+	 */
+	static final int MAX_HASHES_PER_QUERY = 5000;
 
 	private final ResultSetHandler<List<Column>> columnhandler = new BeanListHandler<Column>(Column.class);
 
@@ -144,6 +153,29 @@ public abstract class SQLiteDatabaseAccessor {
 		}
 	}
 	
+	/**
+	 * ハッシュの一覧を SQL の長さの上限に収まる数ずつに分けて検索し、結果を順につなげて返す。少ない一覧は 1 回で検索する。
+	 * 複数のハッシュに一致する行は、分けた検索のそれぞれから返ることがある。
+	 * Queries the hashes in groups that fit in one statement and joins the rows in order; a small list takes one query.
+	 * A row that matches several hashes can be returned by more than one group.
+	 *
+	 * @param sql ハッシュの組から SQL を作る / Builds the statement for one group of hashes
+	 */
+	protected static <T> List<T> queryByHashes(QueryRunner qr, List<String> hashes, Function<List<String>, String> sql,
+			ResultSetHandler<List<T>> handler) throws SQLException {
+		final List<T> result = new ArrayList<>();
+		for (int from = 0; from < hashes.size(); from += MAX_HASHES_PER_QUERY) {
+			final int to = Math.min(from + MAX_HASHES_PER_QUERY, hashes.size());
+			result.addAll(qr.query(sql.apply(hashes.subList(from, to)), handler));
+		}
+		return result;
+	}
+
+	/** IN (...) に入れる文字列にする。空の一覧は空文字列(何にも一致しない)。 / Formats hashes for IN (...); an empty list matches nothing. */
+	protected static String quoteHashes(Collection<String> hashes) {
+		return hashes.stream().map(hash -> "'" + hash + "'").collect(Collectors.joining(","));
+	}
+
 	/**
 	 * SQLiteテーブル
 	 * 
