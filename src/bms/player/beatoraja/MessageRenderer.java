@@ -63,8 +63,21 @@ public class MessageRenderer implements Disposable {
 		return addMessage(text, 24 * 60 * 60 * 1000 , color, type);
 	}
 
+	/**
+	 * 後から {@link Message#setText} で書き換えるメッセージ。フォントは作成時に決めた文字しか持たないので、使う文字を渡す。
+	 * A message whose text will change. Its font only holds the glyphs known when created, so pass every character used.
+	 */
+	public Message addMessage(String text, String characters, Color color, int type) {
+		Message message = new Message(text, 24 * 60 * 60 * 1000, color, type);
+		message.characters = characters;
+		return addMessage(message);
+	}
+
 	public Message addMessage(String text, int time, Color color, int type) {
-		Message message = new Message(text, time, color, type);
+		return addMessage(new Message(text, time, color, type));
+	}
+
+	private Message addMessage(Message message) {
 		if (source != null) {
 			Gdx.app.postRunnable(() -> {
 				// 予約した処理が解放後に走っても、解放済みの供給元でフォントを作らない。
@@ -117,7 +130,9 @@ public class MessageRenderer implements Disposable {
 
 		private BitmapFont font;
 		private long time;
-		private String text;
+		private volatile String text;
+		/** フォントに入れる文字。null なら text の文字。 / Font glyphs; null for those of text. */
+		private String characters;
 		private final Color color;
 		private final int type;
 
@@ -132,7 +147,7 @@ public class MessageRenderer implements Disposable {
 		public void init(SkinFontSource source) {
 			FreeTypeFontParameter parameter = new FreeTypeFontParameter();
 			parameter.size = 24;
-			parameter.characters = text != null ? text : "";
+			parameter.characters = characters != null ? characters : text != null ? text : "";
 			font = SystemFontFactory.createFont(source, parameter);
 			if (font != null) {
 				font.setColor(color);

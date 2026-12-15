@@ -49,7 +49,7 @@ public final class ResourceBackfill extends Thread {
 					}
 					sleep(PAUSE_MILLIS);
 				}
-				final int done = database.checkUncheckedResources(BATCH_SIZE);
+				final int done = database.checkUncheckedResources(BATCH_SIZE, () -> !stopped && paused.getAsBoolean());
 				if (done == 0) {
 					break;
 				}

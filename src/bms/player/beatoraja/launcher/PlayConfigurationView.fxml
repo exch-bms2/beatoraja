@@ -10,6 +10,7 @@
 <?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.ProgressBar?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Slider?>
 <?import javafx.scene.control.SpinnerValueFactory.DoubleSpinnerValueFactory?>
@@ -507,12 +508,12 @@
             <Insets left="10.0" />
          </HBox.margin>
         </Button>
-        <Button mnemonicParsing="false" onAction="#loadDiffBMS" prefHeight="25.0" prefWidth="200.0" text="%UPDATE_DATABASE">
+        <Button fx:id="updateDatabaseButton" mnemonicParsing="false" onAction="#loadDiffBMS" prefHeight="25.0" prefWidth="200.0" text="%UPDATE_DATABASE">
             <HBox.margin>
                 <Insets left="10.0" />
             </HBox.margin>
         </Button>
-        <Button alignment="CENTER" mnemonicParsing="false" onAction="#loadAllBMS" prefHeight="25.0" prefWidth="230.0" text="%REBUILD_DATABASE">
+        <Button fx:id="rebuildDatabaseButton" alignment="CENTER" mnemonicParsing="false" onAction="#loadAllBMS" prefHeight="25.0" prefWidth="230.0" text="%REBUILD_DATABASE">
             <HBox.margin>
                 <Insets left="10.0" />
             </HBox.margin>
@@ -522,5 +523,13 @@
                 <Insets left="10.0" />
             </HBox.margin>
         </Button>
+    </HBox>
+    <HBox fx:id="songUpdatePanel" alignment="CENTER_LEFT" managed="false" spacing="10.0" visible="false">
+        <VBox.margin>
+            <Insets bottom="5.0" left="15.0" right="5.0" />
+        </VBox.margin>
+        <ProgressBar fx:id="songUpdateProgress" prefWidth="250.0" progress="-1.0" />
+        <Label fx:id="songUpdateStatus" />
+        <Button fx:id="songUpdateCancel" mnemonicParsing="false" onAction="#cancelSongUpdate" text="%SONG_UPDATE_CANCEL" />
     </HBox>
 </VBox>

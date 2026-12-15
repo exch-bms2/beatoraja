@@ -14,7 +14,12 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.sql.*;
 import java.util.*;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.ForkJoinWorkerThread;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -250,6 +255,24 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 
 	@Override
 	public int checkUncheckedResources(int limit) {
+		return checkUncheckedResources(limit, () -> false);
+	}
+
+	/** Returns false when interrupted. */
+	private static boolean waitWhile(BooleanSupplier held) {
+		try {
+			while (held.getAsBoolean()) {
+				Thread.sleep(200);
+			}
+			return true;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
+	}
+
+	@Override
+	public int checkUncheckedResources(int limit, BooleanSupplier held) {
 		final List<String> paths = getResourceUncheckedPaths(limit);
 		if (paths.isEmpty()) {
 			return 0;
@@ -257,6 +280,9 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		final long now = Calendar.getInstance().getTimeInMillis() / 1000;
 		Map<String, ResourceCheck> results = new LinkedHashMap<>();
 		for (String pathname : paths) {
+			if (!waitWhile(held)) {
+				return 0;
+			}
 			final Path chartPath = Paths.get(pathname);
 			final BMSModel model = decodeChart(chartPath, pathname);
 			ResourceCheck check = model != null ? checkResources(model, chartPath, new FolderLookup[1], pathname) : null;
@@ -265,6 +291,9 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				check = new ResourceCheck(0, 0, 0, 0, List.of());
 			}
 			results.put(pathname, check);
+		}
+		if (!waitWhile(held)) {
+			return 0;
 		}
 		try (Connection conn = ds.getConnection()) {
 			conn.setAutoCommit(false);
@@ -780,39 +809,56 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 	 *            LR2のルートパス
 	 */
 	public void updateSongDatas(String path, String[] bmsroot, boolean updateAll, SongInformationAccessor info) {
-		if(bmsroot == null || bmsroot.length == 0) {
-			Logger.getGlobal().warning("楽曲ルートフォルダが登録されていません");
-			return;
-		}
-		Logger.getGlobal().info("songdata.db updater : " + songUpdaterType);
-		SongUpdater updater = switch (songUpdaterType) {
-			case BATCHED -> new BatchedSongDatabaseUpdater(updateAll, bmsroot, info);
-			case LEGACY -> scanSongArchives
-					? new BatchedSongDatabaseUpdater(updateAll, bmsroot, info)
-					: new LegacySongDatabaseUpdater(updateAll, bmsroot, info);
-		};
-		updater.updateSongDatas(path == null ? Stream.of(bmsroot).map(p -> Paths.get(p)) : Stream.of(Paths.get(path)));
+		updateSongDatas(new SongUpdateTask(path, bmsroot,
+				updateAll ? SongUpdateTask.newRebuildTime() : SongUpdateTask.DIFFERENTIAL, () -> false), info);
 	}
 
-	private interface SongUpdater {
-		void updateSongDatas(Stream<Path> paths);
+	@Override
+	public boolean updateSongDatas(SongUpdateTask task, SongInformationAccessor info) {
+		final String path = task.path();
+		final String[] bmsroot = task.bmsroot();
+		try {
+			if (bmsroot.length == 0) {
+				Logger.getGlobal().warning("楽曲ルートフォルダが登録されていません");
+				return false;
+			}
+			Logger.getGlobal().info("songdata.db updater : " + songUpdaterType);
+			final List<Path> paths = path == null ? Stream.of(bmsroot).map(p -> Paths.get(p)).toList()
+					: List.of(Paths.get(path));
+			if (songUpdaterType == SongUpdaterType.LEGACY && !scanSongArchives) {
+				// 性能比較用。進捗と書き込みの保留には対応しない。 / For comparison only: no progress, no held writes.
+				new LegacySongDatabaseUpdater(task.isRebuild(), bmsroot, info).updateSongDatas(paths.stream());
+				return true;
+			}
+			return new BatchedSongDatabaseUpdater(task, info).updateSongDatas(paths);
+		} finally {
+			task.phase(SongUpdateTask.Phase.ENDED);
+		}
 	}
-	
+
 	/**
-	 * song database更新用クラス
+	 * song database更新用クラス。
+	 *
+	 * 読み取りと譜面の解析は書き込みトランザクションの外で行い、結果を {@link SongDatabaseUpdaterProperty} に溜めて、
+	 * 短いトランザクションに分けて書く。更新中も選曲側は読み書きでき、プレイ中は書き込みだけを後回しにできる。
+	 * フォルダの行は中の譜面より後に書くので、どこで中断しても次の差分更新で続きが行われる。
+	 *
+	 * Reads and decodes outside any write transaction, queues the results and writes them in short transactions, so
+	 * the select screen stays usable and writes can be held during play. A folder row is written after its charts, so
+	 * an update interrupted anywhere is completed by the next differential update.
 	 * 
 	 * @author exch
 	 */
-	class BatchedSongDatabaseUpdater implements SongUpdater {
+	class BatchedSongDatabaseUpdater {
 
-		private final boolean updateAll;
+		private final SongUpdateTask task;
 		private final String[] bmsroot;
 
-		private SongInformationAccessor info;
+		private final SongInformationAccessor info;
 
-		public BatchedSongDatabaseUpdater(boolean updateAll, String[] bmsroot, SongInformationAccessor info) {
-			this.updateAll = updateAll;
-			this.bmsroot = bmsroot;
+		public BatchedSongDatabaseUpdater(SongUpdateTask task, SongInformationAccessor info) {
+			this.task = task;
+			this.bmsroot = task.bmsroot();
 			this.info = info;
 		}
 
@@ -821,18 +867,13 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		 * 
 		 * @param paths
 		 *            更新するディレクトリ(ルートディレクトリでなくても可)
+		 * @return 最後まで更新したかどうか
 		 */
-		public void updateSongDatas(Stream<Path> paths) {
+		public boolean updateSongDatas(List<Path> paths) {
 			long time = System.currentTimeMillis();
-			SongDatabaseUpdaterProperty property = new SongDatabaseUpdaterProperty(Calendar.getInstance().getTimeInMillis() / 1000, info);
-			property.count.set(0);
-			if(info != null) {
-				info.startUpdate();
-			}
-			try (Connection conn = ds.getConnection(); property) {
-				property.conn = conn;
-				conn.setAutoCommit(false);
-				property.prepareStatements();
+			boolean completed = false;
+			try (Connection conn = ds.getConnection();
+					SongDatabaseUpdaterProperty property = new SongDatabaseUpdaterProperty(task, conn, info)) {
 				// 楽曲のタグ,FAVORITEの保持
 				if (reviewdb != null) {
 					for (Map.Entry<String, SongReview> entry : getSongReviews().entrySet()) {
@@ -851,54 +892,82 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 						}
 					}
 				}
-				if(updateAll) {
-					qr.update(conn, "DELETE FROM folder");					
-					qr.update(conn, "DELETE FROM song");
-					qr.update(conn, "DELETE FROM song_resource");
-				} else {
-					// ルートディレクトリに含まれないフォルダの削除
-					StringBuilder dsql = new StringBuilder();
-					Object[] param = new String[bmsroot.length];
-					for (int i = 0; i < bmsroot.length; i++) {
-						dsql.append("path NOT LIKE ?");
-						param[i] = bmsroot[i] + "%";
-						if (i < bmsroot.length - 1) {
-							dsql.append(" AND ");
-						}
-					}
-					
-					qr.update(conn,
-							"DELETE FROM folder WHERE path NOT LIKE 'LR2files%' AND path NOT LIKE '%.lr2folder' AND "
-									+ dsql.toString(), param);
-					qr.update(conn, "DELETE FROM song WHERE " + dsql.toString(), param);					
+				// 全更新でも先に消さない。更新中も選曲でき、登録し直さなかった行は最後に消す。
+				// A rebuild does not empty the tables first: songs stay selectable, and rows not rewritten are removed at the end.
+				if (!task.isRebuild()) {
+					deleteOutsideRoots(property);
 				}
 
-				paths.forEach((p) -> {
-					try {
-						if (scanSongArchives && songArchiveExtractMode == SongArchiveExtractMode.SONG_DIRECTORY) {
-							migrateSongArchives(p, property.conn);
+				try {
+					task.phase(SongUpdateTask.Phase.SCANNING);
+					final List<BMSFolder> folders = new ArrayList<>();
+					int total = 0;
+					for (Path p : paths) {
+						try {
+							if (scanSongArchives && songArchiveExtractMode == SongArchiveExtractMode.SONG_DIRECTORY) {
+								migrateSongArchives(p, property);
+							}
+							BMSFolder folder = scanDirectory(p);
+							total += folder.countCharts();
+							folders.add(folder);
+						} catch (IOException e) {
+							Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
 						}
-						BMSFolder folder = scanDirectory(p);
-						folder.processDirectory(property);
-					} catch (IOException | SQLException | IllegalArgumentException | ReflectiveOperationException | IntrospectionException e) {
-						Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
 					}
-				});
-				property.flush();
-				finishResourceUpdate(conn);
-				conn.commit();
+					task.total(total);
+					task.phase(SongUpdateTask.Phase.UPDATING);
+					for (int i = 0; i < folders.size(); i++) {
+						try {
+							// 処理済みのツリーは手放す。 / Let go of processed trees.
+							folders.set(i, null).processDirectory(property);
+						} catch (IOException | SQLException | IllegalArgumentException | ReflectiveOperationException | IntrospectionException e) {
+							Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
+						}
+					}
+					property.flush();
+					task.phase(SongUpdateTask.Phase.FINISHING);
+					if (task.isRebuild()) {
+						property.add(batch -> {
+							batch.update("DELETE FROM folder WHERE adddate IS NOT ?", (int) property.updatetime);
+							batch.update("DELETE FROM song WHERE adddate IS NOT ?", (int) property.updatetime);
+						});
+					}
+					property.add(batch -> finishResourceUpdate(batch.conn));
+					property.flush();
+					completed = true;
+				} catch (CancellationException e) {
+					Logger.getGlobal().info("楽曲更新を中断しました");
+					property.flushCancelled();
+				}
 			} catch (Exception e) {
+				completed = false;
 				Logger.getGlobal().severe("楽曲データベース更新時の例外:" + e.getMessage());
 				e.printStackTrace();
-			} finally {
-				if (info != null) {
-					info.endUpdate();
-				}
 			}
 
 			long nowtime = System.currentTimeMillis();
-			Logger.getGlobal().info("楽曲更新完了 : Time - " + (nowtime - time) + " 1曲あたりの時間 - "
-					+ (property.count.get() > 0 ? (nowtime - time) / property.count.get() : "不明"));
+			final int count = task.progress().updated();
+			Logger.getGlobal().info((completed ? "楽曲更新完了" : "楽曲更新終了(未完了)") + " : Time - " + (nowtime - time)
+					+ " 更新譜面数 - " + count + " 1曲あたりの時間 - " + (count > 0 ? (nowtime - time) / count : "不明"));
+			return completed;
+		}
+
+		/** ルートディレクトリに含まれないフォルダの削除 */
+		private void deleteOutsideRoots(SongDatabaseUpdaterProperty property) {
+			StringBuilder dsql = new StringBuilder();
+			Object[] param = new Object[bmsroot.length];
+			for (int i = 0; i < bmsroot.length; i++) {
+				dsql.append("path NOT LIKE ?");
+				param[i] = bmsroot[i] + "%";
+				if (i < bmsroot.length - 1) {
+					dsql.append(" AND ");
+				}
+			}
+			property.add(batch -> {
+				batch.update("DELETE FROM folder WHERE path NOT LIKE 'LR2files%' AND path NOT LIKE '%.lr2folder' AND "
+						+ dsql, param);
+				batch.update("DELETE FROM song WHERE " + dsql, param);
+			});
 		}
 
 		private BMSFolder scanDirectory(Path start) throws IOException {
@@ -906,6 +975,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			Files.walkFileTree(start, new SimpleFileVisitor<Path>() {
 				@Override
 				public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+					task.checkCancelled();
 					if (!dir.equals(start) && isHidden(dir)) {
 						return FileVisitResult.SKIP_SUBTREE;
 					}
@@ -930,6 +1000,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 					}
 					BMSFolder parent = folders.get(file.getParent());
 					if (parent != null) {
+						final int charts = parent.bmsfiles.size();
 						if (scanSongArchives && SongArchives.isSupportedArchive(file)) {
 							try {
 								SongArchives.ArchiveContents contents = SongArchives.readContents(file);
@@ -938,6 +1009,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 								archive.addArchiveFiles(file, contents);
 								if (archive.containsChartFiles()) {
 									parent.dirs.add(archive);
+									task.addFound(archive.bmsfiles.size());
 								}
 							} catch (IOException e) {
 								Logger.getGlobal().warning("楽曲アーカイブ読み込み失敗:" + file + " : " + e.getMessage());
@@ -945,6 +1017,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 						} else {
 							parent.addFile(file, attrs.lastModifiedTime().toMillis() / 1000);
 						}
+						task.addFound(parent.bmsfiles.size() - charts);
 					}
 					return FileVisitResult.CONTINUE;
 				}
@@ -963,11 +1036,12 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			return rootFolder;
 		}
 
-		private void migrateSongArchives(Path start, Connection conn) throws IOException, SQLException {
+		private void migrateSongArchives(Path start, SongDatabaseUpdaterProperty property) throws IOException {
 			List<Path> archives = new ArrayList<>();
 			Files.walkFileTree(start, new SimpleFileVisitor<Path>() {
 				@Override
 				public FileVisitResult preVisitDirectory(Path directory, BasicFileAttributes attributes) {
+					task.checkCancelled();
 					if (!directory.equals(start) && isHidden(directory)) {
 						return FileVisitResult.SKIP_SUBTREE;
 					}
@@ -988,10 +1062,12 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			});
 
 			for (Path archive : archives) {
+				// 展開は大量のファイルを書くので、プレイ中は行わない。 / Extraction writes many files; not during play.
+				task.awaitWritable();
 				try {
 					Path normalizedArchive = archive.toAbsolutePath().normalize();
 					Path destination = SongArchives.expandToSongDirectory(normalizedArchive);
-					deleteArchiveRecords(conn, normalizedArchive);
+					deleteArchiveRecords(property, normalizedArchive);
 					Logger.getGlobal().info("楽曲アーカイブを展開しました : " + archive + " -> " + destination);
 				} catch (IOException e) {
 					Logger.getGlobal().warning("楽曲アーカイブ展開失敗:" + archive + " : " + e.getMessage());
@@ -999,10 +1075,12 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			}
 		}
 
-		private void deleteArchiveRecords(Connection conn, Path archive) throws SQLException {
+		private void deleteArchiveRecords(SongDatabaseUpdaterProperty property, Path archive) {
 			String pathPrefix = escapeLike(archive.toString()) + "!%";
-			qr.update(conn, "DELETE FROM song WHERE path LIKE ? ESCAPE '\\'", pathPrefix);
-			qr.update(conn, "DELETE FROM folder WHERE path LIKE ? ESCAPE '\\'", pathPrefix);
+			property.add(batch -> {
+				batch.update("DELETE FROM song WHERE path LIKE ? ESCAPE '\\'", pathPrefix);
+				batch.update("DELETE FROM folder WHERE path LIKE ? ESCAPE '\\'", pathPrefix);
+			});
 		}
 
 		private String escapeLike(String value) {
@@ -1020,7 +1098,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 	 * Pre-batch updater retained for performance comparison. It intentionally preserves
 	 * the former directory traversal and parallel execution model.
 	 */
-	class LegacySongDatabaseUpdater implements SongUpdater {
+	class LegacySongDatabaseUpdater {
 
 		private final boolean updateAll;
 		private final String[] bmsroot;
@@ -1032,10 +1110,9 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			this.info = info;
 		}
 
-		@Override
 		public void updateSongDatas(Stream<Path> paths) {
 			long time = System.currentTimeMillis();
-			SongDatabaseUpdaterProperty property = new SongDatabaseUpdaterProperty(
+			LegacyUpdaterProperty property = new LegacyUpdaterProperty(
 					Calendar.getInstance().getTimeInMillis() / 1000, info);
 			if (info != null) {
 				info.startUpdate();
@@ -1082,7 +1159,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				this.path = path;
 			}
 
-			private void processDirectory(SongDatabaseUpdaterProperty property)
+			private void processDirectory(LegacyUpdaterProperty property)
 					throws IOException, SQLException, ReflectiveOperationException, IntrospectionException {
 				List<SongData> records = qr.query(property.conn, "SELECT path, date, preview, content FROM song WHERE folder = ?",
 						songhandler, SongUtils.crc32(path.toString(), bmsroot, root.toString()));
@@ -1167,7 +1244,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				}
 			}
 
-			private int processBMSFolder(List<SongData> records, SongDatabaseUpdaterProperty property) {
+			private int processBMSFolder(List<SongData> records, LegacyUpdaterProperty property) {
 				int count = 0;
 				BMSDecoder bmsdecoder = null;
 				BMSONDecoder bmsondecoder = null;
@@ -1235,7 +1312,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				return null;
 			}
 
-			private void updatePreview(SongData record, Path chartPath, String pathname, SongDatabaseUpdaterProperty property) {
+			private void updatePreview(SongData record, Path chartPath, String pathname, LegacyUpdaterProperty property) {
 				String oldPreview = record.getPreview() == null ? "" : record.getPreview();
 				String newPreview = resolvePreview(chartPath, oldPreview);
 				if (!oldPreview.equals(newPreview)) {
@@ -1248,7 +1325,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			}
 
 			private void updateSong(SongData song, BMSModel model, Path chartPath, String pathname, long lastModifiedTime,
-					int previousContent, SongDatabaseUpdaterProperty property) {
+					int previousContent, LegacyUpdaterProperty property) {
 				assignDifficulty(song);
 				song.setPreview(resolvePreview(chartPath, song.getPreview()));
 				for (SongDatabaseAccessorPlugin plugin : plugins) {
@@ -1303,7 +1380,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				else song.setDifficulty(5);
 			}
 
-			private void deleteSong(String pathname, SongDatabaseUpdaterProperty property) {
+			private void deleteSong(String pathname, LegacyUpdaterProperty property) {
 				try {
 					qr.update(property.conn, "DELETE FROM song WHERE path = ?", pathname);
 				} catch (SQLException e) {
@@ -1346,7 +1423,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			}
 		}
 
-		private void loadReviews(SongDatabaseUpdaterProperty property) throws SQLException {
+		private void loadReviews(LegacyUpdaterProperty property) throws SQLException {
 			if (reviewdb != null) {
 				for (Map.Entry<String, SongReview> entry : getSongReviews().entrySet()) {
 					SongReview review = entry.getValue();
@@ -1457,25 +1534,32 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 			return !bmsfiles.isEmpty();
 		}
 		
+		/** 確認の対象になる譜面数。譜面のあるフォルダより下は対象外。 / Charts to check; nothing below a folder with charts is. */
+		private int countCharts() {
+			return containsChartFiles() ? bmsfiles.size() : dirs.stream().mapToInt(BMSFolder::countCharts).sum();
+		}
+
 		private void processDirectory(SongDatabaseUpdaterProperty property)
 				throws IOException, SQLException, ReflectiveOperationException, IllegalArgumentException, InvocationTargetException, IntrospectionException {
+			property.task.checkCancelled();
 			Path archive = SongArchives.archivePath(path);
 			final List<SongData> records;
 			if (archive != null) {
 				String archiveName = archive.startsWith(root) ? root.relativize(archive).toString() : archive.toString();
 				// Include old nested records using an indexed, case-sensitive prefix range.
 				// '"' immediately follows the virtual-path marker '!' in binary order.
-				records = qr.query(property.conn, "SELECT path, date, preview, content FROM song WHERE path >= ? AND path < ?", songhandler,
+				records = qr.query(property.conn, "SELECT path, date, adddate, preview, content FROM song WHERE path >= ? AND path < ?", songhandler,
 						archiveName + "!", archiveName + "\"");
 			} else {
-				records = qr.query(property.conn, "SELECT path, date, preview, content FROM song WHERE folder = ?", songhandler,
+				records = qr.query(property.conn, "SELECT path, date, adddate, preview, content FROM song WHERE folder = ?", songhandler,
 						SongUtils.crc32(path.toString(), bmsroot, root.toString()));
 			}
-			final List<FolderData> folders = qr.query(property.conn, "SELECT path,date FROM folder WHERE parent = ?",
+			final List<FolderData> folders = qr.query(property.conn, "SELECT path,date,adddate FROM folder WHERE parent = ?",
 					folderhandler, SongUtils.crc32(path.toString(), bmsroot, root.toString()));
 
 			final boolean containsBMS = bmsfiles.size() > 0;
-			property.count.addAndGet(this.processBMSFolder(records, property));
+			property.task.addUpdated(this.processBMSFolder(records, property));
+			property.task.addProcessed(bmsfiles.size());
 
 			final int len = folders.size();
 			dirs.forEach(bf -> {
@@ -1487,7 +1571,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 //						long t = System.nanoTime();
 						folders.set(i, null);
 //						System.out.println(System.nanoTime() - t);
-						if (record.getDate() == bf.getLastModifiedTime()) {
+						if (record.getDate() == bf.getLastModifiedTime() && property.isCurrent(record.getAdddate())) {
 							bf.updateFolder = false;
 						}
 						break;
@@ -1528,19 +1612,17 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				if (folder == null) {
 					continue;
 				}
-				try {
-					// System.out.println("Song Database : folder deleted - " +
-					// record.getPath());
-					qr.update(property.conn, "DELETE FROM folder WHERE path LIKE ?", folder.getPath() + "%");
-					qr.update(property.conn, "DELETE FROM song WHERE path LIKE ?", folder.getPath() + "%");
-				} catch (SQLException e) {
-					Logger.getGlobal().severe("ディレクトリ内に存在しないフォルダレコード削除の例外:" + e.getMessage());
-				}
+				property.add(batch -> {
+					batch.deletePrefix("folder", folder.getPath());
+					batch.deletePrefix("song", folder.getPath());
+				});
 			}
+			property.flushIfFull();
 		}
 		
 		private int processBMSFolder(List<SongData> records, SongDatabaseUpdaterProperty property) {
-			record DecodedSong(UpdateTarget target, BMSModel model, SongData song, ResourceCheck check) {}
+			record DecodedSong(UpdateTarget target, BMSModel model, SongData song, ResourceCheck check,
+					SongInformation information) {}
 
 			final FolderLookup[] sharedLookup = new FolderLookup[1];
 			List<UpdateTarget> targets = new ArrayList<>();
@@ -1559,10 +1641,12 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 					if (record != null && record.getPath().equals(pathname)) {
 						records.set(i, null);
 						previousContent = record.getContent();
-						if (record.getDate() == lastModifiedTime) {
+						if (record.getDate() == lastModifiedTime && property.isCurrent(record.getAdddate())) {
 							update = false;
 							final UpdateTarget unchanged = new UpdateTarget(chartPath, pathname, lastModifiedTime, previousContent);
-							if (updateFolder) {
+							if (property.task.isRebuild()) {
+								// Already rewritten before this rebuild was interrupted.
+							} else if (updateFolder) {
 								// Files were added, removed or renamed in this folder.
 								fullRechecks.add(unchanged);
 							} else if ((record.getContent() & (SongData.CONTENT_MISSING_RESOURCE
@@ -1574,11 +1658,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 							String oldpp = record.getPreview() == null ? "" : record.getPreview();
 							String newpp = resolvePreview(chartPath, oldpp);
 							if (!oldpp.equals(newpp)) {
-								try {
-									qr.update(property.conn, "UPDATE song SET preview=? WHERE path=?", newpp, pathname);
-								} catch (SQLException e) {
-									Logger.getGlobal().warning("Error while updating preview at " + pathname + ": " + e.getMessage());
-								}
+								property.add(batch -> batch.update("UPDATE song SET preview=? WHERE path=?", newpp, pathname));
 							}
 						}
 						break;
@@ -1590,19 +1670,20 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				targets.add(new UpdateTarget(chartPath, pathname, lastModifiedTime, previousContent));
 			}
 
-			List<DecodedSong> decodedSongs = targets.parallelStream().map(target -> {
+			List<DecodedSong> decodedSongs = property.mapCharts(targets, target -> {
 				BMSModel model = decode(target.path(), target.pathname());
 				if (model == null) {
-					return new DecodedSong(target, null, null, null);
+					return new DecodedSong(target, null, null, null, null);
 				}
 				try {
 					return new DecodedSong(target, model, new SongData(model, txt, false),
-							checkResources(model, target.path(), sharedLookup, target.pathname()));
+							checkResources(model, target.path(), sharedLookup, target.pathname()),
+							property.createInformation(model));
 				} catch (RuntimeException e) {
 					Logger.getGlobal().warning("Error while reading chart metadata at " + target.pathname() + ": " + e.getMessage());
-					return new DecodedSong(target, model, null, null);
+					return new DecodedSong(target, model, null, null, null);
 				}
-			}).collect(Collectors.toList());
+			});
 
 			int count = 0;
 			for (DecodedSong decoded : decodedSongs) {
@@ -1669,29 +1750,12 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 					final ResourceCheck check = decoded.check();
 					if (check != null) {
 						sd.setContent(check.applyContent(sd.getContent()));
-						try {
-							property.writeResource(decoded.target().pathname(), check,
-									decoded.target().previousContent());
-						} catch (SQLException e) {
-							Logger.getGlobal().warning("リソースチェック結果の書き込み失敗 : " + decoded.target().pathname()
-									+ " : " + e.getMessage());
-						}
+						property.writeResource(decoded.target().pathname(), check, decoded.target().previousContent());
 					}
-					try {
-						property.addSong(sd);
-					} catch (SQLException e) {
-						e.printStackTrace();
-					}
-					if(property.info != null) {
-						property.info.update(model);
-					}
+					property.addSong(sd, decoded.information());
 					count++;
 				} else {
-					try {
-						qr.update(property.conn, "DELETE FROM song WHERE path = ?", decoded.target().pathname());
-					} catch (SQLException e) {
-						e.printStackTrace();
-					}
+					property.deleteSong(decoded.target().pathname());
 				}
 			}
 			// ディレクトリ内のファイルに存在しないレコードを削除
@@ -1699,11 +1763,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				if (record == null) {
 					continue;
 				}
-				try {
-					qr.update(property.conn, "DELETE FROM song WHERE path = ?", record.getPath());
-				} catch (SQLException e) {
-					e.printStackTrace();
-				}
+				property.deleteSong(record.getPath());
 			}
 
 			recheckResources(fullRechecks, storedRechecks, sharedLookup, property);
@@ -1732,17 +1792,14 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 					Logger.getGlobal().warning("リソース再チェック失敗 : " + target.pathname() + " : " + e.getMessage());
 				}
 			}
-			List<Recheck> results = full.parallelStream().map(target -> {
+			List<Recheck> results = property.mapCharts(full, target -> {
 				final BMSModel model = decode(target.path(), target.pathname());
 				return model == null ? null
 						: new Recheck(target, checkResources(model, target.path(), sharedLookup, target.pathname()));
-			}).filter(r -> r != null && r.check() != null).collect(Collectors.toList());
+			});
 			for (Recheck result : results) {
-				final String pathname = result.target().pathname();
-				try {
-					property.updateResource(pathname, result.check(), result.target().previousContent());
-				} catch (SQLException e) {
-					Logger.getGlobal().warning("リソース再チェック結果の書き込み失敗 : " + pathname + " : " + e.getMessage());
+				if (result != null && result.check() != null) {
+					property.updateResource(result.target().pathname(), result.check(), result.target().previousContent());
 				}
 			}
 		}
@@ -1814,87 +1871,165 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 
 	private record ChartFile(Path path, long lastModifiedTime) {}
 	
-	private static class SongDatabaseUpdaterProperty implements AutoCloseable {
-		private static final int BATCH_SIZE = 500;
+	/** 溜めておく書き込み1件。溜めた順に実行する。 / One queued write; run in the order queued. */
+	private interface Write {
+		void run(WriteBatch batch) throws SQLException;
+	}
 
+	/** 1つの書き込みトランザクション。 / One write transaction. */
+	private static final class WriteBatch implements AutoCloseable {
+		private final Connection conn;
+		private final SongInformationAccessor info;
+		private final QueryRunner runner = new QueryRunner();
+		private PreparedStatement folderInsertStatement;
+		private PreparedStatement songInsertStatement;
+
+		WriteBatch(Connection conn, SongInformationAccessor info) {
+			this.conn = conn;
+			this.info = info;
+		}
+
+		void update(String sql, Object... params) throws SQLException {
+			runner.update(conn, sql, params);
+		}
+
+		/** path が prefix で始まる行を消す。LIKE と違い、_ や % や大文字小文字で別のフォルダを巻き込まず、索引も使える。 / Exact, indexed prefix match, unlike LIKE. */
+		void deletePrefix(String table, String prefix) throws SQLException {
+			final int last = prefix.length() - 1;
+			update("DELETE FROM " + table + " WHERE path >= ? AND path < ?", prefix,
+					prefix.substring(0, last) + (char) (prefix.charAt(last) + 1));
+		}
+
+		void insertFolder(Object[] row) throws SQLException {
+			if (folderInsertStatement == null) {
+				folderInsertStatement = conn.prepareStatement("INSERT OR REPLACE INTO folder "
+						+ "(title,subtitle,command,path,banner,parent,type,date,adddate,max) "
+						+ "VALUES(?,?,?,?,?,?,?,?,?,?)");
+			}
+			insert(folderInsertStatement, row);
+		}
+
+		void insertSong(Object[] row) throws SQLException {
+			if (songInsertStatement == null) {
+				songInsertStatement = conn.prepareStatement("INSERT OR REPLACE INTO song "
+						+ "(md5,sha256,title,subtitle,genre,artist,subartist,tag,path,folder,stagefile,banner,backbmp,preview,parent,"
+						+ "level,difficulty,maxbpm,minbpm,length,mode,judge,feature,content,date,favorite,adddate,notes,charthash) "
+						+ "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+			}
+			insert(songInsertStatement, row);
+		}
+
+		private static void insert(PreparedStatement statement, Object[] row) throws SQLException {
+			for (int i = 0; i < row.length; i++) {
+				statement.setObject(i + 1, row[i]);
+			}
+			statement.executeUpdate();
+		}
+
+		@Override
+		public void close() throws SQLException {
+			try (PreparedStatement folder = folderInsertStatement; PreparedStatement song = songInsertStatement) {
+				// closes both
+			}
+		}
+	}
+
+	/** 更新1回分の状態と、まだ書いていない変更。更新スレッドだけが使う。 / State and unwritten changes of one update; used by the updating thread only. */
+	private final class SongDatabaseUpdaterProperty implements AutoCloseable {
+		/** 1トランザクションの件数。短く保ち、プレイ開始や選曲側の操作を待たせない。 / Writes per transaction, kept short. */
+		private static final int BATCH_SIZE = 500;
+		/** 書き込み保留中に溜める件数の上限。達したら解析も止めて待つ。 / Writes kept in memory while held; decoding stops beyond this. */
+		private static final int HELD_LIMIT = 10000;
+		private static final int BUSY_RETRIES = 10;
+
+		private final SongUpdateTask task;
 		private final Map<String, String> tags = new HashMap<String, String>();
 		private final Map<String, Integer> favorites = new HashMap<String, Integer>();
 		private final SongInformationAccessor info;
 		private final long updatetime;
-		private final AtomicInteger count = new AtomicInteger();
-		private final QueryRunner resourceRunner = new QueryRunner();
-		private Connection conn;
-		private PreparedStatement folderInsertStatement;
-		private PreparedStatement songInsertStatement;
-		private int folderBatchCount;
-		private int songBatchCount;
-		
-		public SongDatabaseUpdaterProperty(long updatetime, SongInformationAccessor info) {
-			this.updatetime = updatetime;
+		/** 読み取り専用。書き込みは {@link #add} で溜める。 / For reading only; queue writes with {@link #add}. */
+		private final Connection conn;
+		private final ArrayDeque<Write> writes = new ArrayDeque<>();
+		private ForkJoinPool decoders;
+
+		SongDatabaseUpdaterProperty(SongUpdateTask task, Connection conn, SongInformationAccessor info) {
+			this.task = task;
+			this.conn = conn;
 			this.info = info;
+			this.updatetime = task.isRebuild() ? task.rebuildTime() : System.currentTimeMillis() / 1000;
 		}
 
-		private void prepareStatements() throws SQLException {
-			folderInsertStatement = conn.prepareStatement("INSERT OR REPLACE INTO folder "
-					+ "(title,subtitle,command,path,banner,parent,type,date,adddate,max) "
-					+ "VALUES(?,?,?,?,?,?,?,?,?,?)");
-			songInsertStatement = conn.prepareStatement("INSERT OR REPLACE INTO song "
-					+ "(md5,sha256,title,subtitle,genre,artist,subartist,tag,path,folder,stagefile,banner,backbmp,preview,parent,"
-					+ "level,difficulty,maxbpm,minbpm,length,mode,judge,feature,content,date,favorite,adddate,notes,charthash) "
-					+ "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+		/** 全更新ではこの更新で登録し直した行だけが最新。 / In a rebuild only rows it has rewritten are current. */
+		private boolean isCurrent(int adddate) {
+			return !task.isRebuild() || adddate == (int) updatetime;
 		}
 
-		private void addFolder(FolderData folder) throws SQLException {
-			folderInsertStatement.setString(1, folder.getTitle());
-			folderInsertStatement.setString(2, folder.getSubtitle());
-			folderInsertStatement.setString(3, folder.getCommand());
-			folderInsertStatement.setString(4, folder.getPath());
-			folderInsertStatement.setString(5, folder.getBanner());
-			folderInsertStatement.setString(6, folder.getParent());
-			folderInsertStatement.setInt(7, folder.getType());
-			folderInsertStatement.setInt(8, folder.getDate());
-			folderInsertStatement.setInt(9, folder.getAdddate());
-			folderInsertStatement.setInt(10, folder.getMax());
-			folderInsertStatement.addBatch();
-			if (++folderBatchCount >= BATCH_SIZE) {
-				flushFolders();
+		/** 譜面を並列に解析する。プレイ中はこのスレッドだけで行う。 / Decodes in parallel, or on this thread alone during play. */
+		private <T, R> List<R> mapCharts(List<T> charts, Function<T, R> decoder) {
+			final Function<T, R> cancellable = chart -> task.isCancelled() ? null : decoder.apply(chart);
+			final List<R> results;
+			if (charts.size() <= 1 || task.isWriteHeld()) {
+				results = new ArrayList<>(charts.size());
+				for (T chart : charts) {
+					results.add(cancellable.apply(chart));
+				}
+			} else {
+				if (decoders == null) {
+					decoders = new ForkJoinPool(Math.max(1, Runtime.getRuntime().availableProcessors() - 1), pool -> {
+						ForkJoinWorkerThread thread = ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(pool);
+						thread.setName("song-update-" + thread.getPoolIndex());
+						thread.setPriority(Thread.MIN_PRIORITY);
+						return thread;
+					}, null, false);
+				}
+				results = decoders.submit(() -> charts.parallelStream().map(cancellable).collect(Collectors.toList())).join();
+			}
+			// 中断時の結果は欠けているので使わない。 / Results are incomplete once cancelled.
+			task.checkCancelled();
+			return results;
+		}
+
+		private SongInformation createInformation(BMSModel model) {
+			if (info == null) {
+				return null;
+			}
+			try {
+				return new SongInformation(model);
+			} catch (RuntimeException e) {
+				Logger.getGlobal().warning("楽曲情報の更新をスキップしました : " + model.getPath() + " : " + e.getMessage());
+				return null;
 			}
 		}
 
-		private void addSong(SongData song) throws SQLException {
-			songInsertStatement.setString(1, song.getMd5());
-			songInsertStatement.setString(2, song.getSha256());
-			songInsertStatement.setString(3, song.getTitle());
-			songInsertStatement.setString(4, song.getSubtitle());
-			songInsertStatement.setString(5, song.getGenre());
-			songInsertStatement.setString(6, song.getArtist());
-			songInsertStatement.setString(7, song.getSubartist());
-			songInsertStatement.setString(8, song.getTag());
-			songInsertStatement.setString(9, song.getPath());
-			songInsertStatement.setString(10, song.getFolder());
-			songInsertStatement.setString(11, song.getStagefile());
-			songInsertStatement.setString(12, song.getBanner());
-			songInsertStatement.setString(13, song.getBackbmp());
-			songInsertStatement.setString(14, song.getPreview());
-			songInsertStatement.setString(15, song.getParent());
-			songInsertStatement.setInt(16, song.getLevel());
-			songInsertStatement.setInt(17, song.getDifficulty());
-			songInsertStatement.setInt(18, song.getMaxbpm());
-			songInsertStatement.setInt(19, song.getMinbpm());
-			songInsertStatement.setInt(20, song.getLength());
-			songInsertStatement.setInt(21, song.getMode());
-			songInsertStatement.setInt(22, song.getJudge());
-			songInsertStatement.setInt(23, song.getFeature());
-			songInsertStatement.setInt(24, song.getContent());
-			songInsertStatement.setInt(25, song.getDate());
-			songInsertStatement.setInt(26, song.getFavorite());
-			songInsertStatement.setInt(27, song.getAdddate());
-			songInsertStatement.setInt(28, song.getNotes());
-			songInsertStatement.setString(29, song.getCharthash());
-			songInsertStatement.addBatch();
-			if (++songBatchCount >= BATCH_SIZE) {
-				flushSongs();
-			}
+		private void add(Write write) {
+			writes.add(write);
+		}
+
+		private void addFolder(FolderData folder) {
+			final Object[] row = { folder.getTitle(), folder.getSubtitle(), folder.getCommand(), folder.getPath(),
+					folder.getBanner(), folder.getParent(), folder.getType(), folder.getDate(), folder.getAdddate(),
+					folder.getMax() };
+			add(batch -> batch.insertFolder(row));
+		}
+
+		/** 譜面モデルを抱えないよう、行の値だけを溜める。 / Keeps only the row values, not the chart model. */
+		private void addSong(SongData song, SongInformation information) {
+			final Object[] row = { song.getMd5(), song.getSha256(), song.getTitle(), song.getSubtitle(), song.getGenre(),
+					song.getArtist(), song.getSubartist(), song.getTag(), song.getPath(), song.getFolder(),
+					song.getStagefile(), song.getBanner(), song.getBackbmp(), song.getPreview(), song.getParent(),
+					song.getLevel(), song.getDifficulty(), song.getMaxbpm(), song.getMinbpm(), song.getLength(),
+					song.getMode(), song.getJudge(), song.getFeature(), song.getContent(), song.getDate(),
+					song.getFavorite(), song.getAdddate(), song.getNotes(), song.getCharthash() };
+			add(batch -> {
+				if (information != null) {
+					batch.info.update(information);
+				}
+				batch.insertSong(row);
+			});
+		}
+
+		private void deleteSong(String path) {
+			add(batch -> batch.update("DELETE FROM song WHERE path = ?", path));
 		}
 
 		/**
@@ -1902,6 +2037,120 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		 * had no missing files before are absent, so complete results only delete
 		 * when something was recorded.
 		 */
+		private void writeResource(String path, ResourceCheck check, int previousContent) {
+			final boolean hadRow = previousContent >= 0 && (previousContent
+					& (SongData.CONTENT_MISSING_RESOURCE | SongData.CONTENT_MISSING_IMAGE)) != 0;
+			if (!check.isComplete() || hadRow) {
+				add(batch -> writeResourceCheck(batch.runner, batch.conn, path, check, updatetime));
+			}
+		}
+
+		/** Stores a recheck of an unchanged chart: details row and content flags. */
+		private void updateResource(String path, ResourceCheck check, int previousContent) {
+			writeResource(path, check, previousContent);
+			final int bits = check.applyContent(0);
+			if (previousContent < 0 || (previousContent & RESOURCE_CONTENT_MASK) != bits) {
+				add(batch -> batch.update("UPDATE song SET content = (content & ?) | ? WHERE path = ?",
+						~RESOURCE_CONTENT_MASK, bits, path));
+			}
+		}
+
+		private void flushIfFull() throws SQLException {
+			if (writes.size() >= (task.isWriteHeld() ? HELD_LIMIT : BATCH_SIZE)) {
+				flush();
+			}
+		}
+
+		/** 溜めた変更をすべて書く。保留中なら待つ。 / Writes everything queued, waiting while writes are held. */
+		private void flush() throws SQLException {
+			while (!writes.isEmpty()) {
+				task.awaitWritable();
+				writeBatch();
+			}
+		}
+
+		/** 中断時、書き込める状態なら解析済みの分を残す。 / On cancellation, keeps what was decoded if writing is allowed. */
+		private void flushCancelled() throws SQLException {
+			while (!writes.isEmpty() && !task.isWriteHeld()) {
+				writeBatch();
+			}
+		}
+
+		private void writeBatch() throws SQLException {
+			final List<Write> batch = writes.stream().limit(BATCH_SIZE).toList();
+			for (int retry = 0;; retry++) {
+				try {
+					writeBatch(batch);
+					break;
+				} catch (SQLException e) {
+					if (!isBusy(e) || retry >= BUSY_RETRIES) {
+						throw e;
+					}
+					// 他の接続が書き込み中。確定していないので、同じ分をやり直す。 / Another writer holds the database; nothing was committed.
+					Logger.getGlobal().info("楽曲データベースが使用中のため再試行します : " + e.getMessage());
+				}
+			}
+			for (int i = 0; i < batch.size(); i++) {
+				writes.removeFirst();
+			}
+		}
+
+		private void writeBatch(List<Write> batch) throws SQLException {
+			// 楽曲情報を先に確定する。逆順で中断すると、譜面が登録済みとみなされて情報が作られない。
+			// Information is committed first: otherwise an interruption would leave registered charts without it.
+			final boolean informationOpen = info != null && info.startUpdate();
+			try (Connection connection = ds.getConnection(); WriteBatch target = new WriteBatch(connection, info)) {
+				connection.setAutoCommit(false);
+				for (Write write : batch) {
+					try {
+						write.run(target);
+					} catch (SQLException e) {
+						if (isBusy(e)) {
+							throw e;
+						}
+						// 1件の不正な値で更新全体を止めない。 / One bad row does not stop the update.
+						Logger.getGlobal().warning("楽曲データベース書き込み失敗 : " + e.getMessage());
+					}
+				}
+				if (informationOpen) {
+					info.endUpdate();
+				}
+				connection.commit();
+			} finally {
+				if (informationOpen) {
+					info.endUpdate();
+				}
+			}
+		}
+
+		private static boolean isBusy(SQLException e) {
+			final int code = e.getErrorCode() & 0xff;
+			return code == org.sqlite.SQLiteErrorCode.SQLITE_BUSY.code || code == org.sqlite.SQLiteErrorCode.SQLITE_LOCKED.code;
+		}
+
+		@Override
+		public void close() {
+			if (decoders != null) {
+				decoders.shutdownNow();
+			}
+		}
+	}
+
+	/** {@link LegacySongDatabaseUpdater} の状態。 / State of {@link LegacySongDatabaseUpdater}. */
+	private static final class LegacyUpdaterProperty {
+		private final Map<String, String> tags = new HashMap<>();
+		private final Map<String, Integer> favorites = new HashMap<>();
+		private final SongInformationAccessor info;
+		private final long updatetime;
+		private final AtomicInteger count = new AtomicInteger();
+		private final QueryRunner resourceRunner = new QueryRunner();
+		private Connection conn;
+
+		LegacyUpdaterProperty(long updatetime, SongInformationAccessor info) {
+			this.updatetime = updatetime;
+			this.info = info;
+		}
+
 		private void writeResource(String path, ResourceCheck check, int previousContent) throws SQLException {
 			final boolean hadRow = previousContent >= 0 && (previousContent
 					& (SongData.CONTENT_MISSING_RESOURCE | SongData.CONTENT_MISSING_IMAGE)) != 0;
@@ -1909,63 +2158,8 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				writeResourceCheck(resourceRunner, conn, path, check, updatetime);
 			}
 		}
-
-		/** Stores a recheck of an unchanged chart: details row and content flags. */
-		private void updateResource(String path, ResourceCheck check, int previousContent) throws SQLException {
-			writeResource(path, check, previousContent);
-			final int bits = check.applyContent(0);
-			if (previousContent < 0 || (previousContent & RESOURCE_CONTENT_MASK) != bits) {
-				resourceRunner.update(conn, "UPDATE song SET content = (content & ?) | ? WHERE path = ?",
-						~RESOURCE_CONTENT_MASK, bits, path);
-			}
-		}
-
-		private void flush() throws SQLException {
-			flushFolders();
-			flushSongs();
-		}
-
-		private void flushFolders() throws SQLException {
-			if (folderBatchCount > 0) {
-				folderInsertStatement.executeBatch();
-				folderBatchCount = 0;
-			}
-		}
-
-		private void flushSongs() throws SQLException {
-			if (songBatchCount > 0) {
-				songInsertStatement.executeBatch();
-				songBatchCount = 0;
-			}
-		}
-
-		@Override
-		public void close() throws SQLException {
-			SQLException failure = null;
-			try {
-				if (folderInsertStatement != null) {
-					folderInsertStatement.close();
-				}
-			} catch (SQLException e) {
-				failure = e;
-			}
-			try {
-				if (songInsertStatement != null) {
-					songInsertStatement.close();
-				}
-			} catch (SQLException e) {
-				if (failure != null) {
-					failure.addSuppressed(e);
-				} else {
-					failure = e;
-				}
-			}
-			if (failure != null) {
-				throw failure;
-			}
-		}
 	}
-	
+
 	public static interface SongDatabaseAccessorPlugin {
 		
 		public void update(BMSModel model, SongData song);
