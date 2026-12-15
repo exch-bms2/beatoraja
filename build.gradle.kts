@@ -434,6 +434,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.lua.SkinLuaIoSymlinkTest",
     "bms.player.beatoraja.skin.lua.SkinCompatibilityApiTest",
     "bms.player.beatoraja.skin.lua.SkinHttpLimitsTest",
+    "bms.player.beatoraja.song.archive.ArchiveIndexCacheTest",
     "bms.player.beatoraja.song.archive.SongArchivesTest",
     "bms.player.beatoraja.song.archive.ZipSongArchiveTest",
     "bms.player.beatoraja.song.archive.SongArchiveDepthTest",

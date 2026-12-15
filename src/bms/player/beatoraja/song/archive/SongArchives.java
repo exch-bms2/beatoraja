@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.LongAdder;
 
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
@@ -21,6 +22,12 @@ public final class SongArchives {
 
 	private static final String ARCHIVE_STORAGE_DIRECTORY = ".beatoraja-archives";
 	private static final List<SongArchive> ARCHIVES = List.of(new ZipSongArchive(), new RarSongArchive());
+	/** An update works on one archive at a time; a few more cover the playing song and its neighbours. */
+	private static final int INDEX_CACHE_CAPACITY = 4;
+	private static final ArchiveIndexCache INDEXES = new ArchiveIndexCache(INDEX_CACHE_CAPACITY,
+			SongArchives::listEntries);
+	private static final LongAdder INDEX_READS = new LongAdder();
+
 	private SongArchives() {
 	}
 
@@ -149,8 +156,16 @@ public final class SongArchives {
 		return name != null && ARCHIVE_STORAGE_DIRECTORY.equals(name.toString());
 	}
 
+	/** Reads the archive's index. Existence checks use a cached copy instead. */
 	public static List<String> listEntries(Path archive) throws IOException {
-		return archiveForRequired(archive).listEntries(archive);
+		final SongArchive format = archiveForRequired(archive);
+		INDEX_READS.increment();
+		return format.listEntries(archive);
+	}
+
+	/** How many times an archive index has been read by this process, for tests. */
+	static long indexReadCount() {
+		return INDEX_READS.sum();
 	}
 
 	static InputStream openEntry(Path archive, String entryName) throws IOException {
@@ -158,12 +173,12 @@ public final class SongArchives {
 	}
 
 	static boolean hasEntry(Path archive, String entryName) throws IOException {
-		return listEntries(archive).contains(entryName);
+		return INDEXES.entries(archive).contains(entryName);
 	}
 
 	static boolean hasDirectory(Path archive, String entryName) throws IOException {
 		String prefix = entryName.isEmpty() ? "" : entryName + "/";
-		return listEntries(archive).stream().anyMatch(candidate -> candidate.startsWith(prefix));
+		return INDEXES.entries(archive).stream().anyMatch(candidate -> candidate.startsWith(prefix));
 	}
 
 	static long entrySize(Path archive, String entryName) throws IOException {
