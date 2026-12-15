@@ -57,6 +57,11 @@ import jdk.jfr.StackTrace;
 public class MainLoader extends Application {
 
 	private static final boolean ALLOWS_32BIT_JAVA = false;
+
+	/** ランチャーで中断した楽曲更新をゲームで続ける引数。後ろに SongUpdateTask の rebuildTime が付く。 / Continues an update the launcher stopped; followed by its rebuildTime. */
+	public static final String CONTINUE_SONG_UPDATE = "--continue-song-update=";
+
+	private static long continuedSongUpdate = -1;
 	// Change to BATCHED after comparing songdata.db update performance on target environments.
 	private static final SQLiteSongDatabaseAccessor.SongUpdaterType SONG_UPDATER_TYPE = SQLiteSongDatabaseAccessor.SongUpdaterType.BATCHED;
 
@@ -82,6 +87,13 @@ public class MainLoader extends Application {
 		boolean gameRequested = Arrays.asList(args).contains("--game");
 		for (String s : args) {
 			if (s.startsWith("-")) {
+				if (s.startsWith(CONTINUE_SONG_UPDATE)) {
+					try {
+						continuedSongUpdate = Long.parseLong(s.substring(CONTINUE_SONG_UPDATE.length()));
+					} catch (NumberFormatException e) {
+						continuedSongUpdate = bms.player.beatoraja.song.SongUpdateTask.DIFFERENTIAL;
+					}
+				}
 				if (s.equals("-a")) {
 					auto = BMSPlayerMode.AUTOPLAY;
 				}
@@ -190,6 +202,7 @@ public class MainLoader extends Application {
 			config.getControllerBackend().configure();
 			player.selectControllerBackend(config.getControllerBackend());
 			main = new MainController(f, config, player, auto, songUpdated, songdb, irStartup);
+			main.continueSongUpdate(continuedSongUpdate);
 		}
 
 		final boolean[] listenerDisposed = { false };
@@ -386,7 +399,9 @@ public class MainLoader extends Application {
 			primaryStage.setScene(scene);
 			primaryStage.setTitle(MainController.getVersion() + " configuration");
 			primaryStage.setOnCloseRequest((event) -> {
-				bmsinfo.exit();
+				if (!bmsinfo.requestExit()) {
+					event.consume();
+				}
 			});
 			primaryStage.show();
 //			Logger.getGlobal().info("初期化時間(ms) : " + (System.currentTimeMillis() - t));
