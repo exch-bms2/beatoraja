@@ -135,6 +135,17 @@ public class SongInformationAccessor extends SQLiteDatabaseAccessor {
 		}
 	}
 
+	public void update(SongInformation info) {
+		if (conn == null) {
+			return;
+		}
+		try {
+			insert(qr, conn, "information", info);
+		} catch (SQLException | RuntimeException e) {
+			Logger.getGlobal().warning("楽曲情報の更新をスキップしました : " + info.getSha256() + " : " + e.getMessage());
+		}
+	}
+
 	public void update(BMSModel model) {
 		if (conn == null) {
 			return;

@@ -102,6 +102,22 @@ public interface SongDatabaseAccessor {
 	public void updateSongDatas(String updatepath, String[] bmsroot, boolean updateAll, SongInformationAccessor info);
 
 	/**
+	 * 進捗の確認、中断、書き込みの保留ができる更新。呼び出したスレッドで行う。
+	 *
+	 * Updates on the calling thread; {@code task} reports progress, cancels, and holds writes back.
+	 *
+	 * @return 最後まで更新したら true。中断、失敗なら false / true when completed, false when cancelled or failed
+	 */
+	default boolean updateSongDatas(SongUpdateTask task, SongInformationAccessor info) {
+		try {
+			updateSongDatas(task.path(), task.bmsroot(), task.isRebuild(), info);
+			return true;
+		} finally {
+			task.phase(SongUpdateTask.Phase.ENDED);
+		}
+	}
+
+	/**
 	 * Missing-resource details of a chart, or null when nothing is missing,
 	 * the chart is unchecked, or this database does not record them.
 	 */
@@ -125,6 +141,11 @@ public interface SongDatabaseAccessor {
 	 */
 	default int checkUncheckedResources(int limit) {
 		return 0;
+	}
+
+	/** As above, but pauses, also between checking and writing, while {@code held} is true. */
+	default int checkUncheckedResources(int limit, java.util.function.BooleanSupplier held) {
+		return checkUncheckedResources(limit);
 	}
 
 	/** Number of charts with a missing #WAV or #BMP file. */
