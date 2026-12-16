@@ -29,6 +29,7 @@ import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongReview;
 import bms.player.beatoraja.song.SongReviewAccessor;
+import bms.player.beatoraja.TestFiles;
 import com.badlogic.gdx.utils.IntIntMap;
 import com.badlogic.gdx.utils.Json;
 
@@ -37,7 +38,6 @@ import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -49,9 +49,7 @@ public final class PlayerReviewLevelTest {
         try {
             verify(directory);
         } finally {
-            try (var files = Files.walk(directory)) {
-                for (Path file : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(file);
-            }
+            TestFiles.deleteTree(directory);
         }
         System.out.println("PlayerReviewLevelTest passed (LR2 ID 29, named property, edit binding, per-player SQLite persistence)");
     }

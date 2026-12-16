@@ -8,10 +8,11 @@ import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.PlayDataAccessor;
+import bms.player.beatoraja.TestFiles;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -57,72 +58,75 @@ public final class LunaticRave2ModeComparisonTest {
     private static void checkSecondaryModesAndStorage() throws Exception {
         var directory = Files.createTempDirectory("lr2-mode-scores");
         try {
-            Files.createDirectory(directory.resolve("test"));
-            var config = new Config();
-            config.setPlayerpath(directory.toString());
-            config.setPlayername("test");
-            var data = new PlayDataAccessor(config);
-            for (var chart : CHARTS) {
-                var rule = BMSPlayerRule.getBMSPlayerRule(chart.mode());
-                for (boolean queued : new boolean[]{false, true}) {
-                    var primary = fixture(chart, rule, NORMAL, queued);
-                    var baseline = fixture(chart, rule, NORMAL, queued);
-                    var standalone = fixture(chart, LunaticRave2, NORMAL, queued);
-                    long end = 6_500_000;
-                    var secondary = Objects.requireNonNull(SecondaryJudging.create(
-                            primary.judge.main, primary.model, primary.resource, end), chart + " secondary eligible");
-                    var group = SecondaryJudgingTest.group(secondary);
-                    for (var f : List.of(primary, baseline, standalone)) {
-                        boolean shadow = f == primary;
-                        f.input.setKeyState(chart.left(), true, 1_982_000);
-                        f.judge.update(1_982_000, shadow ? group : null);
-                        f.input.setKeyState(chart.right(), true, 2_018_000);
-                        f.judge.update(2_018_000, shadow ? group : null);
-                        f.input.setKeyState(chart.left(), false, 2_100_000);
-                        f.input.setKeyState(chart.right(), false, 2_100_000);
-                        f.input.setKeyState(chart.leftHold(), true, 4_000_000);
-                        if (chart.isDp()) f.input.setKeyState(chart.rightHold(), true, 4_000_000);
-                        f.judge.update(5_001_000, shadow ? group : null);
-                        f.input.setKeyState(chart.leftHold(), false, 5_200_000);
-                        f.judge.update(6_001_000, shadow ? group : null);
-                        f.judge.update(end, shadow ? group : null);
-                    }
-                    var result = secondary.finish();
-                    check(result.outcome() == SecondaryJudgingGroup.Outcome.FINISHED
-                                    && result.passed() == standalone.judge.getPastNotes()
-                                    && result.gaugeValue() == standalone.gauge.getValue()
-                                    && result.maxCombo() == standalone.judge.getScoreData().getCombo()
-                                    && result.gaugeHistory().timesUs().peek() == end,
-                            chart + " secondary timing, shared gauge and combo match standalone");
-                    for (int i = 0; i < 12; i++) {
-                        check(result.judgeCounts().get(i) == standalone.judge.getJudgeCount(i / 2, i % 2 == 0)
-                                        && primary.judge.getJudgeCount(i / 2, i % 2 == 0)
-                                                == baseline.judge.getJudgeCount(i / 2, i % 2 == 0),
-                                chart + " judgment parity with queued=" + queued);
-                    }
-                    check(primary.audioEvents.equals(baseline.audioEvents)
-                                    && primary.gauge.getValue() == baseline.gauge.getValue(),
-                            chart + " secondary is silent and does not affect primary gauge");
-                    if (queued) {
-                        var attempt = result.toLocalAttempt(primary.model);
-                        check(attempt.toScoreData(primary.model.getMode()).getPlaymode() == chart.mode(),
-                                chart + " correct display mode");
-                        var primaryScore = primary.judge.getScoreData();
-                        primaryScore.setClear(ClearType.Normal.id);
-                        data.writeScoreData(primaryScore, primary.model, 0, true);
-                        data.writeLunaticRave2Attempt(attempt, true);
-                        var reopened = new PlayDataAccessor(config);
-                        var lr2Best = reopened.readLunaticRave2Best(attempt.sha256(), attempt.mode());
-                        check(lr2Best != null && lr2Best.getRule() == LunaticRave2 && lr2Best.getExscore() == result.exScore()
-                                        && lr2Best.getPlaycount() == 1
-                                        && reopened.readScoreData(primary.model, 0).getExscore() == primaryScore.getExscore(),
-                                chart + " separate bests survive reopening");
-                    }
-                }
-            }
+            compareScores(directory);
         } finally {
-            try (var paths = Files.walk(directory)) {
-                for (var path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
+            TestFiles.deleteTree(directory);
+        }
+    }
+
+    /** Apart from the cleanup, which needs the databases to be unreferenced. */
+    private static void compareScores(Path directory) throws Exception {
+        Files.createDirectory(directory.resolve("test"));
+        var config = new Config();
+        config.setPlayerpath(directory.toString());
+        config.setPlayername("test");
+        var data = new PlayDataAccessor(config);
+        for (var chart : CHARTS) {
+            var rule = BMSPlayerRule.getBMSPlayerRule(chart.mode());
+            for (boolean queued : new boolean[]{false, true}) {
+                var primary = fixture(chart, rule, NORMAL, queued);
+                var baseline = fixture(chart, rule, NORMAL, queued);
+                var standalone = fixture(chart, LunaticRave2, NORMAL, queued);
+                long end = 6_500_000;
+                var secondary = Objects.requireNonNull(SecondaryJudging.create(
+                        primary.judge.main, primary.model, primary.resource, end), chart + " secondary eligible");
+                var group = SecondaryJudgingTest.group(secondary);
+                for (var f : List.of(primary, baseline, standalone)) {
+                    boolean shadow = f == primary;
+                    f.input.setKeyState(chart.left(), true, 1_982_000);
+                    f.judge.update(1_982_000, shadow ? group : null);
+                    f.input.setKeyState(chart.right(), true, 2_018_000);
+                    f.judge.update(2_018_000, shadow ? group : null);
+                    f.input.setKeyState(chart.left(), false, 2_100_000);
+                    f.input.setKeyState(chart.right(), false, 2_100_000);
+                    f.input.setKeyState(chart.leftHold(), true, 4_000_000);
+                    if (chart.isDp()) f.input.setKeyState(chart.rightHold(), true, 4_000_000);
+                    f.judge.update(5_001_000, shadow ? group : null);
+                    f.input.setKeyState(chart.leftHold(), false, 5_200_000);
+                    f.judge.update(6_001_000, shadow ? group : null);
+                    f.judge.update(end, shadow ? group : null);
+                }
+                var result = secondary.finish();
+                check(result.outcome() == SecondaryJudgingGroup.Outcome.FINISHED
+                                && result.passed() == standalone.judge.getPastNotes()
+                                && result.gaugeValue() == standalone.gauge.getValue()
+                                && result.maxCombo() == standalone.judge.getScoreData().getCombo()
+                                && result.gaugeHistory().timesUs().peek() == end,
+                        chart + " secondary timing, shared gauge and combo match standalone");
+                for (int i = 0; i < 12; i++) {
+                    check(result.judgeCounts().get(i) == standalone.judge.getJudgeCount(i / 2, i % 2 == 0)
+                                    && primary.judge.getJudgeCount(i / 2, i % 2 == 0)
+                                            == baseline.judge.getJudgeCount(i / 2, i % 2 == 0),
+                            chart + " judgment parity with queued=" + queued);
+                }
+                check(primary.audioEvents.equals(baseline.audioEvents)
+                                && primary.gauge.getValue() == baseline.gauge.getValue(),
+                        chart + " secondary is silent and does not affect primary gauge");
+                if (queued) {
+                    var attempt = result.toLocalAttempt(primary.model);
+                    check(attempt.toScoreData(primary.model.getMode()).getPlaymode() == chart.mode(),
+                            chart + " correct display mode");
+                    var primaryScore = primary.judge.getScoreData();
+                    primaryScore.setClear(ClearType.Normal.id);
+                    data.writeScoreData(primaryScore, primary.model, 0, true);
+                    data.writeLunaticRave2Attempt(attempt, true);
+                    var reopened = new PlayDataAccessor(config);
+                    var lr2Best = reopened.readLunaticRave2Best(attempt.sha256(), attempt.mode());
+                    check(lr2Best != null && lr2Best.getRule() == LunaticRave2 && lr2Best.getExscore() == result.exScore()
+                                    && lr2Best.getPlaycount() == 1
+                                    && reopened.readScoreData(primary.model, 0).getExscore() == primaryScore.getExscore(),
+                            chart + " separate bests survive reopening");
+                }
             }
         }
     }

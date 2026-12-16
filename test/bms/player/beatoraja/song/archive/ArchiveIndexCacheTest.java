@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +22,7 @@ import bms.player.beatoraja.song.SQLiteSongDatabaseAccessor;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
+import bms.player.beatoraja.TestFiles;
 
 /** Existence checks in an archive share one index read without changing their results. */
 public final class ArchiveIndexCacheTest {
@@ -42,11 +42,7 @@ public final class ArchiveIndexCacheTest {
                 }
             }
         } finally {
-            try (var paths = Files.walk(root)) {
-                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.delete(path);
-                }
-            }
+            TestFiles.deleteTree(root);
         }
         System.out.println("ArchiveIndexCacheTest passed");
     }

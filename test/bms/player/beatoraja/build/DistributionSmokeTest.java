@@ -211,7 +211,7 @@ public final class DistributionSmokeTest {
         check(Files.readString(install.resolve("bin/beatoraja.bat")).contains("cd /d \"%APP_HOME%\""), "Windows working directory");
         check(!Files.readString(install.resolve("bin/beatoraja")).contains("-XstartOnFirstThread"),
                 "JavaFX parent must not inherit GLFW's Mac first-thread option");
-        Process child = new ProcessBuilder(args[2], "-cp", args[1] + File.pathSeparator + install.resolve("lib/*"),
+        Process child = new ProcessBuilder(args[2], "-cp", args[1] + File.pathSeparator + install.resolve("lib") + File.separator + "*",
                 DistributionSmokeTest.class.getName(), "--probe")
                 .directory(install.toFile()).redirectErrorStream(true).start();
         try {

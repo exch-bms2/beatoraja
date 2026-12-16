@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.sql.DriverManager;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
@@ -13,6 +12,7 @@ import bms.model.BMSDecoder;
 import bms.model.BMSModel;
 import bms.player.beatoraja.song.ResourceCheck.Missing;
 import bms.player.beatoraja.song.ResourceCheck.Type;
+import bms.player.beatoraja.TestFiles;
 
 /** Missing-resource detection: resolution rules, counting, storage and rechecks. */
 public final class ResourceCheckTest {
@@ -46,11 +46,7 @@ public final class ResourceCheckTest {
 			verifyChecker(Files.createDirectory(root.resolve("checker")));
 			verifyDatabase(Files.createDirectory(root.resolve("db")));
 		} finally {
-			try (var paths = Files.walk(root)) {
-				for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-					Files.delete(path);
-				}
-			}
+			TestFiles.deleteTree(root);
 		}
 		System.out.println("ResourceCheckTest passed");
 	}
@@ -94,13 +90,15 @@ public final class ResourceCheckTest {
 		ResourceCheck check = ResourceChecker.check(model, new FolderLookup(dir));
 		// Lane notes 01,02,02,02 + BG 04 = 5 events; #WAV02 (3 events) is missing.
 		check(check.getSoundEvents() == 5, "sound events: " + check.getSoundEvents());
-		check(check.getSoundMissingEvents() == 3, "missing events: " + check.getSoundMissingEvents());
+		// Where letter case matters, Case.wav (1 event) is missing too: only case.wav exists.
+		final boolean caseInsensitive = Files.exists(dir.resolve("CASE.WAV"));
+		final int caseEvents = caseInsensitive ? 0 : 1;
+		check(check.getSoundMissingEvents() == 3 + caseEvents, "missing events: " + check.getSoundMissingEvents());
 		check(check.getBgaRefs() == 2 && check.getBgaMissing() == 1, "bga counts");
 		check(check.getMissing().stream().noneMatch(m -> m.name().equals("unused.wav")), "unused definitions ignored");
 		check(check.getMissing().stream().anyMatch(m -> m.type() == Type.STAGEFILE), "stagefile reported");
 		check(check.hasMissingSound() && check.hasMissingBga() && check.hasMissingImage(), "flags");
 
-		final boolean caseInsensitive = Files.exists(dir.resolve("CASE.WAV"));
 		Missing caseEntry = check.getMissing().stream().filter(m -> m.name().equals("Case.wav")).findFirst()
 				.orElse(null);
 		check(caseInsensitive ? caseEntry == null : caseEntry != null && caseEntry.caseOnly(),
@@ -116,9 +114,8 @@ public final class ResourceCheckTest {
 		Files.createDirectory(dir.resolve("wav"));
 		Files.writeString(dir.resolve("wav/b.flac"), "x");
 		ResourceCheck rechecked = check.recheck(new FolderLookup(dir));
-		check(!rechecked.hasMissingSound() || (!caseInsensitive && rechecked.getSoundMissingEvents() == 0),
-				"recheck clears added sound");
-		check(rechecked.getSoundMissingEvents() == 0, "recheck missing events");
+		check(rechecked.hasMissingSound() != caseInsensitive, "recheck clears added sound");
+		check(rechecked.getSoundMissingEvents() == caseEvents, "recheck missing events");
 		check(rechecked.hasMissingBga(), "recheck keeps missing bga");
 
 		// #RANDOM charts count every definition.
@@ -137,6 +134,7 @@ public final class ResourceCheckTest {
 		Path songs = Files.createDirectory(dir.resolve("songs"));
 		Path song = Files.createDirectory(songs.resolve("song"));
 		Path chart = writeSong(song);
+		Files.writeString(song.resolve("Case.wav"), "x"); // Letter case is covered by verifyChecker.
 		Files.createDirectory(song.resolve("wav"));
 		Path database = dir.resolve("songdata.db");
 		String[] roots = { songs.toString() };

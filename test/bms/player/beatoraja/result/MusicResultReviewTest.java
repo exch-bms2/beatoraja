@@ -21,10 +21,10 @@ import bms.player.beatoraja.song.SQLiteSongDatabaseAccessor;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongReview;
 import bms.player.beatoraja.song.SongReviewAccessor;
+import bms.player.beatoraja.TestFiles;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -36,9 +36,7 @@ public final class MusicResultReviewTest {
         try {
             verify(directory);
         } finally {
-            try (var paths = Files.walk(directory)) {
-                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
-            }
+            TestFiles.deleteTree(directory);
         }
         System.out.println("MusicResultReviewTest passed (eligibility, IR wait, actual LN mode and offline persistence)");
     }

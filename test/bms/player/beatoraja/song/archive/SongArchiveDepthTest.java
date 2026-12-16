@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +20,7 @@ import bms.player.beatoraja.song.SQLiteSongDatabaseAccessor;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongResources;
 import bms.player.beatoraja.song.SongUtils;
+import bms.player.beatoraja.TestFiles;
 
 /** Real ZIP/RAR4 scans must limit chart depth without restricting song assets. */
 public final class SongArchiveDepthTest {
@@ -38,11 +38,7 @@ public final class SongArchiveDepthTest {
             }
             verifyLocalDirectory(Files.createDirectory(root.resolve("local")));
         } finally {
-            try (var paths = Files.walk(root)) {
-                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.delete(path);
-                }
-            }
+            TestFiles.deleteTree(root);
         }
         System.out.println("SongArchiveDepthTest passed (ZIP/RAR4 depth, collapsed roots, incremental cleanup, deep assets/local charts)");
     }

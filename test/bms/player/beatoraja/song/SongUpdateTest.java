@@ -5,12 +5,12 @@ import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
+import bms.player.beatoraja.TestFiles;
 
 /** Background song updates: held writes, progress, cancellation, resuming, and the request queue. */
 public final class SongUpdateTest {
@@ -37,11 +37,7 @@ public final class SongUpdateTest {
 			verifyTopLevelCrc();
 			verifyQueue();
 		} finally {
-			try (var paths = Files.walk(root)) {
-				for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-					Files.delete(path);
-				}
-			}
+			TestFiles.deleteTree(root);
 		}
 		System.out.println("SongUpdateTest passed");
 	}

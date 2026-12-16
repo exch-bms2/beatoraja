@@ -16,7 +16,7 @@ public final class Lwjgl3MigrationTest {
                 List.of("-Xmx4g", "-Xms1g", "-Djava.library.path=./natives", "-XstartOnFirstThread",
                         "-agentlib:jdwp=transport=dt_socket,address=5005", "-Dbeatoraja.gameProcess=false"),
                 "-p", "/songs with spaces/chart.bms", "--song-updated");
-        check(mac.get(0).equals("/jdk with spaces/bin/java"), "Same Java runtime");
+        check(mac.get(0).equals(java.nio.file.Path.of("/jdk with spaces", "bin", "java").toString()), "Same Java runtime");
         check(mac.stream().filter("-XstartOnFirstThread"::equals).count() == 1, "Mac first thread only once");
         check(mac.contains("-Xmx4g") && mac.contains("-Djava.library.path=./natives"), "Heap/native options retained");
         check(mac.stream().noneMatch(a -> a.contains("jdwp") || a.equals("-Dbeatoraja.gameProcess=false")), "No debug port collision");

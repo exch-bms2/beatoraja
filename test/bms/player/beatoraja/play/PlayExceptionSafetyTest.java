@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicReference;
@@ -37,6 +36,7 @@ import bms.player.beatoraja.pattern.ModeModifier;
 import bms.player.beatoraja.pattern.PatternModifier;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinObject;
+import bms.player.beatoraja.TestFiles;
 
 /** Unusual charts, options, audio files and skins must not end the game or silently stop judging during play. */
 public final class PlayExceptionSafetyTest {
@@ -122,9 +122,7 @@ public final class PlayExceptionSafetyTest {
 			Files.write(wav, wav(2, 44100, 16));
 			check(PCM.load(wav, driver) != null, "A normal WAV still loads");
 		} finally {
-			try (var paths = Files.walk(root)) {
-				for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
-			}
+			TestFiles.deleteTree(root);
 		}
 	}
 

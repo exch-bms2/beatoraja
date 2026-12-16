@@ -6,7 +6,6 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -34,9 +33,7 @@ public final class SaveSafetyTest {
 			missingChart(root);
 			systemConfig(root);
 		} finally {
-			try (var paths = Files.walk(root)) {
-				for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
-			}
+			TestFiles.deleteTree(root);
 		}
 		System.out.println("SaveSafetyTest passed");
 	}
