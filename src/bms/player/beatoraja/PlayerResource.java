@@ -627,6 +627,11 @@ public final class PlayerResource {
 		return courseReplay.toArray(ReplayData.class);
 	}
 
+	/** 今の曲のコースリプレイ。途中で終わったコースのリプレイなど、この曲の分が無ければ null / Replay of the current course song, or null */
+	public ReplayData getCurrentCourseReplay() {
+		return courseindex >= 0 && courseindex < courseReplay.size ? courseReplay.get(courseindex) : null;
+	}
+
 	public void addCourseReplay(ReplayData rd) {
 		courseReplay.add(rd);
 	}

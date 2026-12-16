@@ -519,7 +519,8 @@ public abstract class AbstractJudgeManager {
 		final int lanelength = states.length;
 		int splitRegion = 0;
 		if (judgenow.length > 0) {
-			final int judgeindex = state.lane / (lanelength / judgenow.length);
+			// 割り切れないレーン数でも範囲内に収める(7KEY に 3 領域のスキンなど)。 / Stay in range when the lanes do not divide evenly.
+			final int judgeindex = Math.min(state.lane * judgenow.length / lanelength, JUDGE_TIMER.length - 1);
 			splitRegion = judgeindex;
 			main.timer.setTimerOn(JUDGE_TIMER[judgeindex]);
 			if (judgenow.length >= 3) {

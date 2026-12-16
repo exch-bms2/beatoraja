@@ -502,7 +502,7 @@ class NoMurioshiRandomizer extends TimeBasedRandomizer {
 				} else {
 					// 縦連打が発生しないことより、無理押しが発生しないことを優先する
 					randomMap = new HashMap<>();
-					buttonCombination = candidate.get(random.nextInt(candidate2.size())).stream()
+					buttonCombination = candidate.get(random.nextInt(candidate.size())).stream()
 							.filter(assignableLane::contains).collect(Collectors.toList());
 					List<Integer> e = getNoteExistLane(tl).stream()
 							.filter(changeableLane::contains).collect(Collectors.toList());

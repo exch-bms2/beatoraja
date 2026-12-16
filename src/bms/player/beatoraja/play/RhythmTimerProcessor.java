@@ -64,16 +64,16 @@ public class RhythmTimerProcessor {
 		rhythmtimer += deltatime * (100 - nowbpm * player.getPlaySpeed() / 60) / 100;
 		player.timer.setMicroTimer(TIMER_RHYTHM, rhythmtimer);
 
-		if(sections < sectiontimes.length && (sectiontimes[sections] * (100 / freq)) <= player.timer.getNowMicroTime(TIMER_PLAY)) {
+		if(sections < sectiontimes.length && (sectiontimes[sections] * 100 / freq) <= player.timer.getNowMicroTime(TIMER_PLAY)) {
 			sections++;;
 			player.timer.setTimerOn(TIMER_RHYTHM);
 			rhythmtimer = micronow;
 		}
 		if(quarterNoteTimes.length > 0) {
-			if(quarterNote < quarterNoteTimes.length && (quarterNoteTimes[quarterNote] * (100 / freq)) <= player.timer.getNowMicroTime(TIMER_PLAY)) {
+			if(quarterNote < quarterNoteTimes.length && (quarterNoteTimes[quarterNote] * 100 / freq) <= player.timer.getNowMicroTime(TIMER_PLAY)) {
 				quarterNote++;
 				nowQuarterNoteTime = now;
-			} else if(quarterNote == quarterNoteTimes.length && ((nowQuarterNoteTime + 60000 / nowbpm) * (100 / freq)) <= now)  {
+			} else if(quarterNote == quarterNoteTimes.length && nowQuarterNoteTime + 60000 / nowbpm <= now)  {
 				nowQuarterNoteTime = now;
 			}
 		}

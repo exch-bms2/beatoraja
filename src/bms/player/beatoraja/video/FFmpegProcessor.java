@@ -353,6 +353,7 @@ public class FFmpegProcessor implements VideoProcessor {
 					} else {
 						if (showingtex != null) {
 							showingtex.dispose();
+							showingtex = null;
 						}
 						showingtex = new Texture(p);
 					}
@@ -360,10 +361,10 @@ public class FFmpegProcessor implements VideoProcessor {
 					uploadCount++;
 				}
 			} catch (Throwable e) {
+				// 描画スレッドで投げ直すとゲームごと終了するので、この動画だけを止める。 / Rethrowing on the render thread would end the game.
 				uploadFailure = e;
 				logFailure("texture-upload", e);
 				exec(Command.HALT);
-				throw new GdxRuntimeException("Movie texture upload failed: " + resource.displayPath(), e);
 			}
 		}
 

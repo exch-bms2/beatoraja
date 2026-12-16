@@ -436,8 +436,9 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 						}
 					}
 				}
-			} catch (IllegalArgumentException e) {
-				Logger.getGlobal().warning(e.getMessage());
+			} catch (RuntimeException e) {
+				// 1 つの壊れた音源で、残りの音源の読み込みまで止めない。 / One broken file must not stop the others.
+				Logger.getGlobal().warning("音源の読み込みに失敗しました - wav : " + wavid + " : " + e);
 			}
 			progress.incrementAndGet();
 		});

@@ -129,7 +129,10 @@ public class MusicResult extends AbstractResult {
 		}
 		// コースモードの場合はリプレイデータをストックする
 		if (resource.getCourseBMSModels() != null) {
-			resource.addCourseReplay(resource.getReplayData());
+			if (resource.getPlayMode().mode != BMSPlayerMode.Mode.REPLAY) {
+				// 再生中のコースリプレイに足すと、以降の曲が別の曲のリプレイを引く。 / Appending while replaying would shift later songs.
+				resource.addCourseReplay(resource.getReplayData());
+			}
 			resource.addCourseGauge(resource.getGauge());
 		}
 		

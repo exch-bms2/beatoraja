@@ -86,10 +86,8 @@ public final class FFmpegColdStartTest {
             if (mode.equals("upload-failure")) {
                 Runnable upload = uploads.poll(30, TimeUnit.SECONDS);
                 check(upload != null, "First decoded upload");
-                try { upload.run(); throw new AssertionError("Expected upload failure"); }
-                catch (com.badlogic.gdx.utils.GdxRuntimeException expected) {
-                    check(expected.getCause() instanceof IllegalStateException, "Original upload error retained");
-                }
+                // It runs on the render thread, so a rethrow would end the game. The original error is checked in the XML log.
+                upload.run();
                 worker.join(5000); check(!worker.isAlive(), "Upload failure halts decoder");
             } else if (mode.equals("coalesced-upload")) {
                 verifyCoalescedUpload(processor, worker, uploads);

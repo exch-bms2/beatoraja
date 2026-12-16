@@ -16,6 +16,7 @@ import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFont
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.utils.*;
 
+import bms.model.BMSModel;
 import bms.player.beatoraja.AudioConfig.DriverType;
 import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.MessageRenderer.Message;
@@ -42,6 +43,7 @@ import bms.player.beatoraja.select.bar.TableBar;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
 import bms.player.beatoraja.skin.SkinProperty;
+import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.SystemFontFactory;
 import bms.player.beatoraja.skin.FontRenderRetirement;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
@@ -367,13 +369,31 @@ public final class MainController {
 	 * Goes to music selection when the chart could not be reloaded, e.g. its file was removed or moved during play.
 	 */
 	MainStateType playableState(MainStateType state, PlayerResource resource) {
-		if (state != MainStateType.PLAY || resource.getBMSModel() != null) return state;
-		Logger.getGlobal().warning("譜面を読み込めないため、選曲画面に戻ります");
+		if (state != MainStateType.PLAY) return state;
+		final String problem = unplayableReason(resource);
+		if (problem == null) return state;
+		Logger.getGlobal().warning("選曲画面に戻ります : " + problem);
 		if (messageRenderer != null) {
-			messageRenderer.addMessage("譜面ファイルを読み込めませんでした", 5000, Color.RED, 0);
+			messageRenderer.addMessage(problem, 5000, Color.RED, 0);
 		}
 		resource.getPlayerConfig().setGauge(resource.getOrgGaugeOption());
 		return MainStateType.MUSICSELECT;
+	}
+
+	private static String unplayableReason(PlayerResource resource) {
+		final BMSModel model = resource.getBMSModel();
+		if (model == null) return "譜面ファイルを読み込めませんでした";
+		// bmson の popn-5k など、プレイスキンの種類が無いモード。 / Modes without any play skin type, e.g. bmson popn-5k.
+		if (SkinType.getPlaySkinType(model.getMode(), false) == null) {
+			return "この譜面のキーモードには対応していません : " + model.getMode();
+		}
+		// 途中で終わったコースのリプレイには、残りの曲の分が無い。 / A replay of a failed course has nothing for its remaining songs.
+		if (resource.getPlayMode() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.REPLAY
+				&& resource.getCourseBMSModels() != null && resource.getCourseReplay().length > 0
+				&& resource.getCurrentCourseReplay() == null) {
+			return "コースリプレイはここまでです";
+		}
+		return null;
 	}
 
 	private void updateInputProcessor() {
@@ -692,13 +712,13 @@ public final class MainController {
             // event - move pressed
             if (input.isMousePressed()) {
                 input.setMousePressed();
-                if (current != keyconfig || keyconfig.drawsSkin())
+                if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin()))
                     current.getSkin().mousePressed(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
             }
             // event - move dragged
             if (input.isMouseDragged()) {
                 input.setMouseDragged();
-                if (current != keyconfig || keyconfig.drawsSkin())
+                if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin()))
                     current.getSkin().mouseDragged(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
             }
 

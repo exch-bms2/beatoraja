@@ -3,6 +3,7 @@ package bms.player.beatoraja.play;
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
 import java.util.List;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import bms.model.BMSModel;
@@ -150,8 +151,10 @@ class KeyInputProccessor {
 			isJudgeStarted = false;
 			judge.stop = true;
 			judge.interrupt();
-			try { judge.join(1000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-			if (judge.isAlive()) throw new IllegalStateException("Judgment thread did not stop");
+			if (!joinJudge(judge, STOP_TIMEOUT_MS)) {
+				// 音声デバイスの停止などで戻らなくても、ゲームは落とさずスコアの保存へ進む。 / Keep the game and the score even if the thread is stuck.
+				Logger.getGlobal().severe("判定スレッドが停止しませんでした");
+			}
 			player.main.getInputProcessor().endInputJudge();
 			judge = null;
 			var secondary = secondaryJudging;
@@ -160,6 +163,23 @@ class KeyInputProccessor {
 		}
 		secondaryJudging = null;
 		return List.of();
+	}
+
+	private static final long STOP_TIMEOUT_MS = 5000;
+
+	/** 割り込まれても時間いっぱいまで待つ / Waits out the timeout even when this thread is interrupted */
+	static boolean joinJudge(Thread thread, long timeoutMs) {
+		final long deadline = System.nanoTime() + timeoutMs * 1_000_000L;
+		boolean interrupted = false;
+		for (long rest = timeoutMs; rest > 0 && thread.isAlive(); rest = (deadline - System.nanoTime()) / 1_000_000L) {
+			try {
+				thread.join(rest);
+			} catch (InterruptedException e) {
+				interrupted = true;
+			}
+		}
+		if (interrupted) Thread.currentThread().interrupt();
+		return !thread.isAlive();
 	}
 
 	public void setKeyBeamStop(boolean inputStop) {
@@ -197,6 +217,7 @@ class KeyInputProccessor {
 			final long lasttime = timelines[timelines.length - 1].getMicroTime() + BMSPlayer.TIME_MARGIN * 1000;
 
 			long prevtime = -1;
+			boolean judgeFailed = false;
 			while (!stop) {
 //				final long time = player.main.getNowTime(TIMER_PLAY);
 				final long mtime = player.timer.getNowMicroTime(TIMER_PLAY);
@@ -216,7 +237,16 @@ class KeyInputProccessor {
 						}
 					}
 
-					judge.update(mtime, secondaryJudging);
+					try {
+						judge.update(mtime, secondaryJudging);
+					} catch (RuntimeException e) {
+						// ここで抜けると、曲の残りが判定されないまま続く。 / Leaving here would let the song run on with nothing judged.
+						if (!judgeFailed) {
+							judgeFailed = true;
+							Logger.getGlobal().log(Level.SEVERE, "判定処理中の例外", e);
+							player.judgingFailed();
+						}
+					}
 
 					if (prevtime != -1) {
 						final long nowtime = mtime - prevtime;

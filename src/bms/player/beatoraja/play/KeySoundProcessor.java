@@ -53,7 +53,7 @@ public class KeySoundProcessor {
 	 */
 	class AutoplayThread extends Thread {
 
-		private boolean stop = false;
+		private volatile boolean stop = false;
 
 		private final long starttime;
 		final TimeLine[] timelines;

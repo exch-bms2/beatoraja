@@ -2,6 +2,10 @@ package bms.player.beatoraja.pattern;
 
 import bms.model.*;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 /**
  * ロングノーツを除去/追加する譜面オプション
  *
@@ -32,11 +36,23 @@ public class LongNoteModifier extends PatternModifier {
 
 		if(mode == Mode.REMOVE) {
 			AssistLevel assist = AssistLevel.NONE;
+			// 始点だけ・終点だけが残ると、後の変換や判定が相手のいないLNを扱うことになる。終点は始点に合わせる。
+			// Never leave half of a long note: the end follows its start.
+			final Set<Note> removed = Collections.newSetFromMap(new IdentityHashMap<>());
 			for (TimeLine tl : model.getAllTimeLines()) {
 				for(int lane = 0;lane < model.getMode().key;lane++) {
-					if(tl.getNote(lane) instanceof LongNote ln && nextDouble() < rate) {
-						tl.setNote(lane, ln.isEnd() ? null : new NormalNote(ln.getWav()));
-						assist = AssistLevel.ASSIST;
+					if(tl.getNote(lane) instanceof LongNote ln) {
+						// 終点でも乱数を引く。リプレイの始点の結果が変わらないようにするため。 / Drawn for ends too, so replays keep the same starts.
+						final boolean hit = nextDouble() < rate;
+						if(ln.isEnd()) {
+							if(removed.contains(ln)) {
+								tl.setNote(lane, null);
+							}
+						} else if(hit) {
+							removed.add(ln.getPair());
+							tl.setNote(lane, new NormalNote(ln.getWav()));
+							assist = AssistLevel.ASSIST;
+						}
 					}
 				}
 			}

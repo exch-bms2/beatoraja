@@ -326,6 +326,10 @@ public abstract class PCM<T> {
 			if(pcm == null) {
 				throw new IOException(name + " : can't convert to PCM");
 			}
+			// 壊れたヘッダー。0ch や 8bit 未満だと、下の無音除去が終わらない。 / A broken header; 0 channels would loop forever below.
+			if(channels <= 0 || bitsPerSample < 8 || sampleRate <= 0) {
+				throw new IOException(name + " : invalid format - " + channels + " channels, " + bitsPerSample + " bits, " + sampleRate + " Hz");
+			}
 			
 			int bytes = pcm.limit();
 			bytes -= bytes % (channels > 1 ? bitsPerSample / 4 : bitsPerSample / 8);
@@ -346,9 +350,6 @@ public abstract class PCM<T> {
 //			}
 			if(bytes < channels * bitsPerSample / 8) {
 				throw new IOException(name + " : 0 samples");
-			}
-			if(sampleRate == 0) {
-				throw new IOException(name + " : 0 sample rate");
 			}
 			pcm.limit(bytes);
 			convertToDriverFormat();

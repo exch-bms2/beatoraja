@@ -755,7 +755,7 @@ public final class PlayDataAccessor {
 			String path = this.getReplayDataFilePath(hash, ln, lnmode, index, constraint);
 			Path replayPath = Paths.get(path + ".brd");
 			ReplayData[] result = readReplayFile(replayPath, ReplayData[].class);
-			if(result != null) {
+			if(result != null && result.length > 0) {
 				for(ReplayData rd : result) {
 					if(!isValidReplay(rd, replayPath)) {
 						return null;

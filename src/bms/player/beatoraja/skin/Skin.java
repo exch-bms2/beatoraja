@@ -31,10 +31,14 @@ import com.badlogic.gdx.utils.Disposable;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 
@@ -295,7 +299,7 @@ public class Skin {
 				var startPrepare = System.nanoTime();
 				for (SkinObject obj : objectarray) {
 					var objPrepare = System.nanoTime();
-					obj.prepare(time, state);
+					prepareObject(obj, time, state);
 					tempmap.get(obj.getClass())[1] += (System.nanoTime() - objPrepare);
 				}
 				pcntPrepare = (System.nanoTime() - startPrepare) / 1000;
@@ -306,7 +310,7 @@ public class Skin {
 			for (SkinObject obj : objectarray) {
 				if (obj.draw) {
 					var objDraw = System.nanoTime();
-					drawObject(obj);
+					drawOrSkip(obj);
 					tempmap.get(obj.getClass())[4] += (System.nanoTime() - objDraw);
 				}
 			}
@@ -326,7 +330,7 @@ public class Skin {
 			if (nextpreparetime <= microtime) {
 				final long time = state.timer.getNowTime();
 				for (SkinObject obj : objectarray) {
-					obj.prepare(time, state);
+					prepareObject(obj, time, state);
 				}
 
 				nextpreparetime += ((microtime - nextpreparetime) / prepareduration + 1) * prepareduration;
@@ -334,9 +338,37 @@ public class Skin {
 
 			for (SkinObject obj : objectarray) {
 				if (obj.draw) {
-					drawObject(obj);
+					drawOrSkip(obj);
 				}
 			}
+		}
+	}
+
+	/** 例外をログに出したオブジェクト。毎フレーム出さないため / Objects whose failure is already logged */
+	private final Set<Object> failedObjects = Collections.newSetFromMap(new IdentityHashMap<>());
+
+	/** スキンの 1 つの部品の例外でゲームを落とさない / One failing skin object must not end the game */
+	private void prepareObject(SkinObject obj, long time, MainState state) {
+		try {
+			obj.prepare(time, state);
+		} catch (RuntimeException | StackOverflowError e) {
+			obj.draw = false;
+			logObjectFailure(obj, e);
+		}
+	}
+
+	private void drawOrSkip(SkinObject obj) {
+		try {
+			drawObject(obj);
+		} catch (RuntimeException | StackOverflowError e) {
+			obj.draw = false;
+			logObjectFailure(obj, e);
+		}
+	}
+
+	private void logObjectFailure(Object obj, Throwable e) {
+		if (failedObjects.add(obj)) {
+			Logger.getGlobal().log(Level.WARNING, "スキンオブジェクトの例外 : " + obj.getClass().getSimpleName(), e);
 		}
 	}
 
@@ -950,10 +982,18 @@ public class Skin {
 			orderedCustomEvents = ordered(customEvents, CustomEvent[]::new);
 		}
 		for (CustomTimer timer : orderedCustomTimers) {
-			timer.update(state);
+			try {
+				timer.update(state);
+			} catch (RuntimeException | StackOverflowError e) {
+				logObjectFailure(timer, e);
+			}
 		}
 		for (CustomEvent event : orderedCustomEvents) {
-			event.update(state);
+			try {
+				event.update(state);
+			} catch (RuntimeException | StackOverflowError e) {
+				logObjectFailure(event, e);
+			}
 		}
 	}
 

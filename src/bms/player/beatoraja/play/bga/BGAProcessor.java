@@ -199,7 +199,7 @@ public final class BGAProcessor {
 	 */
 	public void prepare(BMSPlayer player) {
 		pos = 0;
-		if(cache != null) {
+		if(cache != null && timelines != null) {
 			cache.prepare(timelines);			
 		}
 		for (VideoProcessor mp : movies) {

@@ -171,7 +171,7 @@ public class BMSPlayer extends MainState {
 						for (ReplayData rd : replays) {
 							resource.addCourseReplay(rd);
 						}
-						replay = replays[0];
+						replay = resource.getCurrentCourseReplay();
 					} else {
 						Logger.getGlobal().info("リプレイデータを読み込めなかったため、通常プレイモードに移行");
 						autoplay = BMSPlayerMode.PLAY;
@@ -179,11 +179,7 @@ public class BMSPlayer extends MainState {
 					}
 				} else {
 					// 2曲目以降の処理
-					for (int i = 0; i < resource.getCourseBMSModels().length; i++) {
-						if (resource.getCourseBMSModels()[i].getMD5().equals(resource.getBMSModel().getMD5())) {
-							replay = resource.getCourseReplay()[i];
-						}
-					}
+					replay = resource.getCurrentCourseReplay();
 				}
 			} else {
 				// 1曲モードのリプレイ読み込み
@@ -236,10 +232,13 @@ public class BMSPlayer extends MainState {
 			}
 
 			if(playinfo.rand != null && playinfo.rand.length > 0) {
-				model = resource.loadBMSModel(playinfo.rand);
-				// 暫定処置
-				BMSModelUtils.setStartNoteTime(model, 1000);
-				BMSPlayerRule.validate(model);
+				final BMSModel selected = resource.loadBMSModel(playinfo.rand);
+				if (selected != null) {
+					model = selected;
+					// 暫定処置
+					BMSModelUtils.setStartNoteTime(model, 1000);
+					BMSPlayerRule.validate(model);
+				}
 			}
 			playinfo.rand = model.getRandom();
 			Logger.getGlobal().info("譜面分岐 : " + Arrays.toString(playinfo.rand));
@@ -368,7 +367,7 @@ public class BMSPlayer extends MainState {
 		Logger.getGlobal().info("ゲージ設定");
 		if(replay != null) {
 			for(int count = (main.getInputProcessor().getKeyState(5) ? 1 : 0) + (main.getInputProcessor().getKeyState(3) ? 2 : 0);count > 0; count--) {
-				if (replay.gauge != GrooveGauge.HAZARD || replay.gauge != GrooveGauge.EXHARDCLASS) {
+				if (replay.gauge != GrooveGauge.HAZARD && replay.gauge != GrooveGauge.EXHARDCLASS) {
 					replay.gauge++;
 				}
 			}
@@ -412,8 +411,8 @@ public class BMSPlayer extends MainState {
 	private void prepareScoringSettings(PlayerConfig config) {
 		String algorithm = config.getPlayConfig(resource.getOriginalMode()).getPlayconfig().getJudgetype();
 		if (replay != null) {
-			if (replay.judgeAlgorithm != null) algorithm = replay.judgeAlgorithm;
-			else if (replay.config != null) algorithm = replay.config.getJudgetype();
+			if (JudgeAlgorithm.isKnown(replay.judgeAlgorithm)) algorithm = replay.judgeAlgorithm;
+			else if (replay.config != null && JudgeAlgorithm.isKnown(replay.config.getJudgetype())) algorithm = replay.config.getJudgetype();
 		}
 		playinfo.judgeAlgorithm = algorithm;
 		resource.setScoringJudgeAlgorithm(resource.getPlayMode().mode == BMSPlayerMode.Mode.PRACTICE
@@ -826,7 +825,9 @@ public class BMSPlayer extends MainState {
 
 				skin.pomyu.updateTimer(this);
 
-				if (shouldFinishSong(state, judgeEnd, ptime, playtime)) {
+				// 判定が壊れたときは、判定側の終了を待たずに曲の時間で終える / A broken judge never reports its end; finish by time
+				if (shouldFinishSong(state, judgingFailed && judgeEnd == AbstractJudgeManager.PlayEnd.PLAYING
+						? AbstractJudgeManager.PlayEnd.UNSYNCHRONIZED : judgeEnd, ptime, playtime)) {
 					state = STATE_FINISHED;
 					playTimeTracker.stop(micronow, timer.getNowMicroTime(TIMER_PLAY));
 					timer.setTimerOn(TIMER_MUSIC_END);
@@ -1381,6 +1382,26 @@ public class BMSPlayer extends MainState {
 			score.setClear(scoringAssist == 1 ? ClearType.LightAssistEasy.id : ClearType.AssistEasy.id);
 	}
 
+	private volatile boolean judgingFailed;
+
+	/**
+	 * 判定スレッドで例外が起きたときに呼ぶ。プレイは続けるが、正しくないスコアは保存しない。
+	 * Called from the judge thread after an exception. Play goes on, but the unreliable score is not saved.
+	 */
+	void judgingFailed() {
+		judgingFailed = true;
+		resource.setUpdateScore(false);
+		resource.setUpdateCourseScore(false);
+		for (var rule : SecondaryScoringRule.values()) {
+			final var eligibility = resource.getScoringEligibility(rule);
+			if (eligibility != null) resource.setScoringEligibility(rule, new ScoringEligibility(false, eligibility.assist()));
+		}
+		final var messages = main.getMessageRenderer();
+		if (messages != null) {
+			messages.addMessage("判定処理でエラーが発生したため、このスコアは保存されません", 10000, com.badlogic.gdx.graphics.Color.RED, 0);
+		}
+	}
+
 	private void notifyObsPlayEnd() {
 		if (!obsPlayEndNotified) {
 			obsPlayEndNotified = true;
@@ -1418,8 +1439,9 @@ public class BMSPlayer extends MainState {
 							score, previous, secondary.gaugeHistory(), secondary.outcome() == SecondaryJudgingGroup.Outcome.FINISHED));
 				}
 				if (rule != SecondaryScoringRule.BEATORAJA) data.writeRuleAttempt(rule, attempt, eligibility.updateScore());
-			} catch (IllegalArgumentException e) {
-				Logger.getGlobal().warning("Could not save the local " + rule.displayName() + " score: " + e.getMessage());
+			} catch (RuntimeException e) {
+				// ここで落ちると、主スコアの保存まで届かない。 / Crashing here would lose the primary score too.
+				Logger.getGlobal().warning("Could not save the local " + rule.displayName() + " score: " + e);
 			}
 		}
 		resource.setAlternateResultScores(display);

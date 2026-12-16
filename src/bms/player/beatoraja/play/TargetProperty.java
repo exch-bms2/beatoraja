@@ -608,7 +608,7 @@ class InternetRankingTargetProperty extends TargetProperty {
             return courseScore(main, "NO DATA", 0);
         }
         var score = ranking.getScore(getTargetRank(previousBest != null ? previousBest.getExscore() : 0, ranking));
-        var result = courseScore(main, score.player.isEmpty() ? "YOU" : score.player, score.getExscore());
+        var result = courseScore(main, score.player == null || score.player.isEmpty() ? "YOU" : score.player, score.getExscore());
         copyIRJudgments(result, score, courseNotes(main));
         return result;
     }
