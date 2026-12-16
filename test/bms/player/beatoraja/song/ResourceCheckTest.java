@@ -196,7 +196,9 @@ public final class ResourceCheckTest {
 
 		// Background backfill of unchecked charts (databases from before the check).
 		Files.delete(song.resolve("bga.png"));
+		check(db.countUncheckedResourceSongs() == 1, "unchecked count");
 		check(db.checkUncheckedResources(10) == 1, "backfill processes the unchecked chart");
+		check(db.countUncheckedResourceSongs() == 0, "no unchecked count left");
 		data = song(db, chart);
 		check(data.isResourceChecked() && data.hasMissingBGA() && !data.hasMissingSound(),
 				"backfill flags: " + data.getContent());
@@ -207,6 +209,8 @@ public final class ResourceCheckTest {
 		backfill.start();
 		backfill.join(10000);
 		check(!backfill.isAlive() && runs[0] == 0, "idle backfill ends quietly");
+		check(backfill.progress() == null, "idle backfill shows no progress");
+		verifyProgress();
 
 		// Charts removed from disk lose their details.
 		Files.delete(chart);
@@ -217,6 +221,39 @@ public final class ResourceCheckTest {
 				var result = statement.executeQuery("SELECT COUNT(*) FROM song_resource")) {
 			check(result.next() && result.getInt(1) == 0, "orphan rows removed");
 		}
+	}
+
+	/** The total is known before the first chart is read, follows charts added meanwhile, and is gone at the end. */
+	private static void verifyProgress() throws Exception {
+		final java.util.concurrent.SynchronousQueue<Integer> batches = new java.util.concurrent.SynchronousQueue<>();
+		final java.util.concurrent.Semaphore asked = new java.util.concurrent.Semaphore(0);
+		SongDatabaseAccessor database = (SongDatabaseAccessor) java.lang.reflect.Proxy.newProxyInstance(
+				ResourceCheckTest.class.getClassLoader(), new Class<?>[] { SongDatabaseAccessor.class },
+				(proxy, method, args) -> switch (method.getName()) {
+				case "countUncheckedResourceSongs" -> 30;
+				case "countMissingResourceSongs" -> 4;
+				case "checkUncheckedResources" -> {
+					asked.release();
+					yield batches.take();
+				}
+				default -> throw new UnsupportedOperationException(method.getName());
+				});
+		final String[] message = new String[1];
+		ResourceBackfill backfill = new ResourceBackfill(database, () -> false, text -> message[0] = text);
+		check(backfill.progress() == null, "no progress before the start");
+		backfill.start();
+		asked.acquire();
+		check(new ResourceBackfill.Progress(0, 30).equals(backfill.progress()), "progress at the start");
+		batches.put(20);
+		asked.acquire();
+		check(new ResourceBackfill.Progress(20, 30).equals(backfill.progress()), "progress after a batch");
+		batches.put(20);
+		asked.acquire();
+		check(new ResourceBackfill.Progress(40, 40).equals(backfill.progress()), "progress with added charts");
+		batches.put(0);
+		backfill.join(10000);
+		check(!backfill.isAlive() && backfill.progress() == null, "no progress at the end");
+		check(message[0] != null && message[0].contains("40"), "summary at the end");
 	}
 
 	private static Path writeSong(Path dir) throws Exception {

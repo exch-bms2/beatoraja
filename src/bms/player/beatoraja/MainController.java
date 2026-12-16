@@ -787,6 +787,7 @@ public final class MainController {
 				selector.getBarManager().updateBar();
 			}
 			updateSongMessage();
+			updateResourceMessage();
 			while (!downloadedFolders.isEmpty()) {
 				this.updateSong(downloadedFolders.poll());
 			}
@@ -1094,10 +1095,19 @@ public final class MainController {
 	private SongUpdateTask songMessageTask;
 	private long songMessageTime;
 
-	private ResourceBackfill resourceBackfill;
+	private volatile ResourceBackfill resourceBackfill;
+	private Message resourceMessage;
+	private long resourceMessageTime;
 
-	/** Checks charts registered before the resource check existed; idles during play and song updates. */
+	/**
+	 * Checks charts registered before the resource check existed; idles during play and song updates.
+	 * It reads every such chart, so it only runs when background song updates are enabled. Each chart is
+	 * checked when played anyway.
+	 */
 	private void startResourceBackfill() {
+		if (!config.isUpdatesong()) {
+			return;
+		}
 		if (disposing || getSongDatabase() == null || (resourceBackfill != null && resourceBackfill.isAlive())) {
 			return;
 		}
@@ -1151,6 +1161,35 @@ public final class MainController {
 			songMessage.setText(songUpdateText(task));
 			songMessageTime = now;
 		}
+	}
+
+	/** 既存譜面のリソースチェックの進捗を選曲画面に表示する(メインスレッド) */
+	private void updateResourceMessage() {
+		final ResourceBackfill backfill = resourceBackfill;
+		// 楽曲更新中はチェックが止まるので、更新の進捗だけを出す。 / The check waits for song updates, which show their own progress.
+		final ResourceBackfill.Progress progress = backfill != null && songUpdates.current() == null ? backfill.progress() : null;
+		if (progress == null) {
+			if (resourceMessage != null) {
+				resourceMessage.stop();
+				resourceMessage = null;
+			}
+			return;
+		}
+		if (current != selector) {
+			return;
+		}
+		final long now = System.currentTimeMillis();
+		if (resourceMessage != null && now - resourceMessageTime < 200) {
+			return;
+		}
+		final String text = "checking song files : " + progress.processed() + " / " + progress.total()
+				+ " (" + (int) (progress.processed() * 100L / progress.total()) + "%)";
+		if (resourceMessage == null) {
+			resourceMessage = messageRenderer.addMessage(text, text + "0123456789", Color.CYAN, 1);
+		} else {
+			resourceMessage.setText(text);
+		}
+		resourceMessageTime = now;
 	}
 
 	private static String songUpdateText(SongUpdateTask task) {

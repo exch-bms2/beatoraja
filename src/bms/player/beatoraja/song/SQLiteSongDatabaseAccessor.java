@@ -314,10 +314,19 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 	}
 
 	@Override
+	public int countUncheckedResourceSongs() {
+		return countSongs("(content & ?) = 0", SongData.CONTENT_RESOURCE_CHECKED);
+	}
+
+	@Override
 	public int countMissingResourceSongs() {
+		return countSongs("(content & ?) != 0", SongData.CONTENT_MISSING_RESOURCE);
+	}
+
+	private int countSongs(String condition, int flags) {
 		try {
-			final Number count = qr.query("SELECT COUNT(*) FROM song WHERE (content & ?) != 0",
-					new ScalarHandler<Number>(), SongData.CONTENT_MISSING_RESOURCE);
+			final Number count = qr.query("SELECT COUNT(*) FROM song WHERE " + condition,
+					new ScalarHandler<Number>(), flags);
 			return count != null ? count.intValue() : 0;
 		} catch (SQLException e) {
 			return 0;
