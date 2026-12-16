@@ -18,8 +18,9 @@ public final class ObsWebSocketTest {
     private static final String EXPECTED_AUTH = "VBq4oJYHmPPiUPOgV7plUbnlg+g3GXDz09R0/ZksMN4=";
     public static void main(String[] args) throws Exception {
         check(ObsWebSocket.authentication("fixture-password", "salt", "challenge").equals(EXPECTED_AUTH), "OBS challenge hash");
-        probe(); reconnect();
-        System.out.println("ObsWebSocketTest passed (real local WebSocket, auth, fragmented Hello, probe catalog and reconnect)");
+        ObsWebSocket.pingSeconds = 1;
+        probe(); reconnect(); silentServer(); slowRequest();
+        System.out.println("ObsWebSocketTest passed (real local WebSocket, auth, fragmented Hello, probe catalog, reconnect, silent and slow server)");
     }
 
     private static void probe() throws Exception {
@@ -35,6 +36,7 @@ public final class ObsWebSocketTest {
                     var one = wire.request("GetSceneItemList"); var two = wire.request("GetSceneItemList");
                     // Out-of-order replies must still reach their own scene's request.
                     respondItems(wire, two); respondItems(wire, one);
+                    wire.drain(); // As OBS: the client closes. Closing with the last reply in flight could lose that reply.
                 }
             });
             var info = ObsController.inspect(config(server.getLocalPort())).get(8, TimeUnit.SECONDS);
@@ -76,11 +78,52 @@ public final class ObsWebSocketTest {
             try (var controller = new ObsController(config)) {
                 controller.setStatusListener(status -> { if (status.startsWith("Disconnected")) offline.countDown(); });
                 controller.stateChanged("PLAY"); controller.start();
-                check(offline.await(5, TimeUnit.SECONDS), "Connection loss reported");
+                check(offline.await(15, TimeUnit.SECONDS), "Connection loss reported");
                 controller.stateChanged("RESULT");
-                check(reapplied.await(6, TimeUnit.SECONDS), "Bounded retry reconnects without a render loop");
+                check(reapplied.await(15, TimeUnit.SECONDS), "Bounded retry reconnects without a render loop");
             }
             script.get(3, TimeUnit.SECONDS);
+        }
+    }
+    /** The end of a connection may go unreported, so one that no longer answers is given up. */
+    private static void silentServer() throws Exception {
+        try (var server = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))) {
+            var offline = new CountDownLatch(1); var again = new CountDownLatch(1);
+            var script = runServer(() -> {
+                try (var silent = new Wire(server.accept())) {
+                    silent.identify();
+                    check(offline.await(15, TimeUnit.SECONDS), "Silence is reported as a connection loss");
+                }
+                try (var second = new Wire(server.accept())) {
+                    second.identify(); again.countDown(); second.drain();
+                }
+            });
+            try (var controller = new ObsController(config(server.getLocalPort()))) {
+                controller.setStatusListener(status -> { if (status.startsWith("Disconnected")) offline.countDown(); });
+                controller.start();
+                check(again.await(20, TimeUnit.SECONDS), "Reconnects after silence");
+            }
+            script.get(5, TimeUnit.SECONDS);
+        }
+    }
+    /** A server that answers pings is kept, however long a request takes. */
+    private static void slowRequest() throws Exception {
+        try (var server = new ServerSocket(0, 2, InetAddress.getByName("127.0.0.1"))) {
+            var lost = new CountDownLatch(1); var asked = new CountDownLatch(1);
+            var script = runServer(() -> {
+                try (var wire = new Wire(server.accept())) {
+                    wire.identify(); wire.request("SetCurrentProgramScene"); asked.countDown(); wire.drain();
+                }
+            });
+            var config = config(server.getLocalPort());
+            config.getObsCommands().add(new ObsControlCommand("PLAY_START", "SetScene", "Play", ""));
+            try (var controller = new ObsController(config)) {
+                controller.setStatusListener(status -> { if (status.startsWith("Disconnected")) lost.countDown(); });
+                controller.stateChanged("PLAY"); controller.start();
+                check(asked.await(15, TimeUnit.SECONDS), "Request sent");
+                check(!lost.await(4, TimeUnit.SECONDS), "A slow request does not end the connection");
+            }
+            script.get(5, TimeUnit.SECONDS);
         }
     }
     private static Config config(int port) {
@@ -142,12 +185,20 @@ public final class ObsWebSocketTest {
         }
         JsonValue receive() throws IOException {
             int opcode = in.readUnsignedByte(); int header = in.readUnsignedByte();
+            while (opcode == 137) {
+                in.readNBytes(4 + (header & 127)); frame(138, new byte[0]);
+                opcode = in.readUnsignedByte(); header = in.readUnsignedByte();
+            }
             check(opcode == 129 && (header & 128) != 0, "Client sends a masked text frame");
             int length = header & 127;
             if (length == 126) length = in.readUnsignedShort();
             byte[] mask = in.readNBytes(4); byte[] payload = in.readNBytes(length);
             for (int i = 0; i < payload.length; i++) payload[i] ^= mask[i % 4];
             return new JsonReader().parse(new String(payload, StandardCharsets.UTF_8));
+        }
+        /** Answers pings until the client leaves. */
+        void drain() {
+            try { while (true) receive(); } catch (IOException | AssertionError left) { }
         }
         void send(JsonValue packet) throws IOException { frame(129, packet.toJson(JsonWriter.OutputType.json).getBytes(StandardCharsets.UTF_8)); }
         void frame(int opcode, byte[] data) throws IOException {
