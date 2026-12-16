@@ -8,6 +8,10 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import bms.model.BMSModel;
 import bms.model.Mode;
@@ -76,20 +80,20 @@ public final class SaveSafetyTest {
 		long plays = data.readPlayerData().getPlaycount();
 
 		// The lock is released between the failed read and the write: the write itself would succeed.
-		whileLocked(db, LOCK_MILLIS, () ->
+		whileLocked(db, () ->
 				check(!data.writeScoreData(score(10, ClearType.Failed), model, 0, true), "Reports that the score was not saved"));
 		checkBest(data.readScoreData(model, 0), "A best score that could not be read is not replaced");
-		whileLocked(db, LOCK_MILLIS, () ->
+		whileLocked(db, () ->
 				check(!data.writeScoreData(score(10, ClearType.Failed), course, 0, 0, none, true), "Reports an unsaved course"));
 		checkBest(data.readScoreData(course, 0, 0, none), "Nor is a course best");
-		whileLocked(db, LOCK_MILLIS, () -> {
+		whileLocked(db, () -> {
 			try {
 				data.findScoreData(model, 0);
 				throw new AssertionError("A locked database must not look like a missing score");
 			} catch (SQLException expected) {
 			}
 		});
-		whileLocked(db, LOCK_MILLIS, () -> {
+		whileLocked(db, () -> {
 			try {
 				new ScoreDataImporter(new ScoreDatabaseAccessor(db.toString()))
 						.importScores(new ScoreData[] { score(20, ClearType.Easy) }, "IR");
@@ -98,7 +102,7 @@ public final class SaveSafetyTest {
 			}
 		});
 		checkBest(data.readScoreData(model, 0), "An import does not replace an unreadable best score either");
-		whileLocked(db, LOCK_MILLIS, () -> data.updatePlayerData(score(10, ClearType.Failed), 1));
+		whileLocked(db, () -> data.updatePlayerData(score(10, ClearType.Failed), 1));
 		check(data.readPlayerData().getPlaycount() == plays, "Unreadable totals are neither reset nor a crash");
 
 		check(data.writeScoreData(score(10, ClearType.Failed), model, 0, true), "Saves again once unlocked");
@@ -204,27 +208,51 @@ public final class SaveSafetyTest {
 		void run() throws Exception;
 	}
 
-	/** SQLite gives up after 3 seconds of naps, which take up to a second longer on a slow computer. */
-	private static final long LOCK_MILLIS = 4500;
-
-	/** Another program holds the database for longer than one busy timeout, but lets go before the next. */
-	private static void whileLocked(Path db, long millis, Action action) throws Exception {
+	/**
+	 * Another program holds the database until the action reports a failure (or ends), so that a write after a failed
+	 * read would succeed. Not timed: how long SQLite really waits differs a lot between computers.
+	 */
+	private static void whileLocked(Path db, Action action) throws Exception {
 		var locked = new CountDownLatch(1);
+		var release = new CountDownLatch(1);
 		var holder = new Thread(() -> {
 			try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + db); var statement = connection.createStatement()) {
 				statement.execute("BEGIN EXCLUSIVE");
 				locked.countDown();
-				Thread.sleep(millis);
+				release.await(60, TimeUnit.SECONDS);
 				statement.execute("COMMIT");
 			} catch (Exception e) {
 				e.printStackTrace();
 			}
 		});
+		var failure = new Handler() {
+			@Override
+			public void publish(LogRecord record) {
+				if (record.getLevel().intValue() < Level.WARNING.intValue()) return;
+				release.countDown();
+				try {
+					holder.join();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+				}
+			}
+			@Override
+			public void flush() {
+			}
+			@Override
+			public void close() {
+			}
+		};
 		holder.start();
 		check(locked.await(10, TimeUnit.SECONDS), "Locks the database");
+		long start = System.nanoTime();
+		Logger.getGlobal().addHandler(failure);
 		try {
 			action.run();
 		} finally {
+			Logger.getGlobal().removeHandler(failure);
+			System.out.println("Locked database: " + (System.nanoTime() - start) / 1_000_000 + " ms");
+			release.countDown();
 			holder.join();
 		}
 	}
