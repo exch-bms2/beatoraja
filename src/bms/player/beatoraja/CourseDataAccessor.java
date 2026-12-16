@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonWriter;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.Locale;
 import java.util.Objects;
@@ -116,11 +117,7 @@ public class CourseDataAccessor {
         	Stream.of(cd).forEach(CourseData::shrink);
             Json json = new Json();
             json.setOutputType(JsonWriter.OutputType.json);
-            OutputStreamWriter fw = new OutputStreamWriter(new BufferedOutputStream(
-                    new FileOutputStream(coursedir + "/" + name + ".json")), "UTF-8");
-            fw.write(json.prettyPrint(cd));
-            fw.flush();
-            fw.close();
+            SafeFiles.write(Paths.get(coursedir, name + ".json"), json.prettyPrint(cd).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             e.printStackTrace();
         }

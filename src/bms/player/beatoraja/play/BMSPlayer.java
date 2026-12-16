@@ -680,6 +680,11 @@ public class BMSPlayer extends MainState {
 			case STATE_PRACTICE -> {
 				if (timer.isTimerOn(TIMER_PLAY)) {
 					resource.reloadBMSFile();
+					if (resource.getBMSModel() == null) {
+						// プレイ中に譜面ファイルがなくなった。PLAY への遷移は選曲画面に置き換わる。 / The chart file is gone; this leads to selection.
+						main.changeState(MainStateType.PLAY);
+						return;
+					}
 					model = resource.getBMSModel();
 					resource.getSongdata().setBMSModel(model);
 					for(PlayerProperty p : players) {

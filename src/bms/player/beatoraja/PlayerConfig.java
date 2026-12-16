@@ -47,7 +47,9 @@ public final class PlayerConfig {
 	public static final int EXTRA_NOTE_DEPTH_MAX = 100;
 	public static final int MAX_REQUEST_COUNT_MIN = 0;
 	public static final int MAX_REQUEST_COUNT_MAX = 100;
-	private static final long MAX_PLAYER_CONFIG_FILE_SIZE = 1024 * 1024;
+	// 書き込む側に上限はない。スキン履歴だけで 1MB を超えうるので、実際の設定が届かない大きさにする。
+	// Saving has no limit and the skin histories alone can pass 1 MB, so stay far above any real config.
+	private static final long MAX_PLAYER_CONFIG_FILE_SIZE = 16 * 1024 * 1024;
 	private static final int MAX_SKIN_HISTORY_ENTRIES = 256;
 	private static final int MAX_TARGET_LIST_ENTRIES = 64;
 	private static final int MAX_PLAYER_NAME_LENGTH = 64;
@@ -1476,21 +1478,16 @@ public final class PlayerConfig {
 				try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
 				Json json = new Json();
 				json.setIgnoreUnknownFields(true);
-				player = json.fromJson(PlayerConfig.class, reader);
-				if (player == null) {
+				PlayerConfig loaded = json.fromJson(PlayerConfig.class, reader);
+				if (loaded == null) {
 					throw new SerializationException("root value is null");
 				}
+				player = loaded;
 				}
-			} catch (SerializationException e) {
+			} catch (IOException | RuntimeException e) {
 				Logger.getGlobal().warning("PlayerConfigの読み込み失敗 - Path : " + path.toString() + " , Log : " + e.getMessage());
-				try {
-					Files.copy(path, directory.resolve("config_backup.json"));
-				} catch (IOException e1) {
-//					e1.printStackTrace();
-				}
-			} catch(Throwable e) {
-				e.printStackTrace();
-			}			
+				SafeFiles.keepCopy(path, "config_backup");
+			}
 		} else if(Files.exists(path_old)) {
 			// 旧コンフィグ読み込み。そのうち削除
 			try {
@@ -1500,10 +1497,11 @@ public final class PlayerConfig {
 				try (Reader reader = Files.newBufferedReader(path_old, StandardCharsets.UTF_8)) {
 				Json json = new Json();
 				json.setIgnoreUnknownFields(true);
-				player = json.fromJson(PlayerConfig.class, reader);
-				if (player == null) {
+				PlayerConfig loaded = json.fromJson(PlayerConfig.class, reader);
+				if (loaded == null) {
 					throw new SerializationException("root value is null");
 				}
+				player = loaded;
 				}
 			} catch(Throwable e) {
 				e.printStackTrace();
@@ -1529,13 +1527,13 @@ public final class PlayerConfig {
 			return false;
 		}
 		player.validate();
-		try (Writer writer = Files.newBufferedWriter(directory.resolve(configpath), StandardCharsets.UTF_8)) {
+		try {
 			Json json = new Json();
 			json.setOutputType(JsonWriter.OutputType.json);
 			json.setUsePrototypes(false);
-			writer.write(json.prettyPrint(player));
-			writer.flush();
-		} catch (IOException e) {
+			SafeFiles.write(directory.resolve(configpath), json.prettyPrint(player).getBytes(StandardCharsets.UTF_8));
+		} catch (IOException | RuntimeException e) {
+			Logger.getGlobal().severe("プレイヤー設定の保存失敗 : " + e);
 			e.printStackTrace();
 			return false;
 		}

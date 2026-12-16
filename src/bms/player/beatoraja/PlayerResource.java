@@ -493,7 +493,10 @@ public final class PlayerResource {
 			return false;
 		} else {
 			songdata = null;
-			setBMSFile(Paths.get(course[courseindex].getPath()), mode);
+			if (!setBMSFile(Paths.get(course[courseindex].getPath()), mode)) {
+				// 前の曲のまま始めない。MainController が選曲画面へ戻す。 / Never replay the previous chart; MainController returns to selection.
+				model = null;
+			}
 			return true;
 		}
 	}

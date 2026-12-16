@@ -65,7 +65,7 @@ public class CourseResult extends AbstractResult {
 		updateScoreDatabase();
 
 		// リプレイの自動保存
-		if(getNewScore() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY){
+		if(getNewScore() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && previousBestKnown){
 			for(int i=0;i<REPLAY_SIZE;i++){
 				if(MusicResult.ReplayAutoSaveConstraint.get(resource.getPlayerConfig().getAutoSaveReplay()[i]).isQualified(oldscore ,getNewScore())) {
 					saveReplayData(i);
@@ -276,19 +276,18 @@ public class CourseResult extends AbstractResult {
 				&& (!dp || (config.getRandom2() == 1 && config.getDoubleoption() == 1))) {
 			random = 1;
 		}
-		final ScoreData score = main.getPlayDataAccessor().readScoreData(models,
-				config.getLnmode(), random, resource.getConstraint());
-		oldscore = score != null ? score : new ScoreData();
+		final int option = random;
+		oldscore = readPreviousBest(() -> main.getPlayDataAccessor().findScoreData(models,
+				config.getLnmode(), option, resource.getConstraint()));
 
 		getScoreDataProperty().setTargetScore(oldscore.getExscore(), 0, newscore.getNotes());
 		getScoreDataProperty().update(newscore);
 		updateCourseTarget();
 
-		main.getPlayDataAccessor().writeScoreData(newscore, models, config.getLnmode(),
-				random, resource.getConstraint(), resource.isUpdateCourseScore());
-
-
-		Logger.getGlobal().info("スコアデータベース更新完了 ");
+		if (!main.getPlayDataAccessor().writeScoreData(newscore, models, config.getLnmode(),
+				random, resource.getConstraint(), resource.isUpdateCourseScore())) {
+			noticeScoreNotSaved();
+		}
 	}
 
 	private RankingData getCourseRankingData() {

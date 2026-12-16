@@ -310,6 +310,7 @@ public final class MainController {
 	public void changeState(MainStateType state) {
 		if (bms.player.beatoraja.preview.PreviewGuard.blocks("state change")) return;
 		final long transitionStart = config.isMemoryDiagnostics() ? System.nanoTime() : 0;
+		state = playableState(state, resource);
 		// プレイ画面の読み込みが始まる前に止める。 / Held before the play screen starts loading.
 		songWritesHeld = state == MainStateType.DECIDE || state == MainStateType.PLAY;
 		final MainState newState = switch (state) {
@@ -359,6 +360,20 @@ public final class MainController {
 		}
 		updateInputProcessor();
 		if (stateChanged) memoryDiagnostics.transitionComplete(this, current.type.name(), transitionStart);
+	}
+
+	/**
+	 * 譜面を読み直せなかったとき(プレイ中にファイルが消えた・移動した)は、プレイ画面ではなく選曲画面へ行く。
+	 * Goes to music selection when the chart could not be reloaded, e.g. its file was removed or moved during play.
+	 */
+	MainStateType playableState(MainStateType state, PlayerResource resource) {
+		if (state != MainStateType.PLAY || resource.getBMSModel() != null) return state;
+		Logger.getGlobal().warning("譜面を読み込めないため、選曲画面に戻ります");
+		if (messageRenderer != null) {
+			messageRenderer.addMessage("譜面ファイルを読み込めませんでした", 5000, Color.RED, 0);
+		}
+		resource.getPlayerConfig().setGauge(resource.getOrgGaugeOption());
+		return MainStateType.MUSICSELECT;
 	}
 
 	private void updateInputProcessor() {

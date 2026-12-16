@@ -76,10 +76,38 @@ public abstract class AbstractResult extends MainState {
 		timingDistribution = new TimingDistribution(distRange);
 	}
 	
+	/** これまでの自己ベストを読めたか。読めないまま比べると、どの条件でも「更新」になる。 / Whether the previous best could be read. */
+	protected boolean previousBestKnown = true;
+
+	protected interface BestReader {
+		ScoreData read() throws java.sql.SQLException;
+	}
+
+	/** 自己ベストを読む。なければ空のスコア。 / Reads the previous best, or an empty score if there is none. */
+	protected final ScoreData readPreviousBest(BestReader reader) {
+		try {
+			final ScoreData best = reader.read();
+			previousBestKnown = true;
+			return best != null ? best : new ScoreData();
+		} catch (java.sql.SQLException e) {
+			java.util.logging.Logger.getGlobal().severe("自己ベスト取得時の例外:" + e.getMessage());
+			previousBestKnown = false;
+			return new ScoreData();
+		}
+	}
+
+	protected final void noticeScoreNotSaved() {
+		if (main.getMessageRenderer() != null) {
+			main.getMessageRenderer().addMessage("スコアを保存できませんでした (score.db が使用中の可能性があります)", 10000,
+					com.badlogic.gdx.graphics.Color.RED, 0);
+		}
+	}
+
 	/** Result screens are reused; absent scores must expose the same values as a fresh screen. */
 	protected final void resetResultScore() {
 		super.getScoreDataProperty().clear();
 		oldscore = new ScoreData();
+		previousBestKnown = true;
 		avgduration = 0;
 		timingDistribution.clear();
 		state = STATE_OFFLINE;

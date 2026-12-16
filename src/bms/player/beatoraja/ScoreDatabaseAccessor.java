@@ -138,20 +138,28 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 	}
 
 	public ScoreData getScoreData(String hash, int mode) {
-		ScoreData result = null;
 		try {
-			List<ScoreData> score = Validatable.removeInvalidElements(qr.query("SELECT * FROM score WHERE sha256 = ? AND mode = ?", scoreHandler, hash, mode));
-			if (score.size() > 0) {
-				ScoreData sc = null;
-				for (ScoreData s : score) {
-					if (sc == null || s.getClear() > sc.getClear()) {
-						sc = s;
-					}
-				}
-				result = sc;
-			}
+			return findScoreData(hash, mode);
 		} catch (Exception e) {
 			Logger.getGlobal().severe("スコア取得時の例外:" + e.getMessage());
+		}
+		return null;
+	}
+
+	/**
+	 * スコアを取得する。読めなかったときは「スコアなし」と区別できるよう例外を投げる。
+	 * 読んだ値をもとに書き戻す処理は、必ずこちらを使う(getScoreData だとロック中に自己ベストを空で上書きしてしまう)。
+	 *
+	 * Reads a score, throwing when it cannot be read so that this is not mistaken for "no score". Anything that writes
+	 * back what it read must use this: with getScoreData a locked database replaced the best score with an empty one.
+	 */
+	public ScoreData findScoreData(String hash, int mode) throws SQLException {
+		ScoreData result = null;
+		for (ScoreData score : Validatable.removeInvalidElements(
+				qr.query("SELECT * FROM score WHERE sha256 = ? AND mode = ?", scoreHandler, hash, mode))) {
+			if (result == null || score.getClear() > result.getClear()) {
+				result = score;
+			}
 		}
 		return result;
 	}
@@ -220,19 +228,23 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 
 	}
 
-	public void setScoreData(ScoreData score) {
-		setScoreData(new ScoreData[] { score });
+	/** @return 保存できたら true / true if saved */
+	public boolean setScoreData(ScoreData score) {
+		return setScoreData(new ScoreData[] { score });
 	}
 
-	public void setScoreData(ScoreData[] scores) {
+	/** @return 保存できたら true / true if saved */
+	public boolean setScoreData(ScoreData[] scores) {
 		try (Connection con = qr.getDataSource().getConnection()) {
 			con.setAutoCommit(false);
 			for (ScoreData score : scores) {
 				setScoreData(con, score);
 			}
 			con.commit();
+			return true;
 		} catch (Exception e) {
 			Logger.getGlobal().severe("スコア更新時の例外:" + e.getMessage());
+			return false;
 		}
 	}
 

@@ -117,7 +117,9 @@ public class MusicResult extends AbstractResult {
 
 		updateScoreDatabase();
 		// リプレイの自動保存。BATTLE は自己ベストと比べる条件が意味を持たず、通常のリプレイを上書きしうるので自動保存しない
-		if (resource.getScoreData() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && !isBattleResult()) {
+		// 自己ベストを読めなかったときも、良いリプレイを上書きしうるので自動保存しない
+		if (resource.getScoreData() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && !isBattleResult()
+				&& previousBestKnown) {
 			for (int i = 0; i < REPLAY_SIZE; i++) {
 				if (ReplayAutoSaveConstraint.get(resource.getPlayerConfig().getAutoSaveReplay()[i]).isQualified(oldscore,
 						resource.getScoreData())) {
@@ -641,8 +643,7 @@ public class MusicResult extends AbstractResult {
 			var model = resource.getBMSModel();
 			int mode = model.containsUndefinedLongNote() ? model.getLntype() : 0;
 			var rule = resource.getPrimaryScoringSelection().effective();
-			var previous = data.readRuleBest(rule, model.getSHA256(), mode);
-			oldscore = previous != null ? previous : new ScoreData();
+			oldscore = readPreviousBest(() -> data.findRuleBest(rule, model.getSHA256(), mode));
 			getPrimaryScoreDataProperty().setTargetScore(oldscore.getRuleScore(), null,
 					resource.getTargetScoreData() != null ? resource.getTargetScoreData().getRuleScore() : 0, null,
 					newscore.getNotes(), newscore.getRuleMaxScore());
@@ -651,7 +652,7 @@ public class MusicResult extends AbstractResult {
 				newscore.setTrophy(ScoreTrophies.merge(null, resource.isUpdateScore() ? ScoreTrophies.forAttempt(newscore) : Set.of()));
 				var counts = new ArrayList<Integer>(12);
 				for (int i = 0; i < 6; i++) { counts.add(newscore.getJudgeCount(i, true)); counts.add(newscore.getJudgeCount(i, false)); }
-				data.writeRuleAttempt(rule, new PlayDataAccessor.ScoreAttempt(model.getSHA256(), mode,
+				boolean saved = data.writeRuleAttempt(rule, new PlayDataAccessor.ScoreAttempt(model.getSHA256(), mode,
 						newscore.getClear() == Failed.id ? PlayDataAccessor.ScoreOutcome.FAILED : PlayDataAccessor.ScoreOutcome.FINISHED,
 						newscore.getNotes(), newscore.getPassnotes(), newscore.getCombo(), newscore.getMinbp(),
 						ClearType.getClearTypeByID(newscore.getClear()), newscore.getGauge(),
@@ -670,15 +671,15 @@ public class MusicResult extends AbstractResult {
 						if (alternate.score().getClear() != Failed.id && eligibility.assist() > 0) {
 							alternate.score().setClear(eligibility.assist() == 1 ? LightAssistEasy.id : AssistEasy.id);
 						}
-						data.writeScoreData(alternate.score(), model, resource.getPlayerConfig().getLnmode(), eligibility.updateScore());
+						saved &= data.writeScoreData(alternate.score(), model, resource.getPlayerConfig().getLnmode(), eligibility.updateScore());
 					}
 				}
+				if (!saved) noticeScoreNotSaved();
 			}
 			return;
 		}
-		final ScoreData oldsc = main.getPlayDataAccessor().readScoreData(resource.getBMSModel(),
-				resource.getPlayerConfig().getLnmode());
-		oldscore = oldsc != null ? oldsc : new ScoreData();
+		oldscore = readPreviousBest(() -> main.getPlayDataAccessor().findScoreData(resource.getBMSModel(),
+				resource.getPlayerConfig().getLnmode()));
 
 		// BATTLE のターゲットは 2P。ノーツ数は片側の数
 		getScoreDataProperty().setTargetScore(oldscore.getExscore(), resource.getTargetScoreData() != null ? resource.getTargetScoreData().getExscore() : 0,
@@ -791,8 +792,10 @@ public class MusicResult extends AbstractResult {
 			Logger.getGlobal().info("BATTLE のため、スコア登録はされません");
 		} else if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY
 				&& newscore.getRule() != BMSPlayerRule.LunaticRave2) {
-			main.getPlayDataAccessor().writeScoreData(resource.getScoreData(), resource.getBMSModel(),
-					resource.getPlayerConfig().getLnmode(), resource.isUpdateScore());
+			if (!main.getPlayDataAccessor().writeScoreData(resource.getScoreData(), resource.getBMSModel(),
+					resource.getPlayerConfig().getLnmode(), resource.isUpdateScore())) {
+				noticeScoreNotSaved();
+			}
 		} else if (resource.getPlayMode().mode != BMSPlayerMode.Mode.PLAY) {
 			Logger.getGlobal().info("プレイモードが" + resource.getPlayMode().mode.name() + "のため、スコア登録はされません");
 		}
