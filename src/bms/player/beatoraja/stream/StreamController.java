@@ -3,6 +3,7 @@ package bms.player.beatoraja.stream;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import bms.player.beatoraja.MessageRenderer;
@@ -22,15 +23,28 @@ public class StreamController {
     MessageRenderer notifier;
 
     public StreamController(MusicSelector selector, MessageRenderer notifier) {
+        this(selector, notifier, openPipe());
+    }
+
+    /** @param pipe パイプが開けなければ null */
+    StreamController(MusicSelector selector, MessageRenderer notifier, BufferedReader pipe) {
         this.selector = selector;
         this.notifier = notifier;
         commands = new StreamCommand[] { new StreamRequestCommand(this.selector, this.notifier) };
-        try {
-            pipeBuffer = new BufferedReader(new FileReader("\\\\.\\pipe\\beatoraja"));
+        pipeBuffer = pipe;
+        if (pipe != null) {
             isActive = true;
-        } catch (Exception e) {
-            e.printStackTrace();
+        } else {
             dispose();
+        }
+    }
+
+    private static BufferedReader openPipe() {
+        try {
+            return new BufferedReader(new FileReader("\\\\.\\pipe\\beatoraja"));
+        } catch (IOException e) {
+            Logger.getGlobal().warning("リクエスト用のパイプを開けません : " + e.getMessage());
+            return null;
         }
     }
 
@@ -41,41 +55,31 @@ public class StreamController {
         polling = new Thread(() -> {
             try {
                 String line = null;
-                while (!Thread.interrupted()) {
+                while (!Thread.interrupted() && (line = pipeBuffer.readLine()) != null) {
+                    Logger.getGlobal().info("受信:" + line);
                     try {
-                        line = pipeBuffer.readLine();
-                        if (line == null) {
-                            break;
-                        }
-                        Logger.getGlobal().info("受信:" + line);
                         execute(line);
-                    } catch (Exception e) {
-                        e.printStackTrace();
+                    } catch (RuntimeException e) {
+                        Logger.getGlobal().log(Level.WARNING, "リクエストを処理できませんでした", e);
                     }
                 }
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (IOException e) {
+                Logger.getGlobal().warning("リクエスト用のパイプを読めなくなりました : " + e.getMessage());
             }
-        });
-
-        try {
-            while (!pipeBuffer.ready());
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        }, "stream-pipe");
+        // 何も送られてこないパイプの readLine は中断できない。 / A read from a silent pipe cannot be interrupted.
+        polling.setDaemon(true);
         polling.start();
     }
 
     public void dispose() {
+        final boolean reading = polling != null && polling.isAlive();
         if (polling != null) {
-            try {
-                polling.interrupt();
-                polling = null;
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+            polling.interrupt();
+            polling = null;
         }
-        if (pipeBuffer != null) {
+        // 読み込み中の BufferedReader を閉じると、次の行が届くまで待たされる。 / Closing while a read is in progress waits for the next line.
+        if (pipeBuffer != null && !reading) {
             try {
                 pipeBuffer.close();
             } catch (Exception e) {

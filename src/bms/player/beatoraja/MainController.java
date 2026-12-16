@@ -1201,12 +1201,17 @@ public final class MainController {
 
 		public void run() {
 			Message message = messageRenderer.addMessage(this.message, Color.CYAN, 1);
-			TableData td = accessor.getAccessor().read();
-			if (td != null) {
-				accessor.getAccessor().write(td);
-				accessor.setTableData(td);
+			try {
+				TableData td = accessor.getAccessor().read();
+				if (td != null) {
+					accessor.getAccessor().write(td);
+					accessor.setTableData(td);
+				}
+			} catch (RuntimeException e) {
+				Logger.getGlobal().log(java.util.logging.Level.WARNING, "難易度表更新失敗", e);
+			} finally {
+				message.stop();
 			}
-			message.stop();
 		}
 	}
 

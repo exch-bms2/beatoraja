@@ -366,6 +366,16 @@ public class Skin {
 		}
 	}
 
+	/** 例外になった部品はクリックを受け取ったものとして扱う / An object that fails has taken the click */
+	private boolean pressObject(SkinObject obj, MainState state, int button, int x, int y) {
+		try {
+			return obj.mousePressed(state, button, x, y);
+		} catch (RuntimeException | StackOverflowError e) {
+			logObjectFailure(obj, e);
+			return true;
+		}
+	}
+
 	private void logObjectFailure(Object obj, Throwable e) {
 		if (failedObjects.add(obj)) {
 			Logger.getGlobal().log(Level.WARNING, "スキンオブジェクトの例外 : " + obj.getClass().getSimpleName(), e);
@@ -457,7 +467,7 @@ public class Skin {
 				if (textInput.focus(state, text)) return;
 			}
 			if (textInput != null && textInput.isFinishing()) return;
-			if (obj.draw && obj.isPanelActive(state) && obj.mousePressed(state, button, x, y)) {
+			if (obj.draw && obj.isPanelActive(state) && pressObject(obj, state, button, x, y)) {
 				return;
 			}
 		}
@@ -481,7 +491,7 @@ public class Skin {
 		if (textInput != null && textInput.isFinishing()) return;
 		for (int i = objectarray.length - 1; i >= 0; i--) {
 			final SkinObject obj = objectarray[i];
-			if (obj instanceof SkinSlider && obj.draw && obj.isPanelActive(state) && obj.mousePressed(state, button, x, y)) {
+			if (obj instanceof SkinSlider && obj.draw && obj.isPanelActive(state) && pressObject(obj, state, button, x, y)) {
 				break;
 			}
 		}

@@ -111,7 +111,8 @@ public final class SkinBar extends SkinObject {
     }
 
     public SkinImage getBarImages(boolean on, int index) {
-    	return index >= 0 && index < barimageoff.length ? (on ? barimageon[index] : barimageoff[index]) : null;
+    	final SkinImage[] images = on ? barimageon : barimageoff;
+    	return index >= 0 && index < images.length ? images[index] : null;
     }
 
     public SkinImage getLamp(int id) {

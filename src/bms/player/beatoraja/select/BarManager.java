@@ -15,7 +15,6 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.ObjectMap;
 import com.badlogic.gdx.utils.Queue;
-import com.badlogic.gdx.utils.Sort;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -322,8 +321,15 @@ public final class BarManager {
 		boolean showInvisibleCharts = false;
 		boolean isSortable = true;
 
-		if (MainLoader.getIllegalSongCount() > 0) {
-			l.addAll(SongBar.toSongBarArray(select.getSongDatabase().getSongDatas(MainLoader.getIllegalSongs())));
+		// 起動後に削除・非表示にされて 1 曲も出せないときは、通常の一覧を出す。 / Shows the normal list when none of them can be shown any more.
+		final SongData[] illegalSongs = MainLoader.getIllegalSongCount() > 0
+				? Stream.of(select.getSongDatabase().getSongDatas(MainLoader.getIllegalSongs()))
+						.filter(song -> song != null && song.getPath() != null && (song.getSongReview().getFavorite()
+								& (SongData.INVISIBLE_SONG | SongData.INVISIBLE_CHART)) == 0).toArray(SongData[]::new)
+				: new SongData[0];
+
+		if (illegalSongs.length > 0) {
+			l.addAll(SongBar.toSongBarArray(illegalSongs));
 		} else if (bar == null) {
 			// root bar
 			if (dir.size > 0) {
@@ -441,7 +447,7 @@ public final class BarManager {
 
 			if(isSortable) {
 				final BarSorter sorter = BarSorter.valueOf(select.main.getPlayerConfig().getSortid());
-			    Sort.instance().sort(newcurrentsongs, sorter != null ? sorter.sorter : BarSorter.TITLE.sorter);
+			    sort(newcurrentsongs, sorter != null ? sorter : BarSorter.TITLE);
 			}
 
 			Array<Bar> bars = new Array<Bar>();
@@ -524,6 +530,25 @@ public final class BarManager {
 		}
 		Logger.getGlobal().warning("楽曲がありません");
 		return false;
+	}
+
+	static void sort(Bar[] bars, BarSorter sorter) {
+		sort(bars, sorter.sorter);
+	}
+
+	/**
+	 * 並べ替える。読み込みスレッドがスコアを途中で入れると順序が矛盾し、例外になることがある。そのときは元の順のままにする。
+	 * The loader thread may publish scores during the sort, which makes the order inconsistent; the bars then keep their order.
+	 */
+	static void sort(Bar[] bars, Comparator<? super Bar> comparator) {
+		final Bar[] sorted = bars.clone();
+		try {
+			Arrays.sort(sorted, comparator);
+		} catch (RuntimeException e) {
+			Logger.getGlobal().warning("選曲バーを並べ替えられませんでした : " + e);
+			return;
+		}
+		System.arraycopy(sorted, 0, bars, 0, bars.length);
 	}
 
 	/**
@@ -717,63 +742,71 @@ public final class BarManager {
 		/**
 		 * 読み込み終了フラグ
 		 */
-		private boolean stop = false;
+		private volatile boolean stop = false;
+		/** 読み込み中にライバルを変えられても、名前とスコアの組を保つ。 / Taken together: the rival may change while loading. */
+		private final ScoreDataCache rival;
+		private final String rivalName;
 
 		public BarContentsLoaderThread(MusicSelector select, Bar[] bar) {
 			this.select = select;
 			this.bars = bar;
+			this.rival = select.getRivalScoreDataCache();
+			this.rivalName = rival != null ? select.getRival().getName() : null;
 		}
 
 		@Override
 		public void run() {
 			final MainController main = select.main;
 			final PlayerConfig config = select.resource.getPlayerConfig();
-			final ScoreDataCache rival = select.getRivalScoreDataCache();
-			final String rivalName = rival != null ? select.getRival().getName() : null;
 
 			final SongData[] songs = Stream.of(bars).filter(bar -> bar instanceof SongBar && ((SongBar) bar).existsSong())
 					.map(bar -> ((SongBar) bar).getSongData()).toArray(SongData[]::new);
 			// loading score
 			// TODO collectorを使用してスコアをまとめて取得
 			for (Bar bar : bars) {
-				if (bar instanceof SongBar sb && sb.existsSong()) {
-					SongData sd = sb.getSongData();
-					if (bar.getScore() == null) {
-						bar.setScore(select.getScoreDataCache().readScoreData(sd, config.getLnmode()));
-					}
-					boolean compatible = !(select.getScoreDataCache() instanceof PrimaryScoreDataCache cache)
-							|| cache.usesStandardRule(sd, config.getLnmode());
-					if (!compatible) bar.setRivalScore(null);
-					if (compatible && rival != null && bar.getRivalScore() == null) {
-						final ScoreData rivalScore = rival.readScoreData(sd, config.getLnmode());
-						if(rivalScore != null) {
-							rivalScore.setPlayer(rivalName);							
+				try {
+					if (bar instanceof SongBar sb && sb.existsSong()) {
+						SongData sd = sb.getSongData();
+						if (bar.getScore() == null) {
+							bar.setScore(select.getScoreDataCache().readScoreData(sd, config.getLnmode()));
 						}
-						bar.setRivalScore(rivalScore);
+						boolean compatible = !(select.getScoreDataCache() instanceof PrimaryScoreDataCache cache)
+								|| cache.usesStandardRule(sd, config.getLnmode());
+						if (!compatible) bar.setRivalScore(null);
+						if (compatible && rival != null && bar.getRivalScore() == null) {
+							final ScoreData rivalScore = rival.readScoreData(sd, config.getLnmode());
+							if(rivalScore != null) {
+								rivalScore.setPlayer(rivalName);							
+							}
+							bar.setRivalScore(rivalScore);
+						}
+						for(int i = 0;i < MusicSelector.REPLAY;i++) {
+							sb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(sd.getSha256(), sd.hasUndefinedLongNote(),config.getLnmode(), i));						
+						}
+					} else if (bar instanceof GradeBar gb && gb.existsAllSongs()) {
+						String[] hash = new String[gb.getSongDatas().length];
+						boolean ln = false;
+						for (int j = 0; j < gb.getSongDatas().length; j++) {
+							hash[j] = gb.getSongDatas()[j].getSha256();
+							ln |= gb.getSongDatas()[j].hasUndefinedLongNote();
+						}
+						CourseDataConstraint[] constraint = gb.getCourseData().getConstraint();
+						gb.setScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 0, constraint));
+						gb.setMirrorScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 1, constraint));
+						gb.setRandomScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 2, constraint));
+						for(int i = 0;i < MusicSelector.REPLAY;i++) {
+							gb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(hash, ln ,config.getLnmode(), i, constraint));						
+						}
 					}
-					for(int i = 0;i < MusicSelector.REPLAY;i++) {
-						sb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(sd.getSha256(), sd.hasUndefinedLongNote(),config.getLnmode(), i));						
-					}
-				} else if (bar instanceof GradeBar gb && gb.existsAllSongs()) {
-					String[] hash = new String[gb.getSongDatas().length];
-					boolean ln = false;
-					for (int j = 0; j < gb.getSongDatas().length; j++) {
-						hash[j] = gb.getSongDatas()[j].getSha256();
-						ln |= gb.getSongDatas()[j].hasUndefinedLongNote();
-					}
-					CourseDataConstraint[] constraint = gb.getCourseData().getConstraint();
-					gb.setScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 0, constraint));
-					gb.setMirrorScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 1, constraint));
-					gb.setRandomScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 2, constraint));
-					for(int i = 0;i < MusicSelector.REPLAY;i++) {
-						gb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(hash, ln ,config.getLnmode(), i, constraint));						
-					}
-				}
 
-				if (select.resource.getConfig().isFolderlamp()) {
-					if (bar instanceof DirectoryBar) {
-						((DirectoryBar) bar).updateFolderStatus();
+					if (select.resource.getConfig().isFolderlamp()) {
+						if (bar instanceof DirectoryBar) {
+							((DirectoryBar) bar).updateFolderStatus();
+						}
 					}
+				} catch (RuntimeException e) {
+					// 1 つのバーの失敗で、残りのスコアやバナーを読まないままにしない。 / One bar must not keep the others from loading.
+					Logger.getGlobal().warning("選曲バーの情報を読み込めませんでした : " + e);
 				}
 				if (stop) {
 					break;

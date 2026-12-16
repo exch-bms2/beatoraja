@@ -58,7 +58,7 @@ public class TableDataAccessor {
 			return paths.map(p -> p.getFileName().toString())
 					.filter(s -> s.toLowerCase().endsWith(".bmt")).collect(Collectors.toSet());
 		} catch (IOException e) {
-			return null;
+			return Set.of();
 		}
 	}
 

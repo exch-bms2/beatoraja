@@ -309,7 +309,7 @@ public class MusicSelector extends MainState {
 				new Thread(() ->  {
 					song.setBMSModel(resource.loadBMSModel(Paths.get(((SongBar) current).getSongData().getPath()),
 							config.getLnmode()));
-				}).start();;
+				}).start();
 			}
 			showNoteGraph = true;
 		}

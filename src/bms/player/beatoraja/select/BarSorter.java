@@ -33,7 +33,7 @@ public enum BarSorter {
 			title_compare = ((SongBar)o1).getSongData().getTitle().compareToIgnoreCase(((SongBar)o2).getSongData().getTitle());
 
 			if(title_compare == 0){ //タイトルが一致
-				return (((SongBar)o1).getSongData().getDifficulty()-((SongBar)o2).getSongData().getDifficulty());
+				return Integer.compare(((SongBar)o1).getSongData().getDifficulty(), ((SongBar)o2).getSongData().getDifficulty());
 			}else{ //タイトルが不一致
 				return title_compare;
 			}
@@ -75,7 +75,7 @@ public enum BarSorter {
 		if (!((SongBar)o2).existsSong()) {
 			return -1;
 		}
-		return ((SongBar) o1).getSongData().getMaxbpm() - ((SongBar) o2).getSongData().getMaxbpm();
+		return Integer.compare(((SongBar) o1).getSongData().getMaxbpm(), ((SongBar) o2).getSongData().getMaxbpm());
 	}),
 	/**
 	 * 楽曲の長さソート
@@ -93,7 +93,7 @@ public enum BarSorter {
 		if (!((SongBar)o2).existsSong()) {
 			return -1;
 		}
-		return ((SongBar) o1).getSongData().getLength() - ((SongBar) o2).getSongData().getLength();
+		return Integer.compare(((SongBar) o1).getSongData().getLength(), ((SongBar) o2).getSongData().getLength());
 	}),
 	/**
 	 * レベルソート
@@ -113,9 +113,9 @@ public enum BarSorter {
 		}
 
 		//levelが同じ場合はDifficultyでソート
-		final int levelSort = ((SongBar) o1).getSongData().getLevel() - ((SongBar) o2).getSongData().getLevel();
+		final int levelSort = Integer.compare(((SongBar) o1).getSongData().getLevel(), ((SongBar) o2).getSongData().getLevel());
 		if(levelSort == 0){
-			return ((SongBar)o1).getSongData().getDifficulty() - ((SongBar)o2).getSongData().getDifficulty();
+			return Integer.compare(((SongBar)o1).getSongData().getDifficulty(), ((SongBar)o2).getSongData().getDifficulty());
 		}else{
 			return levelSort;
 		}
@@ -177,7 +177,7 @@ public enum BarSorter {
 		if (o2.getScore() == null) {
 			return -1;
 		}
-		return o1.getScore().getMinbp() - o2.getScore().getMinbp();
+		return Integer.compare(o1.getScore().getMinbp(), o2.getScore().getMinbp());
 	}),
 	/**
 	 * Durationソート
@@ -198,7 +198,7 @@ public enum BarSorter {
 		if (!existsDuration2) {
 			return -1;
 		}
-		return (int) (o1.getScore().getAvgjudge() - o2.getScore().getAvgjudge());
+		return Long.compare(o1.getScore().getAvgjudge(), o2.getScore().getAvgjudge());
 	}),
 	/**
 	 * 最終更新日時ソート
@@ -216,7 +216,7 @@ public enum BarSorter {
 		if (o2.getScore() == null) {
 			return -1;
 		}
-		return (int) (o1.getScore().getDate() - o2.getScore().getDate());
+		return Long.compare(o1.getScore().getDate(), o2.getScore().getDate());
 	}),
 	RIVALCOMPARE_CLEAR((o1, o2) -> {
 		if (!(o1 instanceof SongBar) || !(o2 instanceof SongBar)) {

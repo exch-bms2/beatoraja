@@ -257,10 +257,15 @@ public class SkinConfiguration extends MainState {
 			if (config.getProperties() == null) {
 				config.setProperties(new SkinConfig.Property());
 			}
-			updateCustomOptions();
-			updateCustomFiles();
-			updateCustomOffsets();
-			updateCustomNumbers();
+			try {
+				updateCustomOptions();
+				updateCustomFiles();
+				updateCustomOffsets();
+				updateCustomNumbers();
+			} catch (RuntimeException e) {
+				// 選択肢のない設定やファイル名として扱えない指定など。読めた項目だけを出す。 / Broken skin settings: keep the items read so far.
+				Logger.getGlobal().warning("スキンの設定項目を読み込めませんでした : " + config.getPath() + " : " + e);
+			}
 			customOptionOffsetMax = Math.max(0, customOptions.size() - skin.getCustomPropertyCount());
 			loadSelectedSkinPreview();
 		} else {

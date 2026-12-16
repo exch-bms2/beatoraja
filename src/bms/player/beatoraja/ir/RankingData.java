@@ -129,6 +129,7 @@ public class RankingData {
 		}
 		this.scores = scores;
 		this.scorerankings = scorerankings;
+		this.playertypes = playertypes;
         irtotal = scores.length;
         Arrays.fill(lamps, 0);
         irrank = 0;

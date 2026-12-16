@@ -26,6 +26,7 @@ import static bms.player.beatoraja.SystemSoundManager.SoundType.OPTION_CHANGE;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.function.*;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -570,7 +571,11 @@ public class EventFactory {
         /** hispeedの変更 */
 		hispeed1p(57, (state, arg1) -> {
 			if(state instanceof MusicSelector selector) {
-	            PlayConfig pc = selector.getSelectedBarPlayConfig();	            
+	            PlayConfig pc = selector.getSelectedBarPlayConfig();
+	            // キーモードの違う曲が混ざったコースでは null。 / Null for courses that mix key modes.
+	            if (pc == null) {
+	            	return;
+	            }
             	float hispeed = pc.getHispeed() + (arg1 >= 0 ? pc.getHispeedMargin() : -pc.getHispeedMargin());
             	hispeed = MathUtils.clamp(hispeed, PlayConfig.HISPEED_MIN, PlayConfig.HISPEED_MAX);
             	if(hispeed != pc.getHispeed()) {
@@ -592,7 +597,10 @@ public class EventFactory {
 	    /** durationの変更 */
 		duration1p(59, (state, arg1, arg2) -> {
 			if(state instanceof MusicSelector selector) {
-	            PlayConfig pc = selector.getSelectedBarPlayConfig();	            
+	            PlayConfig pc = selector.getSelectedBarPlayConfig();
+	            if (pc == null) {
+	            	return;
+	            }
             	final int inc = arg2 > 0 ? arg2 : 1;
             	int duration = pc.getDuration() + (arg1 >= 0 ? inc : -inc);
         		duration = MathUtils.clamp(duration, PlayConfig.DURATION_MIN, PlayConfig.DURATION_MAX);
@@ -759,6 +767,9 @@ public class EventFactory {
 			if(state instanceof MusicSelector) {
 		        final PlayerConfig config = state.resource.getPlayerConfig();
 	            final String[] targets = TargetProperty.getTargets();
+	            if (targets.length == 0) {
+	            	return;
+	            }
 	            int index = 0;
 	            for(;index < targets.length;index++) {
 	            	if(targets[index].equals(config.getTargetid())) {
@@ -1023,14 +1034,11 @@ public class EventFactory {
 		}),
 		chartreplicationmode(344, (state, arg1) -> {
 			if(state instanceof MusicSelector selector) {
-				var values = MusicSelector.ChartReplicationMode.values();
-				for(int index = 0;index < values.length;index++) {
-					if(values[index].name().equals(selector.main.getPlayerConfig().getSortid())) {
-						selector.main.getPlayerConfig().setSortid(values[(index + (arg1 >= 0 ? 1 : values.length - 1)) % values.length].name());
-						selector.play(OPTION_CHANGE);
-						return;
-					}
-				}
+				final PlayerConfig config = selector.main.getPlayerConfig();
+				final var values = MusicSelector.ChartReplicationMode.allMode;
+				final int index = Arrays.asList(values).indexOf(MusicSelector.ChartReplicationMode.get(config.getChartReplicationMode()));
+				config.setChartReplicationMode(values[(index + (arg1 >= 0 ? 1 : values.length - 1)) % values.length].name());
+				selector.play(OPTION_CHANGE);
 			}
 		}),
 
