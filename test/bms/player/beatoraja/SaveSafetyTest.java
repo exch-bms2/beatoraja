@@ -76,20 +76,20 @@ public final class SaveSafetyTest {
 		long plays = data.readPlayerData().getPlaycount();
 
 		// The lock is released between the failed read and the write: the write itself would succeed.
-		whileLocked(db, 3400, () ->
+		whileLocked(db, LOCK_MILLIS, () ->
 				check(!data.writeScoreData(score(10, ClearType.Failed), model, 0, true), "Reports that the score was not saved"));
 		checkBest(data.readScoreData(model, 0), "A best score that could not be read is not replaced");
-		whileLocked(db, 3400, () ->
+		whileLocked(db, LOCK_MILLIS, () ->
 				check(!data.writeScoreData(score(10, ClearType.Failed), course, 0, 0, none, true), "Reports an unsaved course"));
 		checkBest(data.readScoreData(course, 0, 0, none), "Nor is a course best");
-		whileLocked(db, 3400, () -> {
+		whileLocked(db, LOCK_MILLIS, () -> {
 			try {
 				data.findScoreData(model, 0);
 				throw new AssertionError("A locked database must not look like a missing score");
 			} catch (SQLException expected) {
 			}
 		});
-		whileLocked(db, 3400, () -> {
+		whileLocked(db, LOCK_MILLIS, () -> {
 			try {
 				new ScoreDataImporter(new ScoreDatabaseAccessor(db.toString()))
 						.importScores(new ScoreData[] { score(20, ClearType.Easy) }, "IR");
@@ -98,7 +98,7 @@ public final class SaveSafetyTest {
 			}
 		});
 		checkBest(data.readScoreData(model, 0), "An import does not replace an unreadable best score either");
-		whileLocked(db, 3400, () -> data.updatePlayerData(score(10, ClearType.Failed), 1));
+		whileLocked(db, LOCK_MILLIS, () -> data.updatePlayerData(score(10, ClearType.Failed), 1));
 		check(data.readPlayerData().getPlaycount() == plays, "Unreadable totals are neither reset nor a crash");
 
 		check(data.writeScoreData(score(10, ClearType.Failed), model, 0, true), "Saves again once unlocked");
@@ -203,6 +203,9 @@ public final class SaveSafetyTest {
 	private interface Action {
 		void run() throws Exception;
 	}
+
+	/** SQLite gives up after 3 seconds of naps, which take up to a second longer on a slow computer. */
+	private static final long LOCK_MILLIS = 4500;
 
 	/** Another program holds the database for longer than one busy timeout, but lets go before the next. */
 	private static void whileLocked(Path db, long millis, Action action) throws Exception {

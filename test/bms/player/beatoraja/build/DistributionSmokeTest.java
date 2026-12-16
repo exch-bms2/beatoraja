@@ -211,16 +211,19 @@ public final class DistributionSmokeTest {
         check(Files.readString(install.resolve("bin/beatoraja.bat")).contains("cd /d \"%APP_HOME%\""), "Windows working directory");
         check(!Files.readString(install.resolve("bin/beatoraja")).contains("-XstartOnFirstThread"),
                 "JavaFX parent must not inherit GLFW's Mac first-thread option");
+        // To a file: a child whose output nobody reads stops once the pipe is full (4 KB on Windows).
+        Path log = Files.createTempFile("distribution-probe", ".log");
         Process child = new ProcessBuilder(args[2], "-cp", args[1] + File.pathSeparator + install.resolve("lib") + File.separator + "*",
                 DistributionSmokeTest.class.getName(), "--probe")
-                .directory(install.toFile()).redirectErrorStream(true).start();
+                .directory(install.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try {
-            if (!child.waitFor(30, TimeUnit.SECONDS)) throw new AssertionError("Packaged runtime probe timed out");
-            String output = new String(child.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            System.out.print(output);
+            boolean exited = child.waitFor(90, TimeUnit.SECONDS);
+            System.out.print(new String(Files.readAllBytes(log), StandardCharsets.UTF_8));
+            check(exited, "Packaged runtime probe timed out");
             check(child.exitValue() == 0, "Packaged runtime probe failed");
         } finally {
             if (child.isAlive()) child.destroyForcibly().waitFor();
+            Files.deleteIfExists(log);
         }
         System.out.println("DistributionSmokeTest passed");
     }
