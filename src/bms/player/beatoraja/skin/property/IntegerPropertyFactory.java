@@ -1301,6 +1301,8 @@ public class IntegerPropertyFactory {
 			return state.resource.getPlayerConfig().getLnmode();
 		}),
 		notesdisplaytimingautoadjust(75, (state) -> (state.resource.getPlayerConfig().isNotesDisplayTimingAutoAdjust() ? 1 : 0)),
+		/** 0 = OFF, 1 = 速い, 2 = 標準, 3 = ゆっくり, 4 = 曲の終わりにまとめて / off, fast, standard, slow, once per song */
+		notesdisplaytimingautoadjustmode(346, (state) -> (state.resource.getPlayerConfig().getNotesDisplayTimingAutoAdjustMode())),
 		gaugeautoshift(78, (state) -> (state.resource.getPlayerConfig().getGaugeAutoShift())),
 		bottomshiftablegauge(341, (state) -> (state.resource.getPlayerConfig().getBottomShiftableGauge())),
 		bga(72, (state) -> (state.resource.getConfig().getBga())),

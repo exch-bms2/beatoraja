@@ -119,6 +119,19 @@ public final class PlayerConfig {
 	 */
 	private boolean notesDisplayTimingAutoAdjust = false;
 
+	/** 自動調整の速さ: 約 10 ノーツ分の統計で合わせる / Auto adjust follows about 10 notes */
+	public static final int AUTOADJUST_FAST = 0;
+	/** 約 30 ノーツ分。以前の自動調整と同じくらい / About 30 notes, close to the earlier auto adjust */
+	public static final int AUTOADJUST_STANDARD = 1;
+	/** 約 100 ノーツ分 / About 100 notes */
+	public static final int AUTOADJUST_SLOW = 2;
+	/** 曲の終わりに、1 曲分のずれの中央値でまとめて合わせる / Once per song, by the median of its timing */
+	public static final int AUTOADJUST_SONG = 3;
+	/**
+	 * ディスプレイ表示タイミング自動調整の速さ。{@link #AUTOADJUST_FAST} から {@link #AUTOADJUST_SONG}
+	 */
+	private int notesDisplayTimingAutoAdjustSpeed = AUTOADJUST_STANDARD;
+
     /**
      * 選曲時のモードフィルター
      */
@@ -442,6 +455,30 @@ public final class PlayerConfig {
 
 	public void setNotesDisplayTimingAutoAdjust(boolean notesDisplayTimingAutoAdjust) {
 		this.notesDisplayTimingAutoAdjust = notesDisplayTimingAutoAdjust;
+	}
+
+	public int getNotesDisplayTimingAutoAdjustSpeed() {
+		return notesDisplayTimingAutoAdjustSpeed;
+	}
+
+	public void setNotesDisplayTimingAutoAdjustSpeed(int speed) {
+		this.notesDisplayTimingAutoAdjustSpeed = MathUtils.clamp(speed, AUTOADJUST_FAST, AUTOADJUST_SONG);
+	}
+
+	/**
+	 * 自動調整の設定を 1 つの値で返す。0 は OFF、1 から 4 は速い・標準・ゆっくり・曲の終わりにまとめて。
+	 * The auto adjust setting as one value: 0 is off, 1 to 4 are fast, standard, slow and once per song.
+	 */
+	public int getNotesDisplayTimingAutoAdjustMode() {
+		return notesDisplayTimingAutoAdjust ? notesDisplayTimingAutoAdjustSpeed + 1 : 0;
+	}
+
+	/** @see #getNotesDisplayTimingAutoAdjustMode() */
+	public void setNotesDisplayTimingAutoAdjustMode(int mode) {
+		notesDisplayTimingAutoAdjust = mode > 0;
+		if (mode > 0) {
+			setNotesDisplayTimingAutoAdjustSpeed(mode - 1);
+		}
 	}
 
 	public boolean isBpmguide() {
@@ -1243,6 +1280,7 @@ public final class PlayerConfig {
 		targetid = targetid != null && !targetid.isBlank() ? targetid : "MAX";
 		targetlist = sanitizeTargetList(targetlist);
 		judgetiming = MathUtils.clamp(judgetiming, JUDGETIMING_MIN, JUDGETIMING_MAX);
+		notesDisplayTimingAutoAdjustSpeed = MathUtils.clamp(notesDisplayTimingAutoAdjustSpeed, AUTOADJUST_FAST, AUTOADJUST_SONG);
 		misslayerDuration = MathUtils.clamp(misslayerDuration, MISS_LAYER_DURATION_MIN, MISS_LAYER_DURATION_MAX);
 		if (modeFilter == null || (mode != null && modeFilter == ModeFilter.ALL)) {
 			setModeFilter(ModeFilter.fromMode(mode));
