@@ -18,6 +18,7 @@ public final class RivalDataAccessorTest {
 		Path root = Files.createTempDirectory("beatoraja-rivals-");
 		try {
 			verify(root);
+			passedNotes();
 		} finally {
 			TestFiles.deleteTree(root);
 		}
@@ -69,6 +70,19 @@ public final class RivalDataAccessorTest {
 			check(accessor.getRivalInformation(0).getSyncRevision() == 13, "New revision was applied");
 			checkScore(accessor, "Synced IR rival", 800);
 			checkScore(accessor, "Local rival", 1000);
+		}
+	}
+
+	/** A play that ended early has passed fewer notes than the chart holds. */
+	private static void passedNotes() {
+		var played = new ScoreData();
+		played.setSha256(CHART);
+		played.setNotes(500);
+		for (int passed : new int[]{0, 120, 500}) {
+			played.setPassnotes(passed);
+			ScoreData converted = RivalDataAccessor.convert(new IRScoreData[]{new IRScoreData(played)})[0];
+			check(converted.getNotes() == 500 && converted.getPassnotes() == passed,
+					"Passed notes " + passed + " became " + converted.getPassnotes());
 		}
 	}
 

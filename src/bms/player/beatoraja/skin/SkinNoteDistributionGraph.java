@@ -5,6 +5,7 @@ import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.song.SongInformation;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -152,11 +153,11 @@ public final class SkinNoteDistributionGraph extends SkinObject {
 	public void draw(SkinObjectRenderer sprite) {	
 		
 		final SongData song = state.resource.getSongdata();
-		final BMSModel model = song != null ? song.getBMSModel() : null;
+		final BMSModel chart = song != null ? song.getBMSModel() : null;
 		
 		// TODO スキン定義側で分岐できないか？
 		if(chips == null) {
-			Color[] graphcolor = type != TYPE_NORMAL && model != null && model.getMode() == Mode.POPN_9K  ? 
+			Color[] graphcolor = type != TYPE_NORMAL && chart != null && chart.getMode() == Mode.POPN_9K  ? 
 					pmsGraphColor[type] : JGRAPH[type];
 			chips = new Pixmap[graphcolor.length];
 			for(int i = 0;i < graphcolor.length;i++) {
@@ -165,6 +166,8 @@ public final class SkinNoteDistributionGraph extends SkinObject {
 			}
 		}
 
+		// 1秒ごとに描くので、長すぎる譜面では巨大な画像になる。空のグラフにする。 / One column per second: leave overlong charts empty.
+		final BMSModel model = chart != null && SongInformation.isAnalyzable(chart) ? chart : null;
 		if(shapetex == null || song != current || (this.model == null && model != null)) {
 			current = song;
 			this.model = model;

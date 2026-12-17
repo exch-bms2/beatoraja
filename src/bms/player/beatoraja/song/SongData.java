@@ -227,7 +227,8 @@ public class SongData implements Validatable {
 		content |= model.getBgaList().length > 0 ? CONTENT_BGA : 0;
 		content |= length >= 30000 && model.getWavList().length <= (length / (50 * 1000)) + 3 ? CONTENT_NOKEYSOUND : 0;
 		
-		info = createInformation ? new SongInformation(model) : null;
+		// 長すぎる譜面は詳細情報なしで扱う。 / An overlong chart stays playable without derived information.
+		info = createInformation && SongInformation.isAnalyzable(model) ? new SongInformation(model) : null;
 		try {
 			MessageDigest md = MessageDigest.getInstance("SHA-256");
 			charthash = BMSDecoder.convertHexString(md.digest(model.toChartString().getBytes()));

@@ -83,6 +83,15 @@ public class SongInformation implements Validatable {
 		
 	}
 	
+	/**
+	 * 秒単位の解析ができる長さの譜面かどうかを返す。時刻が桁あふれした譜面は負になる。
+	 * Whether the chart is short enough for per-second analysis; an overflowed time is negative.
+	 */
+	public static boolean isAnalyzable(BMSModel model) {
+		final int lastTime = model.getLastTime();
+		return lastTime >= 0 && lastTime <= MAX_ANALYSIS_DURATION_MILLIS;
+	}
+
 	public SongInformation(BMSModel model) {
 		sha256 = model.getSHA256();
 		n = BMSModelUtils.getTotalNotes(model, BMSModelUtils.TOTALNOTES_KEY);
@@ -92,7 +101,7 @@ public class SongInformation implements Validatable {
 		total = model.getTotal();
 		final TimeLine[] tls = model.getAllTimeLines();
 		final int lastTime = model.getLastTime();
-		if (lastTime < 0 || lastTime > MAX_ANALYSIS_DURATION_MILLIS) {
+		if (!isAnalyzable(model)) {
 			throw new IllegalArgumentException("譜面情報の解析可能時間を超えています : " + lastTime + "ms");
 		}
 		if (tls.length == 0) {
