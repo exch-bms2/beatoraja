@@ -74,7 +74,7 @@ public class ScoreDataLogDatabaseAccessor extends SQLiteDatabaseAccessor {
 			this.validate(qr);
 			validate(qr, new Table(TABLE_NAME, new Column("playtime", "INTEGER"), new Column("total_duration", "INTEGER"),
 					new Column("assist", "INTEGER"), new Column("device_type", "TEXT"), new Column("judge_algorithm", "TEXT"),
-					new Column("scoring_rule", "TEXT"), new Column("skin", "TEXT")));
+					new Column("scoring_rule", "TEXT"), new Column("skin", "TEXT"), new Column("replay_file", "TEXT")));
 		} catch (SQLException e) {
 			e.printStackTrace();
 		}
@@ -118,11 +118,11 @@ public class ScoreDataLogDatabaseAccessor extends SQLiteDatabaseAccessor {
 
 	private void writeMetadata(Connection connection, String schema, ScoreData score) throws SQLException {
 		qr.update(connection, "UPDATE " + schema + ".scoredatalog SET playtime = ?, total_duration = ?, assist = ?,"
-				+ " device_type = ?, judge_algorithm = ?, scoring_rule = ?, skin = ? WHERE rowid = last_insert_rowid()",
+				+ " device_type = ?, judge_algorithm = ?, scoring_rule = ?, skin = ?, replay_file = ? WHERE rowid = last_insert_rowid()",
 				score.getPlaytime(), score.getTotalDuration(), score.getAssist(),
 				score.getDeviceType() != null ? score.getDeviceType().name() : null,
 				score.getJudgeAlgorithm() != null ? score.getJudgeAlgorithm().name() : null,
-				score.getRule() != null ? score.getRule().name() : null, score.getSkin());
+				score.getRule() != null ? score.getRule().name() : null, score.getSkin(), score.getReplayFile());
 	}
 
 	private void migrateLegacyPrimaryKey() throws SQLException {
