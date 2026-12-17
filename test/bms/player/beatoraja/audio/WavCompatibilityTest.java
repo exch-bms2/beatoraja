@@ -38,10 +38,28 @@ public final class WavCompatibilityTest {
 			Path unsupported = root.resolve("adpcm.wav");
 			Files.write(unsupported, wav(2, 16, 2, true, -1, true));
 			check(PCM.load(unsupported, null) == null, "An unsupported type inside an extensible header is still refused");
+			loudFloatForOpenAL();
 		} finally {
 			TestFiles.deleteTree(root);
 		}
 		System.out.println("WavCompatibilityTest passed (8/16/24/32 bit, float, extensible, odd chunks)");
+	}
+
+	/**
+	 * OpenAL へ渡す 16 bit WAV に直すとき、1 を超える float の値は折り返さず上限で止める。
+	 * Float samples beyond full scale are clamped, not wrapped into noise, when handed to OpenAL as 16 bit.
+	 */
+	private static void loudFloatForOpenAL() throws Exception {
+		float[] samples = { 1.0f, 1.1f, 1.5f, -1.1f, -1.5f, 0.5f, Float.NaN };
+		short[] expected = { Short.MAX_VALUE, Short.MAX_VALUE, Short.MAX_VALUE, -Short.MAX_VALUE, -Short.MAX_VALUE, 16383, 0 };
+		try (var input = new GdxSoundDriver.WavFileInputStream(new FloatPCM(1, 44100, 0, samples.length, samples))) {
+			check(input.skip(44) == 44, "WAV header");
+			for (int i = 0; i < samples.length; i++) {
+				int low = input.read(), high = input.read();
+				short value = (short) (low | high << 8);
+				check(value == expected[i], "Float " + samples[i] + " becomes " + expected[i] + ", got " + value);
+			}
+		}
 	}
 
 	private static void verify(Path root, int format, int bits, int channels, boolean extensible, int chunk, boolean padded) throws Exception {

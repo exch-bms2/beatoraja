@@ -713,9 +713,13 @@ public class SkinConfiguration extends MainState {
 	}
 
 	private void loadAllSkins() {
+		loadAllSkins(Paths.get("skin"));
+	}
+
+	void loadAllSkins(Path root) {
 		allSkins = new ArrayList<SkinHeader>();
 		List<Path> skinPaths = new ArrayList<>();
-		scanSkins(Paths.get("skin"), skinPaths);
+		scanSkins(root, skinPaths);
 		for (Path path : skinPaths) {
 			String pathString = path.toString().toLowerCase();
 			if (pathString.endsWith(".json")) {
@@ -756,8 +760,9 @@ public class SkinConfiguration extends MainState {
 						allSkins.add(header);
 					}
 
-				} catch (IOException e) {
-					e.printStackTrace();
+				} catch (IOException | RuntimeException e) {
+					// 壊れたスキンが 1 つあっても、ほかのスキンは一覧に出す。 / One broken skin must not hide the others.
+					Logger.getGlobal().warning("スキンのヘッダーを読めません: " + path + " : " + e);
 				}
 			}
 		}

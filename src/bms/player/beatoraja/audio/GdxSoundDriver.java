@@ -481,7 +481,9 @@ public class GdxSoundDriver extends AbstractAudioDriver<Sound> {
 				} else if(pcm instanceof ShortDirectPCM) {
 					result = ((ByteBuffer)pcm.sample).get(pos - 44 + pcm.start * 2) & 0xff;
 				} else if(pcm instanceof FloatPCM) {
-					short s = (short) (((float[])pcm.sample)[(pos - 44) / 2 + pcm.start] * Short.MAX_VALUE);
+					// 1 を超える値は折り返さず上限で止める。 / Values beyond full scale are clamped, not wrapped.
+					final float f = ((float[])pcm.sample)[(pos - 44) / 2 + pcm.start];
+					short s = (short) (Math.max(-1f, Math.min(1f, f)) * Short.MAX_VALUE);
 					if (pos % 2 == 0) {
 						result = (s & 0x00ff);
 					} else {

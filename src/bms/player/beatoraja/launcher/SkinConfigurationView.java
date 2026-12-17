@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.nio.file.*;
 import java.util.*;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 import bms.player.beatoraja.Config;
@@ -250,8 +251,9 @@ public class SkinConfigurationView implements Initializable {
 						skinheader.add(header);
 					}
 
-				} catch (IOException e) {
-					e.printStackTrace();
+				} catch (IOException | RuntimeException e) {
+					// 壊れたスキンが 1 つあっても、ほかのスキンは一覧に出す。 / One broken skin must not hide the others.
+					Logger.getGlobal().warning("スキンのヘッダーを読めません: " + path + " : " + e);
 				}
 			}
 		}

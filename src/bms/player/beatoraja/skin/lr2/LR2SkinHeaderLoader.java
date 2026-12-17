@@ -1,8 +1,6 @@
 package bms.player.beatoraja.skin.lr2;
 
 import java.io.IOException;
-import java.nio.charset.Charset;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -28,7 +26,6 @@ import static bms.player.beatoraja.Resolution.*;
  * @author exch
  */
 public class LR2SkinHeaderLoader extends LR2SkinLoader {
-	private static final Charset MS932 = Charset.forName("MS932");
 	
 	SkinHeader header = new SkinHeader();
 	Array<CustomFile> files = new Array<>();
@@ -55,7 +52,7 @@ public class LR2SkinHeaderLoader extends LR2SkinLoader {
 
 		header.setPath(f);
 
-		try (Stream<String> lines = Files.lines(f, MS932)) {
+		try (Stream<String> lines = readLines(f)) {
 			lines.forEach(line -> {
 				try {
 					processLine(line, state);				
@@ -84,8 +81,9 @@ enum HeaderCommand implements Command<LR2SkinHeaderLoader> {
 
 	INFORMATION ((loader, str) -> {
 		loader.header.setSkinType(SkinType.getSkinTypeById(Integer.parseInt(str[1])));
-		loader.header.setName(str[2]);
-		loader.header.setAuthor(str[3]);
+		// 名前・作者のない行でも種類は分かるので、空文字で受け付ける。 / A line without name or author still gives the type.
+		loader.header.setName(str.length > 2 ? str[2] : "");
+		loader.header.setAuthor(str.length > 3 ? str[3] : "");
 		switch (loader.header.getSkinType()) {
 			case PLAY_5KEYS, PLAY_7KEYS, PLAY_9KEYS, PLAY_10KEYS, PLAY_14KEYS, PLAY_24KEYS, PLAY_24KEYS_DOUBLE,
 					PLAY_5KEYS_BATTLE, PLAY_7KEYS_BATTLE, PLAY_9KEYS_BATTLE, PLAY_24KEYS_BATTLE -> {

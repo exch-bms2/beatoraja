@@ -735,12 +735,7 @@ public class BMSPlayer extends MainState {
 					}
 					PatternModifier.create(property.random, 0, model.getMode(), config).modify(model);
 
-					for(PlayerProperty player : players) {
-						player.gauge = practice.getGauge(model);
-						player.lanerender.init(model);
-						player.judge.init(model, resource);						
-					}
-					model.setJudgerank(property.judgerank);
+					preparePracticePlayers(property);
 					skin.pomyu.init();
 					starttimeoffset = (property.starttime > 1000 ? property.starttime - 1000 : 0) * 100 / property.freq;
 					playtime = (property.endtime + 1000) * 100 / property.freq + TIME_MARGIN;
@@ -1809,6 +1804,21 @@ public class BMSPlayer extends MainState {
 		/** Milliseconds; -1 means playback has not started. */
 		long getPlaytime() {
 			return startedAt < 0 ? -1 : (elapsed >= 0 ? elapsed : Math.max(0, previousTime - startedAt)) / 1000;
+		}
+	}
+
+	/**
+	 * 練習の設定で各プレイヤーのゲージ・レーン・判定を作り直す。
+	 * Rebuilds each player's gauge, lane and judge with the practice settings.
+	 */
+	void preparePracticePlayers(PracticeProperty property) {
+		// 判定幅は judge.init が譜面の判定ランクから作るので、その前に設定する。
+		// The judge builds its windows from the chart's rank in init, so the practice rank goes in first.
+		model.setJudgerank(property.judgerank);
+		for(PlayerProperty player : players) {
+			player.gauge = practice.getGauge(model);
+			player.lanerender.init(model);
+			player.judge.init(model, resource);
 		}
 	}
 

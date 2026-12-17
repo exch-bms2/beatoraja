@@ -791,7 +791,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 
 	protected void loadSkin0(Skin skin, Path f, MainState state, IntIntMap option) throws IOException {
 
-		try (Stream<String> lines = Files.lines(f, MS932)) {
+		try (Stream<String> lines = readLines(f)) {
 			lines.forEach(line -> {
 				try {
 					processLine(line, state);
