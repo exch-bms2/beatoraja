@@ -57,8 +57,8 @@ public class StreamRequestCommand extends StreamCommand {
         private final HashBar bar;
         /** 表示中のリクエスト。lock で保護する */
         private final List<SongData> songDatas = new ArrayList<SongData>();
-        /** まだ表示していないリクエストの sha256。lock で保護する */
-        private final Deque<String> stack = new ArrayDeque<>();
+        /** まだ表示していないリクエストの sha256。届いた順に並ぶ。lock で保護する / Pending requests in arrival order */
+        private final Deque<String> pending = new ArrayDeque<>();
         private final Object lock = new Object();
 
         UpdateBar() {
@@ -68,8 +68,8 @@ public class StreamRequestCommand extends StreamCommand {
 
         void set(String sha256) {
             synchronized (lock) {
-                final boolean requested = stack.contains(sha256) || isRequested(sha256);
-                stack.push(sha256);
+                final boolean requested = pending.contains(sha256) || isRequested(sha256);
+                pending.addLast(sha256);
                 lock.notifyAll();
                 addMessage(sha256, requested);
             }
@@ -85,10 +85,11 @@ public class StreamRequestCommand extends StreamCommand {
                 if (_songDatas.length > 0) {
                     SongData data = _songDatas[0];
                     if (requested) {
-                        // すでに追加済みならスキップ
+                        // すでに追加済みなら「追加」とは知らせない / An existing request is not announced as added
                         notifier.addMessage(data.getFullTitle() + " はリクエスト済です" , MESSAGE_TIME, Color.ORANGE, 0);
+                    } else {
+                        notifier.addMessage("リクエスト追加: " + data.getFullTitle() , MESSAGE_TIME, Color.LIME, 0);
                     }
-                    notifier.addMessage("リクエスト追加: " + data.getFullTitle() , MESSAGE_TIME, Color.LIME, 0);
                 } else {
                     notifier.addMessage("リクエストされた譜面を所持していません" , MESSAGE_TIME, Color.ORANGE, 0);
                 }
@@ -98,9 +99,10 @@ public class StreamRequestCommand extends StreamCommand {
         private void update() {
             final SongData[] requests;
             synchronized (lock) {
-                // 溜まってるぶんを順に取得
-                while (!stack.isEmpty()) {
-                    String sha256 = stack.pop();
+                // 溜まってるぶんを届いた順に取得する。上限を超えたら古いものから外す。
+                // Pending requests are taken in arrival order; past the limit the oldest are dropped.
+                while (!pending.isEmpty()) {
+                    String sha256 = pending.pollFirst();
                     if (isRequested(sha256)) {
                         // すでに追加済みならスキップ
                         continue;
@@ -148,7 +150,7 @@ public class StreamRequestCommand extends StreamCommand {
             try {
                 while (true) {
                     synchronized (lock) {
-                        while (stack.isEmpty()) {
+                        while (pending.isEmpty()) {
                             lock.wait();
                         }
                     }
