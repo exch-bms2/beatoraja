@@ -436,9 +436,11 @@ public final class BitmapFontLoaderTest {
             for (int h : dupHandles) gl.assertDeletedOnce(h);
 
             // 既キャッシュ 2 ページの Texture 生成後に別ページ失敗で全破棄される経路を踏む
+            // キャッシュのキーはフォント読み込みと同じ "/" 区切り。Windows で "\\" のままだとキャッシュ済みと見なされず、結果がページの読み終わる順に左右される。
+            // Cache keys use "/" like the font loader; with "\\" on Windows the pages were not seen as cached and the result depended on load order.
             SkinLoader.getResource().dispose();
-            SkinLoader.getResource().getPixmap(folder.resolve("p0.png").toString());
-            SkinLoader.getResource().getPixmap(folder.resolve("p1.png").toString());
+            SkinLoader.getResource().getPixmap(folder.resolve("p0.png").toString().replace('\\', '/'));
+            SkinLoader.getResource().getPixmap(folder.resolve("p1.png").toString().replace('\\', '/'));
             Path partialFourFont = folder.resolve("partial-four.fnt");
             Files.writeString(partialFourFont,
                     "info face=\"Partial4\" size=24 padding=0,0,0,0 spacing=0,0\n"

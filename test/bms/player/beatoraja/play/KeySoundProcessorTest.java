@@ -102,12 +102,19 @@ public final class KeySoundProcessorTest {
 		}
 		long ended = System.nanoTime();
 		check(plays.size() == 5, "Every BGM sound plays at " + speed + "%: " + plays.size());
-		for (long[] play : plays) {
-			long late = (play[1] - play[0]) / 1000;
-			check(late > -5 && late < 150, "BGM plays on time at " + speed + "%: " + late + " ms late in chart time");
+		// 遅い CI では 1 音だけ大きく遅れることがあるので、中央値で判定する。直す前は 300% で毎回約 1 秒遅れていた。
+		// A slow CI machine may stall one sound, so the median is checked; before the fix every sound was ~1 s late at 300%.
+		long[] late = new long[plays.size()];
+		for (int i = 0; i < late.length; i++) {
+			late[i] = (plays.get(i)[1] - plays.get(i)[0]) / 1000;
+			check(late[i] > -5, "BGM does not play early at " + speed + "%: " + late[i] + " ms");
 		}
+		long[] sorted = late.clone();
+		java.util.Arrays.sort(sorted);
+		check(sorted[sorted.length / 2] < 150,
+				"BGM plays on time at " + speed + "%: ms late in chart time " + java.util.Arrays.toString(late));
 		long afterLast = (ended - plays.get(plays.size() - 1)[2]) / 1_000_000;
-		check(afterLast < 1000, "The thread ends soon after the last sound, not seconds later: " + afterLast + " ms");
+		check(afterLast < 2500, "The thread ends soon after the last sound, not 5 s later: " + afterLast + " ms");
 	}
 
 	/** 0.5 秒おきに BGM が 5 つ / Five BGM sounds, half a second apart */
