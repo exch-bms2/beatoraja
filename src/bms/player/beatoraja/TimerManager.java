@@ -119,6 +119,14 @@ public class TimerManager {
 		nowmicrotime = ((clock.getAsLong() - starttime) / 1000);
 	}
 	
+	/**
+	 * 状態の開始からの時刻(μs)を、画面の更新を待たずに時計から直接読む。描画スレッド以外で正確な時刻が要るときに使う。
+	 * The time since the state started, read from the clock now rather than at the last frame; for other threads.
+	 */
+	public long getClockMicroTime() {
+		return (clock.getAsLong() - starttime) / 1000;
+	}
+
 	public void update() {
 		nowmicrotime = ((clock.getAsLong() - starttime) / 1000);
 	}

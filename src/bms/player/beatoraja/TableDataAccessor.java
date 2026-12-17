@@ -39,6 +39,31 @@ public class TableDataAccessor {
 		});		
 	}
 
+	/**
+	 * 登録されている難易度表をすべて取り直す。取得できた表だけを置き換え、取得できなかった表は保存済みのものを残す。
+	 * 登録から外れた表の保存ファイル(.bmt)は消す。
+	 * Downloads every registered table again. Only tables that were fetched are replaced; a table that failed keeps its
+	 * saved copy. Saved files of tables no longer registered are removed.
+	 */
+	public void reloadAllTableData(String[] urls) {
+		updateTableData(urls);
+		Set<String> registered = Arrays.stream(urls).map(url -> getFileName(url) + ".bmt").collect(Collectors.toSet());
+		try (DirectoryStream<Path> paths = Files.newDirectoryStream(Paths.get(tabledir))) {
+			for (Path p : paths) {
+				String name = p.getFileName().toString();
+				if (name.toLowerCase(Locale.ROOT).endsWith(".bmt") && !registered.contains(name)) {
+					try {
+						Files.deleteIfExists(p);
+					} catch (IOException e) {
+						Logger.getGlobal().warning("難易度表のキャッシュを削除できません: " + p + " : " + e.getMessage());
+					}
+				}
+			}
+		} catch (IOException e) {
+			Logger.getGlobal().warning("難易度表フォルダを読めません: " + tabledir + " : " + e.getMessage());
+		}
+	}
+
 	public void loadNewTableData(String[] urls) {
 		Set<String> localTables = getLocalTableFilenames();
 		Arrays.stream(urls).parallel().forEach(url -> {
