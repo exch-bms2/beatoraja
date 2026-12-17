@@ -756,10 +756,13 @@ public class EventFactory {
     			}
 	        }
 		}),
-		// OFF → 速い → 標準 → ゆっくり → 曲の終わりにまとめて の順に切り替える。75 は ON/OFF の旧ボタン、346 は 5 段階のボタン。
-		// Cycles off, fast, standard, slow and once per song. 75 is the old on/off button, 346 the five-state one.
-		notesdisplaytimingautoadjust(75, EventType::cycleNotesDisplayTimingAutoAdjust),
-		notesdisplaytimingautoadjustmode(346, EventType::cycleNotesDisplayTimingAutoAdjust),
+		notesdisplaytimingautoadjust(75, (state) -> {
+	        final PlayerConfig config = state.resource.getPlayerConfig();
+            config.setNotesDisplayTimingAutoAdjust(!config.isNotesDisplayTimingAutoAdjust());
+			if(state instanceof MusicSelector) {
+                state.play(OPTION_CHANGE);		        	
+			}
+		}),
 		target(77, (state, arg1) -> {
 			if(state instanceof MusicSelector) {
 		        final PlayerConfig config = state.resource.getPlayerConfig();
@@ -1169,17 +1172,6 @@ public class EventFactory {
 		private EventType(int id, TriConsumer<MainState, Integer, Integer> action) {
 			this.id = id;
 			this.event = createTwoArgEvent(action, id);
-		}
-
-		/** ノーツ表示タイミング自動調整の 5 段階を、arg1 が負なら逆順に切り替える / Cycles the five settings, backwards for a negative arg1 */
-		private static void cycleNotesDisplayTimingAutoAdjust(MainState state, Integer arg1) {
-			final PlayerConfig config = state.resource.getPlayerConfig();
-			final int modes = PlayerConfig.AUTOADJUST_SONG + 2;
-			config.setNotesDisplayTimingAutoAdjustMode(
-					(config.getNotesDisplayTimingAutoAdjustMode() + (arg1 != null && arg1 < 0 ? modes - 1 : 1)) % modes);
-			if (state instanceof MusicSelector) {
-				state.play(OPTION_CHANGE);
-			}
 		}
 
 		private static void openWithExplorer(String pathText, boolean directory) {

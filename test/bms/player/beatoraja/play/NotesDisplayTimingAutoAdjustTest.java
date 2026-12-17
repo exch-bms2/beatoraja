@@ -108,16 +108,15 @@ public final class NotesDisplayTimingAutoAdjustTest {
 		var player = fixture.player;
 		var pc = fixture.playerConfig;
 		pc.setNotesDisplayTimingAutoAdjustMode(0);
-		var index = IntegerPropertyFactory.getImageIndexProperty(346);
+		pc.setNotesDisplayTimingAutoAdjustSpeed(PlayerConfig.AUTOADJUST_SLOW);
 		var onOff = IntegerPropertyFactory.getImageIndexProperty(75);
-		int[] expected = { 1, 2, 3, 4, 0 };
-		for (int mode : expected) {
+		for (int expected : new int[] { 1, 0, 1 }) {
 			EventFactory.getEvent(75).exec(player, 0);
-			check(index.get(player) == mode && onOff.get(player) == (mode > 0 ? 1 : 0),
-					"Button 75 cycles off, fast, standard, slow, once per song: " + index.get(player));
+			check(onOff.get(player) == expected && pc.isNotesDisplayTimingAutoAdjust() == (expected == 1),
+					"Button 75 switches on and off: " + onOff.get(player));
+			check(pc.getNotesDisplayTimingAutoAdjustSpeed() == PlayerConfig.AUTOADJUST_SLOW, "Button 75 keeps the speed");
 		}
-		EventFactory.getEvent(346).exec(player, -1);
-		check(index.get(player) == 4, "Button 346 cycles backwards for a negative argument: " + index.get(player));
+		check(IntegerPropertyFactory.getImageIndexProperty(346) == null, "The speed is not a skin value");
 	}
 
 	/** 判定から数えるのは押したときだけ。離したとき・オートプレイは数えない / Only presses count */

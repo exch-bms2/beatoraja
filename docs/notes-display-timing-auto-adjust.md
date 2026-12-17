@@ -20,9 +20,9 @@ The auto adjust moves the notes display timing against the player's timing. Judg
 - 以前の設定で ON だった人は「標準」になります。
   An earlier ON reads as standard.
 
-## スキン / Skins
+## 設定する場所 / Where to set it
 
-| ID | 種類 / Kind | 値 / Value |
-|---|---|---|
-| 75 | 画像の番号・ボタン / Image index, button | 0 = OFF、1 = ON(従来どおり / as before)。クリックで 5 段階を順に切り替える / A click cycles the five settings |
-| 346 | 画像の番号・ボタン / Image index, button | 0 = OFF、1 = 速い、2 = 標準、3 = ゆっくり、4 = 曲の終わりにまとめて。クリックで順に、負の引数で逆順に切り替える / A click cycles forward, a negative argument backwards |
+- 速さはランチャーの「ノーツ表示タイミング自動調整」で選びます。
+  The speed is chosen in the launcher.
+- スキンの ID 75(画像の番号・ボタン)は従来どおり ON/OFF だけを切り替えます(0 = OFF、1 = ON)。ON にすると、ランチャーで選んだ速さで動きます。
+  Skin ID 75 (image index and button) only switches on and off as before (0 = off, 1 = on); on uses the speed chosen in the launcher.
