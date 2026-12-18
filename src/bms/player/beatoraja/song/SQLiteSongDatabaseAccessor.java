@@ -1287,7 +1287,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 							}
 							continue;
 						}
-						String filename = child.getFileName().toString().toLowerCase();
+						String filename = child.getFileName().toString().toLowerCase(Locale.ROOT);
 						if (!txt && filename.endsWith(".txt")) {
 							txt = true;
 						}
@@ -1370,7 +1370,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 
 					BMSModel model;
 					try {
-						if (pathname.toLowerCase().endsWith(".bmson")) {
+						if (pathname.toLowerCase(Locale.ROOT).endsWith(".bmson")) {
 							if (bmsondecoder == null) {
 								bmsondecoder = new BMSONDecoder(BMSModel.LNTYPE_LONGNOTE);
 							}
@@ -1472,8 +1472,8 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				if (song.getDifficulty() != 0) {
 					return;
 				}
-				String fullTitle = (song.getTitle() + song.getSubtitle()).toLowerCase();
-				String diffName = song.getSubtitle().toLowerCase();
+				String fullTitle = (song.getTitle() + song.getSubtitle()).toLowerCase(Locale.ROOT);
+				String diffName = song.getSubtitle().toLowerCase(Locale.ROOT);
 				if (diffName.contains("beginner")) song.setDifficulty(1);
 				else if (diffName.contains("normal")) song.setDifficulty(2);
 				else if (diffName.contains("hyper")) song.setDifficulty(3);
@@ -1864,8 +1864,8 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				final SongData sd = decoded.song();
 				if (sd.getNotes() != 0 || model.getWavList().length != 0) {
 					if (sd.getDifficulty() == 0) {
-						final String fulltitle = (sd.getTitle() + sd.getSubtitle()).toLowerCase();
-						final String diffname = (sd.getSubtitle()).toLowerCase();
+						final String fulltitle = (sd.getTitle() + sd.getSubtitle()).toLowerCase(Locale.ROOT);
+						final String diffname = (sd.getSubtitle()).toLowerCase(Locale.ROOT);
 						if (diffname.contains("beginner")) {
 							sd.setDifficulty(1);
 						} else if (diffname.contains("normal")) {

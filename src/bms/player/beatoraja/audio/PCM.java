@@ -5,6 +5,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.logging.Logger;
 
 import org.jflac.FLACDecoder;
@@ -180,7 +181,7 @@ public abstract class PCM<T> {
 			// final long time = System.nanoTime();
 			pcm = null;
 
-			final String lowerName = name.toLowerCase();
+			final String lowerName = name.toLowerCase(Locale.ROOT);
 			if (lowerName.endsWith(".wav")) {
 				try (WavInputStream input = new WavInputStream(new BufferedInputStream(source))) {
 					switch(input.type) {

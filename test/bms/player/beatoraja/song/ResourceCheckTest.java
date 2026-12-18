@@ -67,6 +67,14 @@ public final class ResourceCheckTest {
 		check("a.png".equals(ResourceResolver.resolveBga("a", set("a", "a.png"))), "no extension retries kinds");
 		check(ResourceResolver.resolveBga("a", set("a")) == null, "bare name without extension does not load");
 		check(ResourceResolver.resolveBga("a.bmp", set("b.bmp")) == null, "missing bga");
+		check("umi1.PNG".equals(ResourceResolver.resolveBga("umi1.PNG", set("umi1.PNG"))),
+				"uppercase picture extension loads when exact file exists");
+		check("bga.MP4".equals(ResourceResolver.resolveBga("bga.MP4", set("bga.MP4"))),
+				"uppercase movie extension loads when exact file exists");
+		check("a.jpg".equals(ResourceResolver.resolveBga("a.PNG", set("a.PNG", "a.jpg"))),
+				"picture priority still prefers higher-priority lowercase extension when present");
+		check("dir.v2/bga.png".equals(ResourceResolver.resolveBga("dir.v2/bga", set("dir.v2/bga.png"))),
+				"extension-less bga name in dotted folder");
 	}
 
 	private static void verifyJson() {

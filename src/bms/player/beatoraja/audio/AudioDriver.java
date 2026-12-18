@@ -240,7 +240,7 @@ public interface AudioDriver extends Disposable {
 		}
 
 		for (String _ext : exts) {
-			if (!_ext.equals(ext)) {
+			if (!_ext.equalsIgnoreCase(ext)) {
 				final Path p2 = p.resolve(name + _ext);
 				if(Files.exists(p2)) {
 					result.add(p2);					

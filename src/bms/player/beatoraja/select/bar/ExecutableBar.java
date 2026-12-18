@@ -2,6 +2,7 @@ package bms.player.beatoraja.select.bar;
 
 import java.lang.reflect.Method;
 import java.util.ArrayDeque;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
@@ -134,7 +135,7 @@ public class ExecutableBar extends SelectableBar {
         public boolean filter(ScoreData scoreData) {
             Set<String> filterKey = this.getFilter().keySet();
             for (String key : filterKey) {
-                String getterMethodName = "get" + key.substring(0, 1).toUpperCase()
+                String getterMethodName = "get" + key.substring(0, 1).toUpperCase(Locale.ROOT)
                         + key.substring(1);
                 try {
                     if (getFilter().get(key) instanceof Integer value) {
