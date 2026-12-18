@@ -5,6 +5,7 @@ import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinProperty;
+import bms.player.beatoraja.skin.SkinPropertyMapper;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.SystemFontFactory;
 
@@ -29,6 +30,7 @@ import bms.player.beatoraja.input.*;
 import bms.player.beatoraja.input.controller.BMControllerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.input.midi.MidiInputProcessor;
+import bms.player.beatoraja.play.LaneProperty;
 
 /**
  * キーコンフィグ画面
@@ -142,6 +144,10 @@ public class KeyConfiguration extends MainState {
 	private int shortcutCursor;
 	private int shortcutScroll;
 	private String shortcutStatus = "";
+	/** LR2 スキンの BUTTON 1 - 7 で開いているパネル。0 なら開いていない */
+	private int panel;
+	/** パネルを開いている間、押したキーをスキンに伝えるためのレーン */
+	private LaneProperty keyTestLanes;
 
 	public KeyConfiguration(MainController main) {
 		super(main, MainStateType.CONFIG);
@@ -158,6 +164,8 @@ public class KeyConfiguration extends MainState {
 		assignmentResult = "";
 		captureSlot = -1;
 		cursorButton = 0;
+		panel = 0;
+		keyTestLanes = null;
 		setMode(0);
 		loadSkin(SkinType.KEY_CONFIG);
 		if(getSkin() == null) {
@@ -198,6 +206,16 @@ public class KeyConfiguration extends MainState {
 	public void render() {
 		if (editingShortcuts) {
 			renderShortcuts();
+			return;
+		}
+		if (panel != 0) {
+			Gdx.gl.glClearColor(0, 0, 0, 1);
+			Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+			if (input.isControlKeyPressed(ControlKeys.ESCAPE)) {
+				closePanel();
+			} else {
+				updateKeyTest();
+			}
 			return;
 		}
 		if (!keyinput && deviceSelectionSlot < 0 && input.isControlKeyPressed(ControlKeys.ESCAPE)) {
@@ -436,12 +454,12 @@ public class KeyConfiguration extends MainState {
 	/** 入力・スキンの準備ができていて、ほかの操作の途中でもないとき true */
 	private boolean idle() {
 		return input != null && controllers != null && midiinput != null && !editingShortcuts && !keyinput
-				&& deviceSelectionSlot < 0;
+				&& deviceSelectionSlot < 0 && panel == 0;
 	}
 
 	/** 編集するモードを切り替える。LR2 スキンでは LR2 にページのない 24KEYS 系を飛ばす */
 	public void changeMode(int direction) {
-		if (config == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0) return;
+		if (config == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
 		int count = modeCount();
 		int slot = modeSlot;
 		for (int i = 0; i < count; i++) {
@@ -553,6 +571,58 @@ public class KeyConfiguration extends MainState {
 
 	// ---- LR2 キーコンフィグスキン互換 ----
 
+	@Override
+	public int getPanelState() {
+		return panel;
+	}
+
+	/**
+	 * パネルを開く。開いているパネルなら閉じる(LR2 の BUTTON 1 - 7)。
+	 * 開いている間は割り当てを変更できず、今の割り当てで押したキーのタイマー(100 -, 120 -)が動く。
+	 */
+	public void togglePanel(int panel) {
+		if (panel < 1 || panel > SkinProperty.TIMER_PANEL7_ON - SkinProperty.TIMER_PANEL1_ON + 1) return;
+		if (this.panel == panel) {
+			closePanel();
+			return;
+		}
+		if (this.panel != 0) closePanel();
+		if (!idle()) return;
+		this.panel = panel;
+		timer.setTimerOn(SkinProperty.TIMER_PANEL1_ON + panel - 1);
+		timer.setTimerOff(SkinProperty.TIMER_PANEL1_OFF + panel - 1);
+		keyTestLanes = new LaneProperty(MODE_HINT[mode]);
+		input.rebindMusicSelectInputs(pc);
+	}
+
+	public void closePanel() {
+		if (panel == 0) return;
+		timer.setTimerOff(SkinProperty.TIMER_PANEL1_ON + panel - 1);
+		timer.setTimerOn(SkinProperty.TIMER_PANEL1_OFF + panel - 1);
+		panel = 0;
+		input.resetAllKeyState();
+		updateKeyTest();
+		keyTestLanes = null;
+		// rebindMusicSelectInputs は設定にないコントローラーを止めるので、割り当て用に戻す
+		for (BMControllerInputProcessor controller : controllers) controller.setEnable(true);
+		if (keyboard != null) keyboard.suppressHeldControlKeys();
+	}
+
+	/** 押しているキーに合わせてキーオン・キーオフタイマーを動かす */
+	private void updateKeyTest() {
+		int[] offsets = keyTestLanes.getLaneSkinOffset();
+		for (int lane = 0; lane < offsets.length; lane++) {
+			boolean pressed = false;
+			for (int key : keyTestLanes.getLaneKeyAssign()[lane]) pressed |= input.getKeyState(key);
+			int player = editingRightSide ? 1 : keyTestLanes.getLanePlayer()[lane];
+			int on = SkinPropertyMapper.keyOnTimerId(player, offsets[lane]);
+			int off = SkinPropertyMapper.keyOffTimerId(player, offsets[lane]);
+			if (pressed == timer.isTimerOn(on)) continue;
+			timer.setTimerOn(pressed ? on : off);
+			timer.setTimerOff(pressed ? off : on);
+		}
+	}
+
 	/**
 	 * MODE の index に対応する LR2 のページ(0: 7KEY, 1: 9KEY, 2: 5KEY)。対応するページがないとき -1
 	 */
@@ -619,7 +689,7 @@ public class KeyConfiguration extends MainState {
 
 	/** LR2 の割り当て対象ボタン(101-113, 121-133)を選ぶ */
 	public void selectLr2Button(int button) {
-		if (keyboardConfig == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0) return;
+		if (keyboardConfig == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
 		int row = lr2ButtonRow(mode, editingRightSide, button);
 		if (row < 0) return;
 		cursorpos = row;
@@ -628,7 +698,7 @@ public class KeyConfiguration extends MainState {
 
 	/** LR2 のページのコマ順で選択を前後に移動する。LR2 のページがないモードでは行の順に移動する */
 	public void moveLr2Cursor(int direction) {
-		if (keyboardConfig == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0) return;
+		if (keyboardConfig == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
 		int page = lr2Page(mode);
 		if (page < 0) {
 			moveCursor(direction);

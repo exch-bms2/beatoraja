@@ -63,6 +63,11 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 
 	private MainState state;
 
+	/** #SRC_BUTTON / #SRC_ONMOUSE の panel 欄を {@link SkinObject#setPanel(int)} の値にする */
+	protected int panelOfColumn(int column) {
+		return column;
+	}
+
 	public LR2SkinCSVLoader(Resolution src, Config c) {
 		this.src = src;
 		this.dst = c.getResolution();
@@ -491,9 +496,10 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 					button = new SkinImage(tr, values[10], values[9], values[11]);
 					if (values[12] == 1) {
 						button.setClickevent(values[11]);
-						button.setClickeventType(values[14] > 0 ? 0 : values[14] < 0 ? 1 : 2);
+						// plus only: 0=左半分で前・右半分で次, 1=次のみ, 2=前のみ
+						button.setClickeventType(values[14] == 2 || values[14] < 0 ? 1 : values[14] > 0 ? 0 : 2);
 						// panel: -1=常に有効, 0=パネルが開いていないとき, 1以上=そのパネルが開いているとき
-						button.setPanel(values[13]);
+						button.setPanel(panelOfColumn(values[13]));
 					}
 					skin.add(button);
 					// System.out.println("Object Added - " +
@@ -525,7 +531,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 					if (images != null) {
 						onmouse = new SkinImage(images, values[10], values[9]);
 						skin.setMouseRect(onmouse, values[12], values[6] - values[13] - values[15], values[14], values[15]);
-						onmouse.setPanel(values[11]);
+						onmouse.setPanel(panelOfColumn(values[11]));
 						skin.add(onmouse);
 					}
 				}
