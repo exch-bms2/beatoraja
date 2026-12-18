@@ -16,8 +16,9 @@ public final class PrimaryScoringQueryTest {
         var a = chart(directory, "native", "19");
         var b = chart(directory, "standard", "11");
         var c = chart(directory, "unplayed-native", "19");
+        var d = chart(directory, "unplayed-everywhere", "19");
         var songs = new SQLiteSongDatabaseAccessor(directory.resolve("song.db").toString(), new String[0]);
-        songs.setSongDatas(new SongData[]{new SongData(a, false), new SongData(b, false), new SongData(c, false)});
+        songs.setSongDatas(new SongData[]{new SongData(a, false), new SongData(b, false), new SongData(c, false), new SongData(d, false)});
         writeCanonical(data, a, 0, 0, ClearType.Failed);
         writeCanonical(data, b, 1, 1, ClearType.Hard);
         writeCanonical(data, c, 2, 0, ClearType.Normal);
@@ -27,7 +28,7 @@ public final class PrimaryScoringQueryTest {
         data.writeRuleAttempt(SecondaryScoringRule.LR2, attempt(a, ClearType.Normal, 0, 2, -1, -1), true);
         check(hashes(cache.querySongs(songs, "score.clear = 5", null)).equals(Set.of(a.getSHA256())), "Clear filter uses each song's effective rule");
         check(hashes(cache.querySongs(songs, "song.sha256 = '" + a.getSHA256() + "' AND scorelog.score > scorelog.oldscore", null)).equals(Set.of(a.getSHA256())), "Update folders use native update logs");
-        check(hashes(cache.querySongs(songs, "score.sha256 IS NULL", null)).equals(Set.of(c.getSHA256())), "Unplayed filter does not borrow canonical scores");
+        check(hashes(cache.querySongs(songs, "score.sha256 IS NULL", null)).equals(Set.of(c.getSHA256(), d.getSHA256())), "Unplayed filter includes never-played charts and does not borrow canonical scores");
         var top = cache.querySongs(songs, "score.sha256 IS NOT NULL ORDER BY score.rule_score DESC LIMIT 1", null);
         check(top.length == 1 && top[0].getSha256().equals(b.getSHA256()), "ORDER BY and LIMIT apply globally across scoring rules");
         var best = data.readRuleBest(SecondaryScoringRule.LR2, a.getSHA256(), 0);
