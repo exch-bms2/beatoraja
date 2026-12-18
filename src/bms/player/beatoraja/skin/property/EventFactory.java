@@ -279,6 +279,8 @@ public class EventFactory {
 			} else {
 				selector.openPanel(panel);
 			}
+		} else if (state instanceof KeyConfiguration keyconfig) {
+			keyconfig.togglePanel(panel);
 		}
 	}
 

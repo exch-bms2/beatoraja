@@ -454,9 +454,22 @@ public class Skin {
 		return textInput != null && textInput.isActive();
 	}
 
+	/** 重なったオブジェクトすべてに、定義順にクリックを伝えるか。false なら一番手前のものだけに伝える */
+	protected boolean clicksOverlappingObjects() {
+		return false;
+	}
+
 	public void mousePressed(MainState state, int button, int x, int y) {
 		if (textInput != null) {
 			textInput.commitIfOutside(x, y);
+		}
+		if (clicksOverlappingObjects()) {
+			boolean hit = false;
+			for (SkinObject obj : objectarray) {
+				if (obj.draw && obj.isPanelActive(state)) hit |= pressObject(obj, state, button, x, y);
+			}
+			if (!hit) state.mousePressedOutside(button, x, y);
+			return;
 		}
 		for (int i = objectarray.length - 1; i >= 0; i--) {
 			final SkinObject obj = objectarray[i];

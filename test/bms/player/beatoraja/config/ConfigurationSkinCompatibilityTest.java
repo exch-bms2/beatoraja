@@ -355,6 +355,7 @@ public final class ConfigurationSkinCompatibilityTest {
         verifyListView(view);
         verifyShortcutEditor(view);
         verifyKeyView(view);
+        verifyLr2TestPanel(view);
     }
 
     /** Shortcut editor values and events, and which skins draw the editor themselves. */
@@ -443,6 +444,125 @@ public final class ConfigurationSkinCompatibilityTest {
     }
 
     /** List rows for the default skin: scrolling, selection and per-device cells. */
+    /**
+     * An LR2 CSV skin shaped like RED_BELT: keys shown only while panel 7 is closed (-27), a TEST PLAY button made of
+     * overlapping buttons, "plus only" 2 for backwards, and a panel-0 button that closes the panel.
+     */
+    private static void verifyLr2TestPanel(KeyConfiguration view) throws Exception {
+        com.badlogic.gdx.utils.GdxNativesLoader.load();
+        Path theme = Files.createTempDirectory("lr2-keyconfig-");
+        var originalInput = com.badlogic.gdx.Gdx.input;
+        var originalFiles = com.badlogic.gdx.Gdx.files;
+        Path image = theme.resolve("a.png"), csv = theme.resolve("keyconfig.lr2skin");
+        try (var gl = new MockTextureEnvironment()) {
+            com.badlogic.gdx.Gdx.files = new com.badlogic.gdx.backends.lwjgl3.Lwjgl3Files();
+            com.badlogic.gdx.Gdx.input = (com.badlogic.gdx.Input) java.lang.reflect.Proxy.newProxyInstance(
+                    com.badlogic.gdx.Input.class.getClassLoader(), new Class<?>[]{com.badlogic.gdx.Input.class},
+                    (proxy, method, arguments) -> method.getReturnType() == boolean.class ? false
+                            : method.getReturnType() == int.class ? 0 : null);
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(46, 4, java.awt.image.BufferedImage.TYPE_INT_ARGB),
+                    "png", image.toFile());
+            Files.writeString(csv, String.join("\n",
+                    "#INFORMATION,8,test,test",
+                    "#IMAGE,LR2files\\Theme\\a.png",
+                    lr2Button(101, 2, 0, 0), lr2Destination(0, 0, -27),
+                    lr2Button(102, 2, 0, 0), lr2Destination(50, 0, -27),
+                    lr2Button(140, 23, 0, 2), lr2Destination(100, 0, 400), // backwards only
+                    lr2Button(140, 23, 0, 1), lr2Destination(150, 0, 400), // forwards only
+                    lr2Button(7, 1, 0, 0), lr2Destination(200, 0, -27), // TEST PLAY: three overlapping buttons
+                    lr2Button(101, 1, 0, 0), lr2Destination(200, 0, 0),
+                    lr2Button(140, 1, 0, 2), lr2Destination(200, 0, 400),
+                    lr2Button(7, 1, 0, 0), lr2Destination(250, 0, 0), // close button
+                    lr2Button(102, 2, -1, 0), lr2Destination(300, 0, 0), // only while no panel is open
+                    ""));
+
+            var config = view.main.getConfig();
+            config.setSkinpath(theme.toString());
+            config.setResolution(Resolution.SD);
+            var headers = new bms.player.beatoraja.skin.lr2.LR2SkinHeaderLoader(config);
+            var header = headers.loadSkin(csv, view, new SkinConfig.Property());
+            var loader = new bms.player.beatoraja.skin.lr2.LR2KeyConfigSkinLoader(header.getResolution(), config);
+            header.setSourceResolution(Resolution.SD);
+            header.setDestinationResolution(Resolution.SD);
+            KeyConfigurationSkin skin = loader.loadSkin(view, header, headers.getOption());
+
+            var midi = field(view, "midiinput");
+            var keyMap = midi.getClass().getDeclaredField("keyMap");
+            keyMap.setAccessible(true);
+            keyMap.set(midi, java.lang.reflect.Array.newInstance(keyMap.getType().getComponentType(), 256));
+            set(view.main.getInputProcessor(), bms.player.beatoraja.input.BMSPlayerInputProcessor.class, "lastAnalogValue", new float[256]);
+            invoke(view, "setMode", new Class<?>[]{int.class}, 1); // 7 KEYS
+            set(view, KeyConfiguration.class, "cursorpos", 4);
+            set(view, KeyConfiguration.class, "cursorButton", 0);
+            view.timer.setMainState(view);
+            view.setSkin(skin);
+            try {
+                skin.prepare(view);
+                SkinObject[] objects = skin.getAllSkinObjects();
+                eq(objects.length, 9, "objects with -27 survive loading");
+                var input = view.main.getInputProcessor();
+
+                click(view, skin, objects, 100);
+                eq(view.getCursor(), 3, "plus only 2 moves backwards");
+                click(view, skin, objects, 140);
+                eq(view.getCursor(), 2, "plus only 2 ignores the clicked half");
+                click(view, skin, objects, 150);
+                eq(view.getCursor(), 3, "plus only 1 moves forwards");
+                click(view, skin, objects, 0);
+                eq(view.getCursor(), 0, "key button selects");
+                set(view, KeyConfiguration.class, "cursorpos", 3);
+
+                click(view, skin, objects, 200);
+                eq(view.getPanelState(), 7, "TEST PLAY reaches the panel button below the others");
+                eq(view.getCursor(), 3, "selection kept while the panel opens");
+                check(view.timer.isTimerOn(SkinProperty.TIMER_PANEL7_ON), "panel 7 timer");
+                check(BooleanPropertyFactory.getBooleanProperty(27).get(view), "option 27 while open");
+                check(!BooleanPropertyFactory.getBooleanProperty(-27).get(view), "option -27 while open");
+                click(view, skin, objects, 300);
+                EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SLOT1).exec(view);
+                view.changeMode(1);
+                check(view.getCursor() == 3 && !view.isWaitingInput() && view.getModeIndex() == 1, "no editing while the panel is open");
+
+                input.setKeyState(0, true, 1);
+                input.setKeyState(8, true, 1);
+                invoke(view, "updateKeyTest");
+                check(view.timer.isTimerOn(SkinProperty.TIMER_KEYON_1P_SCRATCH) && view.timer.isTimerOn(101)
+                        && !view.timer.isTimerOn(102), "pressed keys light up");
+                input.setKeyState(0, false, 2);
+                invoke(view, "updateKeyTest");
+                check(!view.timer.isTimerOn(101) && view.timer.isTimerOn(121), "released key");
+
+                click(view, skin, objects, 250);
+                eq(view.getPanelState(), 0, "panel-0 button closes the panel");
+                check(view.timer.isTimerOn(SkinProperty.TIMER_PANEL7_OFF) && !view.timer.isTimerOn(SkinProperty.TIMER_PANEL7_ON)
+                        && !view.timer.isTimerOn(SkinProperty.TIMER_KEYON_1P_SCRATCH), "timers after closing");
+                click(view, skin, objects, 300);
+                eq(view.getCursor(), 1, "panel -1 button works again");
+            } finally {
+                view.setSkin(null);
+            }
+        } finally {
+            com.badlogic.gdx.Gdx.input = originalInput;
+            com.badlogic.gdx.Gdx.files = originalFiles;
+            Files.deleteIfExists(image);
+            Files.deleteIfExists(csv);
+            Files.delete(theme);
+        }
+    }
+
+    private static String lr2Button(int type, int frames, int panel, int plusOnly) {
+        return "#SRC_BUTTON,0,0,0,0,46,4," + frames + ",1,0,0," + type + ",1," + panel + "," + plusOnly;
+    }
+
+    private static String lr2Destination(int x, int y, int option) {
+        return "#DST_BUTTON,0,0," + x + "," + y + ",46,20,0,255,255,255,255,0,0,0,0,0,0," + option + ",0,0";
+    }
+
+    private static void click(KeyConfiguration view, KeyConfigurationSkin skin, SkinObject[] objects, int x) {
+        for (var object : objects) object.prepare(0, view);
+        skin.mousePressed(view, 0, x + 3, Resolution.SD.height - 10);
+    }
+
     /** Per-key values for graphical skins: they follow the mode's rows and do not scroll. */
     private static void verifyKeyView(KeyConfiguration view) throws Exception {
         invoke(view, "setMode", new Class<?>[]{int.class}, 6); // 24 KEYS DOUBLE: 54 rows

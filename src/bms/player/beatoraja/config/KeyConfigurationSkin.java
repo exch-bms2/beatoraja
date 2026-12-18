@@ -27,6 +27,12 @@ public class KeyConfigurationSkin extends Skin {
         this.lr2Layout = lr2Layout;
     }
 
+    /** LR2 と同じく、重なったボタンにはすべてクリックを伝える(RED_BELT の TEST PLAY ボタンなど) */
+    @Override
+    protected boolean clicksOverlappingObjects() {
+        return lr2Layout;
+    }
+
     /**
      * スキン自身がキーコンフィグ画面を描くか。描画オブジェクトがないスキンでは、従来の文字だけの画面を描く。
      */
