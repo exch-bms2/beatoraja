@@ -77,13 +77,16 @@ public class PreviewMusicProcessor {
     }
 
     public void stop() {
+        if(preview == null) {
+            return;
+        }
         preview.stop = true;
         preview = null;
     }
 
     class PreviewThread extends Thread {
 
-        private boolean stop;
+        private volatile boolean stop;
         private PreviewCommand playing;
         private float currentVolume;
 
@@ -95,7 +98,7 @@ public class PreviewMusicProcessor {
                 if(!commands.isEmpty()) {
                     PreviewCommand command = commands.removeFirst();
                     if(!command.equals(playing)) {
-                        stopPreview(true);
+                        stopPreview();
                         if(command.resource() != null) {
                             audio.play(command.resource(), config.getAudioConfig().getSystemvolume(), config.getSongPreview() == SongPreview.LOOP);
                         } else {
@@ -105,7 +108,7 @@ public class PreviewMusicProcessor {
                     }
                 } else if(playing.resource() != null && !audio.isPlaying(playing.resource())){
                 	// プレビュー演奏終了後に選曲BGMに戻す
-                    stopPreview(true);
+                    stopPreview();
                     audio.setVolume(defaultMusic, config.getAudioConfig().getSystemvolume());
                     playing = new PreviewCommand(null);
                 } else if(currentVolume != config.getAudioConfig().getSystemvolume()){
@@ -122,15 +125,28 @@ public class PreviewMusicProcessor {
                     }
                 }
             }
-            this.stopPreview(false);
+            stopAll();
         }
 
-        private void stopPreview(boolean pause) {
+        /**
+         * プレビューと選曲BGMを両方止める。選曲BGMはプレビュー中も音量0でループしているため、残すと溜まっていく。
+         * Stops the preview and the select music, which keeps looping silently behind a preview.
+         */
+        private void stopAll() {
+            if(playing.resource() != null) {
+                audio.stop(playing.resource());
+                audio.dispose(playing.resource());
+            }
+            audio.stop(defaultMusic);
+        }
+
+        /** プレビューを止める。プレビュー中でなければ、選曲BGMをフェードアウトする。 */
+        private void stopPreview() {
             if(playing != null) {
                 if(playing.resource() != null) {
                     audio.stop(playing.resource());
                     audio.dispose(playing.resource());
-                } else if(pause) {
+                } else {
                 	for(int i = 10;i >= 0;i--) {
                 		float vol = i * 0.1f * config.getAudioConfig().getSystemvolume();
                         audio.setVolume(defaultMusic, vol);
@@ -140,8 +156,6 @@ public class PreviewMusicProcessor {
 						} catch (InterruptedException e) {
 						}
                 	}
-                } else {
-                    audio.stop(defaultMusic);
                 }
             }
         }

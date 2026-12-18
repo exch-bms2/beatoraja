@@ -191,7 +191,8 @@
                                                  <SpinnerValueFactory.IntegerSpinnerValueFactory />
                                              </valueFactory>
                                          </NumericSpinner>
-                                         <CheckBox fx:id="notesdisplaytimingautoadjust" mnemonicParsing="false" text="%NOTESDISPLAYTIMING_AUTOADJUST" GridPane.columnIndex="2" GridPane.rowIndex="4" GridPane.columnSpan="2" />
+                                         <Label text="%NOTESDISPLAYTIMING_AUTOADJUST" GridPane.columnIndex="2" GridPane.rowIndex="4" />
+                                         <ComboBox fx:id="notesdisplaytimingautoadjust" prefWidth="150.0" GridPane.columnIndex="3" GridPane.rowIndex="4" />
                                          <Label text="%HISPEED_FIX" GridPane.columnIndex="0" GridPane.rowIndex="5" />
                                          <ComboBox fx:id="fixhispeed" prefWidth="150.0" GridPane.columnIndex="1" GridPane.rowIndex="5" />
                                          <Label text="%HISPEED_MARGIN" GridPane.columnIndex="2" GridPane.rowIndex="5" />
@@ -455,6 +456,18 @@
                 <Tab text="Stream">
                     <fx:include fx:id="stream" source="StreamConfigurationView.fxml" />
                 </Tab>
+                <Tab text="%SONG_DOWNLOADER">
+                    <HBox alignment="TOP_LEFT" spacing="5.0">
+                        <padding>
+                            <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
+                        </padding>
+                        <children>
+                            <Label prefHeight="25.0" text="%SONG_DOWNLOADER" />
+                            <ComboBox fx:id="downloader" prefHeight="25.0" prefWidth="260.0" />
+                            <Button fx:id="openDownloader" disable="true" mnemonicParsing="false" onAction="#openDownloaderGui" prefHeight="25.0" text="%OPEN_DOWNLOADER" />
+                        </children>
+                    </HBox>
+                </Tab>
             </TabPane>
         </Tab>
         <Tab fx:id="otherTab" closable="false" text="%Other">
@@ -471,17 +484,6 @@
                         </VBox.margin>
                     </Button>
                     <CheckBox fx:id="enableIpfs" mnemonicParsing="false" prefHeight="18.0" text="%ENABLE_IPFS" />
-                    <HBox prefHeight="100.0" prefWidth="300.0">
-                        <children>
-                           <Label prefHeight="25.0" prefWidth="160.0" text="%SONG_DOWNLOADER" />
-                           <ComboBox fx:id="downloader" prefHeight="25.0" prefWidth="260.0" />
-                           <Button fx:id="openDownloader" disable="true" mnemonicParsing="false" onAction="#openDownloaderGui" prefHeight="25.0" text="%OPEN_DOWNLOADER">
-                              <HBox.margin>
-                                 <Insets left="5.0" />
-                              </HBox.margin>
-                           </Button>
-                        </children>
-                     </HBox>
                 </VBox>
             </AnchorPane>
         </Tab>

@@ -7,6 +7,7 @@ import com.badlogic.gdx.utils.JsonWriter;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -16,6 +17,8 @@ import java.util.concurrent.*;
 
 /** OBS WebSocket 5.x with bounded requests, connection generations and serialized sends. */
 final class ObsWebSocket implements ObsTransport {
+    /** Interval of pings; a connection without any answer until the next one is lost. Changed by tests only. */
+    static int pingSeconds = 5;
     private final ScheduledExecutorService executor;
     private final URI uri;
     private final String password;
@@ -27,10 +30,10 @@ final class ObsWebSocket implements ObsTransport {
     private WebSocket socket;
     private CompletableFuture<?> connecting;
     private CompletableFuture<?> sends = CompletableFuture.completedFuture(null);
-    private ScheduledFuture<?> reconnect, handshake;
+    private ScheduledFuture<?> reconnect, handshake, ping;
     private long generation, sequence;
     private int retrySeconds = 1;
-    private boolean ready, closed;
+    private boolean ready, closed, answered;
 
     ObsWebSocket(Config config, ScheduledExecutorService executor) {
         this.executor = executor;
@@ -68,6 +71,11 @@ final class ObsWebSocket implements ObsTransport {
                         ws.request(1);
                         return null;
                     }
+                    public CompletionStage<?> onPong(WebSocket ws, ByteBuffer message) {
+                        dispatch(() -> { if (session == generation) answered = true; });
+                        ws.request(1);
+                        return null;
+                    }
                     public CompletionStage<?> onClose(WebSocket ws, int code, String reason) {
                         dispatch(() -> lost(session)); return null;
                     }
@@ -82,6 +90,7 @@ final class ObsWebSocket implements ObsTransport {
     }
     private void receive(long session, String message) {
         if (closed || session != generation) return;
+        answered = true;
         try {
             JsonValue packet = new JsonReader().parse(message);
             JsonValue data = packet.get("d");
@@ -98,6 +107,7 @@ final class ObsWebSocket implements ObsTransport {
                     ready = true; retrySeconds = 1;
                     if (handshake != null) handshake.cancel(false);
                     listener.status("Connected"); listener.ready();
+                    ping(session);
                 }
                 case 5 -> { if (ready) listener.event(data.getString("eventType"), data.get("eventData")); }
                 case 7 -> {
@@ -117,6 +127,19 @@ final class ObsWebSocket implements ObsTransport {
                 default -> { }
             }
         } catch (Exception malformed) { lost(session); }
+    }
+
+    /**
+     * The JDK client may report neither the last message nor the end of a connection when both arrive together, so
+     * OBS is asked for a sign of life. A slow OBS request does not matter: pings are answered independently.
+     */
+    private void ping(long session) {
+        if (closed || session != generation || socket == null) return;
+        if (!answered) { lost(session); return; }
+        answered = false;
+        socket.sendPing(ByteBuffer.allocate(0))
+                .whenComplete((ignored, error) -> { if (error != null) dispatch(() -> lost(session)); });
+        ping = executor.schedule(() -> ping(session), pingSeconds, TimeUnit.SECONDS);
     }
 
     static String authentication(String password, String salt, String challenge) throws Exception {
@@ -158,6 +181,7 @@ final class ObsWebSocket implements ObsTransport {
         if (socket != null) socket.abort(); socket = null;
         if (connecting != null) connecting.cancel(true);
         if (handshake != null) handshake.cancel(false);
+        if (ping != null) ping.cancel(false);
         sends = CompletableFuture.completedFuture(null);
         failPending();
         listener.disconnected(); listener.status("Disconnected; retrying");
@@ -178,6 +202,7 @@ final class ObsWebSocket implements ObsTransport {
         closed = true; ready = false; generation++;
         if (reconnect != null) reconnect.cancel(false);
         if (handshake != null) handshake.cancel(false);
+        if (ping != null) ping.cancel(false);
         if (connecting != null) connecting.cancel(true);
         if (socket != null) socket.abort(); socket = null;
         failPending();

@@ -57,7 +57,7 @@ public class RankingData {
 	/**
 	 * IRアクセス状態
 	 */
-	private int state = NONE;
+	private volatile int state = NONE;
 	public static final int NONE = 0;
 	public static final int ACCESS = 1;
 	public static final int FINISH = 2;
@@ -78,6 +78,19 @@ public class RankingData {
 		}		
 		state = ACCESS;
 		Thread irprocess = new Thread(() -> {
+			try {
+				loadScores(mainstate, song, localScore);
+			} catch (RuntimeException | LinkageError e) {
+				// 例外で ACCESS のまま残すと、取得を待つ側が終わらない。 / Staying in ACCESS would keep the waiting side waiting forever.
+				Logger.getGlobal().warning("IRからのスコア取得失敗 : " + e);
+				state = FAIL;
+			}
+		});
+		irprocess.start();
+
+	}
+
+	private void loadScores(MainState mainstate, Object song, ScoreData localScore) {
 			final IRStatus[] ir = mainstate.main.getIRStatus();
 	        IRResponse<IRScoreData[]> response = null;
 	        if(song instanceof SongData) {
@@ -94,9 +107,6 @@ public class RankingData {
 				state = FAIL;
 	        }
 	        lastUpdateTime = System.currentTimeMillis();
-		});
-		irprocess.start();
-
 	}
 	
 	public void updateScore(IRPlayerData player, RivalDataAccessor rivals, IRScoreData[] scores, ScoreData localscore) {
@@ -119,6 +129,7 @@ public class RankingData {
 		}
 		this.scores = scores;
 		this.scorerankings = scorerankings;
+		this.playertypes = playertypes;
         irtotal = scores.length;
         Arrays.fill(lamps, 0);
         irrank = 0;
@@ -128,7 +139,7 @@ public class RankingData {
         	if(Objects.equals(player.id, scores[i].id)) {
             	irrank = scorerankings[i];
     			playertypes[i] = PLAYER_YOU;
-        	} else if(irrank == 0 && scores[i].player.length() == 0) {
+        	} else if(irrank == 0 && scores[i].player != null && scores[i].player.length() == 0) {
             	// TODO 旧方式のため後で削除
             	irrank = scorerankings[i];
     			playertypes[i] = PLAYER_YOU;

@@ -305,7 +305,10 @@ public final class PlayerResource {
 		}
 
 		if (forPlay && decoder instanceof BMSDecoder) chartRuleParameters = BMSPlayerRule.ChartParameters.fromBms(model);
-		marginTime = BMSModelUtils.setStartNoteTime(model, 1000);
+		// 選曲画面のノーツ分布用の読み込みは別スレッドで行われ、プレイする譜面の値を上書きしてはならない。
+		// The note graph of the selection screen loads charts in the background; that must not replace the margin of the chart to play.
+		final long startMargin = BMSModelUtils.setStartNoteTime(model, 1000);
+		if (forPlay) marginTime = startMargin;
 		BMSPlayerRule.validate(model);
 
 		// 地雷ノートに爆発音が定義されていない場合、デフォルト爆発音をセットする
@@ -493,7 +496,10 @@ public final class PlayerResource {
 			return false;
 		} else {
 			songdata = null;
-			setBMSFile(Paths.get(course[courseindex].getPath()), mode);
+			if (!setBMSFile(Paths.get(course[courseindex].getPath()), mode)) {
+				// 前の曲のまま始めない。MainController が選曲画面へ戻す。 / Never replay the previous chart; MainController returns to selection.
+				model = null;
+			}
 			return true;
 		}
 	}
@@ -624,6 +630,11 @@ public final class PlayerResource {
 		return courseReplay.toArray(ReplayData.class);
 	}
 
+	/** 今の曲のコースリプレイ。途中で終わったコースのリプレイなど、この曲の分が無ければ null / Replay of the current course song, or null */
+	public ReplayData getCurrentCourseReplay() {
+		return courseindex >= 0 && courseindex < courseReplay.size ? courseReplay.get(courseindex) : null;
+	}
+
 	public void addCourseReplay(ReplayData rd) {
 		courseReplay.add(rd);
 	}
@@ -733,7 +744,7 @@ public final class PlayerResource {
 						for(SongData ts: tss){
 							if((ts.getMd5().length() != 0 && this.getSongdata().getMd5().length() != 0 &&
 									ts.getMd5().equals(this.getSongdata().getMd5()))||
-									(ts.getMd5().length() != 0 && this.getSongdata().getMd5().length() != 0 &&
+									(ts.getSha256().length() != 0 &&
 									ts.getSha256().equals(this.getSongdata().getSha256()))){
 								setTablename(td.getName());
 								setTablelevel(tf.getName());

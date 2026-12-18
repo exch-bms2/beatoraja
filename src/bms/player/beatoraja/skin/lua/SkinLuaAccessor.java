@@ -1147,7 +1147,14 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 				throw new LuaError("Lua sandbox load failed: " + path + " : " + e.getMessage());
 			}
 		}
-		return globals.loadfile(path.toString()).call();
+		// As globals.loadfile, which leaves the file open: Windows would then refuse to replace the skin during the game.
+		final LuaValue chunk;
+		try (InputStream stream = globals.finder.findResource(path.toString())) {
+			chunk = globals.load(stream, "@" + path, "bt", globals);
+		} catch (Exception e) {
+			throw new LuaError("load " + path + ": " + e);
+		}
+		return chunk.call();
 	}
 
 	public void setDirectory(Path path) {

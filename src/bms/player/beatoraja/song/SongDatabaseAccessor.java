@@ -148,6 +148,11 @@ public interface SongDatabaseAccessor {
 		return checkUncheckedResources(limit);
 	}
 
+	/** Number of charts whose resources have not been checked yet. */
+	default int countUncheckedResourceSongs() {
+		return 0;
+	}
+
 	/** Number of charts with a missing #WAV or #BMP file. */
 	default int countMissingResourceSongs() {
 		return 0;

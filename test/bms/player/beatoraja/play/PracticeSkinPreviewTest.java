@@ -120,12 +120,12 @@ public final class PracticeSkinPreviewTest {
                 "Failed switch preserves active skin and history");
         var otherLoaded = new ProbeSkin();
         check(player.applySkinPreview(target, null, (type, cfg) -> {
-            check(cfg.getPath().equals(other.getPath()) && cfg.getProperties().getOption()[0].value == 7
+            check(SkinCatalog.samePath(cfg.getPath(), other.getPath()) && cfg.getProperties().getOption()[0].value == 7
                     && cfg.getProperties().getNotesOffsetCenter() == 8, "Target's saved values are loaded, not current draft");
             return otherLoaded;
         }), "Switch to compatible skin");
         check(player.getSkin() == otherLoaded && good.disposals == 1 && profile.getSkinHistory()[1] == configured
-                && profile.getSkin()[SkinType.PLAY_7KEYS.getId()].getPath().equals(other.getPath()), "Active path and history updated only after success");
+                && SkinCatalog.samePath(profile.getSkin()[SkinType.PLAY_7KEYS.getId()].getPath(), other.getPath()), "Active path and history updated only after success");
         var returned = new ProbeSkin();
         check(player.applySkinPreview(target(configured.getPath(), SkinType.PLAY_7KEYS), null, (type, cfg) -> {
             check(cfg.getProperties().getOption()[0].value == 2 && cfg.getProperties().getOffset()[0].h == 9,

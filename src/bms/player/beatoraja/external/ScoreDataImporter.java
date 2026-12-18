@@ -9,6 +9,7 @@ import org.apache.commons.dbutils.handlers.MapListHandler;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -58,11 +59,12 @@ public class ScoreDataImporter {
         }
     }
 
-    public void importScores(ScoreData[] scores, String scorehash) {
+    /** 既存のスコアを読めなければ例外を投げ、何も書き込まない。 / Throws and writes nothing if an existing score cannot be read. */
+    public void importScores(ScoreData[] scores, String scorehash) throws SQLException {
         List<ScoreData> result = new ArrayList<ScoreData>();
 
         for(ScoreData score : scores) {
-            ScoreData oldsd = scoredb.getScoreData(score.getSha256(), score.getMode());
+            ScoreData oldsd = scoredb.findScoreData(score.getSha256(), score.getMode());
             if(oldsd == null) {
                 oldsd = new ScoreData();
                 oldsd.setPlaycount(score.getPlaycount());
@@ -77,7 +79,9 @@ public class ScoreDataImporter {
             }
         }
         
-        scoredb.setScoreData(result.toArray(new ScoreData[result.size()]));
+        if (!scoredb.setScoreData(result.toArray(new ScoreData[result.size()]))) {
+            throw new SQLException("Could not save imported scores");
+        }
 		Logger.getGlobal().info("スコアインポート完了 - インポート数 : " + result.size());
     }
 }

@@ -60,10 +60,14 @@ public abstract class LaneShuffleModifier extends PatternModifier {
 					if (clone[mod]) {
 						if (notes[mod] != null) {
 							if (notes[mod] instanceof LongNote && ((LongNote) notes[mod]).isEnd()) {
-								for (int j = index - 1; j >= 0; j--) {
-									if (((LongNote) notes[mod]).getPair().getSection() == timelines[j].getSection()) {
-										LongNote ln = (LongNote) timelines[j].getNote(i);
-										tl.setNote(i, ln.getPair());
+								// 対応する始点が無い終点は複製しない / An end without its start is not copied
+								tl.setNote(i, null);
+								final LongNote start = ((LongNote) notes[mod]).getPair();
+								for (int j = index - 1; start != null && j >= 0; j--) {
+									if (start.getSection() == timelines[j].getSection()) {
+										if (timelines[j].getNote(i) instanceof LongNote ln && !ln.isEnd()) {
+											tl.setNote(i, ln.getPair());
+										}
 //										System.out.println(ln.toString() + " : " + ln.getPair().toString() + " == "
 //												+ ((LongNote) notes[mod]).getPair().toString() + " : "
 //												+ notes[mod].toString());

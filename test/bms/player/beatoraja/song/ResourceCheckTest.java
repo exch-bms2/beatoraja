@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.sql.DriverManager;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
@@ -13,6 +12,7 @@ import bms.model.BMSDecoder;
 import bms.model.BMSModel;
 import bms.player.beatoraja.song.ResourceCheck.Missing;
 import bms.player.beatoraja.song.ResourceCheck.Type;
+import bms.player.beatoraja.TestFiles;
 
 /** Missing-resource detection: resolution rules, counting, storage and rechecks. */
 public final class ResourceCheckTest {
@@ -46,11 +46,7 @@ public final class ResourceCheckTest {
 			verifyChecker(Files.createDirectory(root.resolve("checker")));
 			verifyDatabase(Files.createDirectory(root.resolve("db")));
 		} finally {
-			try (var paths = Files.walk(root)) {
-				for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-					Files.delete(path);
-				}
-			}
+			TestFiles.deleteTree(root);
 		}
 		System.out.println("ResourceCheckTest passed");
 	}
@@ -94,13 +90,15 @@ public final class ResourceCheckTest {
 		ResourceCheck check = ResourceChecker.check(model, new FolderLookup(dir));
 		// Lane notes 01,02,02,02 + BG 04 = 5 events; #WAV02 (3 events) is missing.
 		check(check.getSoundEvents() == 5, "sound events: " + check.getSoundEvents());
-		check(check.getSoundMissingEvents() == 3, "missing events: " + check.getSoundMissingEvents());
+		// Where letter case matters, Case.wav (1 event) is missing too: only case.wav exists.
+		final boolean caseInsensitive = Files.exists(dir.resolve("CASE.WAV"));
+		final int caseEvents = caseInsensitive ? 0 : 1;
+		check(check.getSoundMissingEvents() == 3 + caseEvents, "missing events: " + check.getSoundMissingEvents());
 		check(check.getBgaRefs() == 2 && check.getBgaMissing() == 1, "bga counts");
 		check(check.getMissing().stream().noneMatch(m -> m.name().equals("unused.wav")), "unused definitions ignored");
 		check(check.getMissing().stream().anyMatch(m -> m.type() == Type.STAGEFILE), "stagefile reported");
 		check(check.hasMissingSound() && check.hasMissingBga() && check.hasMissingImage(), "flags");
 
-		final boolean caseInsensitive = Files.exists(dir.resolve("CASE.WAV"));
 		Missing caseEntry = check.getMissing().stream().filter(m -> m.name().equals("Case.wav")).findFirst()
 				.orElse(null);
 		check(caseInsensitive ? caseEntry == null : caseEntry != null && caseEntry.caseOnly(),
@@ -116,9 +114,8 @@ public final class ResourceCheckTest {
 		Files.createDirectory(dir.resolve("wav"));
 		Files.writeString(dir.resolve("wav/b.flac"), "x");
 		ResourceCheck rechecked = check.recheck(new FolderLookup(dir));
-		check(!rechecked.hasMissingSound() || (!caseInsensitive && rechecked.getSoundMissingEvents() == 0),
-				"recheck clears added sound");
-		check(rechecked.getSoundMissingEvents() == 0, "recheck missing events");
+		check(rechecked.hasMissingSound() != caseInsensitive, "recheck clears added sound");
+		check(rechecked.getSoundMissingEvents() == caseEvents, "recheck missing events");
 		check(rechecked.hasMissingBga(), "recheck keeps missing bga");
 
 		// #RANDOM charts count every definition.
@@ -137,6 +134,7 @@ public final class ResourceCheckTest {
 		Path songs = Files.createDirectory(dir.resolve("songs"));
 		Path song = Files.createDirectory(songs.resolve("song"));
 		Path chart = writeSong(song);
+		Files.writeString(song.resolve("Case.wav"), "x"); // Letter case is covered by verifyChecker.
 		Files.createDirectory(song.resolve("wav"));
 		Path database = dir.resolve("songdata.db");
 		String[] roots = { songs.toString() };
@@ -196,7 +194,9 @@ public final class ResourceCheckTest {
 
 		// Background backfill of unchecked charts (databases from before the check).
 		Files.delete(song.resolve("bga.png"));
+		check(db.countUncheckedResourceSongs() == 1, "unchecked count");
 		check(db.checkUncheckedResources(10) == 1, "backfill processes the unchecked chart");
+		check(db.countUncheckedResourceSongs() == 0, "no unchecked count left");
 		data = song(db, chart);
 		check(data.isResourceChecked() && data.hasMissingBGA() && !data.hasMissingSound(),
 				"backfill flags: " + data.getContent());
@@ -207,6 +207,8 @@ public final class ResourceCheckTest {
 		backfill.start();
 		backfill.join(10000);
 		check(!backfill.isAlive() && runs[0] == 0, "idle backfill ends quietly");
+		check(backfill.progress() == null, "idle backfill shows no progress");
+		verifyProgress();
 
 		// Charts removed from disk lose their details.
 		Files.delete(chart);
@@ -217,6 +219,39 @@ public final class ResourceCheckTest {
 				var result = statement.executeQuery("SELECT COUNT(*) FROM song_resource")) {
 			check(result.next() && result.getInt(1) == 0, "orphan rows removed");
 		}
+	}
+
+	/** The total is known before the first chart is read, follows charts added meanwhile, and is gone at the end. */
+	private static void verifyProgress() throws Exception {
+		final java.util.concurrent.SynchronousQueue<Integer> batches = new java.util.concurrent.SynchronousQueue<>();
+		final java.util.concurrent.Semaphore asked = new java.util.concurrent.Semaphore(0);
+		SongDatabaseAccessor database = (SongDatabaseAccessor) java.lang.reflect.Proxy.newProxyInstance(
+				ResourceCheckTest.class.getClassLoader(), new Class<?>[] { SongDatabaseAccessor.class },
+				(proxy, method, args) -> switch (method.getName()) {
+				case "countUncheckedResourceSongs" -> 30;
+				case "countMissingResourceSongs" -> 4;
+				case "checkUncheckedResources" -> {
+					asked.release();
+					yield batches.take();
+				}
+				default -> throw new UnsupportedOperationException(method.getName());
+				});
+		final String[] message = new String[1];
+		ResourceBackfill backfill = new ResourceBackfill(database, () -> false, text -> message[0] = text);
+		check(backfill.progress() == null, "no progress before the start");
+		backfill.start();
+		asked.acquire();
+		check(new ResourceBackfill.Progress(0, 30).equals(backfill.progress()), "progress at the start");
+		batches.put(20);
+		asked.acquire();
+		check(new ResourceBackfill.Progress(20, 30).equals(backfill.progress()), "progress after a batch");
+		batches.put(20);
+		asked.acquire();
+		check(new ResourceBackfill.Progress(40, 40).equals(backfill.progress()), "progress with added charts");
+		batches.put(0);
+		backfill.join(10000);
+		check(!backfill.isAlive() && backfill.progress() == null, "no progress at the end");
+		check(message[0] != null && message[0].contains("40"), "summary at the end");
 	}
 
 	private static Path writeSong(Path dir) throws Exception {

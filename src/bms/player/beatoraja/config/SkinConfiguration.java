@@ -257,10 +257,15 @@ public class SkinConfiguration extends MainState {
 			if (config.getProperties() == null) {
 				config.setProperties(new SkinConfig.Property());
 			}
-			updateCustomOptions();
-			updateCustomFiles();
-			updateCustomOffsets();
-			updateCustomNumbers();
+			try {
+				updateCustomOptions();
+				updateCustomFiles();
+				updateCustomOffsets();
+				updateCustomNumbers();
+			} catch (RuntimeException e) {
+				// 選択肢のない設定やファイル名として扱えない指定など。読めた項目だけを出す。 / Broken skin settings: keep the items read so far.
+				Logger.getGlobal().warning("スキンの設定項目を読み込めませんでした : " + config.getPath() + " : " + e);
+			}
 			customOptionOffsetMax = Math.max(0, customOptions.size() - skin.getCustomPropertyCount());
 			loadSelectedSkinPreview();
 		} else {
@@ -708,9 +713,13 @@ public class SkinConfiguration extends MainState {
 	}
 
 	private void loadAllSkins() {
+		loadAllSkins(Paths.get("skin"));
+	}
+
+	void loadAllSkins(Path root) {
 		allSkins = new ArrayList<SkinHeader>();
 		List<Path> skinPaths = new ArrayList<>();
-		scanSkins(Paths.get("skin"), skinPaths);
+		scanSkins(root, skinPaths);
 		for (Path path : skinPaths) {
 			String pathString = path.toString().toLowerCase();
 			if (pathString.endsWith(".json")) {
@@ -751,8 +760,9 @@ public class SkinConfiguration extends MainState {
 						allSkins.add(header);
 					}
 
-				} catch (IOException e) {
-					e.printStackTrace();
+				} catch (IOException | RuntimeException e) {
+					// 壊れたスキンが 1 つあっても、ほかのスキンは一覧に出す。 / One broken skin must not hide the others.
+					Logger.getGlobal().warning("スキンのヘッダーを読めません: " + path + " : " + e);
 				}
 			}
 		}

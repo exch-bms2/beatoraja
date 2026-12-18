@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ScoreDatabaseAccessor;
+import bms.player.beatoraja.TestFiles;
 
 /**
  * Hash lookups keep their results while avoiding quadratic work: the hash-position sort matches the previous
@@ -85,31 +86,34 @@ public final class HashLookupTest {
 
 	private static void scoreLookup() throws Exception {
 		Path dir = Files.createTempDirectory("hash-lookup");
-		Path db = dir.resolve("score.db");
 		try {
-			ScoreDatabaseAccessor scores = new ScoreDatabaseAccessor(db.toString());
-			scores.createTable();
-			String withScore = "a".repeat(64), withoutScore = "b".repeat(64), lnSong = "c".repeat(64);
-			scores.setScoreData(new ScoreData[] { score(withScore, 0, 3), score(lnSong, 2, 5), score(lnSong, 0, 1) });
-
-			SongData plain = song(withScore, 0), missing = song(withoutScore, 0), ln = song(lnSong, SongData.FEATURE_UNDEFINEDLN);
-			SongData invalid = song("x') OR 1=1 --", 0);
-			Map<SongData, ScoreData> collected = new HashMap<>();
-			List<SongData> order = new ArrayList<>();
-			scores.getScoreDatas((song, score) -> { order.add(song); collected.put(song, score); },
-					new SongData[] { plain, missing, ln, invalid }, 2);
-			check(order.size() == 4, "every song is reported once: " + order.size());
-			check(collected.get(plain) != null && collected.get(plain).getClear() == 3, "plain song gets its mode 0 score");
-			check(collected.get(missing) == null, "song without a score gets null");
-			check(collected.get(ln) != null && collected.get(ln).getClear() == 5, "undefined-LN song uses the requested LN mode");
-			check(collected.containsKey(invalid) && collected.get(invalid) == null, "non-hex hash is reported as no score");
-
-			check(scores.getScoreData(withScore, 0).getClear() == 3, "single lookup by bound parameter");
-			check(scores.getScoreData("x' OR '1'='1", 0) == null, "quotes in the hash do not change the query");
+			scoreLookup(dir);
 		} finally {
-			Files.deleteIfExists(db);
-			Files.deleteIfExists(dir);
+			TestFiles.deleteTree(dir);
 		}
+	}
+
+	/** Apart from the cleanup, which needs the databases to be unreferenced. */
+	private static void scoreLookup(Path dir) throws Exception {
+		ScoreDatabaseAccessor scores = new ScoreDatabaseAccessor(dir.resolve("score.db").toString());
+		scores.createTable();
+		String withScore = "a".repeat(64), withoutScore = "b".repeat(64), lnSong = "c".repeat(64);
+		scores.setScoreData(new ScoreData[] { score(withScore, 0, 3), score(lnSong, 2, 5), score(lnSong, 0, 1) });
+
+		SongData plain = song(withScore, 0), missing = song(withoutScore, 0), ln = song(lnSong, SongData.FEATURE_UNDEFINEDLN);
+		SongData invalid = song("x') OR 1=1 --", 0);
+		Map<SongData, ScoreData> collected = new HashMap<>();
+		List<SongData> order = new ArrayList<>();
+		scores.getScoreDatas((song, score) -> { order.add(song); collected.put(song, score); },
+				new SongData[] { plain, missing, ln, invalid }, 2);
+		check(order.size() == 4, "every song is reported once: " + order.size());
+		check(collected.get(plain) != null && collected.get(plain).getClear() == 3, "plain song gets its mode 0 score");
+		check(collected.get(missing) == null, "song without a score gets null");
+		check(collected.get(ln) != null && collected.get(ln).getClear() == 5, "undefined-LN song uses the requested LN mode");
+		check(collected.containsKey(invalid) && collected.get(invalid) == null, "non-hex hash is reported as no score");
+
+		check(scores.getScoreData(withScore, 0).getClear() == 3, "single lookup by bound parameter");
+		check(scores.getScoreData("x' OR '1'='1", 0) == null, "quotes in the hash do not change the query");
 	}
 
 	private static ScoreData score(String sha256, int mode, int clear) {

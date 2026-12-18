@@ -3,7 +3,11 @@ package bms.player.beatoraja.select;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ScoreDatabaseAccessor.ScoreDataCollector;
 import bms.player.beatoraja.song.SongData;
-import com.badlogic.gdx.utils.*;
+import com.badlogic.gdx.utils.Array;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * スコアデータのキャッシュ
@@ -18,14 +22,15 @@ public abstract class ScoreDataCache {
     // TODO ResourcePoolベースに移行する
 
     /**
-     * スコアデータのキャッシュ
+     * スコアデータのキャッシュ。描画スレッドとバーの読み込みスレッドの両方から使う。未プレイは null を入れる
+     * Used by both the render thread and the bar loader thread. Holds null for unplayed charts.
      */
-    private ObjectMap<String, ScoreData>[] scorecache;
+    private final Map<String, ScoreData>[] scorecache;
 
     public ScoreDataCache() {
-        scorecache = new ObjectMap[4];
+        scorecache = new Map[4];
         for (int i = 0; i < scorecache.length; i++) {
-            scorecache[i] = new ObjectMap(2000);
+            scorecache[i] = Collections.synchronizedMap(new HashMap<>(2000));
         }
     }
 
@@ -87,7 +92,7 @@ public abstract class ScoreDataCache {
     }
 
     public void clear() {
-        for (ObjectMap<?, ?> cache : scorecache) {
+        for (Map<?, ?> cache : scorecache) {
             cache.clear();
         }
     }

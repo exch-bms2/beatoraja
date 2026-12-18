@@ -14,7 +14,12 @@ import java.util.Map;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import java.lang.reflect.Proxy;
+import java.util.HashMap;
 
+import bms.player.beatoraja.AudioConfig;
+import bms.player.beatoraja.Config;
+import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongResources;
 import bms.player.beatoraja.song.archive.SongArchives;
@@ -50,6 +55,7 @@ public final class PreviewMusicProcessorTest {
                 verify(SongArchives.virtualPath(archive, "set/chart.bms"), entries, true);
                 verify(SongArchives.virtualPath(archive, "set/chart.bms", "set"), entries, true);
             }
+            stopsEverySound(root.resolve("local/set/chart.bms"));
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
@@ -76,6 +82,50 @@ public final class PreviewMusicProcessorTest {
             check(PreviewMusicProcessor.resolvePreviewResource(song) == null, "No preview: " + missing);
         }
         check(PreviewMusicProcessor.resolvePreviewResource(null) == null, "No selected song");
+    }
+
+    /** The select music loops silently behind a preview, so leaving during a preview must stop both. */
+    private static void stopsEverySound(Path chart) throws Exception {
+        Map<String, Integer> playing = new HashMap<>();
+        var driver = (AudioDriver) Proxy.newProxyInstance(AudioDriver.class.getClassLoader(), new Class<?>[] {AudioDriver.class},
+                (proxy, method, args) -> {
+                    synchronized (playing) {
+                        String name = args == null ? "" : args[0] instanceof String path ? path : "preview";
+                        switch (method.getName()) {
+                            case "play" -> playing.merge(name, 1, Integer::sum);
+                            case "stop" -> playing.remove(name);
+                            case "isPlaying" -> {
+                                return playing.containsKey(name);
+                            }
+                            case "setVolume", "dispose" -> { }
+                            default -> throw new AssertionError("Unexpected audio call: " + method.getName());
+                        }
+                        return null;
+                    }
+                });
+        var config = new Config();
+        config.setAudioConfig(new AudioConfig());
+        var preview = new PreviewMusicProcessor(driver, config);
+        preview.setDefault("select.wav");
+        preview.stop(); // Leaving before anything was started is harmless.
+        for (SongData song : new SongData[] {song(chart, "exact.wav"), song(chart, "exact.wav"), null}) {
+            preview.start(null);
+            preview.start(song);
+            await(playing, song != null ? Map.of("select.wav", 1, "preview", 1) : Map.of("select.wav", 1));
+            preview.stop();
+            await(playing, Map.of());
+        }
+    }
+
+    private static void await(Map<String, Integer> playing, Map<String, Integer> expected) throws InterruptedException {
+        long end = System.nanoTime() + 20_000_000_000L;
+        while (true) {
+            synchronized (playing) {
+                if (playing.equals(expected)) return;
+                check(System.nanoTime() < end, "Expected sounds " + expected + ", still playing " + playing);
+            }
+            Thread.sleep(5);
+        }
     }
 
     private static void assertPreview(Path chart, String requested, String expected,

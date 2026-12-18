@@ -58,7 +58,7 @@ public final class GrooveGauge extends AbstractGrooveGauge {
 		FloatArray[] f = resource.getGauge();
 		if (f != null) {
 			for(int i = 0; i < f.length; i++) {
-				gauge.setValue(i, f[i].get(f[i].size - 1));
+				if (f[i].size > 0) gauge.setValue(i, f[i].get(f[i].size - 1));
 			}
 		}
 		return gauge;

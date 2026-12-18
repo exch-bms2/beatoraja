@@ -18,7 +18,6 @@ import bms.player.beatoraja.skin.lr2.LR2SkinLoader.Command;
  * @author exch
  */
 public class LR2FontLoader extends LR2SkinLoader {
-	private static final Charset MS932 = Charset.forName("MS932");
 
 	/**
 	 * 生成するテキストイメージソース
@@ -41,7 +40,7 @@ public class LR2FontLoader extends LR2SkinLoader {
 		this.path = p;
 
 //		long l = System.nanoTime();
-		try (Stream<String> lines = Files.lines(p, MS932)) {
+		try (Stream<String> lines = readLines(p)) {
 			lines.forEach(line -> processLine(line, null));
 		}
 //		System.out.println(p.toString() + " -> " + (System.nanoTime() - l));

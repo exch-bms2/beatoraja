@@ -1,5 +1,6 @@
 package bms.player.beatoraja.external;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.util.ArrayList;
@@ -27,53 +28,75 @@ public class BMSSearchAccessor extends TableDataAccessor.TableAccessor {
 		this.tabledir = tabledir;
 	}
 
+	/**
+	 * 新着譜面を取得する。一覧を取れなかったとき、曲が 1 つも取れなかったときは null を返し、保存済みの一覧を残す。
+	 * 一部の曲の取得に失敗したときは、その曲を除いた一覧を返す。
+	 * Returns null, keeping the saved table, when nothing usable was fetched; a song that fails is left out.
+	 */
 	public TableData read() {
-		TableData td = null;
-		try (InputStream input = new URL(BMSSearchAccessor.API_STRING).openStream()) {
+		final BMSSearchElement[] elements;
+		try (InputStream input = open(BMSSearchAccessor.API_STRING)) {
 			Json json = new Json();
 			json.setIgnoreUnknownFields(true);
-			BMSSearchElement[] elements = json.fromJson(BMSSearchElement[].class, input);
+			elements = json.fromJson(BMSSearchElement[].class, input);
+		} catch (Exception e) {
+			Logger.getGlobal().severe("BMS Search更新中の例外:" + e.getMessage());
+			return null;
+		}
+		if (elements == null) {
+			return null;
+		}
 
-			td = new TableData();
-			TableFolder tdenew = new TableFolder();
-			tdenew.setName("New");
-			List<SongData> songs = new ArrayList<SongData>();
-			for (BMSSearchElement element : elements) {
-				SongData song = new SongData();
-				song.setTitle(element.getTitle());
-				song.setArtist(element.getArtist());
-				song.setGenre(element.getGenre());
-				if (element.getDownloads() != null && element.getDownloads().length > 0) {
-					song.setUrl(element.getDownloads()[0].getUrl());
-				} else {
-					// URLが存在しない場合の処理はここに書く
+		List<SongData> songs = new ArrayList<SongData>();
+		int failures = 0;
+		for (BMSSearchElement element : elements) {
+			if (element == null) {
+				continue;
+			}
+			SongData song = new SongData();
+			song.setTitle(element.getTitle());
+			song.setArtist(element.getArtist());
+			song.setGenre(element.getGenre());
+			if (element.getDownloads() != null && element.getDownloads().length > 0 && element.getDownloads()[0] != null) {
+				song.setUrl(element.getDownloads()[0].getUrl());
+			}
+
+			// MD5取得処理
+			try (InputStream bmsInput = open("https://api.bmssearch.net/v1/bmses/" + element.getId() + "/patterns?limit=1")) {
+				Json _json = new Json();
+				_json.setIgnoreUnknownFields(true);
+				BMSPatterns[] patterns = _json.fromJson(BMSPatterns[].class, bmsInput);
+				if (patterns != null && patterns.length > 0 && patterns[0] != null && patterns[0].getFile() != null) {
+					song.setMd5(patterns[0].getFile().getHashMd5());
 				}
-
-				// MD5取得処理
-				try (InputStream bmsInput = new URL(
-						"https://api.bmssearch.net/v1/bmses/" + element.getId() + "/patterns?limit=1").openStream()) {
-					Json _json = new Json();
-					_json.setIgnoreUnknownFields(true);
-					BMSPatterns[] patterns = _json.fromJson(BMSPatterns[].class, bmsInput);
-					if (patterns != null && patterns.length > 0 && patterns[0].getFile() != null) {
-						song.setMd5(patterns[0].getFile().getHashMd5());
-					} else {
-						// BMSPatterns.file が存在しない場合の処理はここに書く
-					}
-				} catch (Throwable e) {
-					throw e;
-				}
-
+			} catch (Exception e) {
+				failures++;
+				Logger.getGlobal().warning("BMS Searchの譜面情報を取得できません: " + element.getTitle() + " : " + e.getMessage());
+				continue;
+			}
+			// ハッシュのない曲は難易度表として使えない。 / A song without a hash cannot be listed.
+			if (song.validate()) {
 				songs.add(song);
 			}
-			tdenew.setSong(songs.toArray(new SongData[songs.size()]));
-			td.setFolder(new TableFolder[] { tdenew });
-			td.setName("BMS Search");
-			Logger.getGlobal().info("BMS Search取得完了");
-		} catch (Throwable e) {
-			Logger.getGlobal().severe("BMS Search更新中の例外:" + e.getMessage());
 		}
+		if (songs.isEmpty()) {
+			Logger.getGlobal().warning("BMS Searchから曲を取得できませんでした。保存済みの一覧を使います");
+			return null;
+		}
+
+		TableData td = new TableData();
+		TableFolder tdenew = new TableFolder();
+		tdenew.setName("New");
+		tdenew.setSong(songs.toArray(new SongData[songs.size()]));
+		td.setFolder(new TableFolder[] { tdenew });
+		td.setName("BMS Search");
+		Logger.getGlobal().info("BMS Search取得完了" + (failures > 0 ? " (" + failures + "曲は取得失敗)" : ""));
 		return td;
+	}
+
+	/** URL を開く。テストで差し替える / Opens a URL; replaced in tests */
+	protected InputStream open(String url) throws IOException {
+		return new URL(url).openStream();
 	}
 
 	@Override

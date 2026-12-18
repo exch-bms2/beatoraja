@@ -124,17 +124,15 @@ public class TableData implements Validatable {
 	public static void write(Path p, TableData td) {
 		try {
 			td.shrink();
-			OutputStream os = null;
+			byte[] json = toJson(td).getBytes(java.nio.charset.StandardCharsets.UTF_8);
 			if(p.toString().endsWith(".bmt")) {
-				os = new GZIPOutputStream(new FileOutputStream(p.toFile()));
-			} else if(p.toString().endsWith(".json")) {
-				os = new FileOutputStream(p.toFile());
-			}
-			
-			if(os != null) {
-				try (var fw = new OutputStreamWriter(new BufferedOutputStream(os), java.nio.charset.StandardCharsets.UTF_8)) {
-					fw.write(toJson(td));
+				var compressed = new java.io.ByteArrayOutputStream();
+				try (var gzip = new GZIPOutputStream(compressed)) {
+					gzip.write(json);
 				}
+				SafeFiles.write(p, compressed.toByteArray());
+			} else if(p.toString().endsWith(".json")) {
+				SafeFiles.write(p, json);
 			}
 		} catch (IOException e) {
 			e.printStackTrace();

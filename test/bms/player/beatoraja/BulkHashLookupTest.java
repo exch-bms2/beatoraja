@@ -7,7 +7,6 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -40,11 +39,7 @@ public final class BulkHashLookupTest {
 			run(failures, "statements", () -> statementCount(dir.resolve("empty.db")));
 			run(failures, "songs", () -> songLookup(dir.resolve("songdata.db")));
 		} finally {
-			try (var files = Files.walk(dir)) {
-				for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
-					Files.deleteIfExists(file);
-				}
-			}
+			TestFiles.deleteTree(dir);
 		}
 		check(failures.isEmpty(), String.join("; ", failures));
 		System.out.println("BulkHashLookupTest passed");

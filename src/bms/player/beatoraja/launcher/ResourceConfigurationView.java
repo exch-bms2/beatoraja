@@ -3,10 +3,9 @@ package bms.player.beatoraja.launcher;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.ResourceBundle;
 import java.util.List;
@@ -210,20 +209,10 @@ public class ResourceConfigurationView implements Initializable {
 		};
 
 		Runnable loadTableRunnable = () -> {
-			try (DirectoryStream<Path> paths = Files.newDirectoryStream(Paths.get(config.getTablepath()))) {
-				paths.forEach((p) -> {
-					if(p.toString().toLowerCase().endsWith(".bmt")) {
-						try {
-							Files.deleteIfExists(p);
-						} catch (IOException ignored) {
-						}
-					}
-				});
-			} catch (IOException ignored) {
-			}
-
+			// 先に消すと、取得できなかった表が失われる。取得できた表だけを置き換える。
+			// Deleting first would lose every table that cannot be fetched now; only fetched tables are replaced.
 			TableDataAccessor tda = new TableDataAccessor(config.getTablepath());
-			tda.updateTableData(config.getTableURL());
+			tda.reloadAllTableData(config.getTableURL());
 			refreshLocalTableInfo();
 
 			// Once again, JavaFX UI code must be run inside a Platform context. Hide progress bar and resume
@@ -434,10 +423,15 @@ public class ResourceConfigurationView implements Initializable {
 
     @FXML
 	public void addTableURL() {
-		String s = url.getText();
-		if (s.startsWith("http") && !tableurl.getItems().contains(s)) {
-			tableurl.addItem(new TableInfo(url.getText()));
+		String s = url.getText().strip();
+		if (canAddTableURL(Arrays.asList(TableInfo.toUrlArray(tableurl.getItems())), s)) {
+			tableurl.addItem(new TableInfo(s));
 		}
+	}
+
+	/** 追加できる難易度表の URL か。登録済みの URL は追加しない / A table URL that is not registered yet */
+	static boolean canAddTableURL(List<String> registered, String url) {
+		return url.startsWith("http") && !registered.contains(url);
 	}
 
     @FXML

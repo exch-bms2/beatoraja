@@ -110,7 +110,7 @@ public class ScoreDataProperty {
         }
 
         if (useBestGhost) {
-            for (int i=previousNotes; i<notes; i++) {
+            for (int i=previousNotes; i<Math.min(notes, bestGhost.length); i++) {
                 nowbestscore += getExScore(bestGhost[i]);
             }
             nowbestscorerate = maximum == 0 ? 0 : (float) nowbestscore / maximum;
@@ -129,7 +129,7 @@ public class ScoreDataProperty {
         final int maximum = score != null ? score.getRuleMaxScore() : 0;
         final double progressMaximum = score != null ? score.getRuleProgressMaximum(notes) : 0;
         if (useRivalGhost) {
-            for (int i=previousNotes; i<notes; i++) {
+            for (int i=previousNotes; i<Math.min(notes, rivalGhost.length); i++) {
                 nowrivalscore += getExScore(rivalGhost[i]);
             }
             nowrivalscorerate = maximum == 0 ? 0 : (float) nowrivalscore / maximum;

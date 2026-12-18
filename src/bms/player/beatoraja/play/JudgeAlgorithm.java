@@ -54,6 +54,14 @@ public enum JudgeAlgorithm {
 		return -1;
 	}
 	
+	/** リプレイから読んだ名前が使えるか / Whether a name read from a replay can be used */
+	public static boolean isKnown(String algorithm) {
+		for (JudgeAlgorithm value : values()) {
+			if (value.name().equals(algorithm)) return true;
+		}
+		return false;
+	}
+
 	public interface JudgeFunction {
 		/**
 		 * ２つのノーツを比較する

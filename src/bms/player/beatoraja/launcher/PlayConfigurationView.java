@@ -168,7 +168,7 @@ public class PlayConfigurationView implements Initializable {
 	@FXML
 	private NumericSpinner<Integer> notesdisplaytiming;
 	@FXML
-	private CheckBox notesdisplaytimingautoadjust;
+	private ComboBox<Integer> notesdisplaytimingautoadjust;
 	@FXML
 	private CheckBox bpmguide;
 	@FXML
@@ -398,6 +398,8 @@ public class PlayConfigurationView implements Initializable {
 		initComboBox(seventoninetype, seventoninestring);
 		initComboBox(gaugeop, new String[] { "ASSIST EASY", "EASY", "NORMAL", "HARD", "EX-HARD", "HAZARD" });
 		initComboBox(fixhispeed, new String[] { "OFF", "START BPM", "MAX BPM", "MAIN BPM", "MIN BPM" });
+		initComboBox(notesdisplaytimingautoadjust, new String[] { "OFF", arg1.getString("AUTOADJUST_FAST"),
+				arg1.getString("AUTOADJUST_STANDARD"), arg1.getString("AUTOADJUST_SLOW"), arg1.getString("AUTOADJUST_SONG") });
 		playconfig.getItems().setAll(PlayMode.values());
 		initComboBox(lntype, new String[] { "LONG NOTE", "CHARGE NOTE", "HELL CHARGE NOTE" });
 		initComboBox(gaugeautoshift, new String[] { "NONE", "CONTINUE", "SURVIVAL TO GROOVE","BEST CLEAR","SELECT TO UNDER" });
@@ -640,7 +642,7 @@ public class PlayConfigurationView implements Initializable {
 		lntype.getSelectionModel().select(player.getLnmode());
 
 		notesdisplaytiming.getValueFactory().setValue(player.getJudgetiming());
-		notesdisplaytimingautoadjust.setSelected(player.isNotesDisplayTimingAutoAdjust());
+		notesdisplaytimingautoadjust.setValue(player.getNotesDisplayTimingAutoAdjustMode());
 
 		bpmguide.setSelected(player.isBpmguide());
 		gaugeautoshift.setValue(player.getGaugeAutoShift());
@@ -754,7 +756,7 @@ public class PlayConfigurationView implements Initializable {
 		player.setGauge(gaugeop.getValue());
 		player.setLnmode(lntype.getValue());
 		player.setJudgetiming(getValue(notesdisplaytiming));
-		player.setNotesDisplayTimingAutoAdjust(notesdisplaytimingautoadjust.isSelected());
+		player.setNotesDisplayTimingAutoAdjustMode(notesdisplaytimingautoadjust.getValue() != null ? notesdisplaytimingautoadjust.getValue() : 0);
 
 		player.setBpmguide(bpmguide.isSelected());
 		player.setGaugeAutoShift(gaugeautoshift.getValue());

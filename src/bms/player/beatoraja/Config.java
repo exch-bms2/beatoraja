@@ -35,7 +35,7 @@ public class Config implements Validatable {
 	public static final int ANALOG_TICKS_PER_SCROLL_MIN = 1;
 	public static final int ANALOG_TICKS_PER_SCROLL_MAX = 1000;
 
-	private static final long MAX_CONFIG_FILE_SIZE = 1024 * 1024;
+	private static final long MAX_CONFIG_FILE_SIZE = 16 * 1024 * 1024;
 	private static final int MAX_CONFIG_PATH_LENGTH = 4096;
 	private static final int MAX_CONFIG_LIST_ENTRIES = 128;
 	
@@ -820,6 +820,10 @@ public class Config implements Validatable {
 		Config config = null;
 		if (Files.exists(configpath)) {
 			config = read(configpath, StandardCharsets.UTF_8);
+			if (config == null) {
+				// 初期設定で上書きされる前に残す。 / Keep it before the defaults overwrite it.
+				SafeFiles.keepCopy(configpath, "config_sys_backup");
+			}
 		} else if(Files.exists(configpath_old)) {
 			// 旧コンフィグ読み込み。そのうち削除
 			config = read(configpath_old, StandardCharsets.UTF_8);
@@ -861,10 +865,10 @@ public class Config implements Validatable {
 		Json json = new Json();
 		json.setUsePrototypes(false);
 		json.setOutputType(OutputType.json);
-		try (Writer writer = new OutputStreamWriter(new FileOutputStream(configpath.toFile()), StandardCharsets.UTF_8)) {
-			writer.write(json.prettyPrint(config));
-			writer.flush();
-		} catch (IOException e) {
+		try {
+			SafeFiles.write(configpath, json.prettyPrint(config).getBytes(StandardCharsets.UTF_8));
+		} catch (IOException | RuntimeException e) {
+			Logger.getGlobal().severe("設定ファイルの保存失敗 : " + e);
 			e.printStackTrace();
 		}
 	}

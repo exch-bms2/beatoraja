@@ -246,7 +246,7 @@ public final class RivalDataAccessor implements AutoCloseable {
 		syncExecutor.shutdownNow();
 	}
 
-	private ScoreData[] convert(IRScoreData[] irscores) {
+	static ScoreData[] convert(IRScoreData[] irscores) {
 		return Stream.of(irscores).map(irscore -> {
 			final ScoreData score = new ScoreData();
 			score.setSha256(irscore.sha256);
@@ -268,7 +268,7 @@ public final class RivalDataAccessor implements AutoCloseable {
 			score.setLms(irscore.lms);
 			score.setCombo(irscore.maxcombo);
 			score.setNotes(irscore.notes);
-			score.setPassnotes(irscore.passnotes != 0 ? irscore.notes : irscore.passnotes);
+			score.setPassnotes(irscore.passnotes);
 			score.setMinbp(irscore.minbp);
 			score.setAvgjudge(irscore.avgjudge);
 			score.setOption(irscore.option);

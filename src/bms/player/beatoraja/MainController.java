@@ -16,6 +16,7 @@ import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFont
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.utils.*;
 
+import bms.model.BMSModel;
 import bms.player.beatoraja.AudioConfig.DriverType;
 import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.MessageRenderer.Message;
@@ -42,6 +43,7 @@ import bms.player.beatoraja.select.bar.TableBar;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
 import bms.player.beatoraja.skin.SkinProperty;
+import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.SystemFontFactory;
 import bms.player.beatoraja.skin.FontRenderRetirement;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
@@ -310,6 +312,7 @@ public final class MainController {
 	public void changeState(MainStateType state) {
 		if (bms.player.beatoraja.preview.PreviewGuard.blocks("state change")) return;
 		final long transitionStart = config.isMemoryDiagnostics() ? System.nanoTime() : 0;
+		state = playableState(state, resource);
 		// プレイ画面の読み込みが始まる前に止める。 / Held before the play screen starts loading.
 		songWritesHeld = state == MainStateType.DECIDE || state == MainStateType.PLAY;
 		final MainState newState = switch (state) {
@@ -359,6 +362,38 @@ public final class MainController {
 		}
 		updateInputProcessor();
 		if (stateChanged) memoryDiagnostics.transitionComplete(this, current.type.name(), transitionStart);
+	}
+
+	/**
+	 * 譜面を読み直せなかったとき(プレイ中にファイルが消えた・移動した)は、プレイ画面ではなく選曲画面へ行く。
+	 * Goes to music selection when the chart could not be reloaded, e.g. its file was removed or moved during play.
+	 */
+	MainStateType playableState(MainStateType state, PlayerResource resource) {
+		if (state != MainStateType.PLAY) return state;
+		final String problem = unplayableReason(resource);
+		if (problem == null) return state;
+		Logger.getGlobal().warning("選曲画面に戻ります : " + problem);
+		if (messageRenderer != null) {
+			messageRenderer.addMessage(problem, 5000, Color.RED, 0);
+		}
+		resource.getPlayerConfig().setGauge(resource.getOrgGaugeOption());
+		return MainStateType.MUSICSELECT;
+	}
+
+	private static String unplayableReason(PlayerResource resource) {
+		final BMSModel model = resource.getBMSModel();
+		if (model == null) return "譜面ファイルを読み込めませんでした";
+		// bmson の popn-5k など、プレイスキンの種類が無いモード。 / Modes without any play skin type, e.g. bmson popn-5k.
+		if (SkinType.getPlaySkinType(model.getMode(), false) == null) {
+			return "この譜面のキーモードには対応していません : " + model.getMode();
+		}
+		// 途中で終わったコースのリプレイには、残りの曲の分が無い。 / A replay of a failed course has nothing for its remaining songs.
+		if (resource.getPlayMode() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.REPLAY
+				&& resource.getCourseBMSModels() != null && resource.getCourseReplay().length > 0
+				&& resource.getCurrentCourseReplay() == null) {
+			return "コースリプレイはここまでです";
+		}
+		return null;
 	}
 
 	private void updateInputProcessor() {
@@ -677,13 +712,13 @@ public final class MainController {
             // event - move pressed
             if (input.isMousePressed()) {
                 input.setMousePressed();
-                if (current != keyconfig || keyconfig.drawsSkin())
+                if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin()))
                     current.getSkin().mousePressed(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
             }
             // event - move dragged
             if (input.isMouseDragged()) {
                 input.setMouseDragged();
-                if (current != keyconfig || keyconfig.drawsSkin())
+                if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin()))
                     current.getSkin().mouseDragged(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
             }
 
@@ -752,6 +787,7 @@ public final class MainController {
 				selector.getBarManager().updateBar();
 			}
 			updateSongMessage();
+			updateResourceMessage();
 			while (!downloadedFolders.isEmpty()) {
 				this.updateSong(downloadedFolders.poll());
 			}
@@ -1066,10 +1102,19 @@ public final class MainController {
 	private SongUpdateTask songMessageTask;
 	private long songMessageTime;
 
-	private ResourceBackfill resourceBackfill;
+	private volatile ResourceBackfill resourceBackfill;
+	private Message resourceMessage;
+	private long resourceMessageTime;
 
-	/** Checks charts registered before the resource check existed; idles during play and song updates. */
+	/**
+	 * Checks charts registered before the resource check existed; idles during play and song updates.
+	 * It reads every such chart, so it only runs when background song updates are enabled. Each chart is
+	 * checked when played anyway.
+	 */
 	private void startResourceBackfill() {
+		if (!config.isUpdatesong()) {
+			return;
+		}
 		if (disposing || getSongDatabase() == null || (resourceBackfill != null && resourceBackfill.isAlive())) {
 			return;
 		}
@@ -1125,6 +1170,35 @@ public final class MainController {
 		}
 	}
 
+	/** 既存譜面のリソースチェックの進捗を選曲画面に表示する(メインスレッド) */
+	private void updateResourceMessage() {
+		final ResourceBackfill backfill = resourceBackfill;
+		// 楽曲更新中はチェックが止まるので、更新の進捗だけを出す。 / The check waits for song updates, which show their own progress.
+		final ResourceBackfill.Progress progress = backfill != null && songUpdates.current() == null ? backfill.progress() : null;
+		if (progress == null) {
+			if (resourceMessage != null) {
+				resourceMessage.stop();
+				resourceMessage = null;
+			}
+			return;
+		}
+		if (current != selector) {
+			return;
+		}
+		final long now = System.currentTimeMillis();
+		if (resourceMessage != null && now - resourceMessageTime < 200) {
+			return;
+		}
+		final String text = "checking song files : " + progress.processed() + " / " + progress.total()
+				+ " (" + (int) (progress.processed() * 100L / progress.total()) + "%)";
+		if (resourceMessage == null) {
+			resourceMessage = messageRenderer.addMessage(text, text + "0123456789", Color.CYAN, 1);
+		} else {
+			resourceMessage.setText(text);
+		}
+		resourceMessageTime = now;
+	}
+
 	private static String songUpdateText(SongUpdateTask task) {
 		final SongUpdateTask.Progress progress = task.progress();
 		return "updating folder : " + (task.path() == null ? "ALL" : task.path()) + switch (progress.phase()) {
@@ -1173,12 +1247,17 @@ public final class MainController {
 
 		public void run() {
 			Message message = messageRenderer.addMessage(this.message, Color.CYAN, 1);
-			TableData td = accessor.getAccessor().read();
-			if (td != null) {
-				accessor.getAccessor().write(td);
-				accessor.setTableData(td);
+			try {
+				TableData td = accessor.getAccessor().read();
+				if (td != null) {
+					accessor.getAccessor().write(td);
+					accessor.setTableData(td);
+				}
+			} catch (RuntimeException e) {
+				Logger.getGlobal().log(java.util.logging.Level.WARNING, "難易度表更新失敗", e);
+			} finally {
+				message.stop();
 			}
-			message.stop();
 		}
 	}
 

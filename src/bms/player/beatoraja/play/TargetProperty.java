@@ -608,15 +608,17 @@ class InternetRankingTargetProperty extends TargetProperty {
             return courseScore(main, "NO DATA", 0);
         }
         var score = ranking.getScore(getTargetRank(previousBest != null ? previousBest.getExscore() : 0, ranking));
-        var result = courseScore(main, score.player.isEmpty() ? "YOU" : score.player, score.getExscore());
+        var result = courseScore(main, score.player == null || score.player.isEmpty() ? "YOU" : score.player, score.getExscore());
         copyIRJudgments(result, score, courseNotes(main));
         return result;
     }
 
-    private int getTargetRank(int nowscore, RankingData ranking) {
+    int getTargetRank(int nowscore, RankingData ranking) {
         return switch (target) {
             case NEXT -> {
-                int rank = 0;
+                // 全員より低いときは最下位の下にいるとみなし、そこから value 人上を狙う(ライバルの NEXT と同じ)。
+                // Below everyone counts as one place under the last, as rival NEXT does: not the top player.
+                int rank = Math.max(ranking.getTotalPlayer() - value, 0);
                 for (int i = 0; i < ranking.getTotalPlayer(); i++) {
                     if (ranking.getScore(i).getExscore() <= nowscore) { rank = Math.max(i - value, 0); break; }
                 }

@@ -203,7 +203,7 @@ public class FolderEditorView implements Initializable {
 			for (int j = 0; j < songs.length; j++) {
 				SongData ts = songs[j];
 				if((ts.getMd5().length() != 0 && song.getMd5().length() != 0 && ts.getMd5().equals(song.getMd5())) ||
-						(ts.getMd5().length() != 0 && song.getMd5().length() != 0 && ts.getSha256().equals(song.getSha256()))) {
+						(ts.getSha256().length() != 0 && ts.getSha256().equals(song.getSha256()))) {
 					if (sb.length() > 0) {
 						sb.append(", ");
 					}

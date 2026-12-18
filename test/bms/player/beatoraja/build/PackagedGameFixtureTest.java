@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import bms.player.beatoraja.TestFiles;
 
 /** Offline contract/negative fixtures only; not Launcher/GL or real shutdown evidence. */
 public final class PackagedGameFixtureTest {
@@ -72,7 +73,7 @@ public final class PackagedGameFixtureTest {
             rejects(() -> PackagedGameIntegrationTest.validate(root, 1));
             System.out.println("PackagedGameFixtureTest passed (isolation/traversal/chart/evidence/leaked-input/nonzero-exit contracts; NO GUI)");
         } finally {
-            try (var files = Files.walk(parent)) { for (Path path : files.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path); }
+            TestFiles.deleteTree(parent);
         }
     }
     private static void save(Properties report, Path evidence) throws Exception {

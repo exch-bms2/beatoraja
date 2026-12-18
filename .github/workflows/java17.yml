@@ -53,6 +53,12 @@ jobs:
           validate-wrappers: true
           dependency-graph: disabled
           cache-read-only: ${{ github.event_name != 'push' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+      # Loaded by the packaged FFmpeg in the ZIP probe; desktop systems have them, the runner image may not.
+      - name: Install FFmpeg system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libasound2t64 libpulse0 libxcb-shm0 libxcb1 libdrm2
       - name: Check clean-checkout build inputs and CI helpers
         id: preflight
         run: |
@@ -200,10 +206,11 @@ jobs:
           validate-wrappers: true
           dependency-graph: disabled
           cache-read-only: ${{ github.event_name != 'push' || github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+      # The ALSA, PulseAudio, XCB and DRM libraries are loaded by the packaged FFmpeg in the ZIP probe.
       - name: Install X11 build dependencies (no display server)
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y build-essential cmake python3 curl binutils libc-bin libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev
+          sudo apt-get install --no-install-recommends -y build-essential cmake python3 curl binutils libc-bin libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev libasound2t64 libpulse0 libxcb-shm0 libxcb1 libdrm2
       - name: Check clean-checkout build inputs and CI helpers
         id: preflight
         run: |

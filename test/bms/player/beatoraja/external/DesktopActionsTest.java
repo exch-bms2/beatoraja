@@ -31,7 +31,8 @@ public final class DesktopActionsTest {
             return;
         }
         testGdxActions();
-        testMacArguments();
+        // Windows has no path with these characters, and never runs the macOS helpers.
+        if (!System.getProperty("os.name").startsWith("Windows")) testMacArguments();
         testProcessLifecycle();
         testNoDirectAwtReferences();
         check(!DesktopActions.openPath(null), "Null path returns failure");

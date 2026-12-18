@@ -1,9 +1,17 @@
 package bms.player.beatoraja.skin.lr2;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import com.badlogic.gdx.utils.IntIntMap;
 import com.badlogic.gdx.utils.ObjectMap;
@@ -19,7 +27,25 @@ import bms.player.beatoraja.skin.property.*;
  */
 public abstract class LR2SkinLoader extends SkinLoader {
 
+	private static final Charset MS932 = Charset.forName("MS932");
+
 	private final Map<String, Command<LR2SkinLoader>> commands = new HashMap<>();
+
+	/**
+	 * LR2 のスキンファイルを Shift_JIS(MS932)の行として読む。
+	 * LR2 と同じく、Shift_JIS として読めないバイト(UTF-8 で保存したファイルなど)は置き換えて読み続ける。
+	 * Reads an LR2 skin file as MS932 lines; bytes MS932 cannot decode are replaced, as in LR2, instead of failing.
+	 */
+	static Stream<String> readLines(Path f) throws IOException {
+		BufferedReader reader = new BufferedReader(new InputStreamReader(Files.newInputStream(f), MS932));
+		return reader.lines().onClose(() -> {
+			try {
+				reader.close();
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		});
+	}
 
 	protected IntIntMap op = new IntIntMap();
 

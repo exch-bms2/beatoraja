@@ -1,19 +1,22 @@
 package bms.player.beatoraja.song;
 
+import java.io.File;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 
 public class SongUtils {
 
 	private static final int Polynomial = 0xEDB88320;
 
+	/** 選曲画面の最上位を表すCRC / CRC of the top level of the select screen */
+	static final String ROOT_CRC = "e2977170";
+
 	public static String crc32(String path, String[] rootdirs, String bmspath) {
-		for (String s : rootdirs) {
-			if (Paths.get(s).toAbsolutePath().getParent().toString().equals(path)) {
-				return "e2977170";
-			}
+		if (rootdirs.length > 0 && isTopLevel(Paths.get(path).toAbsolutePath(), rootdirs)) {
+			return ROOT_CRC;
 		}
 
-		if (path.startsWith(bmspath)) {
+		if (path.startsWith(bmspath + File.separator)) {
 			path = path.substring(bmspath.length() + 1);
 		}
 		final int previousCrc32 = 0;
@@ -30,6 +33,19 @@ public class SongUtils {
 		return Integer.toHexString(~crc); // same as crc ^ 0xFFFFFFFF
 	}
 	
+	/** ルートフォルダの親かどうか。別のルートの中にあるフォルダは、そのルートの中に表示するので含めない。 / Whether this is a root's parent, unless it is itself inside a root. */
+	private static boolean isTopLevel(Path path, String[] rootdirs) {
+		boolean parent = false;
+		for (String s : rootdirs) {
+			final Path root = Paths.get(s).toAbsolutePath();
+			if (path.startsWith(root)) {
+				return false;
+			}
+			parent |= path.equals(root.getParent());
+		}
+		return parent;
+	}
+
 	public static String[] illegalsongs = {
 		     "008c13e1e7614f0e5a7fd0894d11f1e370b1e868179399dfe94e50849e88fbc4",
 		     "0481b2e5006d4a9036d23f0f68b730f646f11c556596ed694bfbf30b2157715b",

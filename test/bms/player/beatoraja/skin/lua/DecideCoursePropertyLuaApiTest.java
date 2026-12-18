@@ -461,8 +461,8 @@ public final class DecideCoursePropertyLuaApiTest {
         ScoreData previousSong;
         PlayerData player;
         private TestScoreDatabase() throws ClassNotFoundException { super(":memory:"); }
-        @Override public ScoreData getScoreData(String hash, int mode) { return hash.length() > 64 ? previousCourse : previousSong; }
-        @Override public void setScoreData(ScoreData score) {}
+        @Override public ScoreData findScoreData(String hash, int mode) { return hash.length() > 64 ? previousCourse : previousSong; }
+        @Override public boolean setScoreData(ScoreData score) { return true; }
         @Override public PlayerData getPlayerData() { return player; }
         @Override public void setPlayerData(PlayerData player) { this.player = player; }
     }
