@@ -128,7 +128,7 @@ public final class PackagedGameIntegrationTest {
                     .filter(line -> line.contains("Skin Font load failed")).collect(java.util.stream.Collectors.joining("\n"));
             if (!fontWarnings.isEmpty()) {
                 Files.writeString(diagnostics.resolve("known-font-warnings.txt"), fontWarnings + "\n");
-                System.out.println("WARNING: lifecycle passed, but bundled default-skin font paths failed; see known-font-warnings.txt. Text completeness is NOT certified.");
+                throw new AssertionError("Bundled default-skin font load failed; see known-font-warnings.txt");
             }
             passed = true;
             System.out.println("PackagedGameIntegrationTest passed: actual packaged JavaFX START -> MainController SELECT/PLAY/RESULT/SELECT -> exit; input stopped/devices released; child OS exit code 0");
