@@ -27,6 +27,50 @@ public final class SkinImage extends SkinObject {
 	private final IntegerProperty ref;
 
 	private TextureRegion currentImage;
+	private int[] patch;
+	private TextureRegion patchSource;
+	private TextureRegion[] parts;
+	private float scaleX, scaleY;
+
+	public static void validatePatch(int[] p, int w, int h) {
+		if (p.length != 4 || p[0] < 0 || p[1] < 0 || p[2] < 0 || p[3] < 0
+				|| w > 0 && (long)p[0]+p[2] >= w || h > 0 && (long)p[1]+p[3] >= h)
+			throw new IllegalArgumentException("Invalid ninepatch [left, top, right, bottom]");
+	}
+
+	public void setNinePatch(int[] patch, float sx, float sy) {
+		this.patch = patch.clone();
+		scaleX = sx;
+		scaleY = sy;
+		parts = new TextureRegion[9];
+		for (int i = 0; i < 9; i++) parts[i] = new TextureRegion();
+	}
+
+	private void drawPatch(SkinObjectRenderer sprite, float x, float y) {
+		if (currentImage == null || region.width <= 0 || region.height <= 0) return;
+		int l = patch[0], t = patch[1], r = patch[2], b = patch[3];
+		if (patchSource != currentImage) {
+			int w = currentImage.getRegionWidth(), h = currentImage.getRegionHeight();
+			validatePatch(patch, w, h);
+			for (int i = 0; i < 9; i++) {
+				int col = i%3, row = i/3;
+				parts[i].setRegion(currentImage, col == 0 ? 0 : col == 1 ? l : w-r,
+						row == 0 ? 0 : row == 1 ? t : h-b, col == 0 ? l : col == 1 ? w-l-r : r,
+						row == 0 ? t : row == 1 ? h-t-b : b);
+			}
+			patchSource = currentImage;
+		}
+		float sx = Math.min(scaleX, region.width / Math.max(1,l+r));
+		float sy = Math.min(scaleY, region.height / Math.max(1,t+b));
+		for (int i = 0; i < 9; i++) {
+			int col = i%3, row = i/3;
+			float w = col == 0 ? l*sx : col == 1 ? region.width-(l+r)*sx : r*sx;
+			float h = row == 0 ? t*sy : row == 1 ? region.height-(t+b)*sy : b*sy;
+			if (w > 0 && h > 0) draw(sprite, parts[i],
+					x + (col == 0 ? 0 : col == 1 ? l*sx : region.width-r*sx),
+					y + (row == 0 ? region.height-t*sy : row == 1 ? b*sy : 0), w,h);
+		}
+	}
 	
 	private final Array<SkinSource> removedSources = new Array<SkinSource>();
 	
@@ -141,6 +185,7 @@ public final class SkinImage extends SkinObject {
 	}
 
 	public void draw(SkinObjectRenderer sprite) {
+		if (patch != null && angle == 0) { drawPatch(sprite, region.x, region.y); return; }
     	if(image[0] instanceof SkinSourceMovie) {
     		setImageType(3);
             draw(sprite, currentImage, region.x, region.y, region.width, region.height);
@@ -151,6 +196,7 @@ public final class SkinImage extends SkinObject {
 	}
 
 	public void draw(SkinObjectRenderer sprite, float offsetX, float offsetY) {
+		if (patch != null && angle == 0) { drawPatch(sprite, region.x + offsetX, region.y + offsetY); return; }
 		if(image[0] instanceof SkinSourceMovie) {
 			setImageType(3);
 			draw(sprite, currentImage, region.x + offsetX, region.y + offsetY, region.width, region.height);

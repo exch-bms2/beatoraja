@@ -28,6 +28,9 @@ public class JsonSkin {
 		public Filepath[] filepath = new Filepath[0];
 		public Offset[] offset = new Offset[0];
 		public CustomNumber[] number = new CustomNumber[0];
+		public Shape[] shape = new Shape[0];
+		public ThemeColor[] color = new ThemeColor[0];
+		public Group[] group = new Group[0];
 		public Source[] source = new Source[0];
 		public Font[] font = new Font[0];
 		public Image[] image = new Image[0];
@@ -124,7 +127,32 @@ public class JsonSkin {
 		public int type;
 	}
 
-	public static class Image {
+	public static class ThemeColor {
+		public String id, value;
+	}
+
+	public static class Group {
+		public String id;
+		public String[] children = new String[0];
+	}
+
+	public static class Pointer {
+		public Event onClick, onRightClick, onPress, onRelease, onDoubleClick;
+		public Event onMouseEnter, onMouseLeave, onWheel, onDrag, onFocus, onBlur;
+		public String hitShape;
+		public Rect hitRect;
+	}
+
+	public static class Shape extends Pointer {
+		public String id, type = "rect", color = "#FFFFFF", borderColor = "#FFFFFF", endColor;
+		public int radius, borderWidth, startAngle, sweep = 360;
+		public float[] points;
+		public Event act;
+		public int click;
+	}
+
+	public static class Image extends Pointer {
+		public int[] ninepatch;
 		public String id;
 		public String src;
 		public int x;
@@ -465,7 +493,7 @@ public class JsonSkin {
 		public Destination graph;
 	}
 
-	public static class Destination {
+	public static class Destination extends Pointer {
 		public String id;
 		public int blend;
 		public int filter;
@@ -522,6 +550,7 @@ public class JsonSkin {
 	}
 
 	public static class Animation {
+		public String color, easing;
 		public int time = Integer.MIN_VALUE;
 
 		public int x = Integer.MIN_VALUE;

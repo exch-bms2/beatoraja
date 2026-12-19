@@ -1,7 +1,7 @@
 -- Key configuration screen. Coordinates use the skin's bottom-left origin.
 -- IDs are listed in docs/keyconfig-skin.md.
 local header = {
-	type = 8,
+	type = 8, apiVersion = 2, requires = {"shape", "color", "pointer"},
 	name = "beatoraja default (lua)",
 	w = 1280,
 	h = 720,
@@ -22,6 +22,8 @@ local ROWS = 16 -- KeyConfiguration.LIST_ROWS
 local function main()
 	local skin = {}
 	for k, v in pairs(header) do skin[k] = v end
+	skin.color = {{id = "rim", value = "#E9B98F"}, {id = "disc", value = "#3B2F29"}}
+	skin.shape = {{id = "spindle", type = "circle", color = "rim"}}
 	skin.source = {{id = "palette", path = "palette.png"}}
 	skin.font = {{id = 0, path = "../../../font/VL-Gothic-Regular.ttf"}}
 	skin.image = {{id = "white", src = "palette", x = 0, y = 0, w = 1, h = 1}}
@@ -155,9 +157,29 @@ local function main()
 	end
 	-- Turntable: forward (upper half) and reverse (lower half)
 	local function scratch(m, first, x, y, w, h)
-		local half = h / 2 - 3
-		key(m, first, x, y + h - half, w, half, c.field, c.text, 2, "F-SCR")
-		key(m, first + 1, x, y, w, half, c.field, c.text, 2, "R-SCR")
+		local size = math.min(w, h)
+		local cx, cy = x + w / 2, y + h / 2
+		for side = 0, 1 do
+			local k = first + side - 1
+			local id = "disc-" .. m .. "-" .. first .. "-" .. side
+			local function arc(suffix, pad, color, op, event)
+				table.insert(skin.shape, {id = id .. suffix, type = "arc", startAngle = side * 180 + 2,
+					sweep = 176, color = color, act = event})
+				place(id .. suffix, cx - size/2 - pad, cy - size/2 - pad, size + 2*pad, size + 2*pad,
+					{255, 255, 255}, {op = op})
+			end
+			arc("-edge", 4, "#60504A", {m})
+			arc("-selected", 4, "rim", {m, 3400 + k})
+			arc("-waiting", 4, "#D6604A", {m, 3500 + k})
+			arc("-face", 0, "disc", {m}, 3300 + k)
+			local labelY = side == 0 and cy + size/2 - 19 or cy - size/2 + 7
+			text(id .. "-caption", side == 0 and "F-SCR" or "R-SCR", cx, labelY, size - 24, 11, c.accent, nil, 1, {m})
+			local keyY = side == 0 and cy + 9 or cy - 21
+			text(id .. "-kb", nil, cx, keyY, size - 14, 11, c.text, 3400 + k, 1, {m})
+			text(id .. "-pad", nil, cx, side == 0 and cy + size/2 + 10 or cy - size/2 - 21,
+				size, 11, c.muted, 3500 + k, 1, {m})
+		end
+		place("spindle", cx - 5, cy - 5, 10, 10, {255,255,255}, {op = {m}})
 	end
 	local function startSelect(m, first)
 		key(m, first, 330, 556, 104, 58, c.field, c.text, 2, "START")

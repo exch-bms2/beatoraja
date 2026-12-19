@@ -33,6 +33,11 @@ local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_m
 | named_event | イベント名を act と event_exec で使用 |
 | property_probe | main_state の has_* による登録確認 |
 | keyconfig.per_key | [キー単位の参照と操作](keyconfig-skin.md) |
+| shape / color | 図形と名前付きカラー |
+| group / easing | 相対配置、透明度、表示条件、補間 |
+| pointer / ninepatch | マウスイベント、クリック領域、9 スライス |
+
+詳細は [描画とマウス操作](skin-ui.md) を参照してください。
 
 ## 名前と ID の一覧
 

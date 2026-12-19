@@ -56,6 +56,17 @@ public final class SkinApiLoaderTest {
     private static final class LuaProbe extends LuaSkinLoader {
         void verifyDefinition() {
             try {
+                var ui = fromLuaValue(JsonSkin.Skin.class, lua.exec("""
+                        assert(skin_api.supports("pointer") and skin_api.supports("shape"))
+                        return {shape={{id="disc",type="arc",onClick="keyconfig_assign"}},
+                            image={{id="bar",ninepatch={1,2,3,4},onWheel="change_skin"}},
+                            destination={{id="bar",hitRect={x=-2,y=-3,w=54,h=56},
+                                dst={{color="#FF00FF",easing="easeOutCubic"}}}}}
+                        """));
+                check(ui.image[0].onWheel.getEventId() == 190 && ui.shape[0].onClick.getEventId() == 3101,
+                        "Lua pointer events");
+                check(ui.image[0].ninepatch[3] == 4 && ui.destination[0].hitRect.x == -2
+                        && ui.destination[0].dst[0].easing.equals("easeOutCubic"), "Lua layout");
                 verify(fromLuaValue(JsonSkin.Skin.class, lua.exec("""
                         return {type=8,image={{ref="keyconfig_mode",act="keyconfig_mode",timer="timer_ready"}},
                             text={{ref="keyconfig_mode"},{ref="key1"},{ref=3100}},

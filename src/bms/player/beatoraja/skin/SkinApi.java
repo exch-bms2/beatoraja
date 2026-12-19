@@ -8,7 +8,8 @@ public final class SkinApi {
 
     public static final int VERSION = 2;
     private static final Set<String> FEATURES = Set.of(
-            "named_ref", "named_event", "property_probe", "keyconfig.per_key");
+            "named_ref", "named_event", "property_probe", "keyconfig.per_key",
+            "shape", "color", "group", "pointer", "ninepatch", "easing");
 
     public static boolean supports(String name) {
         return name != null && FEATURES.contains(name);

@@ -23,6 +23,12 @@ public final class SkinValidator {
         Logger.getGlobal().warning("Unknown skin field: " + owner.getSimpleName() + "." + name + hint);
     }
 
+    private static void pointer(JsonSkin.Pointer p, String field, Set<Integer> custom, List<String> issues) {
+        for (var event : new Event[]{p.onClick, p.onRightClick, p.onPress, p.onRelease, p.onDoubleClick,
+                p.onMouseEnter, p.onMouseLeave, p.onDrag, p.onWheel, p.onFocus, p.onBlur})
+            action(event, field, custom, issues);
+    }
+
     private static void action(Event event, String field, Set<Integer> custom, List<String> issues) {
         if (event == null) return;
         int id = event.getEventId();
@@ -32,6 +38,13 @@ public final class SkinValidator {
 
     public static List<String> validate(JsonSkin.Skin skin, SkinType type) {
         List<String> issues = new ArrayList<>();
+        if (skin.destination != null) {
+            try {
+                new SkinUi(skin);
+            } catch (IllegalArgumentException e) {
+                issues.add(e.getMessage());
+            }
+        }
         String problem = SkinApi.incompatibility(skin.apiVersion, skin.requires);
         if (problem != null) issues.add(problem);
         if (skin.type != type.getId()) issues.add("type: expected " + type + ", got " + skin.type);
@@ -96,7 +109,7 @@ public final class SkinValidator {
         for (var judge : skin.judge) embedded.add(judge.id);
         Set<String> objects = new HashSet<>();
         for (var field : JsonSkin.Skin.class.getFields()) {
-            if (Set.of("destination", "font", "source").contains(field.getName())) continue;
+            if (Set.of("destination", "font", "source", "color").contains(field.getName())) continue;
             try {
                 Object value = field.get(skin);
                 if (value == null) continue;
@@ -118,9 +131,21 @@ public final class SkinValidator {
             issues.add("destination: empty");
             return issues;
         }
+        for (var group : skin.group) {
+            if (Arrays.stream(skin.destination).filter(d -> Objects.equals(d.id, group.id)).count() != 1)
+                issues.add("group " + group.id + ": expected one destination");
+            for (String child : group.children)
+                if (!objects.contains(child)) issues.add("group " + group.id + ": unknown child " + child);
+        }
+        for (var shape : skin.shape) {
+            action(shape.act, "shape " + shape.id, events, issues);
+            pointer(shape, "shape " + shape.id, events, issues);
+        }
+        for (var image : skin.image) pointer(image, "image " + image.id, events, issues);
         for (int i = 0; i < skin.destination.length; i++) {
             var d = skin.destination[i];
             String field = "destination[" + i + "] (" + d.id + ")";
+            pointer(d, field, events, issues);
             if (d.id == null || d.id.isBlank()) issues.add(field + ".id: missing");
             else if (!objects.contains(d.id) && !d.id.matches("-[0-9]+")) issues.add(field + ".id: unknown object");
             for (int op : d.getOptionIds())

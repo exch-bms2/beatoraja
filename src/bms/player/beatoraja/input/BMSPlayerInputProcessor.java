@@ -156,6 +156,24 @@ public class BMSPlayerInputProcessor {
 	int mousey;
 	int mousebutton;
 	boolean mousepressed;
+	private int releasedButton = -1;
+	private int releasedX, releasedY;
+
+	public void mouseReleased(int x, int y, int button, Resolution resolution) {
+		if (Gdx.graphics.getWidth() <= 0 || Gdx.graphics.getHeight() <= 0) return;
+		releasedX = MouseCoordinates.skinX(x, resolution.width, Gdx.graphics.getWidth());
+		releasedY = MouseCoordinates.skinY(y, resolution.height, Gdx.graphics.getHeight());
+		releasedButton = button;
+	}
+
+	public int consumeRelease() {
+		int button = releasedButton;
+		releasedButton = -1;
+		return button;
+	}
+
+	public int getReleasedX() { return releasedX; }
+	public int getReleasedY() { return releasedY; }
 	boolean mousedragged;
 	private boolean mouseMoved = false;
 
@@ -817,6 +835,7 @@ public class BMSPlayerInputProcessor {
 			long now = System.nanoTime() / 1000 - starttime;
 			for (int key = 0; key < keystate.length; key++)
 				if (keystate[key]) queuedKeyChanged(kbinput, now, key, false);
+			releasedButton = -1;
 			startPressed = selectPressed = mousepressed = mousedragged = false;
             controllerStartMask = controllerSelectMask = 0;
 			mouseMoved = false;

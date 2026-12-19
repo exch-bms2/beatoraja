@@ -396,7 +396,8 @@ public class KeyBoardInputProcesseor extends BMSPlayerInputDevice implements Inp
 		return false;
 	}
 
-	public boolean touchUp(int arg0, int arg1, int arg2, int arg3) {
+	public boolean touchUp(int x, int y, int pointer, int button) {
+		bmsPlayerInputProcessor.mouseReleased(x, y, button, resolution);
 		return false;
 	}
 

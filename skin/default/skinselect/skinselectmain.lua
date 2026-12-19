@@ -1,5 +1,6 @@
 -- Coordinates use the skin's bottom-left origin. Keep legacy event IDs intact.
 local header = {
+    apiVersion = 2, requires = {"shape", "color", "group", "easing", "pointer", "named_event"},
     type = 9, name = "beatoraja default (lua)",
     w = 1280, h = 720, scene = 3000, input = 500, fadeout = 500,
     property = {}, filepath = {}
@@ -8,6 +9,12 @@ local header = {
 local function main()
     local skin = {}
     for k, v in pairs(header) do skin[k] = v end
+    skin.group = {{id = "heading", children = {"title-mark", "title"}}}
+    skin.color = {{id = "accent", value = "#E9B98F"}}
+    skin.shape = {
+        {id = "title-mark", type = "roundrect", radius = 2, color = "accent"},
+        {id = "options-panel", type = "roundrect", radius = 12, color = "#2D2420"}
+    }
     skin.source = {{id = "palette", path = "palette.png"}}
     skin.font = {{id = 0, path = "../../../font/VL-Gothic-Regular.ttf"}}
     skin.image = {
@@ -60,8 +67,12 @@ local function main()
     rect(0, 656, 1280, 1, c.line)
     rect(0, 0, 1280, 64, c.panel)
     rect(0, 64, 1280, 1, c.line)
-    rect(24, 678, 4, 22, c.accent)
-    text("title", "スキン設定", 40, 678, 240, 26, c.text)
+    table.insert(skin.destination, {id = "heading", loop = 180, dst = {
+        {time = 0, x = 16, y = 678, a = 0},
+        {time = 180, x = 24, a = 255, easing = "easeOutCubic"}
+    }})
+    place("title-mark", 0, 0, 4, 22, {255,255,255})
+    text("title", "スキン設定", 16, 0, 240, 26, c.text)
 
     -- All 19 categories remain visible, grouped by purpose.
     local groups = {
@@ -101,6 +112,7 @@ local function main()
     -- Changing skins has a dedicated hit area, separate from preview pause.
     text("skin-heading", "使用するスキン", 232, 234, 400, 14, c.muted)
     button("change-skin", 190, 232, 176, 600, 44, nil, 2)
+    skin.image[#skin.image].onWheel = "change_skin"
     text("skin-prev", "<", 248, 189, 24, 18, c.accent)
     text("skin-name", nil, 532, 189, 504, 18, c.text, 50, 1)
     text("skin-next", ">", 804, 189, 24, 18, c.accent)
@@ -110,7 +122,7 @@ local function main()
     button("seek", 193, 504, 94, 168, 34, "-5秒     /     +5秒", 2)
     button("scenario", 194, 680, 94, 152, 34, "シナリオ切替", 2)
 
-    rect(856, 88, 400, 556, c.panel)
+    place("options-panel", 856, 88, 400, 556, {255,255,255})
     text("custom-heading", "カスタマイズ", 876, 610, 320, 22, c.text)
     text("custom-help", "値の左側で戻す / 右側で進める", 876, 582, 344, 13, c.muted)
     for i = 1, 6 do

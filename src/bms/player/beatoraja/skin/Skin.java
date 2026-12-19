@@ -71,6 +71,8 @@ public class Skin {
 	 * 登録されているスキンオブジェクト
 	 */
 	private Array<SkinObject> objects = new Array<SkinObject>();
+	private final PointerBinding.Input pointer = new PointerBinding.Input(this);
+	private boolean hasPointer;
 	private SkinObject[] objectarray = new SkinObject[0];
 	private final Array<Disposable> resources = new Array<>();
 	private SkinTextInput textInput;
@@ -241,6 +243,7 @@ public class Skin {
 		Logger.getGlobal().info("描画されないことが確定しているSkinObject削除 : " + removes.size + " / " + objects.size);
 		objects.removeAll(removes, true);
 		objectarray = objects.toArray(SkinObject.class);
+		for (var obj : objectarray) hasPointer |= obj.pointer != null;
 		option.clear();
 
 		for(SkinObject obj : objects) {
@@ -369,14 +372,17 @@ public class Skin {
 	/** 例外になった部品はクリックを受け取ったものとして扱う / An object that fails has taken the click */
 	private boolean pressObject(SkinObject obj, MainState state, int button, int x, int y) {
 		try {
-			return obj.mousePressed(state, button, x, y);
+			if (obj.pointer != null && pointer.press(state,obj,button,x,y)) return true;
+			boolean hit = obj.mousePressed(state, button, x, y);
+			if (hit && hasPointer) pointer.outside(state,x,y);
+			return hit;
 		} catch (RuntimeException | StackOverflowError e) {
 			logObjectFailure(obj, e);
 			return true;
 		}
 	}
 
-	private void logObjectFailure(Object obj, Throwable e) {
+	void logObjectFailure(Object obj, Throwable e) {
 		if (failedObjects.add(obj)) {
 			Logger.getGlobal().log(Level.WARNING, "スキンオブジェクトの例外 : " + obj.getClass().getSimpleName(), e);
 		}
@@ -459,6 +465,14 @@ public class Skin {
 		return false;
 	}
 
+	public boolean pointerMoved(MainState state, int x, int y, int scroll) {
+		return hasPointer && pointer.move(objectarray,state,x,y,scroll);
+	}
+
+	public void mouseReleased(MainState state, int button, int x, int y) {
+		if (hasPointer) pointer.release(state,button,x,y);
+	}
+
 	public void mousePressed(MainState state, int button, int x, int y) {
 		if (textInput != null) {
 			textInput.commitIfOutside(x, y);
@@ -484,6 +498,7 @@ public class Skin {
 				return;
 			}
 		}
+		if (hasPointer) pointer.outside(state,x,y);
 		state.mousePressedOutside(button, x, y);
 	}
 
@@ -501,6 +516,7 @@ public class Skin {
 	}
 
 	public void mouseDragged(MainState state, int button, int x, int y) {
+		if (hasPointer && pointer.drag(state,x,y)) return;
 		if (textInput != null && textInput.isFinishing()) return;
 		for (int i = objectarray.length - 1; i >= 0; i--) {
 			final SkinObject obj = objectarray[i];

@@ -52,6 +52,18 @@ public abstract class SkinObject extends DisposableObject {
 	private int dstcenter;
 
 	private int acc;
+	private java.util.function.DoubleUnaryOperator[] easing;
+
+	public final void setEasing(String[] names) {
+		easing = new java.util.function.DoubleUnaryOperator[names.length];
+		for (int i = 0; i < names.length; i++)
+			if (names[i] != null) easing[i] = SkinEasing.parse(names[i]);
+	}
+	private SkinObject parent;
+	PointerBinding pointer;
+
+	public final void setGroup(SkinObject group) { parent = group; }
+	public final void setPointer(PointerBinding binding) { pointer = binding; }
 	/**
 	 * オブジェクトクリック時に実行するイベント
 	 */
@@ -564,7 +576,9 @@ public abstract class SkinObject extends DisposableObject {
 			final long time1 = dst[i].time;
 			if (time1 <= nowtime && time2 > nowtime) {
 				float rate = (float) (nowtime - time1) / (time2 - time1);
-				switch(acc) {
+				if (easing != null && i+1 < easing.length && easing[i+1] != null) {
+					rate = (float)easing[i+1].applyAsDouble(rate);
+				} else switch(acc) {
 				case 1:
 					rate = rate * rate;
 					break;
@@ -608,6 +622,14 @@ public abstract class SkinObject extends DisposableObject {
 	}
 
 	public void prepare(long time, MainState state, float offsetX, float offsetY) {
+		if (parent != null) {
+			if (!parent.draw) {
+				draw = false;
+				return;
+			}
+			offsetX += parent.region.x;
+			offsetY += parent.region.y;
+		}
 		if (SKIP_DRAW_WHEN_TIMER_OFF && dstdraw.length > 0 && dsttimer != null && isDrawSkippable()
 				&& dsttimer.isDefinitelyOff(state)) {
 			// Same outcome as evaluating the conditions: prepareRegion would hide it for the off timer.
@@ -632,6 +654,8 @@ public abstract class SkinObject extends DisposableObject {
 		}
 
 		prepareColor();
+		if (easing != null) color.clamp();
+		if (parent != null) color.a *= parent.color.a;
 		prepareAngle();
 	}
 
@@ -694,38 +718,21 @@ public abstract class SkinObject extends DisposableObject {
 	}
 
 	protected boolean mousePressed(MainState state, int button, int x, int y) {
-		if (clickevent != null) {
-			final Rectangle r = region;
-			final int[] buttonEvents = {1,-1,1,1,-1};
-			final int inc = button >= 0 && button < buttonEvents.length ? buttonEvents[button] : 0;
-			switch (clickeventType) {
-			case 0:
-				if (r != null && r.x <= x && r.x + r.width >= x && r.y <= y && r.y + r.height >= y) {
-					clickevent.exec(state, inc);
-					return true;
-				}
-				break;
-			case 1:
-				if (r != null && r.x <= x && r.x + r.width >= x && r.y <= y && r.y + r.height >= y) {
-					clickevent.exec(state, -inc);
-					return true;
-				}
-				break;
-			case 2:
-				if (r != null && r.x <= x && r.x + r.width >= x && r.y <= y && r.y + r.height >= y) {
-					clickevent.exec(state, x >= r.x + r.width/2 ? 1 : -1);
-					return true;
-				}
-				break;
-			case 3:
-				if (r != null && r.x <= x && r.x + r.width >= x && r.y <= y && r.y + r.height >= y) {
-					clickevent.exec(state, y >= r.y + r.height/2 ? 1 : -1);
-					return true;
-				}
-				break;
-			}
+		if (clickevent == null) return false;
+		if (pointer != null ? !pointer.contains(region, x, y) : !region.contains(x, y)) return false;
+		int inc = switch (button) {
+			case 0, 2, 3 -> 1;
+			case 1, 4 -> -1;
+			default -> 0;
+		};
+		switch (clickeventType) {
+			case 0 -> clickevent.exec(state, inc);
+			case 1 -> clickevent.exec(state, -inc);
+			case 2 -> clickevent.exec(state, x >= region.x + region.width/2 ? 1 : -1);
+			case 3 -> clickevent.exec(state, y >= region.y + region.height/2 ? 1 : -1);
+			default -> { return false; }
 		}
-		return false;
+		return true;
 	}
 
 	public int getClickeventId() {

@@ -358,8 +358,17 @@ public class JSONSkinLoader extends SkinLoader {
 			}
 			startImagePrefetch(p);
 
+			var ui = new SkinUi(sk);
+			// Parents must prepare before their children regardless of destination order.
+			for (var dst : sk.destination) {
+				var group = ui.group(dst.id);
+				if (group == null) continue;
+				skin.add(group);
+				setDestination(skin, group, dst);
+			}
 			for (JsonSkin.Destination dst : sk.destination) {
-				SkinObject obj = null;
+				if (ui.group(dst.id) != null) continue;
+				SkinObject obj = ui.shape(skin, dst);
 				try {
 					int id = Integer.parseInt(dst.id);
 					if (id < 0) {
@@ -378,6 +387,7 @@ public class JSONSkinLoader extends SkinLoader {
 				}
 
 				if (obj != null) {
+					ui.bind(skin, obj, dst);
 					skin.add(obj);
 					setDestination(skin, obj, dst);
 				}
@@ -393,14 +403,14 @@ public class JSONSkinLoader extends SkinLoader {
 				} else {
 					int count = 0;
 					for (JsonSkin.Image image : sk.image) {
-						if (SkinPropertyMapper.isSkinCustomizeButton(image.act.getEventId())) {
+						if (image.act != null && SkinPropertyMapper.isSkinCustomizeButton(image.act.getEventId())) {
 							int index = SkinPropertyMapper.getSkinCustomizeIndex(image.act.getEventId());
 							if (count <= index)
 								count = index + 1;
 						}
 					}
 					for (JsonSkin.ImageSet imageSet : sk.imageset) {
-						if (SkinPropertyMapper.isSkinCustomizeButton(imageSet.act.getEventId())) {
+						if (imageSet.act != null && SkinPropertyMapper.isSkinCustomizeButton(imageSet.act.getEventId())) {
 							int index = SkinPropertyMapper.getSkinCustomizeIndex(imageSet.act.getEventId());
 							if (count <= index)
 								count = index + 1;
@@ -569,6 +579,12 @@ public class JSONSkinLoader extends SkinLoader {
 			prev = a;
 		}
 
+		for (var frame : dst.dst) {
+			if (frame.easing != null) {
+				obj.setEasing(Arrays.stream(dst.dst).map(a -> a.easing).toArray(String[]::new));
+				break;
+			}
+		}
 		int[] offsets = new int[dst.offsets.length + 1];
 		for(int i = 0; i < dst.offsets.length; i++) {
 			offsets[i] = dst.offsets[i];

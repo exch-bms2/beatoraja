@@ -775,6 +775,10 @@ public final class ConfigurationSkinCompatibilityTest {
         for (int i = 1; i <= images.length(); i++) {
             imageActs.put(images.get(i).get("id").tojstring(), images.get(i).get("act").optint(0));
         }
+        var shapes = skin.get("shape");
+        for (int i = 1; i <= shapes.length(); i++) {
+            imageActs.put(shapes.get(i).get("id").tojstring(), shapes.get(i).get("act").optint(0));
+        }
         var keys = (String[][]) staticField(KeyConfiguration.class, "KEYS");
         for (int mode = 0; mode < keys.length; mode++) {
             int modeOption = SkinProperty.OPTION_KEYCONFIG_MODE_5KEYS + mode;

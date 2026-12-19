@@ -1,0 +1,171 @@
+package bms.player.beatoraja.skin.json;
+
+import bms.player.beatoraja.skin.*;
+import com.badlogic.gdx.graphics.*;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import java.util.*;
+
+/** Per-definition UI resources. The owning Skin releases generated textures. */
+final class SkinUi {
+	private final Map<String, String> colors = new HashMap<>();
+	private final Map<String, JsonSkin.Shape> shapes = new HashMap<>();
+	private final Map<String, JsonSkin.Image> images = new HashMap<>();
+	private final Map<String, SkinObject> parents = new HashMap<>();
+	private final Map<String, SkinObject> groups = new LinkedHashMap<>();
+	private final Map<Key, TextureRegion> textures = new HashMap<>();
+	private record Key(String id, int width, int height) {}
+
+	SkinUi(JsonSkin.Skin skin) {
+		for (var c : skin.color) {
+			if (colors.put(c.id, c.value) != null) throw new IllegalArgumentException("Duplicate color " + c.id);
+			color(c.value);
+		}
+		for (var image : skin.image) {
+			checkPointer(image, image.id);
+			if (image.ninepatch != null) SkinImage.validatePatch(image.ninepatch, image.w, image.h);
+			images.put(image.id, image);
+		}
+		for (var shape : skin.shape) {
+			shapes.put(shape.id, shape);
+			checkPointer(shape, shape.id);
+			color(shape.color);
+			color(shape.borderColor);
+			if (shape.endColor != null) color(shape.endColor);
+			if (shape.radius < 0 || shape.borderWidth < 0) throw new IllegalArgumentException("Invalid shape " + shape.id);
+			switch (shape.type) {
+				case "rect", "roundrect", "circle", "ellipse", "arc", "line", "gradient" -> {}
+				case "polygon" -> {
+					if (shape.points == null || shape.points.length < 6 || shape.points.length % 2 != 0)
+						throw new IllegalArgumentException("Invalid polygon " + shape.id);
+				}
+				default -> throw new IllegalArgumentException("Unknown shape " + shape.type);
+			}
+		}
+		for (var g : skin.group) {
+			if (groups.put(g.id, new Group()) != null) throw new IllegalArgumentException("Duplicate group " + g.id);
+		}
+		for (var g : skin.group) for (String child : g.children) {
+			if (groups.containsKey(child) || parents.put(child, groups.get(g.id)) != null)
+				throw new IllegalArgumentException("Nested or repeated group member " + child);
+		}
+		for (var d : skin.destination) {
+			checkPointer(d, d.id);
+			if (d.dst == null) continue;
+			for (var frame : d.dst) {
+				if (frame.easing != null) SkinEasing.parse(frame.easing);
+				if (frame.color == null) continue;
+				int rgba = color(frame.color);
+				frame.r = rgba >>> 24;
+				frame.g = rgba >>> 16 & 255;
+				frame.b = rgba >>> 8 & 255;
+				if (frame.a == Integer.MIN_VALUE) frame.a = rgba & 255;
+			}
+		}
+	}
+
+	private void checkPointer(JsonSkin.Pointer p, String id) {
+		if (p.hitRect != null && (p.hitRect.w <= 0 || p.hitRect.h <= 0))
+			throw new IllegalArgumentException("Invalid hitRect " + id);
+		if (p.hitShape != null && !Set.of("rect", "circle", "ellipse").contains(p.hitShape))
+			throw new IllegalArgumentException("Invalid hitShape " + id);
+	}
+
+	private int color(String value) {
+		String hex = colors.getOrDefault(value, value);
+		if (hex == null || !hex.matches("#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?"))
+			throw new IllegalArgumentException("Invalid color " + value);
+		return Integer.parseUnsignedInt(hex.substring(1) + (hex.length() == 7 ? "ff" : ""), 16);
+	}
+
+	SkinObject group(String id) { return groups.get(id); }
+
+	void bind(Skin skin, SkinObject obj, JsonSkin.Destination d) {
+		obj.setGroup(parents.get(d.id));
+		var image = images.get(d.id);
+		if (image != null && image.ninepatch != null && obj instanceof SkinImage si)
+			si.setNinePatch(image.ninepatch, (float)skin.getScaleX(), (float)skin.getScaleY());
+		var shape = shapes.get(d.id);
+		PointerBinding.bind(obj, skin, d, shape != null ? shape : image);
+	}
+
+	SkinObject shape(Skin skin, JsonSkin.Destination d) {
+		var s = shapes.get(d.id);
+		if (s == null) return null;
+		int w = 1, h = 1;
+		if (!s.type.equals("rect") || s.radius > 0 || s.borderWidth > 0) {
+			for (var frame : d.dst) {
+				w = Math.max(w, frame.w);
+				h = Math.max(h, frame.h);
+			}
+		}
+		Key key = new Key(s.id, Math.min(2048, w), Math.min(2048, h));
+		var region = textures.computeIfAbsent(key, k -> {
+			Pixmap pixmap = raster(s, k.width, k.height);
+			try {
+				Texture texture = new Texture(pixmap);
+				skin.addResource(texture);
+				texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+				return new TextureRegion(texture);
+			} finally {
+				pixmap.dispose();
+			}
+		});
+		var obj = new ShapeObject(region);
+		if (s.act != null) {
+			obj.setClickevent(s.act);
+			obj.setClickeventType(s.click);
+		}
+		return obj;
+	}
+
+	Pixmap raster(JsonSkin.Shape s, int w, int h) {
+		int fill = color(s.color), border = color(s.borderColor);
+		int end = s.endColor == null ? fill : color(s.endColor);
+		Pixmap map = new Pixmap(w, h, Pixmap.Format.RGBA8888);
+		map.setBlending(Pixmap.Blending.None);
+		float radius = Math.min(Math.min(w,h)/2f, s.type.equals("roundrect") && s.radius == 0 ? 8 : s.radius);
+		Color top = new Color(end), bottom = new Color(fill), row = new Color();
+		for (int y = 0; y < h; y++) {
+			int rgba = end == fill ? fill : Color.rgba8888(row.set(bottom).lerp(top, y/(float)Math.max(1,h-1)));
+			for (int x = 0; x < w; x++) {
+				float u = x + .5f, v = y + .5f;
+				float distance;
+				switch (s.type) {
+					case "circle", "ellipse", "arc" -> {
+						float rx = w*.5f, ry = h*.5f;
+						if (s.type.equals("circle")) rx = ry = Math.min(rx, ry);
+						double dx = (u-w*.5)/rx, dy = (v-h*.5)/ry;
+						distance = (float)((1-Math.sqrt(dx*dx + dy*dy))*Math.min(rx, ry));
+						if (s.type.equals("arc") && !PointerBinding.inArc(dx, dy, s.startAngle, s.sweep)) continue;
+					}
+					case "polygon" -> {
+						if (!PointerBinding.inPolygon(s.points, u/w, v/h)) continue;
+						distance = Float.MAX_VALUE;
+					}
+					default -> {
+						float dx = Math.min(u, w-u), dy = Math.min(v, h-v);
+						distance = dx < radius && dy < radius
+								? radius - (float)Math.hypot(radius-dx, radius-dy) : Math.min(dx,dy);
+					}
+				}
+				if (distance <= -.5f) continue;
+				int pixel = distance < s.borderWidth && s.borderWidth > 0 ? border : rgba;
+				if (distance < .5f) pixel = (pixel & ~255) | Math.round((pixel & 255)*(distance+.5f));
+				map.drawPixel(x, h-1-y, pixel);
+			}
+		}
+		return map;
+	}
+
+	private static final class Group extends SkinObject {
+		@Override public void draw(Skin.SkinObjectRenderer renderer) {}
+		@Override public void dispose() { setDisposed(); }
+	}
+
+	private static final class ShapeObject extends SkinObject {
+		private final TextureRegion image;
+		ShapeObject(TextureRegion image) { this.image = image; }
+		@Override public void draw(Skin.SkinObjectRenderer renderer) { draw(renderer, image); }
+		@Override public void dispose() { setDisposed(); }
+	}
+}

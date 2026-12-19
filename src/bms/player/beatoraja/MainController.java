@@ -708,6 +708,9 @@ public final class MainController {
 		final long time = System.currentTimeMillis();
 		if(time > prevtime) {
 		    prevtime = time;
+            if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin())
+                    && current.getSkin().pointerMoved(current, input.getMouseX(), input.getMouseY(), input.getScroll()))
+                input.resetScroll();
             current.input();
             // event - move pressed
             if (input.isMousePressed()) {
@@ -721,6 +724,10 @@ public final class MainController {
                 if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin()))
                     current.getSkin().mouseDragged(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
             }
+
+            int released = input.consumeRelease();
+            if (released >= 0 && current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin()))
+                current.getSkin().mouseReleased(current, released, input.getReleasedX(), input.getReleasedY());
 
             // マウスカーソル表示判定
             if(input.isMouseMoved()) {
