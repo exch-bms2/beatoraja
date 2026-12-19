@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.property;
 
+import static bms.player.beatoraja.skin.property.SkinApiCatalog.Kind.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.MainController.IRStatus;
 import bms.player.beatoraja.select.RandomStageData;
@@ -574,5 +575,19 @@ public class StringPropertyFactory {
 				return "";
 			};
 		}		
+	}
+
+	static void describe(SkinApiCatalog catalog) {
+		for (var t : StringType.values()) catalog.add(TEXT, t.id, t.name());
+		for (var p : StringPropertyPattern.values()) {
+			for (var pattern : p.namePatterns) {
+				for (int n = 1; n <= p.properties.length; n++) {
+					int i = pattern.indexMapper.applyAsInt(n);
+					String name = pattern.prefix + n + pattern.suffix;
+					if (pattern == p.namePatterns[0]) catalog.add(TEXT, p.firstId < 0 ? null : p.firstId + i, name);
+					else catalog.alias(TEXT, p.firstId + i, name);
+				}
+			}
+		}
 	}
 }

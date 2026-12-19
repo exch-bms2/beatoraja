@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.property;
 
+import static bms.player.beatoraja.skin.property.SkinApiCatalog.Kind.*;
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
 import java.util.Arrays;
@@ -94,7 +95,8 @@ public class IntegerPropertyFactory {
 				return t.property;
 			}
 		}
-		return null;
+		Integer id = SkinApiCatalog.id(NUMBER, name);
+		return id != null ? getIntegerProperty(id) : null;
 	}
 	
 	/**
@@ -1103,9 +1105,11 @@ public class IntegerPropertyFactory {
 
 		if (SkinPropertyMapper.isSkinSelectTypeId(optionid)) {
 			final SkinType t = SkinPropertyMapper.getSkinSelectType(optionid);
-			result = (state) -> ((state instanceof SkinConfiguration)
-					? (((SkinConfiguration) state).getSkinType() == t ? 1 : 0)
-					: Integer.MIN_VALUE);
+			// 386-388 also describe ranking slots 7-9 outside skin select.
+			final IntegerProperty ranking = IntegerPropertyPattern.get(PropertyScope.IMAGE_INDEX, optionid);
+			result = state -> state instanceof SkinConfiguration configuration
+					? (configuration.getSkinType() == t ? 1 : 0)
+					: ranking != null ? ranking.get(state) : Integer.MIN_VALUE;
 		}
 		
 		if (result == null) {
@@ -1127,16 +1131,8 @@ public class IntegerPropertyFactory {
 	}
 	
 	public static IntegerProperty getImageIndexProperty(String name) {
-		IntegerProperty property = IntegerPropertyPattern.get(PropertyScope.IMAGE_INDEX, name);
-		if (property != null) {
-			return property;
-		}
-		for(IndexType t : IndexType.values()) {
-			if(t.name().equals(name)) {
-				return t.property;
-			}
-		}
-		return null;
+		Integer id = SkinApiCatalog.id(IMAGE_INDEX, name);
+		return id != null ? getImageIndexProperty(id) : null;
 	}
 
 	private enum PropertyScope {
@@ -1750,4 +1746,14 @@ public class IntegerPropertyFactory {
 			return Integer.MIN_VALUE;
 		}		
 	}	
+
+	static void describe(SkinApiCatalog catalog) {
+		for (var t : ValueType.values()) catalog.add(NUMBER, t.id, t.name());
+		catalog.alias(NUMBER, ValueType.timing_atddev_afterdot.id, "timing_stddev_afterdot");
+		for (var t : IndexType.values()) catalog.add(IMAGE_INDEX, t.id, t.name());
+		for (var p : IntegerPropertyPattern.values()) {
+			for (int i = 0; i < p.ids.length; i++)
+				catalog.add(p.scope == PropertyScope.VALUE ? NUMBER : IMAGE_INDEX, p.ids[i], p.names[i]);
+		}
+	}
 }

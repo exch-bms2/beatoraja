@@ -51,10 +51,28 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 
 	@Override
 	public void export(LuaTable table) {
+		table.set("has_option", probe(BooleanPropertyFactory::getBooleanProperty, BooleanPropertyFactory::getBooleanProperty));
+		table.set("has_number", probe(IntegerPropertyFactory::getIntegerProperty, IntegerPropertyFactory::getIntegerProperty));
+		table.set("has_float_number", probe(FloatPropertyFactory::getFloatProperty, FloatPropertyFactory::getFloatProperty));
+		table.set("has_text", probe(StringPropertyFactory::getStringProperty, StringPropertyFactory::getStringProperty));
+		table.set("has_event_index", probe(IntegerPropertyFactory::getImageIndexProperty, IntegerPropertyFactory::getImageIndexProperty));
+		table.set("has_event", new OneArgFunction() {
+			public LuaValue call(LuaValue key) { return LuaValue.valueOf(resolveEvent(key) != null); }
+		});
+		table.set("has_timer", new OneArgFunction() {
+			public LuaValue call(LuaValue key) {
+				int id = timerId(key);
+				return LuaValue.valueOf(SkinApiCatalog.hasTimer(id)
+						|| (state.getSkin() != null && state.getSkin().hasCustomTimer(id)));
+			}
+		});
 		table.set("option", new OptionFunction());
 		table.set("number", new NumberFunction());
 		table.set("float_number", new FloatNumberFunction());
 		table.set("text", new TextFunction());
+		table.set("has_offset", new OneArgFunction() {
+			public LuaValue call(LuaValue key) { return LuaValue.valueOf(offsetId(key) >= 0); }
+		});
 		table.set("offset", new OffsetFunction());
 		table.set("timer", new TimerFunction());
 		table.set("timer_off_value", TIMER_OFF_VALUE);
@@ -385,10 +403,21 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		}
 	}
 
+	private static int offsetId(LuaValue key) {
+		if (key.isnumber()) {
+			int id = key.toint();
+			return key.todouble() == id && id >= 0 && id <= bms.player.beatoraja.skin.SkinProperty.OFFSET_MAX ? id : -1;
+		}
+		Integer id = SkinApiCatalog.id(SkinApiCatalog.Kind.OFFSET, key.tojstring());
+		return id == null ? -1 : id;
+	}
+
 	private class OffsetFunction extends OneArgFunction {
 		@Override
 		public LuaValue call(LuaValue value) {
-			SkinObject.SkinOffset offset = state.getOffsetValue(value.toint());
+			int id = offsetId(value);
+			if (id < 0) return LuaValue.NIL;
+			SkinObject.SkinOffset offset = state.getOffsetValue(id);
 			LuaTable offsetTable = new LuaTable(0, 6);
 			offsetTable.set("x", offset.x);
 			offsetTable.set("y", offset.y);
@@ -400,24 +429,30 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		}
 	}
 
+	private static int timerId(LuaValue key) {
+		if (key.isnumber()) return key.todouble() == key.toint() ? key.toint() : -1;
+		Integer id = SkinApiCatalog.id(SkinApiCatalog.Kind.TIMER, key.tojstring());
+		return id != null ? id : -1;
+	}
+
 	private class TimerFunction extends OneArgFunction {
 		@Override
 		public LuaValue call(LuaValue value) {
-			return LuaTimerValue.valueOf(state.timer.getMicroTimer(value.toint()));
+			return LuaTimerValue.valueOf(state.timer.getMicroTimer(timerId(value)));
 		}
 	}
 
 	private class TimerIsOnFunction extends OneArgFunction {
 		@Override
 		public LuaValue call(LuaValue value) {
-			return LuaBoolean.valueOf(state.timer.isTimerOn(value.toint()));
+			return LuaBoolean.valueOf(state.timer.isTimerOn(timerId(value)));
 		}
 	}
 
 	private class TimerIsOffFunction extends OneArgFunction {
 		@Override
 		public LuaValue call(LuaValue value) {
-			return LuaBoolean.valueOf(!state.timer.isTimerOn(value.toint()));
+			return LuaBoolean.valueOf(!state.timer.isTimerOn(timerId(value)));
 		}
 	}
 
@@ -430,7 +465,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 
 		@Override
 		public LuaValue call(LuaValue value) {
-			long timer = state.timer.getMicroTimer(value.toint());
+			long timer = state.timer.getMicroTimer(timerId(value));
 			return LuaNumber.valueOf(timer == TIMER_OFF_VALUE ? -1 : (state.timer.getNowMicroTime() - timer) / divisor);
 		}
 	}
@@ -438,7 +473,7 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 	private class TimerElapsedSecondsFunction extends OneArgFunction {
 		@Override
 		public LuaValue call(LuaValue value) {
-			long timer = state.timer.getMicroTimer(value.toint());
+			long timer = state.timer.getMicroTimer(timerId(value));
 			return timer == TIMER_OFF_VALUE ? LuaInteger.valueOf(-1)
 					: LuaDouble.valueOf((state.timer.getNowMicroTime() - timer) / 1_000_000.0);
 		}
@@ -464,41 +499,53 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		}
 	}
 
+	private static OneArgFunction probe(IntFunction<?> byId, Function<String, ?> byName) {
+		return new OneArgFunction() {
+			@Override
+			public LuaValue call(LuaValue key) {
+				if (key.isnumber()) {
+					return LuaValue.valueOf(key.todouble() == key.toint() && byId.apply(key.toint()) != null);
+				}
+				return LuaValue.valueOf(key.type() == LuaValue.TSTRING && byName.apply(key.tojstring()) != null);
+			}
+		};
+	}
+
+	private Event resolveEvent(LuaValue key) {
+		Event event;
+		if (key.isnumber()) {
+			int id = key.toint();
+			if (key.todouble() != id) return null;
+			if (SkinPropertyMapper.isCustomEventId(id)) {
+				if (state.getSkin() == null || !state.getSkin().hasCustomEvent(id)) return null;
+				event = EventFactory.getEvent(id);
+			} else {
+				event = EventFactory.getRegisteredEvent(id);
+			}
+		} else if (key.type() == LuaValue.TSTRING) {
+			event = EventFactory.getEvent(key.tojstring());
+		} else {
+			return null;
+		}
+		return event != null && SkinPropertyMapper.isEventRunnableBySkin(event.getEventId()) ? event : null;
+	}
+
 	private class EventExecFunction extends VarArgFunction {
 		@Override
-		public LuaValue call(LuaValue luaValue) {
-			if (preparingPracticePreview()) return LuaBoolean.FALSE;
-			state.executeEvent(getId(luaValue));
-			return LuaBoolean.TRUE;
-		}
-
-		@Override
-		public LuaValue call(LuaValue luaValue, LuaValue arg1) {
-			if (preparingPracticePreview()) return LuaBoolean.FALSE;
-			state.executeEvent(getId(luaValue), arg1.toint());
-			return LuaBoolean.TRUE;
-		}
-
-		@Override
-		public LuaValue call(LuaValue luaValue, LuaValue arg1, LuaValue arg2) {
-			if (preparingPracticePreview()) return LuaBoolean.FALSE;
-			state.executeEvent(getId(luaValue), arg1.toint(), arg2.toint());
-			return LuaBoolean.TRUE;
-		}
-
-		private int getId(LuaValue luaValue) {
-			int id = luaValue.toint();
-			if(!SkinPropertyMapper.isEventRunnableBySkin(id)) {
-				throw new IllegalArgumentException("指定されたイベントはスキンから実行できません");
-			}
-			return id;
+		public Varargs invoke(Varargs args) {
+			if (preparingPracticePreview()) return LuaValue.FALSE;
+			Event event = resolveEvent(args.arg1());
+			if (event == null) return LuaValue.FALSE;
+			event.exec(state, args.arg(2).toint(), args.arg(3).toint());
+			return LuaValue.TRUE;
 		}
 	}
 
 	private class EventIndexFunction extends OneArgFunction {
 		@Override
 		public LuaValue call(LuaValue luaValue) {
-			IntegerProperty prop = IntegerPropertyFactory.getImageIndexProperty(luaValue.toint());
+			IntegerProperty prop = luaValue.isnumber() ? IntegerPropertyFactory.getImageIndexProperty(luaValue.toint())
+					: IntegerPropertyFactory.getImageIndexProperty(luaValue.tojstring());
 			return LuaNumber.valueOf(prop != null ? prop.get(state) : 0);
 		}
 	}

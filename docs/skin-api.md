@@ -1,0 +1,83 @@
+# スキン API 第2世代
+
+## 互換性の宣言
+
+JSON と Lua のヘッダーで、スキンが必要とする機能を指定できます。次の例は Lua 用です。
+
+```lua
+local header = {
+    type = 8, name = "Key layout", w = 1280, h = 720,
+    apiVersion = 2,
+    requires = {"named_ref", "keyconfig.per_key"},
+    optional = {"property_probe"}
+}
+```
+
+- `apiVersion` は必要な仕様の世代です。省略時は 1 です。現在は 1 と 2 を読み込みます。
+- `requires` の機能が一つでも足りない場合や、世代が範囲外の場合、読み込みを中止してログにパスと理由を出します。ヘッダーに書くとスキン一覧の走査時にも判定できます。
+- `optional` は任意機能の宣言です。スキン側で利用可否を確認し、代替表示を用意してください。
+- 旧バージョンの本体がこの宣言を解釈できる保証はありません。Lua で旧版にも対応する場合は、まずグローバルの `skin_api` が存在するかを確認してください。
+- LR2 CSV の構文と ID は従来どおりです。
+
+```lua
+local version = skin_api and skin_api.version() or 1
+local named = skin_api and skin_api.supports("named_ref")
+local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_mode" or 3100}
+```
+
+`skin_api` はヘッダー走査時にも使えます。同じテーブルを `require("skin_api")` でも取得できます。
+
+| 機能名 | 内容 |
+|---|---|
+| named_ref | オブジェクトの名前付き参照 |
+| named_event | イベント名を act と event_exec で使用 |
+| property_probe | main_state の has_* による登録確認 |
+| keyconfig.per_key | [キー単位の参照と操作](keyconfig-skin.md) |
+
+## 名前と ID の一覧
+
+JDK 17 で `./gradlew skinApiCatalog` を実行すると、登録の検証後に
+`build-gradle/reports/skin-api/catalog.tsv` を生成します。
+列は API 世代、種類、ID、名前、登録方法です。名前は大文字と小文字を区別します。
+`primary` は Factory や連番定義の名前、`alias` は定数や互換名などから付けた別名、
+`name-only` は数値 ID を持たない名前です。個別のスキンが定義するカスタム ID は含みません。
+同じ ID でも種類や画面により意味が変わります。例えば IMAGE_INDEX 386〜388 は
+スキン設定では 24 鍵系の選択状態、選曲とリザルトではランキングの 7〜9 行目のプレイヤー種別です。
+
+| 参照先 | 種類 | 例 |
+|---|---|---|
+| destination.op | OPTION | `{"keyconfig_waiting_input", "!keyconfig_shortcut_editor"}` |
+| text.ref | TEXT | `"keyconfig_mode"` |
+| value.ref | NUMBER | `"score"` |
+| floatvalue.ref | FLOAT、次に RATE | `"perfect_rate"` |
+| image.ref、imageset.ref | IMAGE_INDEX | `"keyconfig_mode"` |
+| slider.type、graph.type | RATE。isRefNum が true なら NUMBER | `"music_progress"` |
+| image.act、imageset.act | EVENT | `"keyconfig_assign"` |
+| timer | TIMER | `"timer_ready"` |
+| destination.offset、offsets の各要素 | OFFSET | `"offset_all"` |
+
+表の例は Lua 表記です。JSON の配列は角括弧で囲みます。従来の数値指定も使用できます。
+`ref` の未知の名前は読み込みエラーになります。関数・スクリプトも指定できる
+`act` や `op` では、登録名を先に検索し、該当しない文字列は従来のスクリプトとして解釈します。
+
+## Lua からの照会と操作
+
+```lua
+local state = require("main_state")
+if state.has_event and state.has_event("keyconfig_cursor") then
+    state.event_exec("keyconfig_cursor", -1)
+end
+```
+
+`has_option`、`has_number`、`has_float_number`、`has_text`、`has_event_index`、
+`has_timer`、`has_offset`、`has_event` は名前または数値で照会できます。
+値の取得やイベントの実行は行いません。現在の画面での値や動作までは保証しません。
+数値のオフセットは利用できる枠（0〜199）、カスタムタイマー・イベントは
+現在のスキンに登録された ID が対象です。読み込み中はまだ登録されていない場合があります。
+
+`event_exec` は act と同じ組み込み処理へ引数を最大 2 個渡し、省略時は 0 を渡します。
+true は処理への引き渡しを表します。未登録、プレビューによる書き込み禁止、
+外部アプリを開く操作（17、210、212、213）の場合は false を返します。
+これらの外部操作にはクリック用の act を使います。
+同じカスタムイベントの実行中に再びそのイベントを呼び出しても、処理は再入しません。
+タイマーの読み取りには名前も使えます。書き込みは従来どおりカスタムタイマー ID のみです。

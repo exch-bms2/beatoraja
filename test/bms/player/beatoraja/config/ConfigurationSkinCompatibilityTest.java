@@ -7,6 +7,8 @@ import java.util.*;
 
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.skin.*;
+import bms.player.beatoraja.ir.RankingData;
+import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.skin.json.*;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
 import bms.player.beatoraja.skin.property.*;
@@ -29,6 +31,19 @@ public final class ConfigurationSkinCompatibilityTest {
 
     private static void verifyScrollAndButtons(Fixture f) throws Exception {
         var view = new SkinConfiguration(f.main, f.player);
+        var selector = allocate(MusicSelector.class);
+        set(selector, MusicSelector.class, "currentir", new RankingData() {
+            @Override public int getPlayerType(int index) { return index; }
+        });
+        set(selector, MusicSelector.class, "rankingOffset", 10);
+        for (int i = 0; i < 3; i++) {
+            eq(IntegerPropertyFactory.getImageIndexProperty(386 + i).get(selector), 16 + i, "ranking index");
+            eq(IntegerPropertyFactory.getImageIndexProperty("playertype_ranking" + (7 + i)).get(selector),
+                    16 + i, "ranking by name");
+        }
+        set(view, SkinConfiguration.class, "type", SkinType.PLAY_24KEYS);
+        eq(IntegerPropertyFactory.getImageIndexProperty(386).get(view), 1, "24K selection shares ranking ID");
+        eq(IntegerPropertyFactory.getImageIndexProperty("skinselect_24key_double").get(view), 0, "24K DP not selected");
         near(FloatPropertyFactory.getFloatProperty(7).get(view), 0, "no scroll range");
         set(view, SkinConfiguration.class, "customOptionOffsetMax", 5);
         var writer = FloatPropertyFactory.getRateWriter("skinselect_position");
@@ -195,6 +210,47 @@ public final class ConfigurationSkinCompatibilityTest {
         } finally { view.shutdown(); Files.deleteIfExists(path); }
     }
 
+    private static void verifyLuaEvents(KeyConfiguration view) {
+        var lua = new SkinLuaAccessor(false);
+        var skin = new KeyConfigurationSkin(header());
+        view.setSkin(skin);
+        int[] custom = new int[3];
+        skin.addCustomEvent(new CustomEvent(1001, (state, first, second) -> {
+            custom[0]++;
+            custom[1] = first;
+            custom[2] = second;
+            state.executeEvent(1001); // a recursive custom action must not re-enter itself
+        }, null, 0));
+        try {
+            lua.exportMainStateAccessor(view);
+            lua.exec("""
+                    local s = require("main_state")
+                    assert(s.has_option("keyconfig_waiting_input") and not s.option(3108))
+                    assert(s.has_number(71) and s.has_number("score") and not s.has_number(65536))
+                    assert(s.has_text("key1") and s.has_text(3100) and not s.has_text("missing"))
+                    assert(s.has_float_number("music_progress") and s.has_float_number(85))
+                    assert(s.has_offset("offset_all") and s.offset("offset_all").x == s.offset(10).x)
+                    assert(not s.has_offset(200) and s.offset("missing") == nil)
+                    assert(s.has_timer("timer_keyon_1p_key42") and s.has_timer(40))
+                    assert(s.timer("timer_ready") == s.timer(40))
+                    assert(s.has_event_index("keyconfig_mode") and s.event_index("keyconfig_mode") == s.event_index(143))
+                    assert(s.has_event("keyassign1") and s.has_event(101))
+                    assert(not s.has_event(1998) and not s.event_exec(1998))
+                    assert(not s.has_event(65535) and not s.event_exec("missing"))
+                    assert(not s.event_exec("open_document") and not s.has_event(212))
+                    assert(s.event_exec("keyconfig_cursor", 1) and s.text(3101) == "2 KEY")
+                    assert(s.event_exec(3100, -1) and s.text(3101) == "1 KEY")
+                    assert(s.event_exec(3101) and s.option(3108))
+                    assert(s.event_exec("keyconfig_cancel") and not s.option(3108))
+                    assert(s.has_event(1001) and s.event_exec(1001, -2, 7))
+                    """);
+            check(Arrays.equals(custom, new int[]{1, -2, 7}), "custom args and re-entry guard");
+        } finally {
+            lua.dispose();
+            view.setSkin(null);
+        }
+    }
+
     private static void verifyKeyEvents(Fixture f) throws Exception {
         var view = new KeyConfiguration(f.main);
         EventFactory.getEvent(101).exec(view); // Events during loading must safely wait for input initialization.
@@ -205,6 +261,7 @@ public final class ConfigurationSkinCompatibilityTest {
         set(view, KeyConfiguration.class, "controllers", input.getBMInputProcessor());
         set(view, KeyConfiguration.class, "midiinput", input.getMidiInputProcessor());
         invoke(view, "setMode", new Class<?>[]{int.class}, 0);
+        verifyLuaEvents(view);
         // The names keep the row meaning; the numbers 101- now follow LR2 (select a target, no capture).
         set(view, KeyConfiguration.class, "cursorpos", 3);
         EventFactory.getEvent(101).exec(view);

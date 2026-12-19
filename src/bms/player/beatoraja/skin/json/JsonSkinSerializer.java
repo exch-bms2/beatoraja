@@ -106,11 +106,11 @@ public class JsonSkinSerializer {
 				FloatPropertyFactory::getRateProperty, FloatPropertyFactory::getRateProperty));
 		json.setSerializer(StringProperty.class, new LuaScriptSerializer<>(SkinLuaAccessor::loadStringProperty,
 				StringPropertyFactory::getStringProperty, StringPropertyFactory::getStringProperty));
-		json.setSerializer(TimerProperty.class, new LuaScriptSerializer<>(SkinLuaAccessor::loadTimerProperty, TimerPropertyFactory::getTimerProperty));
-		json.setSerializer(FloatWriter.class, new LuaScriptSerializer<>(SkinLuaAccessor::loadFloatWriter, FloatPropertyFactory::getRateWriter));
+		json.setSerializer(TimerProperty.class, new LuaScriptSerializer<>(SkinLuaAccessor::loadTimerProperty, TimerPropertyFactory::getTimerProperty, TimerPropertyFactory::getTimerProperty));
+		json.setSerializer(FloatWriter.class, new LuaScriptSerializer<>(SkinLuaAccessor::loadFloatWriter, FloatPropertyFactory::getRateWriter, FloatPropertyFactory::getRateWriter));
 		json.setSerializer(StringWriter.class, new LuaScriptSerializer<>(SkinLuaAccessor::loadStringWriter,
 				StringPropertyFactory::getStringWriter, StringPropertyFactory::getStringWriter));
-		json.setSerializer(Event.class, new LuaScriptSerializer<>(SkinLuaAccessor::loadEvent, EventFactory::getEvent));
+		json.setSerializer(Event.class, new LuaScriptSerializer<>(SkinLuaAccessor::loadEvent, EventFactory::getEvent, EventFactory::getEvent));
 	}
 
 	private class DestinationOptionSerializer extends Json.ReadOnlySerializer<JsonSkin.DestinationOption> {
@@ -257,7 +257,16 @@ public class JsonSkinSerializer {
 					for (JsonValue child = jsonValue.child; child != null; child = child.next) {
 						for (Field field : fields) {
 							if (field.getName().equals(child.name)) {
-								field.set(instance, json.readValue(field.getType(), child));
+								if (child.isString() && NamedReference.accepts(instance, child.name)) {
+									field.set(instance, NamedReference.resolve(instance, child.asString(), jsonValue.getBoolean("isRefNum", false)));
+								} else if (instance instanceof JsonSkin.Destination dst && child.isArray() && "offsets".equals(child.name)) {
+									dst.offsets = new int[child.size];
+									int i = 0;
+									for (JsonValue item : child)
+										dst.offsets[i++] = item.isString() ? NamedReference.resolve(dst, item.asString(), false) : item.asInt();
+								} else {
+									field.set(instance, json.readValue(field.getType(), child));
+								}
 								break;
 							}
 						}

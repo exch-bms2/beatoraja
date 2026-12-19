@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.property;
 
+import static bms.player.beatoraja.skin.property.SkinApiCatalog.Kind.*;
 import bms.player.beatoraja.audio.EffectControl;
 import bms.player.beatoraja.audio.EqualizerControl;
 import bms.player.beatoraja.*;
@@ -16,6 +17,7 @@ import bms.player.beatoraja.select.ModeFilter;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.SkinProperty;
+import bms.player.beatoraja.skin.SkinPropertyMapper;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.archive.SongArchives;
 import com.badlogic.gdx.graphics.Color;
@@ -70,6 +72,16 @@ public class EventFactory {
 	 */
 
 	public static Event getEvent(int eventId) {
+		Event registered = getRegisteredEvent(eventId);
+		return registered != null ? registered : delegatedEvent(eventId);
+	}
+
+	private static Event delegatedEvent(int eventId) {
+		return createTwoArgEvent((state, arg1, arg2) -> state.executeEvent(eventId, arg1, arg2), eventId);
+	}
+
+	/** Unlike getEvent(int), does not manufacture a fallback for arbitrary IDs. */
+	public static Event getRegisteredEvent(int eventId) {
 		Event patternEvent = EventPattern.get(eventId);
 		if (patternEvent != null) {
 			return patternEvent;
@@ -80,8 +92,8 @@ public class EventFactory {
 			}
 		}
 
-		// 0～2引数に対応できるように2引数取っておく
-		return createTwoArgEvent((state, arg1, arg2) -> state.executeEvent(eventId, arg1, arg2), eventId);
+		return SkinPropertyMapper.isSkinSelectTypeId(eventId) || SkinPropertyMapper.isSkinCustomizeButton(eventId)
+				? delegatedEvent(eventId) : null;
 	}
 
 	/**
@@ -100,7 +112,8 @@ public class EventFactory {
 				return t.event;
 			}
 		}
-		return null;
+		Integer id = SkinApiCatalog.id(EVENT, eventName);
+		return id != null ? getRegisteredEvent(id) : null;
 	}
 
 	/**
@@ -1299,5 +1312,13 @@ public class EventFactory {
 				return eventId;
 			}
 		};
+	}
+
+	static void describe(SkinApiCatalog catalog) {
+		for (var t : EventType.values()) catalog.add(EVENT, t.id, t.name());
+		for (var p : EventPattern.values()) {
+			for (int i = 0; i < p.events.length; i++)
+				catalog.add(EVENT, p.ids == null ? null : p.ids[i], p.namePrefix + (i + 1) + p.nameSuffix);
+		}
 	}
 }

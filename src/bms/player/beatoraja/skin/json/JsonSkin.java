@@ -7,6 +7,9 @@ public class JsonSkin {
 	public static class Skin {
 
 		public int type = -1;
+		public int apiVersion = 1;
+		public String[] requires = new String[0];
+		public String[] optional = new String[0];
 		public String name;
 		public String author;
 		public int w = 1280;

@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.property;
 
+import static bms.player.beatoraja.skin.property.SkinApiCatalog.Kind.*;
 import bms.player.beatoraja.audio.EffectControl;
 import bms.player.beatoraja.audio.EqualizerControl;
 import static bms.player.beatoraja.skin.SkinProperty.*;
@@ -205,7 +206,12 @@ public class FloatPropertyFactory {
 		private final IntMap<FloatProperty> propertiesById = new IntMap<>();
 		private final Map<String, FloatProperty> propertiesByName = new HashMap<>();
 
+		private final int[] ids;
+		private final String[] names;
+
 		FloatPropertyPattern(int[] ids, String[] names) {
+			this.ids = ids;
+			this.names = names;
 			for (int index = 0; index < ids.length; index++) {
 				FloatProperty property = createIRClearRateProperty(index);
 				propertiesById.put(ids[index], property);
@@ -638,4 +644,12 @@ public class FloatPropertyFactory {
 		};
 	}
 
+
+	static void describe(SkinApiCatalog catalog) {
+		for (var t : RateType.values()) catalog.add(RATE, t.id, t.name());
+		for (var t : FloatType.values()) catalog.add(FLOAT, t.id, t.name());
+		for (var p : FloatPropertyPattern.values()) {
+			for (int i = 0; i < p.ids.length; i++) catalog.add(FLOAT, p.ids[i], p.names[i]);
+		}
+	}
 }

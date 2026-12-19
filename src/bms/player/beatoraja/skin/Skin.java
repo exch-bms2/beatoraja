@@ -935,6 +935,14 @@ public class Skin {
 		customObjectsChanged = true;
 	}
 
+	public boolean hasCustomEvent(int id) {
+		return customEvents.containsKey(id);
+	}
+
+	public boolean hasCustomTimer(int id) {
+		return customTimers.containsKey(id);
+	}
+
 	public void executeCustomEvent(MainState state, int id, int arg1, int arg2) {
 		if (customEvents.containsKey(id)) {
 			customEvents.get(id).execute(state, arg1, arg2);

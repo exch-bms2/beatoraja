@@ -3,6 +3,11 @@ package bms.player.beatoraja.skin.property;
 import bms.player.beatoraja.MainState;
 
 public class TimerPropertyFactory {
+	public static TimerProperty getTimerProperty(String name) {
+		Integer id = SkinApiCatalog.id(SkinApiCatalog.Kind.TIMER, name);
+		return id != null ? getTimerProperty(id) : null;
+	}
+
 	public static TimerProperty getTimerProperty(int timerId) {
 		if (timerId < 0)
 			return null;

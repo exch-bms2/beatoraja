@@ -118,7 +118,15 @@ public class JSONSkinLoader extends SkinLoader {
 		return header;
 	}
 
+	private static boolean compatible(JsonSkin.Skin skin, Path path) {
+		String problem = SkinApi.incompatibility(skin.apiVersion, skin.requires);
+		if (problem == null) return true;
+		Logger.getGlobal().warning(path + " : " + problem);
+		return false;
+	}
+
 	protected SkinHeader loadJsonSkinHeader(JsonSkin.Skin sk, Path p) {
+		if (!compatible(sk, p)) return null;
 		SkinHeader header = null;
 		try {
 			if (sk.type != -1) {
@@ -285,6 +293,7 @@ public class JSONSkinLoader extends SkinLoader {
 	}
 
 	protected Skin loadJsonSkin(SkinHeader header, JsonSkin.Skin sk, SkinType type, SkinConfig.Property property, Path p){
+		if (!compatible(sk, p)) return null;
 		this.sk = sk;
 		notesOffsetCenter = property != null ? property.getNotesOffsetCenter() : 0;
 		Skin skin = null;

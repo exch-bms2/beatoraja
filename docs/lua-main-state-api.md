@@ -4,6 +4,15 @@ Lua skin can access selected runtime values through the global `main_state`
 table. These APIs are intentionally narrower than `luajava`; file paths are
 resolved inside the current skin directory where applicable.
 
+## API level 2
+
+See the [skin API guide](skin-api.md) for header requirements, named references,
+and the generated ID catalog. Use `skin_api.version()` and `skin_api.supports(feature)`
+even while loading a header. Property readers below accept numeric IDs or registered names.
+Check registration without evaluating values using `has_option`, `has_number`,
+`has_float_number`, `has_text`, `has_event_index`, `has_offset`, `has_timer`, and
+`has_event` on `main_state`. A registered property can still be unavailable on a given screen.
+
 ## Properties
 
 | API | Return | Description |
@@ -31,7 +40,9 @@ resolved inside the current skin directory where applicable.
 
 ## Timer and Events
 
-Timer values are microseconds.
+Timer values are microseconds. Timer readers and `event_exec` also accept names.
+Event dispatch returns false for unknown events, blocked preview writes and desktop actions
+(17, 210, 212, 213). True indicates dispatch, even if the current screen ignores the action.
 
 | API | Return | Description |
 | --- | --- | --- |

@@ -150,10 +150,8 @@ public class SkinPropertyMapper {
 	}
 
 	public static boolean isEventRunnableBySkin(int id) {
-		if (isCustomEventId(id))
-			return true;
-		// スキンから実行できては困るイベントがあればここでフィルタリングする
-		return true;
+		// Desktop actions require a user click. Lua event_exec can run on every frame.
+		return id != BUTTON_READTEXT && id != BUTTON_OPEN_IR_WEBSITE && id != 212 && id != 213;
 	}
 
 	public static boolean isCustomTimerId(int id) {

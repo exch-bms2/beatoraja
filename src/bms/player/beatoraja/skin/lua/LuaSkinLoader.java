@@ -6,6 +6,7 @@ import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.json.JSONSkinLoader;
 import bms.player.beatoraja.skin.json.JsonSkin;
+import bms.player.beatoraja.skin.json.NamedReference;
 import bms.player.beatoraja.skin.property.*;
 
 import com.badlogic.gdx.utils.ObjectMap;
@@ -149,13 +150,13 @@ public class LuaSkinLoader extends JSONSkinLoader {
 							StringPropertyFactory::getStringProperty, StringPropertyFactory::getStringProperty));
 			put(TimerProperty.class, lv ->
 					serializeLuaScript(lv, lua::loadTimerProperty, lua::loadTimerProperty,
-							TimerPropertyFactory::getTimerProperty, null));
+							TimerPropertyFactory::getTimerProperty, TimerPropertyFactory::getTimerProperty));
 			put(FloatWriter.class, lv ->
 					serializeLuaScript(lv, lua::loadFloatWriter, lua::loadFloatWriter,
 							FloatPropertyFactory::getRateWriter, FloatPropertyFactory::getRateWriter));
 			put(StringWriter.class, lv ->
 					serializeLuaScript(lv, lua::loadStringWriter, lua::loadStringWriter,
-							null, StringPropertyFactory::getStringWriter));
+							StringPropertyFactory::getStringWriter, StringPropertyFactory::getStringWriter));
 			put(Event.class, lv ->
 					serializeLuaScript(lv, lua::loadEvent, lua::loadEvent,
 							EventFactory::getEvent, EventFactory::getEvent));
@@ -212,8 +213,19 @@ public class LuaSkinLoader extends JSONSkinLoader {
 						String keyName = key.tojstring();
 						for (Field field : fields) {
 							if (field.getName().equals(keyName)) {
-								Object value = fromLuaValue(field.getType(), table.get(key));
-								field.set(instance, value);
+								LuaValue raw = table.get(key);
+								if (raw.type() == LuaValue.TSTRING && !raw.isnumber() && NamedReference.accepts(instance, keyName)) {
+									field.set(instance, NamedReference.resolve(instance, raw.tojstring(), table.get("isRefNum").toboolean()));
+								} else if (instance instanceof JsonSkin.Destination dst && "offsets".equals(keyName) && raw.istable()) {
+									LuaValue[] keys = raw.checktable().keys();
+									dst.offsets = new int[keys.length];
+									for (int i = 0; i < keys.length; i++) {
+										LuaValue item = raw.get(keys[i]);
+										dst.offsets[i] = item.isnumber() ? item.toint() : NamedReference.resolve(dst, item.tojstring(), false);
+									}
+								} else {
+									field.set(instance, fromLuaValue(field.getType(), raw));
+								}
 								break;
 							}
 						}

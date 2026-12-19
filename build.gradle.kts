@@ -255,6 +255,8 @@ val fatJar by tasks.registering(Jar::class) {
 
 // The existing regression tests are standalone Java programs, not JUnit tests.
 val regressionClasses = listOf(
+    "bms.player.beatoraja.skin.property.SkinApiCatalogTest",
+    "bms.player.beatoraja.skin.lua.SkinApiLoaderTest",
     "bms.player.beatoraja.skin.lua.LuaRuntimeCompatibilityTest",
     "bms.player.beatoraja.select.SongReviewSelectionTest",
     "bms.player.beatoraja.skin.property.FavoriteEventTest",
@@ -471,6 +473,17 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.lua.LuaStringResultCacheTest",
     "bms.player.beatoraja.download.SongDownloadServiceTest"
 )
+tasks.register<JavaExec>("skinApiCatalog") {
+    group = "documentation"
+    description = "Check skin IDs and export the named skin API as TSV."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.skin.property.SkinApiCatalogTest")
+    val report = layout.buildDirectory.file("reports/skin-api/catalog.tsv")
+    outputs.file(report)
+    args(report.get().asFile.absolutePath)
+}
+
 val regressionTasks = regressionClasses.map { className ->
     tasks.register<JavaExec>("regression${className.substringAfterLast('.')}") {
         group = "verification"

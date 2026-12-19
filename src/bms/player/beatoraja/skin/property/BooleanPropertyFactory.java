@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.property;
 
+import static bms.player.beatoraja.skin.property.SkinApiCatalog.Kind.*;
 import static bms.player.beatoraja.ClearType.*;
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
@@ -34,7 +35,7 @@ public class BooleanPropertyFactory {
 	
 	public static BooleanProperty getBooleanProperty(int optionid) {
 		final int id = Math.abs(optionid);
-		if(id >= ID_LENGTH) {
+		if(id < 0 || id >= ID_LENGTH) {
 			return null;
 		}
 		if(optionid >= 0 && pcache[id] != null) {
@@ -1067,5 +1068,13 @@ public class BooleanPropertyFactory {
 			this.property = new DrawProperty(type, bool);
 		}
 
+	}
+
+	static void describe(SkinApiCatalog catalog) {
+		for (var t : BooleanType.values()) catalog.add(OPTION, t.id, t.name());
+		for (var p : BooleanPropertyPattern.values()) {
+			for (int i = 0; i < p.properties.length; i++)
+				catalog.add(OPTION, p.firstId + i, p.prefix + (i + 1) + p.suffix);
+		}
 	}
 }

@@ -97,6 +97,17 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 	}
 
 	private void initializeModules() {
+		LuaTable api = new LuaTable();
+		api.set("version", new org.luaj.vm2.lib.ZeroArgFunction() {
+			public LuaValue call() { return LuaValue.valueOf(bms.player.beatoraja.skin.SkinApi.VERSION); }
+		});
+		api.set("supports", new org.luaj.vm2.lib.OneArgFunction() {
+			public LuaValue call(LuaValue name) {
+				return LuaValue.valueOf(bms.player.beatoraja.skin.SkinApi.supports(name.tojstring()));
+			}
+		});
+		globals.set("skin_api", api);
+		globals.package_.setIsLoaded("skin_api", api);
 		if (!isGlobal) {
 			// ヘッダ読み込み時に require("main_state") だけでエラーになると面倒なので、空のテーブルを入れておく
 			globals.package_.setIsLoaded(MAIN_STATE, new LuaTable());
