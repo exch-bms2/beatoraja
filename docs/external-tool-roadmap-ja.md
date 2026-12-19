@@ -17,7 +17,7 @@
 ## Phase 1・2の検証
 
 - `ExternalToolManagerTest` は旧配置の除外、新配置の破損、機能版と通信版、常駐・都度起動、設定の未指定・無効・有効を検証する。検出時に起動しない。
-- `SongDownloadServiceTest` は偽の子プロセスでtools登録、楽曲追加通知、取消、パイプ閉塞、異常終了と再起動を検査する。`PreviewMusicProcessorTest` は同梱プレビューを検査する。
+- `SongDownloadServiceTest` は偽の子プロセスでtools登録、楽曲追加通知、取消、パイプ閉塞、異常終了と再起動を検査する。`PreviewMusicProcessorTest` は同梱プレビューと、zip/rarから譜面と音源だけを取り出す処理を検査する。`brewerIntegrationTest` はzip/rarから生成した音がフォルダー版と一致すること、キャッシュ、中断時の後始末を実ツールで確認する。
 - 実ツール連携にはプラグイン版の展開先、またはパーサー設定済みの旧版を指定する。未設定なら最後のタスクのみ省略する。異常終了ケースの MissingBrewerTestMain は意図したもの。
 
 ```sh

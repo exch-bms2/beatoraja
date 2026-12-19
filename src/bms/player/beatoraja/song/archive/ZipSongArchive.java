@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
@@ -129,11 +131,12 @@ public final class ZipSongArchive extends SongArchive {
 	}
 
 	@Override
-	public void extract(Path archive, Path root) throws IOException {
+	public void extract(Path archive, Path root, Predicate<String> filter, long maxSize, BooleanSupplier active)
+			throws IOException {
 		try {
-			extractWithDefaultEncoding(archive, root);
+			extractWithDefaultEncoding(archive, root, filter, maxSize, active);
 		} catch (ZipException e) {
-			extractWithLegacyEncoding(archive, root);
+			extractWithLegacyEncoding(archive, root, filter, maxSize, active);
 		}
 	}
 
@@ -205,7 +208,8 @@ public final class ZipSongArchive extends SongArchive {
 		}
 	}
 
-	private void extractWithDefaultEncoding(Path archive, Path root) throws IOException {
+	private void extractWithDefaultEncoding(Path archive, Path root, Predicate<String> filter, long maxSize,
+			BooleanSupplier active) throws IOException {
 		long extractedSize = 0;
 		try (ZipFile zip = new ZipFile(archive.toFile())) {
 			if (zip.size() > MAX_ENTRY_COUNT) {
@@ -220,12 +224,17 @@ public final class ZipSongArchive extends SongArchive {
 					continue;
 				}
 				String name = checkedEntryName(names, entry.getName());
-				extractedSize = extractEntry(zip.getInputStream(entry), root, name, buffer, extractedSize, archive);
+				if (!filter.test(name)) {
+					continue;
+				}
+				extractedSize = extractEntry(zip.getInputStream(entry), root, name, buffer, extractedSize, archive,
+						maxSize, active);
 			}
 		}
 	}
 
-	private void extractWithLegacyEncoding(Path archive, Path root) throws IOException {
+	private void extractWithLegacyEncoding(Path archive, Path root, Predicate<String> filter, long maxSize,
+			BooleanSupplier active) throws IOException {
 		long extractedSize = 0;
 		try (var zip = new org.apache.commons.compress.archivers.zip.ZipFile(archive.toFile(), LEGACY_ZIP_ENCODING)) {
 			var entries = zip.getEntries();
@@ -241,7 +250,11 @@ public final class ZipSongArchive extends SongArchive {
 					continue;
 				}
 				String name = checkedEntryName(names, entry.getName());
-				extractedSize = extractEntry(zip.getInputStream(entry), root, name, buffer, extractedSize, archive);
+				if (!filter.test(name)) {
+					continue;
+				}
+				extractedSize = extractEntry(zip.getInputStream(entry), root, name, buffer, extractedSize, archive,
+						maxSize, active);
 			}
 		}
 	}
@@ -259,14 +272,16 @@ public final class ZipSongArchive extends SongArchive {
 	}
 
 	private long extractEntry(InputStream input, Path root, String entryName, byte[] buffer, long extractedSize,
-			Path archive) throws IOException {
+			Path archive, long maxSize, BooleanSupplier active) throws IOException {
+		requireActive(active);
 		Path target = extractionTarget(root, entryName, "ZIP entry");
 		Files.createDirectories(target.getParent());
 		try (input; OutputStream output = Files.newOutputStream(target)) {
 			int read;
 			while ((read = input.read(buffer)) >= 0) {
+				requireActive(active);
 				extractedSize += read;
-				if (extractedSize > MAX_EXTRACTED_SIZE) {
+				if (extractedSize > maxSize) {
 					throw new IOException("ZIP is too large after extraction: " + archive);
 				}
 				output.write(buffer, 0, read);

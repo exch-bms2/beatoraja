@@ -1,6 +1,8 @@
 package bms.player.beatoraja.select;
 
+import bms.player.beatoraja.song.archive.SongArchives;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -14,6 +16,7 @@ import static bms.player.beatoraja.select.BrewerClient.*;
 
 /** Owned by the single preview worker. Cache records are published only after WAV and inputs pass validation. */
 public final class BrewerCache {
+    private static final long MAX_SOURCE = 1L<<30, KEEP_FREE = 256L<<20, STALE_SOURCE = 3_600_000;
     private final long budget;
     static final Set<Path> playing = ConcurrentHashMap.newKeySet();
     private final Path root;
@@ -41,16 +44,36 @@ public final class BrewerCache {
     }
 
     record Entry(Path audio, String mode) {}
-    private record Input(Path chart, String hash, String version, int seconds) {
+    /** The archive file stands in for every dependency of a chart inside it. */
+    private record Archived(Path archive, String entry, long size, long mtimeMillis) {
+        static Archived read(Path chart) throws IOException {
+            Path archive = SongArchives.archivePath(chart).toRealPath();
+            require(Files.isRegularFile(archive),"Invalid archive");
+            return new Archived(archive,SongArchives.entryName(chart),Files.size(archive),
+                    Files.getLastModifiedTime(archive).toMillis());
+        }
+
+        boolean matches(JsonNode stamp) {
+            return archive.toString().equals(stamp.path("path").textValue()) && entry.equals(stamp.path("entry").textValue())
+                    && size==stamp.path("size").asLong(-1) && mtimeMillis==stamp.path("mtimeMillis").asLong(-1);
+        }
+    }
+
+    /** For an archived chart, hash is null until it is extracted: cache hits only compare the archive stamp. */
+    private record Input(Path chart, String hash, String version, int seconds, Archived archived) {
         String key(String mode) throws GeneralSecurityException {
+            if (archived!=null) return digest(("archive\n"+archived.archive+"\n"+archived.entry+"\n"+version+"\n"
+                    +mode+":auto:"+seconds+":wav").getBytes(StandardCharsets.UTF_8));
             return digest((chart+"\n"+hash+"\n"+version+"\n"+mode+":auto:"+seconds+":wav").getBytes(StandardCharsets.UTF_8));
         }
     }
 
     private Input input(Path input, BrewerClient client) throws Exception {
+        if (SongArchives.isVirtualPath(input))
+            return new Input(input,null,client.version,client.seconds,Archived.read(input));
         Path chart = input.toRealPath();
         require(Files.isRegularFile(chart) && Files.size(chart)<=8L<<20, "Invalid chart");
-        return new Input(chart,digest(Files.readAllBytes(chart)),client.version,client.seconds);
+        return new Input(chart,digest(Files.readAllBytes(chart)),client.version,client.seconds,null);
     }
 
     Entry best(Path chart, BrewerClient client) throws Exception {
@@ -122,24 +145,40 @@ public final class BrewerCache {
         if (!active.getAsBoolean()) throw new IOException("Selection changed");
         var options=candidates(input,mode,active);
         Path job = Files.createTempDirectory(root,"job-");
+        Path source = null;
         try {
+            Input local=input;
+            if (input.archived!=null) {
+                removeStaleSources();
+                source=Files.createTempDirectory(root,"source-");
+                long limit=Math.min(MAX_SOURCE,Files.getFileStore(root).getUsableSpace()-KEEP_FREE);
+                require(limit>0,"Not enough disk space to extract the archive");
+                local=input(SongArchives.extractChartWithAudio(chart,source,limit,active),client);
+            }
             Path audio=job.resolve("preview.wav");
-            var result = client.generate(input.chart,input.hash,job,mode,options.keySet(),active);
+            var result = client.generate(local.chart,local.hash,job,mode,options.keySet(),active);
             require(result.isObject(),"Missing result");
             if (result.path("reused").asBoolean()) {
-                Shared source=options.get(result.path("audioKey").textValue());
-                require(source!=null && !result.has("file"),"Unknown shared preview");
-                if (validAudio(source.audio,source.sha256)) {
-                    try { Files.createLink(audio,source.audio); }
-                    catch (IOException | UnsupportedOperationException unsupported) { Files.copy(source.audio,audio); }
-                    ((com.fasterxml.jackson.databind.node.ObjectNode)result).put("file","preview.wav");
+                Shared shared=options.get(result.path("audioKey").textValue());
+                require(shared!=null && !result.has("file"),"Unknown shared preview");
+                if (validAudio(shared.audio,shared.sha256)) {
+                    try { Files.createLink(audio,shared.audio); }
+                    catch (IOException | UnsupportedOperationException unsupported) { Files.copy(shared.audio,audio); }
+                    ((ObjectNode)result).put("file","preview.wav");
                 } else {
-                    result=client.generate(input.chart,input.hash,job,mode,Set.of(),active);
+                    result=client.generate(local.chart,local.hash,job,mode,Set.of(),active);
                 }
             }
             require(Files.isRegularFile(audio,LinkOption.NOFOLLOW_LINKS) && Files.size(audio)<=30L*192000+44,"Invalid WAV");
-            ((com.fasterxml.jackson.databind.node.ObjectNode)result).put("wavSha256",digest(Files.readAllBytes(audio)));
-            validate(input,mode,audio,result);
+            ((ObjectNode)result).put("wavSha256",digest(Files.readAllBytes(audio)));
+            validate(local,mode,audio,result);
+            if (input.archived!=null) {
+                // The extracted copy disappears below. Revalidate later hits against the archive itself.
+                require(input.archived.equals(Archived.read(chart)),"Archive changed");
+                ((ObjectNode)result).remove(List.of("dependencies","absentDependencies"));
+                ((ObjectNode)result).set("archive",JSON.valueToTree(Map.of("path",input.archived.archive.toString(),
+                        "entry",input.archived.entry,"size",input.archived.size,"mtimeMillis",input.archived.mtimeMillis)));
+            }
             byte[] metadata=JSON.writeValueAsBytes(result);
             require(metadata.length<=LIMIT,"Oversize metadata");
             Files.write(job.resolve("result.json"), metadata, StandardOpenOption.CREATE_NEW);
@@ -148,10 +187,29 @@ public final class BrewerCache {
             Files.move(job,entry);
             return wav;
         } finally {
-            if (Files.isDirectory(job,LinkOption.NOFOLLOW_LINKS)) {
-                try (var files = Files.walk(job)) {
-                    for (Path path : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
-                }
+            try {
+                if (source!=null) removeTree(source);
+            } catch (IOException | UncheckedIOException ignored) {
+                // Retried by removeStaleSources. The finished preview stays usable.
+            } finally {
+                if (Files.isDirectory(job,LinkOption.NOFOLLOW_LINKS)) removeTree(job);
+            }
+        }
+    }
+
+    private static void removeTree(Path directory) throws IOException {
+        try (var files = Files.walk(directory)) {
+            for (Path path : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+        }
+    }
+
+    /** A killed process cannot remove its extracted songs. Leave recent ones: another instance may be using them. */
+    private void removeStaleSources() throws IOException {
+        long limit = System.currentTimeMillis()-STALE_SOURCE;
+        try (var dirs = Files.newDirectoryStream(root,"source-*")) {
+            for (Path dir : dirs) {
+                if (!Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS) || Files.getLastModifiedTime(dir).toMillis()>limit) continue;
+                try { removeTree(dir); } catch (IOException | UncheckedIOException ignored) { /* Retry on the next extraction. */ }
             }
         }
     }
@@ -172,6 +230,10 @@ public final class BrewerCache {
                     && audio.getFormat().matches(new AudioFormat(48000,16,2,true,false))
                     && frames>0 && frames<=input.seconds*48000 && frames==Math.round(result.path("duration").asDouble()*48000)
                     && audio.transferTo(OutputStream.nullOutputStream())==frames*4,"Malformed WAV");
+        }
+        if (input.archived!=null) {
+            require(input.archived.matches(result.path("archive")),"Archive changed");
+            return;
         }
         boolean found = false;
         require(result.path("dependencies").isArray(),"Missing dependencies");

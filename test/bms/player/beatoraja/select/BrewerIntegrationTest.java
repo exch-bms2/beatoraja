@@ -5,6 +5,7 @@ import bms.player.beatoraja.Config;
 import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongResource;
+import bms.player.beatoraja.song.archive.SongArchives;
 import java.io.*;
 import java.lang.reflect.Proxy;
 import java.nio.file.*;
@@ -30,6 +31,81 @@ public final class BrewerIntegrationTest {
     private static boolean jobInProgress(Path cache) throws IOException {
         try (var files=Files.list(cache)) {
             return files.anyMatch(path -> path.getFileName().toString().startsWith("job-"));
+        }
+    }
+
+    private static boolean sourceLeft(Path cache) throws IOException {
+        try (var files=Files.list(cache)) {
+            return files.anyMatch(path -> path.getFileName().toString().startsWith("source-"));
+        }
+    }
+
+    /** ZIP and RAR songs sound exactly like the same folder, and hits need neither the tool nor an extraction. */
+    private static void archives(Path root, Path cache, BrewerClient client, PreviewMusicProcessor processor,
+                                 BlockingQueue<Path> events) throws Exception {
+        var store = new BrewerCache(cache);
+        Path folder = Files.createDirectories(root.resolve("archived/set"));
+        Files.writeString(folder.resolve("chart.bms"),"#TITLE Archived\n#BPM 140\n#WAV01 a.wav\n#WAV02 sub/b.ogg\n#00001:0102");
+        sample(folder.resolve("a.wav"),(byte)21);
+        // The chart names an Ogg file. Extension fallback has to survive extraction.
+        sample(Files.createDirectory(folder.resolve("sub")).resolve("b.wav"),(byte)33);
+        byte[] expected = Files.readAllBytes(store.get(folder.resolve("chart.bms"),client,()->true));
+        var entries = new LinkedHashMap<String,byte[]>();
+        for (String name : List.of("chart.bms","a.wav","sub/b.wav"))
+            entries.put("set/"+name,Files.readAllBytes(folder.resolve(name)));
+        entries.put("set/movie.mp4",new byte[100_000]);
+        Path zip = root.resolve("archived/song.zip"), rar = root.resolve("archived/song.rar");
+        PreviewMusicProcessorTest.writeZip(zip,entries);
+        PreviewMusicProcessorTest.writeRar(rar,entries);
+        for (Path archive : List.of(zip,rar)) {
+            Path chart = SongArchives.virtualPath(archive,"set/chart.bms","set");
+            check(store.best(chart,client)==null,"no archived cache yet");
+            Path audio = store.get(chart,client,()->true);
+            check(Arrays.equals(expected,Files.readAllBytes(audio)),"archive renders like the folder: "+archive);
+            check(!sourceLeft(cache) && !jobInProgress(cache),"extracted song removed");
+            check(audio.equals(store.get(chart,client,()->false)) && audio.equals(store.best(chart,client).audio()),"archive cache hit");
+            check(audio.equals(store.best(SongArchives.virtualPath(archive,"set/chart.bms"),client).audio()),"same entry, either path form");
+            String metadata = Files.readString(audio.resolveSibling("result.json"));
+            check(!metadata.contains("source-"),"no temporary paths in metadata");
+            Files.setLastModifiedTime(archive,java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(archive).toMillis()+5000));
+            check(store.best(chart,client)==null,"changed archive invalidates");
+            Path stale = Files.createDirectories(cache.resolve("source-stale/set"));
+            Files.setLastModifiedTime(stale.getParent(),java.nio.file.attribute.FileTime.fromMillis(0));
+            Path recent = Files.createDirectory(cache.resolve("source-recent"));
+            // Cancel once extraction has started.
+            try {
+                store.get(chart,client,() -> !extracting(cache));
+                throw new AssertionError("cancelled extraction completed");
+            } catch (IOException cancelled) { }
+            check(!jobInProgress(cache) && !Files.exists(stale.getParent()) && Files.exists(recent),"cancel and stale cleanup");
+            Files.delete(recent);
+            check(!sourceLeft(cache),"cancelled extraction removed");
+            var song = new SongData();
+            song.setPath(chart.toString());
+            events.clear();
+            processor.start(null);
+            processor.start(song);
+            Path played = events.poll(15,TimeUnit.SECONDS);
+            check(played!=null && played.startsWith(cache) && Arrays.equals(expected,Files.readAllBytes(played)),"archived selection plays");
+            processor.start(null);
+        }
+        entries.remove("set/a.wav");
+        Path incomplete = root.resolve("archived/incomplete.zip");
+        PreviewMusicProcessorTest.writeZip(incomplete,entries);
+        try {
+            store.get(SongArchives.virtualPath(incomplete,"set/chart.bms"),client,()->true);
+            throw new AssertionError("missing sample accepted");
+        } catch (ExecutionException expectedFailure) {
+            check(!sourceLeft(cache) && !jobInProgress(cache),"failed generation cleanup");
+        }
+    }
+
+    /** One recent directory is always present, so a second one means the extraction has begun. */
+    private static boolean extracting(Path cache) {
+        try (var files=Files.list(cache)) {
+            return files.filter(path -> path.getFileName().toString().startsWith("source-") && !path.endsWith("source-stale")).count()>1;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 
@@ -213,6 +289,7 @@ public final class BrewerIntegrationTest {
             } finally { interruptible.stop(); }
             Path standard = store.get(third,client,"standard",()->true);
             check(store.best(third,client).audio().equals(standard),"STANDARD before FAST");
+            archives(root,cache,client,processor,events);
             System.out.println("BrewerIntegrationTest passed");
         } finally {
             processor.stop();
