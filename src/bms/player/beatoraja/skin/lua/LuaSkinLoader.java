@@ -69,7 +69,7 @@ public class LuaSkinLoader extends JSONSkinLoader {
 			SkinLoadEvents.end(convert, null);
 			header = loadJsonSkinHeader(sk, p);
 		} catch (Throwable e) {
-			e.printStackTrace();
+			java.util.logging.Logger.getGlobal().log(java.util.logging.Level.WARNING, "Luaスキン読み込み失敗 : " + p + " : " + e, e);
 		}
 		return header;
 	}
@@ -109,7 +109,7 @@ public class LuaSkinLoader extends JSONSkinLoader {
 			SkinLoadEvents.end(convert, null);
 			skin = loadJsonSkin(header, sk, type, property, p);
 		} catch (Throwable e) {
-			e.printStackTrace();
+			java.util.logging.Logger.getGlobal().log(java.util.logging.Level.WARNING, "Luaスキン読み込み失敗 : " + p + " : " + e, e);
 		}
 		if (skin == null) lua.dispose();
 		return skin;
@@ -211,6 +211,7 @@ public class LuaSkinLoader extends JSONSkinLoader {
 					LuaTable table = (LuaTable)lv;
 					for (LuaValue key : table.keys()) {
 						String keyName = key.tojstring();
+						boolean found = false;
 						for (Field field : fields) {
 							if (field.getName().equals(keyName)) {
 								LuaValue raw = table.get(key);
@@ -226,9 +227,11 @@ public class LuaSkinLoader extends JSONSkinLoader {
 								} else {
 									field.set(instance, fromLuaValue(field.getType(), raw));
 								}
+								found = true;
 								break;
 							}
 						}
+						if (!found) bms.player.beatoraja.skin.json.SkinValidator.unknownField(cls, keyName);
 					}
 				} else if (lv.isuserdata()) {
 				}

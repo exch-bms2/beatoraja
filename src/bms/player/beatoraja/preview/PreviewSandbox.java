@@ -15,6 +15,12 @@ import java.util.logging.Logger;
  * </ul>
  */
 public final class PreviewSandbox {
+	boolean reloading;
+
+	public boolean isReloading() {
+		return reloading;
+	}
+
 
 	private final Map<Path, byte[]> files = new ConcurrentHashMap<>();
 	private final Map<String, Integer> blocked = new ConcurrentHashMap<>();

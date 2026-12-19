@@ -914,6 +914,14 @@ public final class SkinTextBitmap extends SkinText {
 		/** RGBA で描くべき(SDF でない)代替ページ。 / Fallback pages that must be drawn as RGBA (not SDF). */
 		private final Set<Integer> activeFallbackPages = new HashSet<>();
 		private final Set<FallbackFont> acquiredFallbackFonts = new HashSet<>();
+		// Share new pages within one reload without replacing textures still used by the previous preview.
+		private final Object fontScope = reloadScope();
+
+		private static Object reloadScope() {
+			var preview = bms.player.beatoraja.preview.PreviewGuard.current();
+			return preview != null && preview.isReloading() ? preview : null;
+		}
+
 		private boolean primaryFontAcquired;
 		private boolean disposed;
 
@@ -1017,9 +1025,9 @@ public final class SkinTextBitmap extends SkinText {
 		private CacheableBitmapFont getPrimaryCacheableFont() {
 			if (!primaryFontAcquired) {
 				primaryFontAcquired = true;
-				return BitmapFontCache.acquire(fontPath, type, () -> createCacheableFont(fontPath, type));
+				return BitmapFontCache.acquire(fontPath, type, fontScope, () -> createCacheableFont(fontPath, type));
 			}
-			return BitmapFontCache.Get(fontPath, type);
+			return BitmapFontCache.Get(fontPath, type, fontScope);
 		}
 
 		private void attachFallbackFonts() {
@@ -1049,10 +1057,10 @@ public final class SkinTextBitmap extends SkinText {
 
 		private CacheableBitmapFont getFallbackCacheableFont(FallbackFont fallback) {
 			if (acquiredFallbackFonts.add(fallback)) {
-				return BitmapFontCache.acquire(fallback.path, fallback.type,
+				return BitmapFontCache.acquire(fallback.path, fallback.type, fontScope,
 						() -> createCacheableFont(fallback.path, fallback.type));
 			}
-			return BitmapFontCache.Get(fallback.path, fallback.type);
+			return BitmapFontCache.Get(fallback.path, fallback.type, fontScope);
 		}
 
 		/**
@@ -1119,7 +1127,7 @@ public final class SkinTextBitmap extends SkinText {
 				if (fallback == null || fallback.path == null) {
 					continue;
 				}
-				CacheableBitmapFont fallbackFont = BitmapFontCache.Get(fallback.path, fallback.type);
+				CacheableBitmapFont fallbackFont = BitmapFontCache.Get(fallback.path, fallback.type, fontScope);
 				Integer pageOffset = fallbackPageOffsets.get(fallback);
 				if (fallbackFont == null || fallbackFont.fontData == null || fallbackFont.regions == null || pageOffset == null) {
 					continue;
@@ -1209,10 +1217,10 @@ public final class SkinTextBitmap extends SkinText {
 			disposed = true;
 			font = null;
 			if (primaryFontAcquired) {
-				BitmapFontCache.release(fontPath, type);
+				BitmapFontCache.release(fontPath, type, fontScope);
 			}
 			for (FallbackFont fallback : acquiredFallbackFonts) {
-				BitmapFontCache.release(fallback.path, fallback.type);
+				BitmapFontCache.release(fallback.path, fallback.type, fontScope);
 			}
 			acquiredFallbackFonts.clear();
 		}

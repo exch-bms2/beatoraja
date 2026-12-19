@@ -154,6 +154,26 @@ public class KeyConfiguration extends MainState {
 
 	}
 
+	protected KeyConfiguration(MainController main, TimerManager timer, PlayerResource resource) {
+		super(main, MainStateType.CONFIG, timer, resource);
+		controllers = new BMControllerInputProcessor[0];
+	}
+
+	/** デモ専用。実機のキャプチャやプレイヤー設定の更新を行わない。 */
+	protected final void previewLayout(int mode, boolean waiting, boolean selecting, boolean shortcuts, String name) {
+		PlayerConfig fixture = new PlayerConfig();
+		fixture.setIndependentPlaySides(false);
+		cursorpos = cursorButton = scrollpos = 0;
+		setMode(mode, fixture);
+		keyinput = waiting;
+		captureSlot = waiting ? SLOT_KEYBOARD : -1;
+		deviceSelectionSlot = selecting ? 0 : -1;
+		editingShortcuts = shortcuts;
+		controllerConfigs[0].setName(name);
+		assignmentDevice = name;
+		assignmentResult = selecting ? "Press a controller button" : "";
+	}
+
 	public void create() {
 		keyinput = false;
 		editingShortcuts = capturingShortcut = false;
@@ -1301,8 +1321,12 @@ public class KeyConfiguration extends MainState {
 	}
 
 	private void setMode(int slot) {
+		setMode(slot, main.getPlayerResource().getPlayerConfig());
+	}
+
+	private void setMode(int slot, PlayerConfig settings) {
 		modeSlot = slot;
-		config = main.getPlayerResource().getPlayerConfig();
+		config = settings;
 		int modeId = modeIdAt(slot, config.isIndependentPlaySides());
 		editingRightSide = modeId >= MODE.length;
 		int mode = this.mode = modeId % MODE.length;

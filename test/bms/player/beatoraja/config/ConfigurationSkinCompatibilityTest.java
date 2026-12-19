@@ -190,7 +190,8 @@ public final class ConfigurationSkinCompatibilityTest {
         } finally { lua.dispose(); preview.dispose(); }
 
         Path path = Files.createTempFile("skin-config-preview", ".luaskin");
-        try {
+        com.badlogic.gdx.utils.GdxNativesLoader.load();
+        try (var gl = new bms.player.beatoraja.skin.MockTextureEnvironment()) {
             Files.writeString(path, "local s=require('main_state'); return {type=6,name=tostring(s.offset(10).x),offset={{name='Position',id=10,x=true}},destination={}}");
             var property = new SkinConfig.Property(); saved.name = "Position"; property.setOffset(new SkinConfig.Offset[]{saved});
             var config = new SkinConfig(path.toString()); config.setProperties(property);
@@ -207,6 +208,21 @@ public final class ConfigurationSkinCompatibilityTest {
             near(Double.parseDouble(view.getSelectedSkin().header.getName()), 84, "edited preview reload");
             view.withPreviewOffsets(view.getSelectedSkin(), () -> near(view.getOffsetValue(10).x, 84, "loaded preview offset"));
             near(view.getOffsetValue(10).x, 5, "UI offset after loading");
+            var previous = view.getSelectedSkin();
+            set(view, SkinConfiguration.class, "skin", new SkinConfigurationSkin(header()));
+            set(view, SkinConfiguration.class, "availableSkins", new ArrayList<>(java.util.List.of(header)));
+            set(view, SkinConfiguration.class, "selectedSkinIndex", 0);
+            view.togglePreviewPause();
+            Files.writeString(path, "return {type=6,name='broken',destination={{id='missing'}}}");
+            view.hotReload();
+            check(view.getSelectedSkin() == previous, "invalid reload keeps last preview");
+            Files.writeString(path, "return {type=6,name='new',destination={{id=-1,dst={{x=1,y=1,w=8,h=8}}}}}");
+            view.hotReload();
+            check(view.getSelectedSkin() != previous, "fixed definition replaces previous skin");
+            eq(view.getSelectedSkin().header.getName(), "new", "new preview header");
+            check(((bms.player.beatoraja.preview.PreviewContext) field(view, "previewContext")).isPaused(), "reload keeps pause");
+            check(PreviewWatcher.relevant("a.LUA") && PreviewWatcher.relevant("b.png")
+                    && !PreviewWatcher.relevant("c.cim"), "watch source files only");
         } finally { view.shutdown(); Files.deleteIfExists(path); }
     }
 

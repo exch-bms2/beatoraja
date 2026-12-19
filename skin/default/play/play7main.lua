@@ -655,9 +655,6 @@ local function main()
 		{id = "lane-bg", loop = 1000, offset = 44, dst = {
 			{time = 0, x = geometry.lanebg_x, y = 140, w = geometry.lanebg_w, h = 0, a = 0},
 			{time = 1000, h = 580, a = 255}
-		}},
-		{id = "keys", dst = {
-			{x = geometry.lanes_x, y = 100, w = geometry.lanes_w, h = 80}
 		}}
 	}
 	for _, i in ipairs(keybeam_order) do

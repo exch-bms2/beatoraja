@@ -14,6 +14,18 @@
 			{"name":"Half Lane", "op":920},
 			{"name":"Hybrid Lane", "op":922}
 		]},
+		{"name":"Score Graph", "item":[
+			{"name":"Off", "op":900},
+			{"name":"On", "op":901}
+		]},
+		{"name":"Judge Count", "item":[
+			{"name":"Off", "op":905},
+			{"name":"On", "op":906}
+		]},
+		{"name":"BGA", "item":[
+			{"name":"Off", "op":916},
+			{"name":"On", "op":915}
+		]},
 		{"name":"Judge Detail", "item":[
 			{"name":"Off", "op":910},
 			{"name":"EARLY/LATE", "op":911},

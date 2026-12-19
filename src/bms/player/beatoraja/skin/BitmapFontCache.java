@@ -95,7 +95,11 @@ public class BitmapFontCache {
     }
 
     static public CacheableBitmapFont acquire(Path path, int type, Supplier<CacheableBitmapFont> factory) {
-        CacheKey key = new CacheKey(path, type);
+        return acquire(path, type, null, factory);
+    }
+
+    static CacheableBitmapFont acquire(Path path, int type, Object scope, Supplier<CacheableBitmapFont> factory) {
+        CacheKey key = new CacheKey(path, type, scope);
         CacheableBitmapFont font = _cacheStore.get(key);
         if (font == null) {
             font = factory.get();
@@ -111,12 +115,16 @@ public class BitmapFontCache {
     }
 
     static public void release(Path path, int type) {
-        CacheKey key = new CacheKey(path, type);
+        release(path, type, null);
+    }
+
+    static void release(Path path, int type, Object scope) {
+        CacheKey key = new CacheKey(path, type, scope);
         CacheableBitmapFont font = _cacheStore.get(key);
         if (font == null || --font.references > 0) {
             return;
         }
-        if (maxIdleGenerations > 0) {
+        if (scope == null && maxIdleGenerations > 0) {
             // 次に読み込むスキンが使うかもしれないので残す。ageIdle が世代を数えて解放する。
             // Keep it for a skin loaded soon after; ageIdle counts generations and frees it.
             font.idleGenerations = 0;
@@ -133,7 +141,11 @@ public class BitmapFontCache {
     }
 
     static public CacheableBitmapFont Get(Path path, int type) {
-        return _cacheStore.get(new CacheKey(path, type));
+        return Get(path, type, null);
+    }
+
+    static CacheableBitmapFont Get(Path path, int type, Object scope) {
+        return _cacheStore.get(new CacheKey(path, type, scope));
     }
 
     public static Statistics getStatistics() {
@@ -151,30 +163,7 @@ public class BitmapFontCache {
         return new Statistics(_cacheStore.size(), references, bytes);
     }
 
-    static private final class CacheKey {
-        private final Path path;
-        private final int type;
-
-        private CacheKey(Path path, int type) {
-            this.path = path;
-            this.type = type;
-        }
-
-        @Override
-        public boolean equals(Object obj) {
-            if (this == obj) {
-                return true;
-            }
-            if (!(obj instanceof CacheKey)) {
-                return false;
-            }
-            CacheKey other = (CacheKey) obj;
-            return type == other.type && path.equals(other.path);
-        }
-
-        @Override
-        public int hashCode() {
-            return 31 * path.hashCode() + type;
-        }
+    private record CacheKey(Path path, int type, Object scope) {
+        CacheKey(Path path, int type) { this(path, type, null); }
     }
 }

@@ -59,6 +59,7 @@ public class SkinConfiguration extends MainState {
 	private long previewControlledAt = Long.MIN_VALUE;
 	/** previewContext を読み込んだときの種別とスキンのパス。同じスキンの読み直しかどうかを見る */
 	private String previewKey;
+	private final PreviewWatcher watcher = new PreviewWatcher();
 	/** プレビューのシーク幅(ms) */
 	public static final long PREVIEW_SEEK_MILLIS = 5000;
 	/** 従来方式のプレビューの仮想ファイルと遮断記録。プレビューを読み込むたびに作り直す */
@@ -79,10 +80,12 @@ public class SkinConfiguration extends MainState {
 
 	@Override
 	public void shutdown() {
+		watcher.close();
 		setSelectedSkin(null);
 	}
 
 	public void render() {
+		if (watcher.changed()) hotReload();
 
 		if (main.getInputProcessor().isControlKeyPressed(ControlKeys.ESCAPE)) {
 			main.saveConfig();
@@ -96,6 +99,7 @@ public class SkinConfiguration extends MainState {
 				&& input.isActivated(KeyboardShortcut.SWITCH_SKIN_SIDE)) {
 			changeSkinType(type, side.other());
 		}
+		if (!getSkin().isTextInputActive() && input.isActivated(KeyboardShortcut.PREVIEW_RELOAD)) hotReload();
 		if (previewContext != null && !getSkin().isTextInputActive()) {
 			if (input.isActivated(KeyboardShortcut.PREVIEW_RESTART)) {
 				restartPreview();
@@ -249,31 +253,37 @@ public class SkinConfiguration extends MainState {
 	}
 
 	private void selectSkin(int index) {
+		watcher.close();
 		selectedSkinIndex = index;
 		if (index >= 0) {
 			selectedSkinHeader = availableSkins.get(selectedSkinIndex);
-			customOptions = new ArrayList<>();
-			customOptionOffset = 0;
-			if (config.getProperties() == null) {
-				config.setProperties(new SkinConfig.Property());
-			}
-			try {
-				updateCustomOptions();
-				updateCustomFiles();
-				updateCustomOffsets();
-				updateCustomNumbers();
-			} catch (RuntimeException e) {
-				// 選択肢のない設定やファイル名として扱えない指定など。読めた項目だけを出す。 / Broken skin settings: keep the items read so far.
-				Logger.getGlobal().warning("スキンの設定項目を読み込めませんでした : " + config.getPath() + " : " + e);
-			}
-			customOptionOffsetMax = Math.max(0, customOptions.size() - skin.getCustomPropertyCount());
+			refreshOptions();
 			loadSelectedSkinPreview();
+			if (Boolean.getBoolean("beatoraja.skin.watch") && canReload()) watcher.watch(Path.of(config.getPath()));
 		} else {
 			selectedSkinHeader = null;
 			customOptions = null;
 			customOptionOffset = customOptionOffsetMax = 0;
 			setSelectedSkin(null);
 		}
+	}
+
+	private void refreshOptions() {
+		customOptions = new ArrayList<>();
+		customOptionOffset = 0;
+		if (config.getProperties() == null) {
+			config.setProperties(new SkinConfig.Property());
+		}
+		try {
+			updateCustomOptions();
+			updateCustomFiles();
+			updateCustomOffsets();
+			updateCustomNumbers();
+		} catch (RuntimeException e) {
+			// 選択肢のない設定やファイル名として扱えない指定など。読めた項目だけを出す。 / Broken skin settings: keep the items read so far.
+			Logger.getGlobal().warning("スキンの設定項目を読み込めませんでした : " + config.getPath() + " : " + e);
+		}
+		customOptionOffsetMax = Math.max(0, customOptions.size() - skin.getCustomPropertyCount());
 	}
 
 	private void saveSkinHistory() {
@@ -547,7 +557,21 @@ public class SkinConfiguration extends MainState {
 		}
 	}
 
+	private boolean canReload() {
+		return selectedSkinHeader != null && config != null && PreviewStates.supports(type)
+				&& (config.getPath().endsWith(".json") || config.getPath().endsWith(".luaskin"));
+	}
+
+	public void hotReload() {
+		if (!canReload()) return;
+		loadSelectedSkinPreview(true);
+	}
+
 	private void loadSelectedSkinPreview() {
+		loadSelectedSkinPreview(false);
+	}
+
+	private void loadSelectedSkinPreview(boolean reload) {
 		// リザルト画面はスコアなどがないと表示できないので、デモ画面がなければプレビューしない
 		if (selectedSkinHeader == null || config == null || type == SkinType.SKIN_SELECT
 				|| ((type == SkinType.RESULT || type == SkinType.COURSE_RESULT) && !PreviewStates.supports(type))) {
@@ -570,7 +594,7 @@ public class SkinConfiguration extends MainState {
 				// 種別ごとのデモ画面の上で、Timer=0 から動かす
 				final PreviewContext context = new PreviewContext(main, offsets);
 				try {
-					final Skin loaded = context.load(main, type, previewConfig);
+					final Skin loaded = context.load(main, type, previewConfig, reload);
 					if (loaded != null) {
 						// 同じ種別の読み直し(オプション・オフセットの変更)では、シナリオ・時刻・一時停止を引き継ぐ
 						final PreviewContext previous = previewContext;
@@ -585,6 +609,13 @@ public class SkinConfiguration extends MainState {
 							}
 							context.setPaused(previous.isPaused());
 						}
+						if (reload) {
+							int index = allSkins == null ? -1 : allSkins.indexOf(selectedSkinHeader);
+							if (index >= 0) allSkins.set(index, loaded.header);
+							selectedSkinHeader = loaded.header;
+							availableSkins.set(selectedSkinIndex, loaded.header);
+							refreshOptions();
+						}
 						previewKey = key;
 						setSelectedSkin(loaded, context);
 						return;
@@ -593,6 +624,10 @@ public class SkinConfiguration extends MainState {
 					Logger.getGlobal().warning("スキンプレビューの読み込みに失敗しました : " + e.getMessage());
 				}
 				context.dispose();
+				if (reload) {
+					reloadFailed();
+					return;
+				}
 				setSelectedSkin(null);
 				return;
 			}
@@ -602,9 +637,20 @@ public class SkinConfiguration extends MainState {
 			if (loaded != null) withPreviewOffsets(loaded, () -> loaded.prepare(this));
 			preview = loaded;
 		} catch (Throwable e) {
+			Logger.getGlobal().warning(config.getPath() + " : " + e);
+			if (reload) {
+				reloadFailed();
+				return;
+			}
 			preview = null;
 		}
 		setSelectedSkin(preview);
+	}
+
+	private void reloadFailed() {
+		String message = "Skin reload failed: " + config.getPath();
+		Logger.getGlobal().warning(message);
+		if (main.getMessageRenderer() != null) main.getMessageRenderer().addMessage(message, 4000, com.badlogic.gdx.graphics.Color.RED, 1);
 	}
 
 	private void reloadSelectedSkinPreview() {
@@ -788,6 +834,7 @@ public class SkinConfiguration extends MainState {
 
 	@Override
 	public void dispose() {
+		watcher.close();
 		super.dispose();
 	}
 

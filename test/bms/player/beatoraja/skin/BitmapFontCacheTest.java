@@ -56,6 +56,12 @@ public final class BitmapFontCacheTest {
             throw new AssertionError("Shared font must not be reloaded");
         });
         check(cached == shared, "Cache must share the font");
+        var scope = new Object();
+        var fresh = BitmapFontCache.acquire(path, type, scope, BitmapFontCacheTest::createFont);
+        check(fresh != cached && BitmapFontCache.Get(path, type, scope) == fresh, "Reload owns fresh pages");
+        BitmapFontCache.release(path, type, scope);
+        check(fresh.regions.first().getTexture().getTextureObjectHandle() == 0, "Reload pages released");
+        check(BitmapFontCache.Get(path, type) == cached, "Reload leaves the original entry intact");
         check(cached.font.ownsTexture(), "Cache must own the font textures");
 
         BitmapFont wrapper = new BitmapFont(cached.fontData, cached.regions, false);

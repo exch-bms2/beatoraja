@@ -257,6 +257,7 @@ val fatJar by tasks.registering(Jar::class) {
 val regressionClasses = listOf(
     "bms.player.beatoraja.skin.property.SkinApiCatalogTest",
     "bms.player.beatoraja.skin.lua.SkinApiLoaderTest",
+    "bms.player.beatoraja.skin.json.DefaultSkinValidationTest",
     "bms.player.beatoraja.skin.lua.LuaRuntimeCompatibilityTest",
     "bms.player.beatoraja.select.SongReviewSelectionTest",
     "bms.player.beatoraja.skin.property.FavoriteEventTest",
@@ -473,6 +474,12 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.lua.LuaStringResultCacheTest",
     "bms.player.beatoraja.download.SongDownloadServiceTest"
 )
+tasks.register("validateSkins") {
+    group = "verification"
+    description = "Validate expanded default JSON and Lua skins without a graphics context."
+    dependsOn("regressionDefaultSkinValidationTest")
+}
+
 tasks.register<JavaExec>("skinApiCatalog") {
     group = "documentation"
     description = "Check skin IDs and export the named skin API as TSV."

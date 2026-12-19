@@ -206,6 +206,20 @@ public final class SkinPreviewSandboxTest {
 		saved.put(OFFSET_ALL, offset);
 		final PreviewContext context = new PreviewContext(nanos::get, resource, saved);
 		final TimerManager timer = context.timer();
+		check(PreviewStates.supports(SkinType.KEY_CONFIG), "key config demo");
+		var keys = (DemoKeyConfiguration) PreviewStates.create(main, context, SkinType.KEY_CONFIG);
+		check(keys.timer == timer && keys.getModeIndex() == 1, "7K with private timer");
+		for (int i = 0; i < keys.scenarios().size(); i++) {
+			keys.setScenario(i);
+			keys.render();
+			check(keys.getModeIndex() == (i == 1 ? 4 : i == 2 ? 6 : 1), "mode " + i);
+			check(keys.isWaitingInput() == (i == 3) && keys.isSelectingDevice() == (i == 4)
+					&& keys.isEditingShortcuts() == (i == 5), "editor flags " + i);
+			check(!keys.getTargetName().isEmpty() && keys.getControllerName(0).isEmpty() == (i == 6), "devices " + i);
+			keys.getKeyText(0, 0);
+		}
+		keys.setScenario(4);
+		keys.dispose();
 		final DemoMusicDecide demo = new DemoMusicDecide(main, context);
 		check(demo instanceof MusicDecide, "demo is a real MusicDecide for skin properties");
 		check(demo.timer == timer && demo.resource == resource, "own timer and resource");

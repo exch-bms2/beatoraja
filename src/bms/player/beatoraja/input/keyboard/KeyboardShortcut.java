@@ -34,6 +34,7 @@ public enum KeyboardShortcut {
     OPEN_IR(Keys.F11, "Open IR page", MUSICSELECT, RESULT, COURSERESULT),
     SWITCH_RESULT_SCORE(Keys.F7, "Switch result score rule", RESULT),
     SWITCH_SKIN_SIDE(Keys.F5, "Switch skin configuration side", SKINCONFIG),
+    PREVIEW_RELOAD(chord(Keys.F7, MASK_CTRL), "Reload skin preview", SKINCONFIG),
     PREVIEW_RESTART(Keys.F7, "Restart skin preview", SKINCONFIG),
     PREVIEW_PAUSE(Keys.F8, "Pause / resume skin preview", SKINCONFIG),
     PREVIEW_SEEK_BACK(Keys.F9, "Skin preview: back 5 seconds", SKINCONFIG),

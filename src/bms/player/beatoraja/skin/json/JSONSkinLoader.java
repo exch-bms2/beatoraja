@@ -277,7 +277,7 @@ public class JSONSkinLoader extends SkinLoader {
 		} catch (FileNotFoundException e) {
 			Logger.getGlobal().severe("JSONスキンファイルが見つかりません : " + p.toString());
 		} catch (Throwable e) {
-			Logger.getGlobal().severe("何らかの原因でJSONスキンファイルの読み込みに失敗しました");
+			Logger.getGlobal().severe("JSONスキン読み込み失敗 : " + p + " : " + e);
 			e.printStackTrace();
 		}
 		if (skin == null && lua != null) lua.dispose();
@@ -294,6 +294,13 @@ public class JSONSkinLoader extends SkinLoader {
 
 	protected Skin loadJsonSkin(SkinHeader header, JsonSkin.Skin sk, SkinType type, SkinConfig.Property property, Path p){
 		if (!compatible(sk, p)) return null;
+		var sandbox = bms.player.beatoraja.preview.PreviewGuard.current();
+		boolean strict = sandbox != null && sandbox.isReloading();
+		if (strict || Boolean.getBoolean("beatoraja.skin.validate")) {
+			var issues = SkinValidator.validate(sk, type);
+			for (String issue : issues) Logger.getGlobal().warning(p + " : " + issue);
+			if (strict && !issues.isEmpty()) return null;
+		}
 		this.sk = sk;
 		notesOffsetCenter = property != null ? property.getNotesOffsetCenter() : 0;
 		Skin skin = null;
@@ -423,7 +430,7 @@ public class JSONSkinLoader extends SkinLoader {
 					e.addSuppressed(cleanupFailure);
 				}
 			}
-			e.printStackTrace();
+			Logger.getGlobal().log(java.util.logging.Level.WARNING, "スキン構築失敗 : " + p + " : " + e, e);
 			return null;
 		} finally {
 			loadingSkin = null;
@@ -573,6 +580,15 @@ public class JSONSkinLoader extends SkinLoader {
 		}
 	}
 	
+	void checkSource(SourceData data, Path p, String srcid, File imagefile) {
+		if (data.data == null) {
+			var sandbox = bms.player.beatoraja.preview.PreviewGuard.current();
+			String message = p + " : source " + srcid + " : " + imagefile;
+			if (sandbox != null && sandbox.isReloading()) throw new IllegalStateException(message);
+			if (Boolean.getBoolean("beatoraja.skin.validate")) Logger.getGlobal().warning(message);
+		}
+	}
+
 	protected Object getSource(String srcid, Path p) {
 		if(srcid == null) {
 			return null;
@@ -609,6 +625,7 @@ public class JSONSkinLoader extends SkinLoader {
 				registerResource((Texture) data.data);
 			}
 		}
+		checkSource(data, p, srcid, imagefile);
 		data.loaded = true;
 		
 		return data.data;

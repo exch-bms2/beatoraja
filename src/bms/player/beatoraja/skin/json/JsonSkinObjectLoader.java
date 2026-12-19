@@ -578,6 +578,7 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 			data.data = getTexture(imagefile.getPath());
 			loader.registerResource((Texture) data.data);
 		}
+		loader.checkSource(data, p, srcid, imagefile);
 		data.loaded = true;
 		
 		return (Texture) data.data;

@@ -101,6 +101,8 @@ public final class SelectShortcutTest {
         check(shortcuts.match(Keys.F2, 0) == null && shortcuts.match(Keys.F11, 0) == OPEN_IR,
                 "Course result keeps IR but not single-song score toggling");
         shortcuts.configure(read, SKINCONFIG, key -> true, state);
+        check(shortcuts.match(Keys.F7, MASK_CTRL) == PREVIEW_RELOAD && shortcuts.match(Keys.F7, 0) == PREVIEW_RESTART,
+                "Reload and restart use distinct chords");
         check(shortcuts.match(Keys.F5, 0) == SWITCH_SKIN_SIDE, "Disabling select F5 leaves skin configuration F5");
         shortcuts.configure(read, PLAY, key -> key != Keys.F1, state);
         check(shortcuts.match(Keys.F12, 0) == ADJUST_SKIN && shortcuts.match(Keys.F1, 0) == null,

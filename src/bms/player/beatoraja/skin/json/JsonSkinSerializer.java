@@ -255,6 +255,7 @@ public class JsonSkinSerializer {
 				try {
 					Field[] fields = ClassReflection.getFields(cls);
 					for (JsonValue child = jsonValue.child; child != null; child = child.next) {
+						boolean found = false;
 						for (Field field : fields) {
 							if (field.getName().equals(child.name)) {
 								if (child.isString() && NamedReference.accepts(instance, child.name)) {
@@ -267,9 +268,11 @@ public class JsonSkinSerializer {
 								} else {
 									field.set(instance, json.readValue(field.getType(), child));
 								}
+								found = true;
 								break;
 							}
 						}
+						if (!found) bms.player.beatoraja.skin.json.SkinValidator.unknownField(cls, child.name);
 					}
 				} catch (ReflectionException e) {
 				} catch (NullPointerException e) {

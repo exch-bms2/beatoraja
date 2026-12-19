@@ -220,8 +220,7 @@
 		{"id":"search", "font":0, "size":24, "ref":30},
 	],
 	"graph":[
-		{"id":"graph-lamp", "src":3, "x":0, "y":330, "w":11, "h":30, "divx":11, "divy":2, "cycle":100, "type":-1},
-		{"id":"graph-rank", "type":-2},
+		{"id":"graph-lamp", "src":3, "x":0, "y":330, "w":11, "h":30, "divx":11, "divy":2, "cycle":100, "type":-1}
 
 	],
 	"songlist":{
@@ -724,9 +723,6 @@
 		]},
 		{"id":"graph-lamp", "op":[1], "dst":[
 			{"x":90, "y":362, "w":300, "h":24}
-		]},
-		{"id":"graph-rank", "op":[1], "dst":[
-			{"x":90, "y":322, "w":300, "h":24}
 		]},
 
 		{"id":"totalplay", "dst":[

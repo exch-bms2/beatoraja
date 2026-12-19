@@ -18,7 +18,7 @@ local function main()
     skin.imageset, skin.text, skin.destination = {}, {}, {}
     skin.skinpreview = {id = "skin-preview"}
     skin.skinSelect = {
-        defaultType = 6, customOffsetStyle = 0, customPropertyCount = 6, sampleBMS = {}
+        defaultCategory = 0, customOffsetStyle = 0, customPropertyCount = 6, customBMS = {}
     }
     -- Mocha-Repository dark palette
     local c = {
@@ -128,7 +128,7 @@ local function main()
     text("scroll-help", "ホイールで項目をスクロール", 876, 92, 344, 12, c.muted)
 
     text("footer-escape", "ESC  保存して戻る", 24, 25, 280, 15, c.text)
-    text("footer-preview", "プレビュー操作  F7〜F11", 232, 25, 400, 14, c.muted)
+    text("footer-preview", "F7〜F11 操作   Ctrl+F7 再読込", 232, 25, 400, 14, c.muted)
     text("footer-side", "F5  1P / 2P切替（個別設定時）", 1232, 25, 430, 14, c.muted, nil, 2)
     return skin
 end

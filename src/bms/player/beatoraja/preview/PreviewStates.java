@@ -15,7 +15,7 @@ public final class PreviewStates {
 	/** デモ画面があるか。ない種別は従来どおりスキン選択画面の上で表示する */
 	public static boolean supports(SkinType type) {
 		return switch (type) {
-			case MUSIC_SELECT, DECIDE, RESULT, COURSE_RESULT -> true;
+			case KEY_CONFIG, MUSIC_SELECT, DECIDE, RESULT, COURSE_RESULT -> true;
 			// BATTLE は SP の譜面を左右に複製して見せる。左右に並べるモードがない 9KEYS BATTLE は従来どおり
 			default -> type.isPlay() && type.getMode() != null && (!type.isBattle() || type.getMode() != type.getLaneMode());
 		};
@@ -23,6 +23,7 @@ public final class PreviewStates {
 
 	static MainState create(MainController main, PreviewContext context, SkinType type) {
 		return switch (type) {
+			case KEY_CONFIG -> new DemoKeyConfiguration(main, context);
 			case MUSIC_SELECT -> new DemoMusicSelector(main, context);
 			case DECIDE -> new DemoMusicDecide(main, context);
 			case RESULT -> new DemoMusicResult(main, context, PreviewFixtures.result(context.resource()));
