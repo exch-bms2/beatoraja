@@ -9,11 +9,11 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
+import bms.player.beatoraja.TestFiles;
 import bms.player.beatoraja.ir.mocha.MissingNameIRConnection;
 import bms.player.beatoraja.ir.mocha.dto.LoginRequest;
 import bms.player.beatoraja.ir.mocha.service.IllegalBmsProvider;
@@ -69,7 +69,7 @@ public final class IRConnectionManagerTest {
 				assertDiscoveredConnections(loadFromDirectory(classLoader, root.resolve(IR_RESOURCE).toUri().toURL()));
 			}
 		} finally {
-			deleteTree(root);
+			TestFiles.deleteTree(root);
 		}
 	}
 
@@ -94,7 +94,7 @@ public final class IRConnectionManagerTest {
 				assertDiscoveredConnections(loadFromJar(classLoader, archive));
 			}
 		} finally {
-			deleteTree(directory);
+			TestFiles.deleteTree(directory);
 		}
 	}
 
@@ -190,14 +190,6 @@ public final class IRConnectionManagerTest {
 			input.transferTo(output);
 		}
 		output.closeEntry();
-	}
-
-	private static void deleteTree(Path root) throws IOException {
-		try(var paths = Files.walk(root)) {
-			for(Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-				Files.deleteIfExists(path);
-			}
-		}
 	}
 
 	private static void throwAsException(Throwable throwable) throws Exception {

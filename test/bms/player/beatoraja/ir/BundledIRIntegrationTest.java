@@ -1,11 +1,11 @@
 package bms.player.beatoraja.ir;
 
 import bms.build.FatJarContent;
+import bms.player.beatoraja.TestFiles;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
@@ -159,7 +159,7 @@ public final class BundledIRIntegrationTest {
             var spoofedDeps = new ArrayList<Path>(deps); spoofedDeps.add(markerJar);
             run(root.resolve("spoof"), host, plain, spoofedDeps, external, true, "plain");
             System.out.println("BundledIRIntegrationTest passed (opaque JARs, worker-only metadata/login/single-send, external IR isolation/coexistence, index spoof rejection and process exit)");
-        } finally { delete(root); }
+        } finally { TestFiles.deleteTree(root); }
     }
 
     /** Original JAR bytes and parent isolation, then metadata RPC. No authentication or score upload. */
@@ -236,7 +236,7 @@ public final class BundledIRIntegrationTest {
                 if (process.isAlive()) process.destroyForcibly(); process.waitFor(5, TimeUnit.SECONDS);
             }
         }
-        finally { delete(root); }
+        finally { TestFiles.deleteTree(root); }
         System.out.println("Actual bundled IR passed (original nested/ZIP bytes, no parent IR/helper classes, metadata and pure URL RPC; NO authentication/score upload)");
     }
 
@@ -357,9 +357,6 @@ public final class BundledIRIntegrationTest {
                 out.putNextEntry(new JarEntry(classes.relativize(file).toString().replace('\\', '/'))); Files.copy(file, out); out.closeEntry();
             }
         }
-    }
-    private static void delete(Path root) throws Exception {
-        try (var files = Files.walk(root)) { for (var file : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file); }
     }
     private static void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
 }
