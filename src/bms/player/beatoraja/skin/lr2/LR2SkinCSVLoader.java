@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
@@ -104,8 +105,9 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 				final File imagefile = LR2SkinLoader.getPath(skinpath, str[1], filemap);
 				if (imagefile.exists()) {
 					boolean isMovie = false;
+					final String lowerName = imagefile.getName().toLowerCase(Locale.ROOT);
 					for (String mov : VideoFormat.getAllExtensions()) {
-						if (imagefile.getName().toLowerCase().endsWith(mov)) {
+						if (lowerName.endsWith("." + mov)) {
 							try {
 								SkinSourceMovie mm = new SkinSourceMovie(imagefile.getPath());
 								imagelist.add(mm);

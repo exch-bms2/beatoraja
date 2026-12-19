@@ -90,28 +90,22 @@ public final class ResourceResolver {
 		}
 		final String[] movies = VideoFormat.getAllExtensions();
 		final String[] pictures = PICTURE_EXTENSIONS;
-		if (lookup.exists(name)) {
-			final int index = name.lastIndexOf('.');
-			if (index != -1) {
-				final String extension = name.substring(index + 1).toLowerCase(Locale.ROOT);
-				final String base = name.substring(0, index);
-				if (Arrays.asList(movies).contains(extension)) {
-					String found = first(base, movies, lookup);
-					if (found != null) {
-						return found;
-					}
-				} else if (Arrays.asList(pictures).contains(extension)) {
-					String found = first(base, pictures, lookup);
-					if (found != null) {
-						return found;
-					}
-				} else {
-					return name;
-				}
+		final int separator = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+		final int index = name.lastIndexOf('.');
+		final boolean hasExtension = index > separator;
+		final String base = hasExtension ? name.substring(0, index) : name;
+		if (hasExtension && lookup.exists(name)) {
+			final String extension = name.substring(index + 1).toLowerCase(Locale.ROOT);
+			if (Arrays.asList(movies).contains(extension)) {
+				String found = first(base, movies, lookup);
+				return found != null ? found : name;
+			} else if (Arrays.asList(pictures).contains(extension)) {
+				String found = first(base, pictures, lookup);
+				return found != null ? found : name;
+			} else {
+				return name;
 			}
 		}
-		final int index = name.lastIndexOf('.');
-		final String base = index != -1 ? name.substring(0, index) : name;
 		String found = first(base, movies, lookup);
 		return found != null ? found : first(base, pictures, lookup);
 	}
