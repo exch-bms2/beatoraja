@@ -1330,6 +1330,7 @@ public class BMSPlayer extends MainState {
 		replay.mode = config.getLnmode();
 		replay.date = Calendar.getInstance().getTimeInMillis() / 1000;
 		replay.keylog = main.getInputProcessor().getKeyInputLog();
+		replay.keyinput = null;
 		replay.keyboardEventKeys = main.getInputProcessor().getKeyboardReplayKeys();
         replay.controllerEventKeys = main.getInputProcessor().getControllerReplayKeys();
         replay.mouseScratchEventKeys = main.getInputProcessor().getMouseScratchReplayKeys();
