@@ -2,6 +2,7 @@ package bms.player.beatoraja.tool;
 
 import bms.player.beatoraja.tool.ExternalToolManager.*;
 import bms.player.beatoraja.tool.ToolRegistry.*;
+import bms.player.beatoraja.download.DownloaderManifest;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
@@ -35,7 +36,18 @@ public final class ExternalToolManagerTest {
             check(registry.discover(root).isEmpty(),"empty");
             Path legacy = Files.createDirectories(root.resolve("downloader/bmsdripper"));
             Files.writeString(legacy.resolve("downloader.json"),LEGACY);
-            check(registry.discover(root).get(0).tool().source()==Source.DOWNLOADER,"old only");
+            Files.writeString(legacy.resolve("tool.json"),DRIPPER);
+            check(registry.discover(root).isEmpty(),"ignore downloader/ even with tool.json");
+            check(DownloaderManifest.discover(legacy.getParent()).isEmpty(),"legacy list");
+            check(DownloaderManifest.find(legacy.getParent(),"bmsdripper").isEmpty(),"legacy lookup");
+            try {
+                DownloaderManifest.load(legacy);
+                throw new AssertionError("loaded tool outside tools/");
+            } catch (IOException expected) {
+                check(expected.getMessage().contains("tools/<id>"),"legacy directory rejected");
+            }
+            Files.writeString(Files.createDirectories(root.resolve("tools/legacy")).resolve("downloader.json"),LEGACY);
+            check(registry.discover(root).isEmpty(),"ignore downloader.json under tools");
             Path drip = Files.createDirectories(root.resolve("tools/bmsdripper")).resolve("tool.json");
             Path brew = Files.createDirectories(root.resolve("tools/bmsbrewer")).resolve("tool.json");
             Files.writeString(drip,DRIPPER);
@@ -51,9 +63,9 @@ public final class ExternalToolManagerTest {
             check(registry.discover(root).get(0).tool()!=null,"verified dependency");
             Files.writeString(brew,BREWER);
             var entries = registry.discover(root);
-            check(entries.size()==2 && !entries.get(0).duplicate() && entries.get(1).duplicate(),"dedup");
+            check(entries.size()==2,"tools only");
             Tool downloader = entries.get(1).tool();
-            check(downloader.source()==Source.TOOL && downloader.lifecycle()==Lifecycle.PERSISTENT,"new wins");
+            check(downloader.lifecycle()==Lifecycle.PERSISTENT,"new wins");
             check(downloader.supports("library.notify",1) && downloader.selectProtocol(1,2)==2,"versions");
             Tool preview = ExternalToolManager.preview(brew.getParent());
             check(preview.lifecycle()==Lifecycle.ON_DEMAND && preview.supports("preview.generate",1),"old preview");
@@ -74,7 +86,7 @@ public final class ExternalToolManagerTest {
             }
             Files.writeString(drip,"{");
             Entry broken = registry.discover(root).get(1);
-            check(broken.duplicate() && broken.tool()==null && broken.error()!=null,"no silent fallback");
+            check(broken.tool()==null && broken.error()!=null,"no silent fallback");
             check(Selection.migrate("",false).equals(new Selection("",PreviewSetting.OFF)),"explicit off");
             check(Selection.migrate("bmsdripper",true).equals(new Selection("bmsdripper",PreviewSetting.ON)),"selected");
             check(Selection.migrate(null,null).equals(new Selection("",PreviewSetting.AUTO)),"absent");

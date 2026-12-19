@@ -21,9 +21,7 @@ public final class ExternalToolManager {
 
     public static Tool preview(Path directory) throws IOException {
         try {
-            Tool tool = ToolRegistry.load(directory,Source.TOOL);
-            if (!tool.id().equals("bmsbrewer") || !tool.name().equals("BMSBrewer"))
-                throw new IOException("Unexpected preview provider");
+            Tool tool = ToolRegistry.load(directory);
             require(tool,"preview.generate",Lifecycle.ON_DEMAND);
             return tool;
         } catch (IllegalArgumentException e) {

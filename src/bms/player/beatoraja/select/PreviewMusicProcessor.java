@@ -42,7 +42,7 @@ public class PreviewMusicProcessor {
     private final ConcurrentHashMap<String,String> known = new ConcurrentHashMap<>();
 
     private static final ScheduledExecutorService generator = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread thread = new Thread(r, "BMSBrewer preview");
+        Thread thread = new Thread(r, "Preview generator");
         thread.setPriority(Thread.MIN_PRIORITY);
         thread.setDaemon(true);
         return thread;
@@ -51,16 +51,16 @@ public class PreviewMusicProcessor {
     private final AudioDriver audio;
 
     private final Config config;
-    private final Path toolDirectory;
-    private final Path cacheDirectory;
+    private final Path toolsRoot;
+    private final Path cacheRoot;
 
     public PreviewMusicProcessor(AudioDriver audio, Config config) {
-        this(audio, config, Path.of("tools","bmsbrewer"), Path.of("cache","bmsbrewer"));
+        this(audio, config, Path.of("tools"), Path.of("cache"));
     }
 
-    PreviewMusicProcessor(AudioDriver audio, Config config, Path toolDirectory, Path cacheDirectory) {
-        this.toolDirectory = toolDirectory;
-        this.cacheDirectory = cacheDirectory;
+    PreviewMusicProcessor(AudioDriver audio, Config config, Path toolsRoot, Path cacheRoot) {
+        this.toolsRoot = toolsRoot;
+        this.cacheRoot = cacheRoot;
         this.audio = audio;
         this.config = config;
     }
@@ -105,12 +105,13 @@ public class PreviewMusicProcessor {
             commands.add(new PreviewCommand(null, token, null));
             return;
         }
-        if (!config.isBmsBrewerEnabled()) {
+        if (!config.isPreviewGenerationEnabled()) {
             commands.add(new PreviewCommand(resolvePreviewResource(song), token, null));
             return;
         }
         if (audible == null || song.getPath() == null || !audible.equals(known.get(song.getPath())))
             commands.add(new PreviewCommand(null, token, null));
+        String provider = config.getPreviewProvider();
         pending = generator.submit(() -> {
             if (generation != token) return;
             SongResource supplied = resolvePreviewResource(song);
@@ -121,11 +122,12 @@ public class PreviewMusicProcessor {
             String path = song.getPath();
             if (path == null || !path.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(bms|bme|bml|pms|bmson)")) return;
             java.util.function.BooleanSupplier active = () -> generation == token && current == song
-                    && config.isBmsBrewerEnabled() && config.getSongPreview() != SongPreview.NONE;
+                    && provider.equals(config.getPreviewProvider()) && config.isPreviewGenerationEnabled()
+                    && config.getSongPreview() != SongPreview.NONE;
             try {
                 if (!active.getAsBoolean()) return;
-                var client = new BrewerClient(toolDirectory,config.getBrewerSeconds());
-                var cache = new BrewerCache(cacheDirectory,config.getBrewerCacheMiB());
+                var client = new BrewerClient(toolsRoot.resolve(provider),config.getBrewerSeconds());
+                var cache = new BrewerCache(cacheRoot.resolve(provider),config.getBrewerCacheMiB());
                 var source = Path.of(path);
                 String mode = config.getBrewerQuality();
                 var entry = cache.best(source,client,mode);
@@ -140,7 +142,7 @@ public class PreviewMusicProcessor {
                     commands.add(new PreviewCommand(latest,token,null));
                     return;
                 }
-                String audioKey = BrewerClient.JSON.readTree(audio.resolveSibling("result.json").toFile())
+                String audioKey = provider + ":" + BrewerClient.JSON.readTree(audio.resolveSibling("result.json").toFile())
                         .path("audioKey").asText(audio.toString());
                 known.put(path,audioKey);
                 Runnable quality = !config.isBrewerUpgrade() || entry.mode().equals("quality") ? null : () -> {
@@ -149,13 +151,13 @@ public class PreviewMusicProcessor {
                         // Publish only to disk. Never enqueue playback for an upgrade.
                         cache.get(source,client,"quality",active);
                     } catch (Exception e) {
-                        if (active.getAsBoolean()) Logger.getGlobal().warning("BMSBrewer QUALITY: " + e.getMessage());
+                        if (active.getAsBoolean()) Logger.getGlobal().warning(provider + " QUALITY: " + e.getMessage());
                     }
                 };
                 commands.add(new PreviewCommand(SongResources.local(audio),token,audio,quality,audioKey));
             } catch (Exception e) {
                 commands.add(new PreviewCommand(null,token,null));
-                if (active.getAsBoolean() && config.getPreviewMode() == bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON) Logger.getGlobal().warning("BMSBrewer: " + e.getMessage());
+                if (active.getAsBoolean() && config.getPreviewMode() == bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON) Logger.getGlobal().warning(provider + ": " + e.getMessage());
             }
         });
     }
@@ -255,7 +257,8 @@ public class PreviewMusicProcessor {
         private boolean valid(PreviewCommand command) {
             return generation == command.token() && (command.resource() == null
                     || config.getSongPreview() != SongPreview.NONE
-                    && (command.generated() == null || config.isBmsBrewerEnabled()));
+                    && (command.generated() == null || config.isPreviewGenerationEnabled()
+                            && command.key().startsWith(config.getPreviewProvider()+":")));
         }
 
         /**

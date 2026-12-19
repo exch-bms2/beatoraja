@@ -308,6 +308,11 @@ public final class PlayConfigurationViewTest {
                  "rpc":{"protocol":[1],"command":{"%s":["java","-version"]}}}
                 """.formatted(os));
             view.rescan();
+            @SuppressWarnings("unchecked")
+            var generator = (ComboBox<String>) fields.get("generator");
+            if (!generator.getValue().isEmpty() || generator.getItems().contains("demo")
+                    || downloader.getItems().contains("bmsbrewer")) throw new AssertionError("Capability filter");
+            generator.setValue("bmsbrewer");
             var check = (javafx.scene.control.Button) fields.get("checkPreview");
             var editor = (javafx.scene.control.Button) fields.get("openPreview");
             if (!editor.isDisable() || editor.getText().isBlank()) throw new AssertionError("Unapproved editor");
@@ -315,6 +320,25 @@ public final class PlayConfigurationViewTest {
             preview.fire();
             view.commit(config);
             if (!config.isBmsBrewerEnabled() || check.isDisable() || editor.isDisable()) throw new AssertionError("Approved AUTO");
+            var other = java.nio.file.Files.createDirectories(root.resolve("tools/other"));
+            java.nio.file.Files.writeString(other.resolve("tool.json"), """
+                {"manifestVersion":1,"id":"other","name":"Other","version":"1","lifecycle":"on-demand",
+                 "capabilities":{"preview.generate":[1]},"rpc":{"protocol":[1],"command":{"%s":["java","-version"]}}}
+                """.formatted(os));
+            view.rescan();
+            if (!generator.getItems().contains("other") || downloader.getItems().contains("other"))
+                throw new AssertionError("Alternative generator missing");
+            generator.setValue("other");
+            if (preview.isSelected() || !check.isDisable()) throw new AssertionError("Approval leaked");
+            preview.fire();
+            view.commit(config);
+            view.update(config,root);
+            if (!"other".equals(generator.getValue()) || !preview.isSelected() || check.isDisable()
+                    || !editor.isDisable() || config.isBmsBrewerEnabled()) throw new AssertionError("Alternate approval");
+            preview.fire();
+            generator.setValue("bmsbrewer");
+            if (!preview.isSelected()) throw new AssertionError("Independent approvals");
+            view.commit(config);
             config.setPreviewPolicy(bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.OFF,true);
             view.update(config,root);
             if (!check.isDisable() || !editor.isDisable() || !preview.isSelected()) throw new AssertionError("OFF blocks diagnostics");
@@ -325,6 +349,14 @@ public final class PlayConfigurationViewTest {
                     .contains(resources.getString("TOOL_WARNING"))) throw new AssertionError("Unavailable ON");
             view.commit(config);
             if (!config.isBrewerApproved()) throw new AssertionError("Missing tool must keep settings");
+            java.nio.file.Files.writeString(brewer.resolve("tool.json"),"{");
+            view.rescan();
+            if (!check.isDisable() || !((Label)fields.get("report")).getText().contains("bmsbrewer"))
+                throw new AssertionError("Broken registration must remain diagnosable");
+            generator.setValue("");
+            view.commit(config);
+            if (config.isPreviewGenerationEnabled() || !config.getPreviewProvider().isEmpty())
+                throw new AssertionError("Empty selection");
         } finally {
             try (var files = java.nio.file.Files.walk(root)) {
                 for (var file : files.sorted(java.util.Comparator.reverseOrder()).toList())

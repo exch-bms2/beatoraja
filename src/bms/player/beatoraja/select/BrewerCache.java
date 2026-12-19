@@ -24,7 +24,10 @@ public final class BrewerCache {
 
     BrewerCache(Path directory, int cacheMiB) throws IOException {
         budget = (long)cacheMiB << 20;
-        root = Files.createDirectories(directory).toRealPath();
+        Path path = directory.toAbsolutePath().normalize();
+        if (Files.isSymbolicLink(path) || Files.isSymbolicLink(path.getParent()))
+            throw new IOException("Linked preview cache: " + path);
+        root = Files.createDirectories(path).toRealPath();
     }
 
     /** Only remove complete generated entries, never jobs, user files or playing audio. */

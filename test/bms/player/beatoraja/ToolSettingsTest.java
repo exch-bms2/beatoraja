@@ -27,6 +27,13 @@ public final class ToolSettingsTest {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("tool selection ");
         try {
+            var response = new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
+                    {"protocolVersion":1,"maxConcurrent":1,"capabilities":{"preview.generate":[2,1]},
+                     "audioFormats":["wav"],"generationModes":["fast"]}
+                    """);
+            assert ToolSettings.supportsPreview(response,"fast") && !ToolSettings.supportsPreview(response,"quality");
+            ((com.fasterxml.jackson.databind.node.ArrayNode)response.at("/capabilities/preview.generate")).remove(1);
+            assert !ToolSettings.supportsPreview(response,"fast");
             Config config = roundTrip(root,load(root,"{}"));
             assert config.getPreviewMode()==PreviewSetting.AUTO && !config.isBmsBrewerEnabled();
             config = roundTrip(root,load(root,"{\"bmsBrewerEnabled\":false,\"downloader\":\"\"}"));
@@ -44,12 +51,27 @@ public final class ToolSettingsTest {
             config.setPreviewPolicy(PreviewSetting.AUTO,true);
             config = roundTrip(root,config);
             assert config.isBmsBrewerEnabled() && config.getPreviewMode()==PreviewSetting.AUTO;
+            Config migrated = roundTrip(root,load(root,"{\"previewMode\":\"AUTO\",\"brewerApproved\":true}"));
+            assert migrated.getPreviewProvider().equals("bmsbrewer") && migrated.isPreviewGenerationEnabled();
+            migrated.selectPreview("other",PreviewSetting.ON,migrated.getPreviewApprovals());
+            assert !migrated.isPreviewGenerationEnabled();
+            migrated.selectPreview("other",PreviewSetting.ON,java.util.List.of("other","bmsbrewer","../invalid"));
+            migrated = roundTrip(root,migrated);
+            assert migrated.getPreviewProvider().equals("other") && migrated.isPreviewGenerationEnabled();
+            assert !migrated.isBmsBrewerEnabled() && !migrated.isBrewerApproved();
+            assert migrated.getPreviewApprovals().equals(java.util.List.of("bmsbrewer","other"));
+            migrated = load(root,"{\"previewProvider\":\"../other\",\"previewApprovals\":[\"../other\"],\"brewerApproved\":true}");
+            assert migrated.getPreviewProvider().isEmpty() && !migrated.isPreviewGenerationEnabled();
             String os = ToolRegistry.currentOs();
             Path old = Files.createDirectories(root.resolve("downloader/demo"));
             Files.writeString(old.resolve("downloader.json"),"""
                 {"manifestVersion":1,"name":"Demo","version":"1","protocol":[1],"command":{"%s":["java","-version"]}}
                 """.formatted(os));
-            assert ToolSettings.download(root,config).orElseThrow().directory().equals(old);
+            assert config.getDownloaderApproval().isEmpty();
+            assert ToolSettings.download(root,config).isEmpty();
+            config = roundTrip(root,load(root,"{\"downloader\":\"demo\",\"downloaderApproval\":\"downloader/demo\"}"));
+            assert config.getDownloader().equals("demo") && config.getDownloaderApproval().isEmpty();
+            assert ToolSettings.download(root,config).isEmpty();
             Path modern = Files.createDirectories(root.resolve("tools/demo"));
             Path manifest = modern.resolve("tool.json");
             String json = """

@@ -49,7 +49,7 @@ public final class BrewerIntegrationTest {
             for (Path lib : libs.filter(f -> f.toString().endsWith(".jar")).toList())
                 Files.copy(lib,tool.resolve("lib").resolve(lib.getFileName()));
         }
-        Path chart = root.resolve("main.bme"), sample = root.resolve("a.wav"), cache = root.resolve("cache");
+        Path chart = root.resolve("main.bme"), sample = root.resolve("a.wav"), cache = root.resolve("cache/bmsbrewer");
         var events = new LinkedBlockingQueue<Path>();
         var playing = new AtomicReference<Path>();
         var driver = (AudioDriver) Proxy.newProxyInstance(AudioDriver.class.getClassLoader(),
@@ -67,7 +67,7 @@ public final class BrewerIntegrationTest {
                 });
         Config config = new Config();
         config.setAudioConfig(new AudioConfig());
-        var processor = new PreviewMusicProcessor(driver,config,tool,cache);
+        var processor = new PreviewMusicProcessor(driver,config,tool.toAbsolutePath().getParent(),cache.getParent());
         try {
             Files.writeString(chart,"#BPM 120\n#WAV01 a.wav\n#00001:01");
             sample(sample,(byte)5);
@@ -127,7 +127,7 @@ public final class BrewerIntegrationTest {
             processor.stop();
             check(events.poll(500,TimeUnit.MILLISECONDS)==null,"shutdown");
             // A Java launcher with a missing main class exits before the initialization reply.
-            Path broken = Files.createDirectory(root.resolve("bmsbrewer"));
+            Path broken = Files.createDirectories(root.resolve("broken/tools/bmsbrewer"));
             var manifest = BrewerClient.JSON.readTree(tool.resolve("tool.json").toFile());
             var commands = (com.fasterxml.jackson.databind.node.ObjectNode)manifest.at("/rpc/command");
             for (String os : List.of("windows","linux","macos"))
@@ -144,7 +144,7 @@ public final class BrewerIntegrationTest {
             }
             check(first.equals(store.get(chart,client,()->false)),"old cache survived disconnect");
             // Never replace a LOOP which is already playing. A later selection prefers QUALITY.
-            var looping = new PreviewMusicProcessor(driver,config,tool,cache);
+            var looping = new PreviewMusicProcessor(driver,config,tool.toAbsolutePath().getParent(),cache.getParent());
             try {
                 looping.start(song);
                 check(first.equals(events.poll(5,TimeUnit.SECONDS)),"initial FAST playback");
@@ -187,7 +187,7 @@ public final class BrewerIntegrationTest {
             } catch (ExecutionException expected) {
                 check(backup.equals(store.get(third,client,()->false)),"FAST preserved on failure");
             }
-            var interruptible = new PreviewMusicProcessor(driver,config,tool,cache);
+            var interruptible = new PreviewMusicProcessor(driver,config,tool.toAbsolutePath().getParent(),cache.getParent());
             var thirdSong = new SongData();
             thirdSong.setPath(third.toString());
             try {

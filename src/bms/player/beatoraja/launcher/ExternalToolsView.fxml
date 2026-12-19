@@ -22,13 +22,16 @@
         <Separator/>
         <Label text="%TOOL_PREVIEW" style="-fx-font-weight: bold;"/>
         <HBox alignment="CENTER_LEFT" spacing="8">
-            <ComboBox fx:id="policy" prefWidth="115"/>
+            <ComboBox fx:id="generator" prefWidth="285"/>
             <CheckBox fx:id="allowPreview" text="%TOOL_ALLOW"/>
-            <Button fx:id="openPreview" text="%TOOL_EDITOR" onAction="#openEditor"/>
+            <Button fx:id="openPreview" text="%TOOL_GUI" onAction="#openEditor"/>
             <Button fx:id="checkPreview" text="%TOOL_CHECK" onAction="#testPreview"/>
         </HBox>
         <Label fx:id="previewStatus" wrapText="true"/>
-        <Label text="%TOOL_MODES" wrapText="true"/>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <ComboBox fx:id="policy" prefWidth="115"/>
+            <Label text="%TOOL_MODES" wrapText="true" HBox.hgrow="ALWAYS"/>
+        </HBox>
         <HBox alignment="CENTER_LEFT" spacing="8">
             <Label text="%TOOL_SECONDS"/><Spinner fx:id="seconds" prefWidth="90"/>
             <Label text="%TOOL_QUALITY"/><ComboBox fx:id="quality" prefWidth="120"/>
@@ -36,7 +39,7 @@
         </HBox>
         <HBox alignment="CENTER_LEFT" spacing="8">
             <Label text="%TOOL_CACHE"/><Spinner fx:id="cache" prefWidth="115"/>
-            <Button text="%TOOL_CLEAR" onAction="#clearCache"/>
+            <Button fx:id="clearPreview" text="%TOOL_CLEAR" onAction="#clearCache"/>
         </HBox>
         <Separator/>
         <Label fx:id="report" wrapText="true"/>

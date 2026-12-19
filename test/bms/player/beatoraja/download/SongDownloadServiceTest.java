@@ -45,7 +45,7 @@ public final class SongDownloadServiceTest {
 	}
 
 	private static void manifestValidation() throws Exception {
-		Path root = Files.createDirectories(temp.resolve("manifests"));
+		Path root = Files.createDirectories(temp.resolve("manifests/tools"));
 		writeManifest(root.resolve("good"), "[1]", "[\"tool\", \"--stdio\"]");
 		writeManifest(root.resolve("escape"), "[1]", "[\"../outside/tool\"]");
 		writeManifest(root.resolve("Bad_ID"), "[1]", "[\"tool\"]");
@@ -69,7 +69,7 @@ public final class SongDownloadServiceTest {
 
 	/** gui は任意で、command と同じ規則で解決する。不正な gui はダウンローダー自体を無効にしない */
 	private static void guiCommand() throws Exception {
-		Path root = Files.createDirectories(temp.resolve("gui-manifests"));
+		Path root = Files.createDirectories(temp.resolve("gui-manifests/tools"));
 		writeManifest(root.resolve("withgui"), "[1]", "[\"tool\"]", "{\"windows\":[\"${java}\",\"-version\"],"
 				+ "\"macos\":[\"${java}\",\"-version\"],\"linux\":[\"${java}\",\"-version\"]}");
 		writeManifest(root.resolve("nogui"), "[1]", "[\"tool\"]");
@@ -121,7 +121,7 @@ public final class SongDownloadServiceTest {
 	}
 
 	private static void unsupportedProtocolDisables() throws Exception {
-		Path root = Files.createDirectories(temp.resolve("protocol"));
+		Path root = Files.createDirectories(temp.resolve("protocol/tools"));
 		writeManifest(root.resolve("future"), "[2]", fakeCommand());
 		SongDownloadService service = new SongDownloadService(DownloaderManifest.find(root, "future").orElseThrow(),
 				() -> new String[] { bmsRoot.toString() }, "test");
@@ -137,7 +137,7 @@ public final class SongDownloadServiceTest {
 	}
 
 	private static void initializationLifecycle() throws Exception {
-		Path root = Files.createDirectories(temp.resolve("lifecycle"));
+		Path root = Files.createDirectories(temp.resolve("lifecycle/tools"));
 		Path pid = temp.resolve("initializing.pid");
 		writeManifest(root.resolve("initializing"), "[1]", fakeCommand("init-hang", pid.toString()));
 		SongDownloadService service = new SongDownloadService(DownloaderManifest.find(root, "initializing").orElseThrow(),
@@ -167,7 +167,7 @@ public final class SongDownloadServiceTest {
 	}
 
 	private static void blockedPipeDoesNotBlockCaller() throws Exception {
-		Path root = Files.createDirectories(temp.resolve("blocked"));
+		Path root = Files.createDirectories(temp.resolve("blocked/tools"));
 		writeManifest(root.resolve("fake"), "[1]", fakeCommand("no-read"));
 		var scheduler = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
 		DownloaderProcess process = DownloaderProcess.start(DownloaderManifest.find(root, "fake").orElseThrow(),
@@ -213,7 +213,7 @@ public final class SongDownloadServiceTest {
 	}
 
 	private static void downloadFlow() throws Exception {
-		Path root = Files.createDirectories(temp.resolve("downloader"));
+		Path root = Files.createDirectories(temp.resolve("flow/tools"));
 		writeManifest(root.resolve("fake"), "[1]", fakeCommand());
 		SongDownloadService service = new SongDownloadService(DownloaderManifest.find(root, "fake").orElseThrow(),
 				() -> new String[] { bmsRoot.toString() }, "test");
@@ -364,8 +364,10 @@ public final class SongDownloadServiceTest {
 	private static void writeManifest(Path dir, String protocol, String command, String gui) throws Exception {
 		Files.createDirectories(dir);
 		Files.writeString(dir.resolve(DownloaderManifest.FILE_NAME), "{\"manifestVersion\":1,\"name\":\"Test\",\"version\":\"1\","
+				+ "\"id\":" + quote(dir.getFileName().toString()) + ",\"lifecycle\":\"persistent\","
+				+ "\"capabilities\":{\"song.download\":[1],\"library.notify\":[1]},\"rpc\":{"
 				+ "\"protocol\":" + protocol + ",\"command\":{\"windows\":" + command + ",\"macos\":" + command
-				+ ",\"linux\":" + command + "}" + (gui == null ? "" : ",\"gui\":" + gui) + "}");
+				+ ",\"linux\":" + command + "}}" + (gui == null ? "" : ",\"gui\":" + gui) + "}");
 	}
 
 	private static String quote(String s) {

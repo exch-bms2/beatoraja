@@ -3,6 +3,7 @@ package bms.player.beatoraja.tool;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.tool.ToolRegistry.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.nio.file.*;
 import java.time.Duration;
@@ -15,23 +16,22 @@ public final class ToolSettings {
     private ToolSettings() {}
 
     public static String registration(Tool tool) {
-        return (tool.source()==Source.TOOL ? "tools/" : "downloader/") + tool.id();
+        return ToolRegistry.DIRECTORY + "/" + tool.id();
     }
 
     public static boolean compatible(Tool tool, boolean preview) {
         if (tool == null || tool.selectProtocol(1)!=1) return false;
-        if (preview) return tool.source()==Source.TOOL && tool.id().equals("bmsbrewer")
-                && tool.name().equals("BMSBrewer") && tool.lifecycle()==Lifecycle.ON_DEMAND
+        if (preview) return tool.lifecycle()==Lifecycle.ON_DEMAND
                 && tool.supports("preview.generate",1);
         return tool.lifecycle()==Lifecycle.PERSISTENT && tool.supports("song.download",1);
     }
 
     public static void warnIfUnavailable(Path root, Config config) {
         try {
-            if (!config.isBrewerApproved()) throw new IOException("Approval required");
-            ExternalToolManager.preview(root.resolve("tools/bmsbrewer"));
+            if (!config.isPreviewApproved()) throw new IOException("Approval required");
+            ExternalToolManager.preview(root.resolve(ToolRegistry.DIRECTORY).resolve(config.getPreviewProvider()));
         } catch (IOException ex) {
-            Logger.getGlobal().warning("BMSBrewer: "+ex.getMessage());
+            Logger.getGlobal().warning("Preview "+config.getPreviewProvider()+": "+ex.getMessage());
         }
     }
 
@@ -63,15 +63,24 @@ public final class ToolSettings {
         try (var process = ExternalToolManager.start(tool, preview ? "preview.generate" : "song.download",
                 tool.lifecycle(),preview ? Map.of() : Map.of("BEATORAJA_DOWNLOADER_PROTOCOL","1"),(method,data)->{})) {
             var result = process.call("initialize",params,timeout).result().get(11,TimeUnit.SECONDS);
-            if (result.path("maxConcurrent").asInt()<=0 || preview && (result.path("protocolVersion").asInt()!=1
-                    || result.at("/capabilities/preview.generate/0").asInt()!=1
-                    || !contains(result.path("audioFormats"),"wav") || !contains(result.path("generationModes"),mode)))
+            if (preview ? !supportsPreview(result,mode) : result.path("maxConcurrent").asInt()<=0)
                 throw new IOException("Incompatible initialize response");
             process.shutdown(timeout);
         }
     }
 
-    private static boolean contains(com.fasterxml.jackson.databind.JsonNode list, String value) {
+    /** Diagnostics and playback must negotiate the same version, format and mode. */
+    public static boolean supportsPreview(JsonNode result, String mode) {
+        JsonNode versions = result.at("/capabilities/preview.generate");
+        if (!versions.isArray() || result.path("protocolVersion").asInt()!=1
+                || result.path("maxConcurrent").asInt()<=0 || !contains(result.path("audioFormats"),"wav")
+                || !contains(result.path("generationModes"),mode)) return false;
+        for (var version : versions) if (version.isInt() && version.intValue()==1) return true;
+        return false;
+    }
+
+    private static boolean contains(JsonNode list, String value) {
+        if (!list.isArray()) return false;
         for (var item : list) if (value.equals(item.textValue())) return true;
         return false;
     }

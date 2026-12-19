@@ -32,13 +32,6 @@ final class BrewerClient {
         if (!condition) throw new IOException(reason);
     }
 
-    private static boolean supports(JsonNode options, String value) {
-        if (options.isArray()) {
-            for (JsonNode item : options) if (value.equals(item.textValue())) return true;
-        }
-        return false;
-    }
-
     private static JsonNode call(ToolProcess session, String method, ObjectNode params,
                                  BooleanSupplier active, int timeout) throws Exception {
         var call = session.call(method,params,null);
@@ -63,9 +56,7 @@ final class BrewerClient {
             ObjectNode hello = JSON.createObjectNode().put("protocolVersion",1);
             hello.putObject("host").put("name","beatoraja");
             JsonNode caps = call(session,"initialize",hello,active,10);
-            require(caps.path("protocolVersion").asInt()==1 && caps.at("/capabilities/preview.generate/0").asInt()==1
-                    && caps.path("maxConcurrent").asInt()>0 && supports(caps.path("audioFormats"),"wav")
-                    && supports(caps.path("generationModes"),mode), "Missing " + mode + " WAV support");
+            require(ToolSettings.supportsPreview(caps,mode), "Missing " + mode + " WAV support");
             var params = JSON.createObjectNode().put("outputDirectory",job.toString())
                     .put("mode",mode).put("preset","auto").put("duration",seconds).put("type","audio");
             params.putArray("acceptedFormats").add("wav");

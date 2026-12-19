@@ -14,9 +14,10 @@ public final class ToolRegistry {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
     public enum Lifecycle { PERSISTENT, ON_DEMAND }
-    public enum Source { DOWNLOADER, TOOL }
+    public static final String DIRECTORY = "tools";
+    public static final String MANIFEST = "tool.json";
 
-    public record Tool(String id, String name, String version, Path directory, Source source,
+    public record Tool(String id, String name, String version, Path directory,
                        Lifecycle lifecycle, Set<Integer> protocols, Map<String, Set<Integer>> capabilities,
                        List<String> command, Optional<List<String>> gui) {
         public int selectProtocol(int... supported) {
@@ -28,7 +29,7 @@ public final class ToolRegistry {
         }
     }
 
-    public record Entry(String id, Tool tool, boolean duplicate, String error) {}
+    public record Entry(String id, Tool tool, String error) {}
 
     public static boolean validId(String id) {
         return id != null && ID.matcher(id).matches();
@@ -110,19 +111,20 @@ public final class ToolRegistry {
         }
     }
 
-    public static Tool load(Path directory, Source source) throws IOException {
-        return load(directory,source,false);
+    public static Tool load(Path directory) throws IOException {
+        return load(directory,false);
     }
 
-    private static Tool load(Path directory, Source source, boolean inspectLibraries) throws IOException {
+    private static Tool load(Path directory, boolean inspectLibraries) throws IOException {
         Path dir = directory.toAbsolutePath().normalize();
+        if (dir.getParent() == null || !dir.getParent().endsWith(DIRECTORY))
+            throw new IOException("Expected tools/<id>: " + dir);
         if (Files.isSymbolicLink(dir) || Files.isSymbolicLink(dir.getParent()))
             throw new IOException("Linked tool directory: "+dir);
         String id = dir.getFileName().toString();
         if (!validId(id)) throw new IllegalArgumentException("Invalid tool id: "+id);
-        boolean legacy = source==Source.DOWNLOADER;
-        Path file = dir.resolve(legacy ? "downloader.json" : "tool.json");
-        int limit = legacy ? 65536 : 1<<20;
+        Path file = dir.resolve(MANIFEST);
+        int limit = 1<<20;
         if (!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS) || Files.size(file)>limit)
             throw new IOException("Missing or oversized manifest: "+file);
         JsonNode root;
@@ -135,28 +137,21 @@ public final class ToolRegistry {
             throw new IllegalArgumentException("Unsupported manifestVersion");
         String name = text(root,"name",256), version = text(root,"version",64);
         Map<String, Set<Integer>> caps = new TreeMap<>();
-        Lifecycle lifecycle;
-        if (legacy) {
-            lifecycle = Lifecycle.PERSISTENT;
-            caps.put("song.download",Set.of(1));
-            caps.put("library.notify",Set.of(1)); // protocol 1 accepts library/added
-        } else {
-            // Discovery supplies launcher diagnostics. The child rechecks before class loading.
-            if (inspectLibraries && root.has("hostLibraries")) checkHostLibraries(dir,root.get("hostLibraries"));
-            JsonNode declared = root.path("capabilities");
-            if (!declared.isObject() || declared.isEmpty()) throw new IllegalArgumentException("Missing capabilities");
-            declared.fieldNames().forEachRemaining(key -> caps.put(key, versions(declared.get(key))));
-            boolean oldBrewer = id.equals("bmsbrewer") && name.equals("BMSBrewer")
-                    && !root.has("id") && !root.has("lifecycle")
-                    && caps.getOrDefault("preview.generate",Set.of()).contains(1);
-            if (!oldBrewer && !id.equals(text(root,"id",64))) throw new IllegalArgumentException("Tool id mismatch");
-            lifecycle = oldBrewer ? Lifecycle.ON_DEMAND : switch (text(root,"lifecycle",32)) {
-                case "persistent" -> Lifecycle.PERSISTENT;
-                case "on-demand" -> Lifecycle.ON_DEMAND;
-                default -> throw new IllegalArgumentException("Unknown lifecycle");
-            };
-        }
-        JsonNode rpc = legacy ? root : root.path("rpc");
+        // Discovery supplies launcher diagnostics. The child rechecks before class loading.
+        if (inspectLibraries && root.has("hostLibraries")) checkHostLibraries(dir,root.get("hostLibraries"));
+        JsonNode declared = root.path("capabilities");
+        if (!declared.isObject() || declared.isEmpty()) throw new IllegalArgumentException("Missing capabilities");
+        declared.fieldNames().forEachRemaining(key -> caps.put(key, versions(declared.get(key))));
+        boolean oldBrewer = id.equals("bmsbrewer") && name.equals("BMSBrewer")
+                && !root.has("id") && !root.has("lifecycle")
+                && caps.getOrDefault("preview.generate",Set.of()).contains(1);
+        if (!oldBrewer && !id.equals(text(root,"id",64))) throw new IllegalArgumentException("Tool id mismatch");
+        Lifecycle lifecycle = oldBrewer ? Lifecycle.ON_DEMAND : switch (text(root,"lifecycle",32)) {
+            case "persistent" -> Lifecycle.PERSISTENT;
+            case "on-demand" -> Lifecycle.ON_DEMAND;
+            default -> throw new IllegalArgumentException("Unknown lifecycle");
+        };
+        JsonNode rpc = root.path("rpc");
         Set<Integer> protocols = versions(rpc.path("protocol"));
         Path home = Path.of(System.getProperty("java.home"));
         List<String> command = resolve(dir,rpc.path("command").path(currentOs()),home);
@@ -168,34 +163,26 @@ public final class ToolRegistry {
                 Logger.getGlobal().warning(id+" GUI: "+ex.getMessage());
             }
         }
-        return new Tool(id,name,version,dir,source,lifecycle,protocols,Map.copyOf(caps),command,gui);
+        return new Tool(id,name,version,dir,lifecycle,protocols,Map.copyOf(caps),command,gui);
     }
 
     public List<Entry> discover(Path root) throws IOException {
-        Map<String,EnumSet<Source>> ids = new TreeMap<>();
-        for (Source source : Source.values()) {
-            Path base = root.resolve(source==Source.TOOL ? "tools" : "downloader");
-            if (!Files.isDirectory(base)) continue;
-            try (DirectoryStream<Path> dirs = Files.newDirectoryStream(base)) {
-                for (Path dir : dirs) {
-                    String id = dir.getFileName().toString();
-                    if (validId(id) && (Files.isDirectory(dir) || Files.isSymbolicLink(dir)))
-                        ids.computeIfAbsent(id,k -> EnumSet.noneOf(Source.class)).add(source);
+        Path base = root.resolve(DIRECTORY);
+        if (!Files.isDirectory(base, LinkOption.NOFOLLOW_LINKS)) return List.of();
+        List<Entry> entries = new ArrayList<>();
+        try (DirectoryStream<Path> dirs = Files.newDirectoryStream(base)) {
+            for (Path dir : dirs) {
+                String id = dir.getFileName().toString();
+                if (!validId(id) || !Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)
+                        || !Files.exists(dir.resolve(MANIFEST), LinkOption.NOFOLLOW_LINKS)) continue;
+                try {
+                    entries.add(new Entry(id, load(dir,true), null));
+                } catch (IOException | IllegalArgumentException ex) {
+                    entries.add(new Entry(id, null, ex.getMessage()));
                 }
             }
         }
-        List<Entry> result = new ArrayList<>();
-        for (var item : ids.entrySet()) {
-            String id = item.getKey();
-            boolean duplicate = item.getValue().size()>1;
-            Source chosen = item.getValue().contains(Source.TOOL) ? Source.TOOL : Source.DOWNLOADER;
-            Path dir = root.resolve(chosen==Source.TOOL ? "tools" : "downloader").resolve(id);
-            try {
-                result.add(new Entry(id,load(dir,chosen,true),duplicate,null));
-            } catch (IOException | IllegalArgumentException ex) {
-                result.add(new Entry(id,null,duplicate,ex.getMessage()));
-            }
-        }
-        return List.copyOf(result);
+        entries.sort(Comparator.comparing(Entry::id));
+        return List.copyOf(entries);
     }
 }

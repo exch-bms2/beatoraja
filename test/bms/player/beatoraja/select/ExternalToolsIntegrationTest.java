@@ -51,7 +51,7 @@ public final class ExternalToolsIntegrationTest {
                     }
                     return null;
                 });
-        preview = new PreviewMusicProcessor(audio, config, brewer, cache);
+        preview = new PreviewMusicProcessor(audio, config, root.resolve("tools"), cache);
     }
 
     private static void await(BooleanSupplier condition, String message) throws Exception {
@@ -85,8 +85,8 @@ public final class ExternalToolsIntegrationTest {
         check(entries.size() == (download ? 1 : 0) + (generate ? 1 : 0), "Discovery " + entries);
         check(ToolSettings.download(root, config).isPresent() == download, "Downloader approval");
         for (var entry : entries) {
-            boolean isPreview = entry.id().equals("bmsbrewer");
-            check(!entry.duplicate() && (isPreview ? generate : download), "Unexpected " + entry);
+            boolean isPreview = ToolSettings.compatible(entry.tool(),true);
+            check(isPreview ? generate : download, "Unexpected " + entry);
             ToolSettings.check(entry.tool(), isPreview, roots, "fast");
         }
     }
@@ -202,7 +202,7 @@ public final class ExternalToolsIntegrationTest {
                 "bmsdripper/", true);
         check(ToolSettings.download(root, config).isEmpty(), "Unexpected legacy approval");
         config.setDownloader("bmsdripper");
-        scan(true, true);
+        scan(false, true);
         Path previous = listen(song);
         check(!previous.equals(cached), "Version cache collision");
         Files.move(brewer, root.resolve("v0"));
@@ -218,9 +218,9 @@ public final class ExternalToolsIntegrationTest {
         Files.move(root.resolve("old-dripper"), oldDripper);
         Files.move(root.resolve("v0"), brewer);
         config.setDownloader("bmsdripper");
-        scan(true, true);
+        scan(false, true);
         check(previous.equals(listen(song)), "Rollback cache");
-        System.out.println("PASS 0.9.1 and legacy downloader -> plugins -> legacy");
+        System.out.println("PASS Brewer rollback and ignored legacy downloader");
     }
 
     private long installation(SongData song) throws Exception {
@@ -240,6 +240,30 @@ public final class ExternalToolsIntegrationTest {
         }
     }
 
+    private void alternateProvider(SongData song, Path original) throws Exception {
+        Path alternate = root.resolve("tools/alternate");
+        Path manifest = alternate.resolve("tool.json");
+        Files.move(brewer, alternate);
+        byte[] saved = Files.readAllBytes(manifest);
+        var data = (com.fasterxml.jackson.databind.node.ObjectNode) BrewerClient.JSON.readTree(saved);
+        data.put("id","alternate").put("name","Alternate").put("lifecycle","on-demand");
+        Files.write(manifest,BrewerClient.JSON.writeValueAsBytes(data));
+        scan(false,true);
+        config.selectPreview("alternate",config.getPreviewMode(),config.getPreviewApprovals());
+        check(!config.isPreviewGenerationEnabled(),"Inherited another provider's approval");
+        config.selectPreview("alternate",config.getPreviewMode(),List.of("alternate","bmsbrewer"));
+        Path other = listen(song);
+        check(other.startsWith(cache.resolve("alternate")) && original.startsWith(cache.resolve("bmsbrewer")),
+                "Provider cache collision");
+        BrewerCache.clear(cache.resolve("alternate"));
+        check(!Files.exists(other) && Files.exists(original),"Cache clear crossed providers");
+        Files.write(manifest,saved);
+        Files.move(alternate,brewer);
+        config.selectPreview("bmsbrewer",config.getPreviewMode(),config.getPreviewApprovals());
+        check(original.equals(listen(song)),"Cache not reused after switch");
+        System.out.println("PASS alternate preview provider, approvals and isolated cache");
+    }
+
     private void run() throws Exception {
         scan(false, false);
         install("bmsbrewer");
@@ -247,6 +271,7 @@ public final class ExternalToolsIntegrationTest {
         var song = chart("local");
         Path cached = listen(song);
         var modified = Files.getLastModifiedTime(cached);
+        alternateProvider(song,cached);
         install("bmsdripper");
         scan(true, true);
         config.selectDownloader("", "");

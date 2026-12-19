@@ -81,28 +81,29 @@ beatorajaのルートに各プラグインZIPを展開し、`tools/<id>/tool.jso
 }
 ```
 
-ToolRegistryは起動時と再スキャン時に定義のみを読み、対応OS、バージョン、依存物、重複を確認する。ToolProcessは先頭の `${java}` と既存の `java` をホストのJava実行ファイルに解決し、シェルを介さず引数配列で起動する。GUIとstdioは別プロセス。ツール間でクラスパスやプロセスを共有しない。プロセス分離はOSサンドボックスではない。
+ToolRegistryは起動時と再スキャン時に定義のみを読み、対応OS、バージョン、依存物を確認する。ToolProcessは先頭の `${java}` と既存の `java` をホストのJava実行ファイルに解決し、シェルを介さず引数配列で起動する。GUIとstdioは別プロセス。ツール間でクラスパスやプロセスを共有しない。プロセス分離はOSサンドボックスではない。
 
 ### BMSBrewerの依存物と編集画面
 
-プラグイン版では任意の `hostLibraries` にホスト直下の `lib/` にあるJAR名とSHA-256の対応を宣言する。現在は `jbms-parser.jar` と `jflac-codec-1.5.3.jar` が対象。再スキャン時にホストが欠落・不一致を表示し、起動時には子プロセスが読み込み前に再検証する。ハッシュは対応版の判定に使い、配布元の認証は行わない。実行許可とAUTOまたはONを選択後、「編集画面を開く」でGUIを起動できる。選曲時のWAV生成ではFFmpegを起動しない。
+プラグイン版では任意の `hostLibraries` にホスト直下の `lib/` にあるJAR名とSHA-256の対応を宣言する。現在は `jbms-parser.jar` と `jflac-codec-1.5.3.jar` が対象。再スキャン時にホストが欠落・不一致を表示し、起動時には子プロセスが読み込み前に再検証する。ハッシュは対応版の判定に使い、配布元の認証は行わない。実行許可とAUTOまたはONを選択後、「設定画面を開く」でGUIを起動できる。選曲時のWAV生成ではFFmpegを起動しない。
 
 ### 設定画面と起動条件
 
-ランチャーの「外部ツール」に名前、版、状態、利用できない理由を表示する。有効化、機能別の使用先選択、GUIを開く、設定、動作確認、再スキャン、toolsフォルダーを開く操作を提供する。検出だけでは起動せず、初回は利用者の明示的な有効化を必要とする。実行元が切り替わった場合も再確認する。
+ランチャーの「外部ツール」に名前、版、状態、利用できない理由を表示する。有効化、機能別の使用先選択、GUIを開く、設定、動作確認、再スキャン、toolsフォルダーを開く操作を提供する。検出だけでは起動せず、初回は利用者の明示的な有効化を必要とする。未承認の実行元に切り替える場合も確認する。
 
 プレビューは新規設定で `AUTO`（承認済みで利用可能な場合に使用）、`ON`（利用不能なら警告）、`OFF`（無効）を選ぶ。旧 `bmsBrewerEnabled` のtrueとfalseはそれぞれONとOFFに引き継ぐ。旧設定がなければAUTO。いずれも `songPreview=NONE` なら再生しない。時間、品質、キャッシュ容量・削除、待機中の高品質化を設定できるようにする。同梱プレビューを優先する。
 
 ### Phase 3の保存仕様
 
-- 「外部ツール連携」→「プラグイン」で設定する。`downloader` は選択ID、`downloaderApproval` は許可した登録元（`downloader/<id>` または `tools/<id>`）を保持する。空なら未承認。旧設定で許可欄がない場合だけ旧配置の選択を引き継ぐ。新旧どちら向きに切り替わっても許可の一致を要求する。登録ディレクトリのシンボリックリンクは拒否する。許可は同じ配置の更新・再導入後も有効で、バイナリの署名や内容の同一性は検証しない。
-- `previewMode` と `brewerApproved` を別々に保存する。現行の生成先は `tools/bmsbrewer` に限定。旧 true は同じ場所で承認済み、旧 false と未指定は未承認。旧版用に `bmsBrewerEnabled` にも有効状態を書き戻す。
-- `brewerSeconds` は5〜30秒、`brewerQuality` は fast / standard / quality、`brewerCacheMiB` は32〜8192 MiB、`brewerUpgrade` は待機中の高品質化。初期値は30秒、fast、512 MiB、有効。生成時間ごとにキャッシュを分け、指定品質以上のキャッシュを優先する。上限は新規保存時に適用する。削除は確認後に生成済みのキャッシュだけを対象とする。
+- 「外部ツール連携」→「プラグイン」で設定する。`downloader` は選択ID、`downloaderApproval` は許可した登録元 `tools/<id>` を保持する。空欄や旧配置の許可は未承認として扱う。登録ディレクトリのシンボリックリンクは拒否する。許可は同じ配置の更新・再導入後も有効で、バイナリの署名や内容の同一性は検証しない。
+- `previewProvider` は選択ID（空なら未選択）、`previewApprovals` はプレビュー生成を許可したIDの配列、`previewMode` はAUTO／ON／OFF。選択と許可を独立して保存し、別IDの許可を流用しない。未検出・非互換の場合は他のツールに切り替えない。
+- 旧設定の `brewerApproved` は `bmsbrewer` 専用の許可へ移行する。さらに古い `bmsBrewerEnabled` だけの場合はtrueなら承認済み、falseなら未承認とする。他の生成器を選択中は旧版向けの両フラグをfalseで保存する。
+- `brewerSeconds` は5〜30秒、`brewerQuality` は fast / standard / quality、`brewerCacheMiB` は32〜8192 MiB、`brewerUpgrade` は待機中の高品質化。初期値は30秒、fast、512 MiB、有効。各設定値は生成器間で共通。キャッシュは `cache/<id>/` 配下に分離し、容量制限と削除は選択中のIDにのみ適用する。生成時間ごとにキャッシュを分け、指定品質以上のキャッシュを優先する。上限は新規保存時に適用する。削除は確認後に生成済みのキャッシュだけを対象とする。
 
 ### 旧版との共存
 
-- 従来の `downloader/<id>/downloader.json` は旧形式として読み、トップレベルのprotocolとcommandを内部でrpcに対応付ける。設定 `downloader` の選択IDと空文字による無効を保持する。ダウンロードのprotocol 1と `library/added` は変更しない。機能名をRPCメソッド名として送信しない。
-- 同一IDが新旧にある場合は新配置を優先し、重複を表示して二重起動を防ぐ。新配置が破損・非互換なら理由を表示し、自動で別の実行物に切り替えない。旧配置のみなら従来通り利用できる。どちらもなければ該当機能を停止し、設定は保持する。
+- 登録対象は `tools/<id>/tool.json` に限定する。設定 `downloader` の選択IDと空文字による無効を保持する。ダウンロードのprotocol 1と `library/added` は変更しない。
+- `downloader/` は走査しない。新配置が欠落・破損・非互換の場合は該当機能を停止し、設定は保持する。
 - 既存の `tools/bmsbrewer/tool.json` はidとlifecycleが省略されている。従来の名前、配置、機能と通信版が一致するときだけ `bmsbrewer` と `on-demand` を補う。
 - ホストはツールの設定、導入履歴、楽曲を移動・削除しない。BMSDripperのGUIにはホスト位置を明示できるようにし、BMSBrewerには互換性を確認できるパーサーの参照先を渡す。独立JARのない配布形態は別途検証する。
 
@@ -122,14 +123,26 @@ ToolRegistryは起動時と再スキャン時に定義のみを読み、対応OS
 
 ## 6. preview.generate v1
 
+任意のIDで登録できる。例として `tools/example/tool.json` を示す。対応OSの起動コマンドを定義する。GUIは任意。
+
+```json
+{
+  "manifestVersion": 1, "id": "example", "name": "Example Preview", "version": "1.0.0",
+  "lifecycle": "on-demand", "capabilities": {"preview.generate": [1]},
+  "rpc": {"protocol": [1], "command": {"linux": ["./example", "--stdio"]}}
+}
+```
+
+`initialize` の結果は `protocolVersion` が1、`maxConcurrent` が正数で、`capabilities["preview.generate"]` に1、`audioFormats` に `wav`、`generationModes` に選択した品質を含むこと。動作確認と生成で同じ判定を使用する。生成要求の例を示す。
+
 ```json
 {
   "jsonrpc": "2.0", "id": 7, "method": "preview/generate",
   "params": {
     "chart": {"path": "D:/BMS/Song/main.bms", "sha256": "<64 hex>"},
-    "outputDirectory": "D:/beatoraja/cache/preview/jobs/<uuid>",
-    "acceptedFormats": ["wav", "ogg"],
-    "preset": "default"
+    "outputDirectory": "D:/beatoraja/cache/example/job-<id>",
+    "acceptedFormats": ["wav"], "type": "audio",
+    "mode": "fast", "duration": 30, "preset": "auto"
   }
 }
 ```
@@ -141,7 +154,7 @@ ToolRegistryは起動時と再スキャン時に定義のみを読み、対応OS
   "jsonrpc": "2.0", "id": 7,
   "result": {
     "file": "preview.wav",
-    "generatorVersion": "1.0.0",
+    "generatorVersion": "1.0.0", "mode": "fast", "duration": 10.0,
     "dependencies": [
       {"path": "D:/BMS/Song/main.bms", "size": 1234, "mtimeMillis": 1000},
       {"path": "D:/BMS/Song/kick.wav", "size": 5678, "mtimeMillis": 2000}
@@ -150,6 +163,7 @@ ToolRegistryは起動時と再スキャン時に定義のみを読み、対応OS
 }
 ```
 
+- `generatorVersion` は登録した版に一致させる。出力は48 kHz・16 bit・ステレオのPCM WAVで、`duration` は実際の秒数を返す。
 - 外部側が譜面を解析し、区間選択・ミックス・フェード・音量調整を担当する。
 - presetは生成ツールが管理する。詳細設定は外部GUIに置く。
 - 作業ディレクトリは本体がジョブごとに作る。外部側はファイルを閉じてから応答する。

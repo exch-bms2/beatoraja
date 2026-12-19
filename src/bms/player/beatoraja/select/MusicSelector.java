@@ -294,7 +294,7 @@ public class MusicSelector extends MainState {
 		resource.setCourseData(current instanceof GradeBar ? ((GradeBar) current).getCourseData() : null);
 
 		// Invalidate generated audio immediately, including moves between charts in the same folder.
-		if (resource.getConfig().isBmsBrewerEnabled()) {
+		if (resource.getConfig().isPreviewGenerationEnabled()) {
 			preview.selectionChanged(play != null || resource.getConfig().getSongPreview() == SongPreview.NONE
 					? null : resource.getSongdata());
 		}
