@@ -130,7 +130,7 @@ public abstract class SkinLoader {
         if (event.shouldCommit()) {
             event.skinType = String.valueOf(skinType);
             event.path = sc.getPath();
-            String p = sc.getPath();
+            String p = sc.getPath().toLowerCase(Locale.ROOT);
             event.format = p.endsWith(".json") ? "json" : p.endsWith(".luaskin") ? "lua" : "lr2";
             event.success = skin != null;
             event.commit();
@@ -142,10 +142,11 @@ public abstract class SkinLoader {
         final PlayerResource resource = state.resource;
         try {
             Skin skin;
-            if (sc.getPath().endsWith(".json")) {
+            String lowerPath = sc.getPath().toLowerCase(Locale.ROOT);
+            if (lowerPath.endsWith(".json")) {
                 JSONSkinLoader sl = new JSONSkinLoader(state, resource.getConfig());
                 skin = sl.loadSkin(Paths.get(sc.getPath()), skinType, sc.getProperties());
-            } else if (sc.getPath().endsWith(".luaskin")) {
+            } else if (lowerPath.endsWith(".luaskin")) {
                 LuaSkinLoader loader = new LuaSkinLoader(state, resource.getConfig());
                 skin = loader.loadSkin(Paths.get(sc.getPath()), skinType, sc.getProperties());
             } else {
@@ -216,8 +217,9 @@ public abstract class SkinLoader {
             File imagedir = new File(imagepath.substring(0, imagepath.lastIndexOf('/')));
             if (imagedir.exists() && imagedir.isDirectory()) {
                 Array<File> l = new Array<File>();
+                String lowerExt = ext.toLowerCase(Locale.ROOT);
                 for (File subfile : imagedir.listFiles()) {
-                    if (subfile.getPath().toLowerCase().endsWith(ext)) {
+                    if (subfile.getPath().toLowerCase(Locale.ROOT).endsWith(lowerExt)) {
                         l.add(subfile);
                     }
                 }

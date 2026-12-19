@@ -243,6 +243,8 @@ public class PlayConfigurationView implements Initializable {
 	private ComboBox<Integer> autosavereplay3;
 	@FXML
 	private ComboBox<Integer> autosavereplay4;
+	@FXML
+	private CheckBox saveReplayLog;
 
     @FXML
     private CheckBox usecim;
@@ -540,6 +542,14 @@ public class PlayConfigurationView implements Initializable {
 		}
 	}
 
+	void updateReplayLogSetting(PlayerConfig player) {
+		saveReplayLog.setSelected(player.isSaveReplayLog());
+	}
+
+	void commitReplayLogSetting(PlayerConfig player) {
+		player.setSaveReplayLog(saveReplayLog.isSelected());
+	}
+
 	public void updatePlayer() {
 		player = PlayerConfig.readPlayerConfig(config.getPlayerpath(), players.getValue(), config.getControllerBackend());
 		playername.setText(player.getName());
@@ -592,6 +602,7 @@ public class PlayConfigurationView implements Initializable {
 		autosavereplay2.getSelectionModel().select(player.getAutoSaveReplay()[1]);
 		autosavereplay3.getSelectionModel().select(player.getAutoSaveReplay()[2]);
 		autosavereplay4.getSelectionModel().select(player.getAutoSaveReplay()[3]);
+		updateReplayLogSetting(player);
 
 		String[] targets = player.getTargetlist();
 		target.getItems().setAll(targets);
@@ -702,6 +713,7 @@ public class PlayConfigurationView implements Initializable {
 
 		player.setAutoSaveReplay( new int[]{autosavereplay1.getValue(),autosavereplay2.getValue(),
 				autosavereplay3.getValue(),autosavereplay4.getValue()});
+		commitReplayLogSetting(player);
 
 		player.setShowjudgearea(judgeregion.isSelected());
 		player.setTargetid(target.getValue());

@@ -314,6 +314,10 @@ public final class BarManager {
 	}
 
 	public boolean updateBar(DirectoryBar bar) {
+		if (loader != null) {
+			loader.stopRunning();
+			loader = null;
+		}
 		Bar prevbar = currentsongs != null ? currentsongs[selectedindex] : null;
 		int prevdirsize = dir.size;
 		Bar sourcebar = null;
@@ -453,12 +457,18 @@ public final class BarManager {
 			Array<Bar> bars = new Array<Bar>();
 			if (select.main.getPlayerConfig().isRandomSelect()) {
 				try {
+					SongData[] baseTargets = Stream.of(newcurrentsongs)
+							.filter(songBar -> songBar instanceof SongBar sb && sb.getSongData() != null && sb.getSongData().getPath() != null)
+							.map(songBar -> ((SongBar) songBar).getSongData()).toArray(SongData[]::new);
+					boolean scoresWarmed = false;
 					for (RandomFolder randomFolder : randomFolderList) {
-						SongData[] randomTargets = Stream.of(newcurrentsongs).filter(
-								songBar -> songBar instanceof SongBar && ((SongBar) songBar).getSongData().getPath() != null)
-								.map(songBar -> ((SongBar) songBar).getSongData()).toArray(SongData[]::new);
+						SongData[] randomTargets = baseTargets;
 						if (randomFolder.getFilter() != null) {
-							randomTargets = Stream.of(randomTargets).
+							if (!scoresWarmed && baseTargets.length > 0) {
+								select.getScoreDataCache().readScoreDatas((s, sc) -> {}, baseTargets, config.getLnmode());
+								scoresWarmed = true;
+							}
+							randomTargets = Stream.of(baseTargets).
 									filter(r -> randomFolder.filter(select.getScoreDataCache().readScoreData(r, config.getLnmode()))).toArray(SongData[]::new);
 						}
 						if ((randomFolder.getFilter() != null && randomTargets.length >= 1)
@@ -504,9 +514,6 @@ public final class BarManager {
 				}
 			}
 
-			if (loader != null) {
-				loader.stopRunning();
-			}
 			loader = new BarContentsLoaderThread(select, currentsongs);
 			loader.start();
 			select.getScoreDataProperty().update(currentsongs[selectedindex].getScore(),

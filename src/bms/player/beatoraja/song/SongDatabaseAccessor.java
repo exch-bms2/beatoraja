@@ -46,6 +46,23 @@ public interface SongDatabaseAccessor {
 		return getSongDatas(sql, score, scorelog, info);
 	}
 	record ScoringSource(String rule, String score, String scorelog) {}
+	record ScoringTarget(String rule, int mode) {}
+	/** Resolves scoring rule and mode from lightweight chart metadata (sha256, mode, feature, path). */
+	@FunctionalInterface
+	interface ScoringTargetResolver {
+		ScoringTarget resolve(SongData song);
+	}
+	default SongData[] getSongDatasForScoring(String sql, java.util.List<ScoringSource> sources,
+			ScoringTargetResolver resolver, String info, int lnmode) {
+		var applied = new java.util.HashMap<String, String>();
+		var modes = new java.util.HashMap<String, Integer>();
+		for (var song : getAllSongDatas()) {
+			var target = resolver.resolve(song);
+			applied.put(song.getSha256(), target.rule());
+			modes.put(song.getSha256(), target.mode());
+		}
+		return getSongDatasForScoring(sql, sources, applied, modes, info, lnmode);
+	}
 	default SongData[] getSongDatasForScoring(String sql, java.util.List<ScoringSource> sources,
 			java.util.Map<String, String> rules, java.util.Map<String, Integer> modes, String info, int lnmode) {
 		return getSongDatasForScoring(sql, sources, rules, info, lnmode);

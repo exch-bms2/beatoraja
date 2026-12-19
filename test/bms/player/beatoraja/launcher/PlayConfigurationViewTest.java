@@ -54,6 +54,7 @@ public final class PlayConfigurationViewTest {
             field.setAccessible(true); field.set(view, player);
             verifyControllerBackendSwitch(view, loader, player);
             verifySecondaryScoring(view, loader, player, locale);
+            verifyReplayLogSetting(view, loader, player, locale);
             var option = (CheckBox) loader.getNamespace().get("analogScratchHispeed");
             if (option == null || option.getText().contains("%") || option.getTooltip().getText().isBlank())
                 throw new AssertionError("Localized checkbox and tooltip missing: " + locale);
@@ -360,5 +361,39 @@ public final class PlayConfigurationViewTest {
                 || !config.getWebhookName().equals("リザルト") || !url.getText().isEmpty()
                 || config.isUseDiscordRPC() != expectedRichPresence || richPresence.isSelected() != expectedRichPresence)
             throw new AssertionError("Discord Webhook settings did not round-trip: " + locale);
+    }
+
+    private static void verifyReplayLogSetting(PlayConfigurationView view, FXMLLoader loader,
+                                               PlayerConfig player, Locale locale) {
+        var check = (CheckBox) loader.getNamespace().get("saveReplayLog");
+        var replay1 = (ComboBox<?>) loader.getNamespace().get("autosavereplay1");
+        if (check == null || replay1 == null || check.getParent() != replay1.getParent())
+            throw new AssertionError("Replay log checkbox must be placed with auto-save replay settings: " + locale);
+        var groupLabelText = ResourceBundle.getBundle("resources.UIResources", locale).getString("OPTIONS_REPLAY");
+        boolean hasGroupHeader = ((javafx.scene.layout.GridPane) check.getParent()).getChildren().stream()
+                .anyMatch(node -> node instanceof Label label && groupLabelText.equals(label.getText()));
+        if (!hasGroupHeader)
+            throw new AssertionError("Replay group header missing: " + locale);
+        if (check.isSelected() || check.getText().isBlank() || check.getText().contains("%")
+                || check.getTooltip() == null || check.getTooltip().getText().isBlank()
+                || check.getTooltip().getText().contains("%"))
+            throw new AssertionError("Replay log checkbox and tooltip must be localized and opt-in: " + locale);
+        view.updateReplayLogSetting(player);
+        if (check.isSelected() || player.isSaveReplayLog())
+            throw new AssertionError("Replay log defaults to off");
+        check.setSelected(true);
+        view.commitReplayLogSetting(player);
+        if (!player.isSaveReplayLog())
+            throw new AssertionError("Committing must persist saveReplayLog=true");
+        view.updateReplayLogSetting(new PlayerConfig());
+        if (check.isSelected())
+            throw new AssertionError("Switching profiles must reset saveReplayLog selection");
+        view.updateReplayLogSetting(player);
+        if (!check.isSelected())
+            throw new AssertionError("Updating must restore saveReplayLog=true");
+        check.setSelected(false);
+        view.commitReplayLogSetting(player);
+        if (player.isSaveReplayLog())
+            throw new AssertionError("Committing must persist saveReplayLog=false");
     }
 }

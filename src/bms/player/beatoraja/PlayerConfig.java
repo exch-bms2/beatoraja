@@ -216,6 +216,11 @@ public final class PlayerConfig {
 	private int autosavereplay[];
 
 	/**
+	 * プレイごとにリプレイ履歴を保存するか
+	 */
+	private boolean saveReplayLog = false;
+
+	/**
 	 * KEY MODE CONVERT 0:OFF 1:7to9 2:DOUBLE MIRROR ({@link KeyModeConvert})。
 	 * -1 は旧設定 (未指定)。その間は sevenToNinePattern が 1 以上なら 7to9 とみなす ({@link #getKeyModeConvert()})。
 	 * コンストラクタでも validate() が呼ばれるため、ここでは -1 を確定させず、変換を明示的に設定したときに確定する
@@ -1062,6 +1067,14 @@ public final class PlayerConfig {
 
 	public int[] getAutoSaveReplay(){
 		return autosavereplay;
+	}
+
+	public boolean isSaveReplayLog() {
+		return saveReplayLog;
+	}
+
+	public void setSaveReplayLog(boolean saveReplayLog) {
+		this.saveReplayLog = saveReplayLog;
 	}
 
 	public boolean isShowhiddennote() {
