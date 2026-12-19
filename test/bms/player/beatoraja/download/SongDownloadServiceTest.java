@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.tool.ToolRegistry;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * 外部楽曲ダウンローダーとの連携を、JDK だけで書いた偽のダウンローダー（{@link FakeDownloader}）を
@@ -31,6 +33,7 @@ public final class SongDownloadServiceTest {
 			initializationLifecycle();
 			blockedPipeDoesNotBlockCaller();
 			downloadFlow();
+			registeredDownloader();
 		} finally {
 			try (var paths = Files.walk(temp)) {
 				for (Path p : paths.sorted(Comparator.reverseOrder()).toList()) {
@@ -109,7 +112,7 @@ public final class SongDownloadServiceTest {
 
 		Path noJava = Files.createDirectories(temp.resolve("jre-without-java").resolve("bin"));
 		try {
-			DownloaderManifest.resolveCommand(root, new com.badlogic.gdx.utils.JsonReader().parse("[\"${java}\"]"),
+			ToolRegistry.resolve(root, new ObjectMapper().readTree("[\"${java}\"]"),
 					noJava.getParent());
 			throw new AssertionError("a Java home without bin/java must be refused");
 		} catch (IllegalArgumentException expected) {
@@ -189,6 +192,23 @@ public final class SongDownloadServiceTest {
 			process.shutdown(java.time.Duration.ofMillis(100));
 			caller.shutdownNow();
 			scheduler.shutdownNow();
+		}
+	}
+
+	private static void registeredDownloader() throws Exception {
+		Path dir = Files.createDirectories(temp.resolve("tools/bmsdripper"));
+		Files.writeString(dir.resolve("tool.json"), """
+				{"manifestVersion":1,"name":"BMSDripper","version":"0.1.0","id":"bmsdripper",
+				 "capabilities":{"song.download":[1],"library.notify":[1]},"lifecycle":"persistent",
+				 "rpc":{"protocol":[1],"command":{"%s":%s}}}
+				""".formatted(ToolRegistry.currentOs(),fakeCommand()));
+		var entry = new ToolRegistry().discover(temp).stream()
+				.filter(e -> e.id().equals("bmsdripper")).findFirst().orElseThrow();
+		try (var service = new SongDownloadService(new DownloaderManifest(entry.tool()),
+				() -> new String[] { bmsRoot.toString() }, "test")) {
+			service.start();
+			service.submit(request("notfound", null));
+			check(awaitFailed(service).error().code == DownloaderException.NOT_FOUND, "tool.json RPC errors");
 		}
 	}
 

@@ -17,6 +17,8 @@ import java.util.Objects;
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.math.MathUtils;
+import bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting;
+import bms.player.beatoraja.tool.ExternalToolManager.Selection;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -165,6 +167,66 @@ public class Config implements Validatable {
 	 * プレビュー再生
 	 */
 	private SongPreview songPreview = SongPreview.LOOP;
+	// Preserve the old flag for older launchers. Approval and playback policy are independent.
+	private boolean bmsBrewerEnabled;
+	private String previewMode = "AUTO";
+	private boolean brewerApproved;
+	private int brewerSeconds = 30;
+	private int brewerCacheMiB = 512;
+	private String brewerQuality = "fast";
+	private boolean brewerUpgrade = true;
+	private String downloaderApproval = "";
+
+	public PreviewSetting getPreviewMode() {
+		return switch (previewMode == null ? "" : previewMode) {
+			case "ON" -> PreviewSetting.ON;
+			case "AUTO" -> PreviewSetting.AUTO;
+			default -> PreviewSetting.OFF;
+		};
+	}
+
+	public boolean isBrewerApproved() { return brewerApproved; }
+	public boolean isBmsBrewerEnabled() { return brewerApproved && getPreviewMode() != PreviewSetting.OFF; }
+
+	public void setBmsBrewerEnabled(boolean enabled) {
+		setPreviewPolicy(enabled ? PreviewSetting.ON : PreviewSetting.OFF, enabled);
+	}
+
+	public void setPreviewPolicy(PreviewSetting mode, boolean approved) {
+		previewMode = mode.name();
+		brewerApproved = approved;
+		bmsBrewerEnabled = isBmsBrewerEnabled();
+	}
+
+	public int getBrewerSeconds() { return brewerSeconds; }
+	public int getBrewerCacheMiB() { return brewerCacheMiB; }
+	public String getBrewerQuality() { return brewerQuality; }
+	public boolean isBrewerUpgrade() { return brewerUpgrade; }
+
+	public void setBrewerOptions(int seconds, int cacheMiB, String quality, boolean upgrade) {
+		brewerSeconds = Math.max(5, Math.min(30, seconds));
+		brewerCacheMiB = Math.max(32, Math.min(8192, cacheMiB));
+		brewerQuality = "standard".equals(quality) || "quality".equals(quality) ? quality : "fast";
+		brewerUpgrade = upgrade;
+	}
+
+	public String getDownloaderApproval() { return downloaderApproval; }
+
+	public void selectDownloader(String id, String approval) {
+		downloader = id;
+		downloaderApproval = id.isEmpty() || approval == null ? "" : approval;
+	}
+
+	private void migrateTools(JsonValue values) {
+		Boolean old = values.has("bmsBrewerEnabled") ? bmsBrewerEnabled : null;
+		Selection selection = Selection.migrate(downloader, old);
+		if (!values.has("previewMode")) {
+			setPreviewPolicy(selection.preview(), Boolean.TRUE.equals(old));
+		}
+		if (!values.has("downloaderApproval")) {
+			setDownloader(selection.downloader());
+		}
+	}
 	/**
 	 * スキン画像のキャッシュイメージを作成するかどうか
 	 */
@@ -255,7 +317,7 @@ public class Config implements Validatable {
 
 	/** ipfs フォルダを楽曲ルートに加える（従来の IPFS ダウンロード済み楽曲の読み込み用） */
 	private boolean enableIpfs = true;
-	/** 有効にする外部楽曲ダウンローダーの id（downloader/&lt;id&gt;/）。空なら無効 */
+	/** 有効にする外部楽曲ダウンローダーの id（tools/ または downloader/）。空なら無効 */
 	private String downloader = "";
 
 	private int irSendCount = 5;
@@ -641,7 +703,8 @@ public class Config implements Validatable {
 	}
 
 	public void setDownloader(String downloader) {
-		this.downloader = downloader;
+		// Legacy selection authorizes only the original downloader/ registration.
+		selectDownloader(downloader == null ? "" : downloader, "downloader/" + downloader);
 	}
 
 	public String getSongpath() {
@@ -755,8 +818,10 @@ public class Config implements Validatable {
 		bga = MathUtils.clamp(bga, 0, 2);
 		bgaExpand = MathUtils.clamp(bgaExpand, 0, 2);
 		if (!bms.player.beatoraja.download.DownloaderManifest.isValidId(downloader)) {
-			downloader = "";
+			selectDownloader("", "");
 		}
+		setPreviewPolicy(getPreviewMode(), brewerApproved);
+		setBrewerOptions(brewerSeconds, brewerCacheMiB, brewerQuality, brewerUpgrade);
 
 		songpath = sanitizePath(songpath, SONGPATH_DEFAULT);
 		songinfopath = sanitizePath(songinfopath, SONGINFOPATH_DEFAULT);
@@ -836,7 +901,7 @@ public class Config implements Validatable {
 		return config;
 	}
 
-	private static Config read(Path path, java.nio.charset.Charset charset) {
+	static Config read(Path path, java.nio.charset.Charset charset) {
 		try {
 			if (!Files.isRegularFile(path) || Files.size(path) > MAX_CONFIG_FILE_SIZE) {
 				Logger.getGlobal().warning("System config is not a regular file or exceeds " + MAX_CONFIG_FILE_SIZE + " bytes: " + path);
@@ -846,6 +911,7 @@ public class Config implements Validatable {
 			json.setIgnoreUnknownFields(true);
 			JsonValue values = new JsonReader().parse(Files.readString(path, charset));
 			Config config = json.readValue(Config.class, values);
+			config.migrateTools(values);
 			if (!values.has("scanSongArchives") && values.has("zipSongArchives")) {
 				config.setScanSongArchives(values.getBoolean("zipSongArchives", false));
 			}
