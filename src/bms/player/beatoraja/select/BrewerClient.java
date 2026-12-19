@@ -60,6 +60,9 @@ final class BrewerClient {
             var params = JSON.createObjectNode().put("outputDirectory",job.toString())
                     .put("mode",mode).put("preset","auto").put("duration",seconds).put("type","audio");
             params.putArray("acceptedFormats").add("wav");
+            // Like the game, stay silent for absent samples instead of giving up the whole preview.
+            for (JsonNode policy : caps.path("missingPolicies"))
+                if ("skip".equals(policy.textValue())) params.put("missing","skip");
             if (caps.path("audioReuse").asBoolean()) params.set("reuseKeys",JSON.valueToTree(keys));
             params.putObject("chart").put("path",chart.toString()).put("sha256",hash);
             JsonNode result = call(session,"preview/generate",params,active,60);

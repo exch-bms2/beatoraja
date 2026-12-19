@@ -92,9 +92,25 @@ public final class BrewerIntegrationTest {
         entries.remove("set/a.wav");
         Path incomplete = root.resolve("archived/incomplete.zip");
         PreviewMusicProcessorTest.writeZip(incomplete,entries);
+        Path partial = store.get(SongArchives.virtualPath(incomplete,"set/chart.bms"),client,()->true);
+        check(!Arrays.equals(expected,Files.readAllBytes(partial)),"missing sample skipped");
+        // The same song in a folder regenerates once the sample appears. An empty file stays silent.
+        Files.delete(folder.resolve("a.wav"));
+        check(store.best(folder.resolve("chart.bms"),client)==null,"removed sample invalidates");
+        Path local = store.get(folder.resolve("chart.bms"),client,()->true);
+        check(Arrays.equals(Files.readAllBytes(partial),Files.readAllBytes(local)),"folder skips the same sample");
+        Files.createFile(folder.resolve("a.wav"));
+        check(store.best(folder.resolve("chart.bms"),client)==null,"added sample invalidates");
+        local = store.get(folder.resolve("chart.bms"),client,()->true);
+        check(Arrays.equals(Files.readAllBytes(partial),Files.readAllBytes(local)),"empty sample skipped");
+        sample(folder.resolve("a.wav"),(byte)21);
+        check(Arrays.equals(expected,Files.readAllBytes(store.get(folder.resolve("chart.bms"),client,()->true))),"restored sample");
+        entries.put("set/a.wav","broken".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Path corrupt = root.resolve("archived/corrupt.zip");
+        PreviewMusicProcessorTest.writeZip(corrupt,entries);
         try {
-            store.get(SongArchives.virtualPath(incomplete,"set/chart.bms"),client,()->true);
-            throw new AssertionError("missing sample accepted");
+            store.get(SongArchives.virtualPath(corrupt,"set/chart.bms"),client,()->true);
+            throw new AssertionError("corrupt sample accepted");
         } catch (ExecutionException expectedFailure) {
             check(!sourceLeft(cache) && !jobInProgress(cache),"failed generation cleanup");
         }
