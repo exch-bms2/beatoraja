@@ -31,13 +31,12 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
             var paths = data.scoreQueryPaths(rule);
             if (paths != null) sources.add(new SongDatabaseAccessor.ScoringSource(rule.id(), paths.score(), paths.scorelog()));
         }
-        var applied = new java.util.HashMap<String, String>();
-        var modes = new java.util.HashMap<String, Integer>();
-        for (var song : database.getAllSongDatas()) {
-            applied.put(song.getSha256(), effectiveRule(song, config.getLnmode()).id());
-            modes.put(song.getSha256(), scoringMode(song, config.getLnmode()));
-        }
-        return database.getSongDatasForScoring(sql, sources, applied, modes, info, config.getLnmode());
+        int lnmode = config.getLnmode();
+        return database.getSongDatasForScoring(sql, sources,
+                song -> new SongDatabaseAccessor.ScoringTarget(
+                        effectiveRule(song, lnmode).id(),
+                        scoringMode(song, lnmode)),
+                info, lnmode);
     }
 
     public boolean usesStandardRule(SongData song, int lnmode) { return effectiveRule(song, lnmode) == SecondaryScoringRule.BEATORAJA; }

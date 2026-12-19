@@ -606,45 +606,50 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 		return querySongDatas(sql, sources.get(0).score(), sources.get(0).scorelog(), info, Math.max(0, Math.min(2, lnmode)), sources, rules);
 	}
 
+	@Override public SongData[] getSongDatasForScoring(String sql, List<ScoringSource> sources,
+			ScoringTargetResolver resolver, String info, int lnmode) {
+		if (sources.isEmpty()) return SongData.EMPTY;
+		return querySongDatas(sql, sources.get(0).score(), sources.get(0).scorelog(), info,
+				Math.max(0, Math.min(2, lnmode)), sources, null, null, resolver);
+	}
+
 	private SongData[] querySongDatas(String sql, String score, String scorelog, String info, Integer lnmode,
 			List<ScoringSource> sources, Map<String, String> rules) {
-		return querySongDatas(sql, score, scorelog, info, lnmode, sources, rules, null);
+		return querySongDatas(sql, score, scorelog, info, lnmode, sources, rules, null, null);
 	}
 
 	@Override public SongData[] getSongDatasForScoring(String sql, List<ScoringSource> sources, Map<String, String> rules,
 			Map<String, Integer> modes, String info, int lnmode) {
 		if (sources.isEmpty()) return SongData.EMPTY;
 		return querySongDatas(sql, sources.get(0).score(), sources.get(0).scorelog(), info,
-				Math.max(0, Math.min(2, lnmode)), sources, rules, modes);
+				Math.max(0, Math.min(2, lnmode)), sources, rules, modes, null);
 	}
 
 	private SongData[] querySongDatas(String sql, String score, String scorelog, String info, Integer lnmode,
-			List<ScoringSource> sources, Map<String, String> rules, Map<String, Integer> modes) {
+			List<ScoringSource> sources, Map<String, String> rules, Map<String, Integer> modes,
+			ScoringTargetResolver resolver) {
 		try (Connection connection = qr.getDataSource().getConnection(); Statement stmt = connection.createStatement()) {
 			stmt.execute("ATTACH DATABASE '" + score.replace("'", "''") + "' as scoredb");
 			stmt.execute("ATTACH DATABASE '" + scorelog.replace("'", "''") + "' as scorelogdb");
 			if (sources != null) {
-				stmt.execute("CREATE TEMP TABLE primary_rules (sha256 TEXT PRIMARY KEY, rule TEXT NOT NULL, mode INTEGER)");
-				try (var insert = connection.prepareStatement("INSERT INTO primary_rules VALUES (?, ?, ?)")) {
-					for (var entry : rules.entrySet()) {
-						insert.setString(1, entry.getKey()); insert.setString(2, entry.getValue());
-						insert.setObject(3, modes != null ? modes.get(entry.getKey()) : null); insert.addBatch();
-					}
-					insert.executeBatch();
+				for (int i = 1; i < sources.size(); i++) {
+					var source = sources.get(i);
+					stmt.execute("ATTACH DATABASE '" + source.score().replace("'", "''") + "' AS rule_score" + i);
+					stmt.execute("ATTACH DATABASE '" + source.scorelog().replace("'", "''") + "' AS rule_log" + i);
 				}
+				boolean anyNullMode = populatePrimaryRules(connection, stmt, sources, rules, modes, resolver);
+				String modeCondition = anyNullMode
+						? "COALESCE(r.mode, CASE WHEN EXISTS (SELECT 1 FROM main.song c WHERE c.sha256 = s.sha256 AND (c.feature & "
+								+ SongData.FEATURE_UNDEFINEDLN + ") != 0) THEN " + lnmode + " ELSE 0 END)"
+						: "r.mode";
 				var scores = new ArrayList<String>();
 				var logs = new ArrayList<String>();
 				for (int i = 0; i < sources.size(); i++) {
 					var source = sources.get(i);
 					String scoreSchema = i == 0 ? "scoredb" : "rule_score" + i;
 					String logSchema = i == 0 ? "scorelogdb" : "rule_log" + i;
-					if (i > 0) {
-						stmt.execute("ATTACH DATABASE '" + source.score().replace("'", "''") + "' AS " + scoreSchema);
-						stmt.execute("ATTACH DATABASE '" + source.scorelog().replace("'", "''") + "' AS " + logSchema);
-					}
 					String filter = " JOIN primary_rules r ON r.sha256 = s.sha256 AND r.rule = '" + source.rule().replace("'", "''")
-							+ "' WHERE s.mode = COALESCE(r.mode, CASE WHEN EXISTS (SELECT 1 FROM main.song c WHERE c.sha256 = s.sha256 AND (c.feature & "
-							+ SongData.FEATURE_UNDEFINEDLN + ") != 0) THEN " + lnmode + " ELSE 0 END)";
+							+ "' WHERE s.mode = " + modeCondition;
 					String ex = "(s.epg * 2 + s.lpg * 2 + s.egr + s.lgr)";
 					String nativeJoin = source.rule().equals("beatoraja") ? "" : " LEFT JOIN " + scoreSchema + ".native_score n ON n.sha256 = s.sha256 AND n.mode = s.mode";
 					String points = source.rule().equals("beatoraja") ? ex : "COALESCE(n.native_score, " + ex + ")";
@@ -691,6 +696,79 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 
 		return SongData.EMPTY;
 
+	}
+
+	private boolean populatePrimaryRules(Connection connection, Statement stmt, List<ScoringSource> sources,
+			Map<String, String> rules, Map<String, Integer> modes, ScoringTargetResolver resolver) throws SQLException {
+		stmt.execute("CREATE TEMP TABLE primary_rules (sha256 TEXT PRIMARY KEY, rule TEXT NOT NULL, mode INTEGER)");
+		boolean anyNullMode = false;
+		boolean prevAutoCommit = connection.getAutoCommit();
+		if (prevAutoCommit) {
+			connection.setAutoCommit(false);
+		}
+		try (var insert = connection.prepareStatement("INSERT INTO primary_rules VALUES (?, ?, ?)")) {
+			boolean hasRows = false;
+			if (resolver != null) {
+				var candidateUnions = new ArrayList<String>(sources.size() * 2);
+				for (int i = 0; i < sources.size(); i++) {
+					String scoreSchema = i == 0 ? "scoredb" : "rule_score" + i;
+					String logSchema = i == 0 ? "scorelogdb" : "rule_log" + i;
+					candidateUnions.add("SELECT sha256 FROM " + scoreSchema + ".score");
+					candidateUnions.add("SELECT sha256 FROM " + logSchema + ".scorelog");
+				}
+				String candidateSql = "SELECT sha256, mode, feature, path FROM song WHERE sha256 IN ("
+						+ String.join(" UNION ", candidateUnions) + ") GROUP BY sha256";
+				try (Statement candStmt = connection.createStatement(); ResultSet rs = candStmt.executeQuery(candidateSql)) {
+					while (rs.next()) {
+						SongData song = new SongData();
+						song.setSha256(rs.getString(1));
+						song.setMode(rs.getInt(2));
+						song.setFeature(rs.getInt(3));
+						song.setPath(rs.getString(4));
+						var target = resolver.resolve(song);
+						insert.setString(1, song.getSha256());
+						insert.setString(2, target.rule());
+						insert.setInt(3, target.mode());
+						insert.addBatch();
+						hasRows = true;
+					}
+				}
+			} else if (rules != null) {
+				for (var entry : rules.entrySet()) {
+					Integer mode = modes != null ? modes.get(entry.getKey()) : null;
+					if (mode == null) {
+						anyNullMode = true;
+					}
+					insert.setString(1, entry.getKey());
+					insert.setString(2, entry.getValue());
+					insert.setObject(3, mode);
+					insert.addBatch();
+					hasRows = true;
+				}
+			}
+			if (hasRows) {
+				insert.executeBatch();
+			}
+			if (prevAutoCommit) {
+				connection.commit();
+			}
+		} catch (Throwable t) {
+			if (prevAutoCommit) {
+				try {
+					connection.rollback();
+				} catch (SQLException ignored) {
+				}
+			}
+			throw t;
+		} finally {
+			if (prevAutoCommit) {
+				try {
+					connection.setAutoCommit(true);
+				} catch (SQLException ignored) {
+				}
+			}
+		}
+		return anyNullMode;
 	}
 
 	public SongData[] getSongDatasByText(String text) {
