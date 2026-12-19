@@ -11,6 +11,14 @@ import java.util.concurrent.TimeUnit;
 /** Supervises the real extracted runtime. The observer agent is separate and contains no production classes. */
 public final class PackagedGameIntegrationTest {
     public static void main(String[] args) throws Exception {
+        run(args, "normal");
+        if (Boolean.getBoolean("beatoraja.testToolFailures")) {
+            for (String id : java.util.List.of("bmsbrewer", "bmsdripper"))
+                for (String mode : java.util.List.of("exit", "hang")) run(args, id + "-" + mode);
+        }
+    }
+
+    private static void run(String[] args, String scenario) throws Exception {
         PackagedGameSupport.check(args.length == 4 || args.length == 5,
                 "Expected distribution ZIP, Java executable, test agent JAR, output directory and optional Fat JAR");
         Path output = Path.of(args[3]).toAbsolutePath(); Files.createDirectories(output);
@@ -25,6 +33,27 @@ public final class PackagedGameIntegrationTest {
         var config = json.fromJson(bms.player.beatoraja.Config.class, Files.readString(configPath));
         String missingMonitor = "beatoraja-packaged-test-disconnected-monitor";
         config.setStartupMonitor(new bms.player.beatoraja.Config.MonitorSelection(missingMonitor, -50000, 0));
+        boolean tools = Boolean.getBoolean("beatoraja.testTools");
+        Path evidence = root.resolve("test-evidence");
+        if (tools) {
+            System.out.println("External tools scenario " + scenario + " in " + run);
+            for (String id : java.util.List.of("bmsdripper", "bmsbrewer"))
+                ExternalToolsFixture.install(root, id, Path.of(System.getProperty(id + "Zip")));
+            if (!scenario.equals("normal")) {
+                String[] fault = scenario.split("-");
+                ExternalToolsFixture.inject(root.resolve("tools").resolve(fault[0]), fault[1], evidence.resolve("fault"));
+            }
+            // Silent fixtures are intentionally rejected by Brewer. Keep the null audio backend.
+            Path sample = root.resolve("test-song/silence.wav");
+            byte[] sound = Files.readAllBytes(sample);
+            for (int i = 44; i < sound.length; i += 2) {
+                short value = (short)(4000 * Math.sin((i - 44) * Math.PI * 440 / 44100));
+                sound[i] = (byte)value;
+                sound[i + 1] = (byte)(value >> 8);
+            }
+            Files.write(sample, sound);
+            ExternalToolsFixture.enable(config);
+        }
         Files.writeString(configPath, json.toJson(config));
         Path diagnostics = Files.createDirectories(output.resolve("diagnostics").resolve(run.getFileName()));
         Files.writeString(output.resolve("diagnostics/latest.txt"), run.getFileName().toString() + "\n");
@@ -53,7 +82,9 @@ public final class PackagedGameIntegrationTest {
         Process launcher = null;
         Map<Long, ProcessHandle> observed = new LinkedHashMap<>();
         boolean passed = false;
-        try {
+        try (var fixture = tools ? new ExternalToolsFixture(root.resolve("test-song/silence.wav"), "Phase Six", evidence) : null) {
+            if (tools) Files.writeString(evidence.resolve("download.txt"), fixture.song.getUrl() + "\n"
+                    + fixture.song.getSha256() + "\n" + fixture.song.getMd5() + "\n" + scenario);
             launcher = builder.start(); observed.put(launcher.pid(), launcher.toHandle());
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(150);
             while (launcher.isAlive() && System.nanoTime() < deadline) {
@@ -63,6 +94,9 @@ public final class PackagedGameIntegrationTest {
             PackagedGameSupport.check(launcher.exitValue() == 0, "Actual Launcher exit=" + launcher.exitValue());
             discover(root, observed);
             validate(root, launcher.pid());
+            if (tools) PackagedGameSupport.check(fixture.requests.get() == (scenario.startsWith("bmsdripper") ? 0 : 1)
+                            && Files.exists(evidence.resolve("tools-pass")),
+                    "Missing concurrent download, preview, play or DB registration");
             verifyStartupSpans(Files.readString(diagnostics.resolve("launcher-game.log")));
             if (config.getControllerBackend() == bms.player.beatoraja.input.controller.ControllerBackend.SDL) {
                 String gameLog = Files.readString(diagnostics.resolve("launcher-game.log"));
@@ -94,7 +128,7 @@ public final class PackagedGameIntegrationTest {
                     .filter(line -> line.contains("Skin Font load failed")).collect(java.util.stream.Collectors.joining("\n"));
             if (!fontWarnings.isEmpty()) {
                 Files.writeString(diagnostics.resolve("known-font-warnings.txt"), fontWarnings + "\n");
-                System.out.println("WARNING: lifecycle passed, but bundled default-skin font paths failed; see known-font-warnings.txt. Text completeness is NOT certified.");
+                throw new AssertionError("Bundled default-skin font load failed; see known-font-warnings.txt");
             }
             passed = true;
             System.out.println("PackagedGameIntegrationTest passed: actual packaged JavaFX START -> MainController SELECT/PLAY/RESULT/SELECT -> exit; input stopped/devices released; child OS exit code 0");

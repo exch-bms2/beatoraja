@@ -22,6 +22,14 @@ import javafx.stage.Window;
 
 /** Explicit test agent, no bytecode changes. Drives packaged public UI/state paths only. */
 public final class PackagedGameAgent {
+    public static void premain(String arguments, Instrumentation instrumentation) throws Exception {
+        // JAVA_TOOL_OPTIONS also reaches independent tool JVMs without the game classpath.
+        if (!Path.of("").toRealPath().equals(Path.of(System.getProperty("beatoraja.packagedGameTest.root")).toRealPath())) return;
+        PackagedGameAgentDriver.start();
+    }
+}
+
+final class PackagedGameAgentDriver {
     private static Path root, evidence;
     private static volatile MainController main;
     private static volatile Thread inputWorker;
@@ -31,7 +39,7 @@ public final class PackagedGameAgent {
     private static int phase, frames;
     private static String previousState = "";
 
-    public static void premain(String arguments, Instrumentation instrumentation) throws Exception {
+    static void start() throws Exception {
         // JAVA_TOOL_OPTIONS is inherited by metadata/RPC workers too; never drive them as a game.
         String command = System.getProperty("sun.java.command", "");
         if (!PackagedGameSupport.shouldObserve(command)) return;
@@ -45,7 +53,7 @@ public final class PackagedGameAgent {
             public String getMessage() { return ""; }
             public String getDownloadURL() { return ""; }
         });
-        if (game) Runtime.getRuntime().addShutdownHook(new Thread(PackagedGameAgent::shutdownEvidence, "packaged-game-shutdown-evidence"));
+        if (game) Runtime.getRuntime().addShutdownHook(new Thread(PackagedGameAgentDriver::shutdownEvidence, "packaged-game-shutdown-evidence"));
         Thread observer = new Thread(() -> observe(game), "packaged-game-observer");
         observer.setDaemon(true); observer.start();
     }
@@ -96,6 +104,38 @@ public final class PackagedGameAgent {
         } finally { image.dispose(); }
     }
 
+    private static bms.player.beatoraja.song.SongData download;
+    private static Object preview;
+    private static String scenario;
+    private static boolean downloaderFault;
+
+    private static boolean readyToPlay(MainState state) throws Exception {
+        var selector = (bms.player.beatoraja.select.MusicSelector)state;
+        if (download == null) {
+            var lines = Files.readAllLines(evidence.resolve("download.txt"));
+            scenario = lines.get(3);
+            downloaderFault = scenario.startsWith("bmsdripper");
+            download = new bms.player.beatoraja.song.SongData();
+            download.setTitle("Phase Six");
+            download.setUrl(lines.get(0));
+            download.setSha256(lines.get(1));
+            download.setMd5(lines.get(2));
+            if (!downloaderFault) PackagedGameSupport.check(main.requestSongDownload(download, null), "Download refused");
+            return false;
+        }
+        if (!Files.exists(evidence.resolve(downloaderFault ? "fault" : "http-start"))) return false;
+        if (!downloaderFault) PackagedGameSupport.check(main.getSongDownloadService().isActive(download), "Download ended before PLAY");
+        if (preview == null) {
+            var song = main.getSongDatabase().getSongDatas("title", "Packaged game smoke")[0];
+            selector.getBarManager().setBars(null, new bms.player.beatoraja.select.bar.Bar[]{
+                    new bms.player.beatoraja.select.bar.SongBar(song)}, 0);
+            preview = field(selector, "preview");
+            return false;
+        }
+        if (scenario.startsWith("bmsbrewer")) return Files.exists(evidence.resolve("fault"));
+        return field(preview, "audible") != null;
+    }
+
     private static void gameTick() throws Exception {
         glThread = Thread.currentThread();
         if (main == null) main = findMain(Gdx.app.getApplicationListener(), 0);
@@ -114,16 +154,28 @@ public final class PackagedGameAgent {
                         && org.lwjgl.glfw.GLFW.glfwGetPlatform() == org.lwjgl.glfw.GLFW.GLFW_PLATFORM_X11
                         && Gdx.gl.glGetString(com.badlogic.gdx.graphics.GL20.GL_RENDERER).toLowerCase(java.util.Locale.ROOT).contains("llvmpipe"),
                         "Packaged game must use Linux X11/Mesa llvmpipe");
+            boolean tools = Files.exists(evidence.resolve("download.txt"));
+            if (tools && !readyToPlay(state)) return;
             capture("select-before.png");
             Files.writeString(evidence.resolve("game-runtime.txt"), "MainController=" + source(MainController.class)
                     + "\ncontrollerBackend=" + main.getConfig().getControllerBackend()
                     + "\nclasspath=" + System.getProperty("java.class.path") + "\nrenderer=" + Gdx.gl.glGetString(com.badlogic.gdx.graphics.GL20.GL_RENDERER)
                     + "\nbackend=" + org.lwjgl.glfw.GLFW.glfwGetPlatform() + "\n");
+            if (tools) {
+                ((bms.player.beatoraja.select.MusicSelector)state).selectSong(BMSPlayerMode.PLAY);
+                phase = 1;
+                return;
+            }
             main.setPlayMode(BMSPlayerMode.PLAY);
             PackagedGameSupport.check(main.getPlayerResource().setBMSFile(root.resolve("test-song/smoke.bms"), BMSPlayerMode.PLAY), "Generated chart loads");
             main.changeState(MainStateType.DECIDE); phase = 1;
         } else if (phase == 1 && state.type == MainStateType.PLAY
                 && main.getTimer().isTimerOn(bms.player.beatoraja.skin.SkinProperty.TIMER_PLAY)) {
+            if (!playSeen && download != null) {
+                PackagedGameSupport.check((downloaderFault || main.getSongDownloadService().isActive(download))
+                        && field(preview, "audible") == null, "Expected pending download and stopped preview in PLAY");
+                Files.writeString(evidence.resolve("play-start"), scenario + " preview stopped");
+            }
             if (!playSeen) { capture("play.png"); playSeen = true; }
             // Exercise this window's real callback/FIFO/judge path. No global OS input
             // injection or fabricated ScoreData: a real judgment is required for RESULT.
@@ -137,6 +189,10 @@ public final class PackagedGameAgent {
             if (pressed) { key(false); pressed = false; }
             capture("result.png"); main.changeState(MainStateType.MUSICSELECT); phase = 2;
         } else if (phase == 2 && state.type == MainStateType.MUSICSELECT) {
+            if (download != null) {
+                if (!downloaderFault && main.getSongDatabase().getSongDatas(new String[]{download.getSha256()}).length != 1) return;
+                Files.writeString(evidence.resolve("tools-pass"), scenario + (downloaderFault ? " preview and PLAY completed" : " downloaded chart registered after PLAY"));
+            }
             capture("select-after.png");
             PackagedGameSupport.check(inputSeen && inputWorker.isAlive(), "Real input polling thread observed before shutdown");
             Files.writeString(evidence.resolve("game-ready.txt"), "actual SELECT -> DECIDE -> PLAY -> RESULT -> SELECT; normal main.exit requested\n");

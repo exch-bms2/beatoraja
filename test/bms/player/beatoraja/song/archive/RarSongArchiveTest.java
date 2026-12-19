@@ -121,6 +121,12 @@ public final class RarSongArchiveTest {
             check(Arrays.equals(bytes, SongArchives.readEntry(SongArchives.virtualPath(archive, name))),
                     "Compressed virtual path: " + name);
         }
+        // Skipped entries of a solid archive must still feed the decoder.
+        String last = names.get(0);
+        Path partial = Files.createDirectory(archive.resolveSibling(filename + "-partial"));
+        rar.extract(archive, partial, last::equals, 1 << 20, () -> true);
+        check(Files.readString(partial.resolve(last)).equals(expected.get(last)), "Partial extraction: " + last);
+        for (String name : names) check(name.equals(last) || !Files.exists(partial.resolve(name)), "Filtered: " + name);
         Path extracted = Files.createDirectory(archive.resolveSibling(filename + "-extracted"));
         rar.extract(archive, extracted);
         for (var entry : expected.entrySet()) {

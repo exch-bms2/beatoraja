@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 /**
  * Base class for a song archive format. Implementations provide archive-format
@@ -50,7 +52,23 @@ public abstract class SongArchive {
 
 	public abstract byte[] readEntry(Path archive, String entryName) throws IOException;
 
-	public abstract void extract(Path archive, Path root) throws IOException;
+	public final void extract(Path archive, Path root) throws IOException {
+		extract(archive, root, name -> true, MAX_EXTRACTED_SIZE, () -> true);
+	}
+
+	/**
+	 * Extracts the entries whose normalized name is accepted. Stops with an
+	 * exception once {@code maxSize} bytes are exceeded or {@code active} turns
+	 * false, leaving partial files for the caller to remove.
+	 */
+	public abstract void extract(Path archive, Path root, Predicate<String> filter, long maxSize,
+			BooleanSupplier active) throws IOException;
+
+	protected static void requireActive(BooleanSupplier active) throws IOException {
+		if (!active.getAsBoolean()) {
+			throw new IOException("Archive extraction cancelled");
+		}
+	}
 
 	protected static String normalizeEntryName(String entryName) {
 		String normalized = normalizeEntryNameOrNull(entryName);
@@ -104,12 +122,15 @@ public abstract class SongArchive {
 		private final long[] extractedSize;
 		private final long maxSize;
 		private final String errorMessage;
+		private final BooleanSupplier active;
 
-		public LimitedOutputStream(OutputStream delegate, long[] extractedSize, long maxSize, String errorMessage) {
+		public LimitedOutputStream(OutputStream delegate, long[] extractedSize, long maxSize, String errorMessage,
+				BooleanSupplier active) {
 			this.delegate = delegate;
 			this.extractedSize = extractedSize;
 			this.maxSize = maxSize;
 			this.errorMessage = errorMessage;
+			this.active = active;
 		}
 
 		@Override
@@ -130,6 +151,7 @@ public abstract class SongArchive {
 		}
 
 		private void increment(int length) throws IOException {
+			requireActive(active);
 			extractedSize[0] += length;
 			if (extractedSize[0] > maxSize) {
 				throw new IOException(errorMessage);

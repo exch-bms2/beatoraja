@@ -43,11 +43,11 @@ public final class PlayConfigurationViewTest {
                 throw new AssertionError("Discord Webhook settings missing from launcher");
             var external = (TabPane) loader.getNamespace().get("externalToolsTabs");
             if (!external.getTabs().stream().map(Tab::getText).toList().equals(List.of("OBS", "Discord", "Stream",
-                    ResourceBundle.getBundle("resources.UIResources", locale).getString("SONG_DOWNLOADER"))))
+                    ResourceBundle.getBundle("resources.UIResources", locale).getString("TOOL_PLUGINS"))))
                 throw new AssertionError("External tools must be grouped in their own tabs");
             verifyDiscordWebhookSettings(locale);
             verifySongUpdatePanel(loader);
-            verifyDownloaderSelection(view, loader, locale);
+            verifyDownloaderSelection(loader, locale);
             verifyReviewSyncSettings(locale);
             var player = new PlayerConfig();
             var field = PlayConfigurationView.class.getDeclaredField("player");
@@ -255,31 +255,114 @@ public final class PlayConfigurationViewTest {
     }
 
     /** The downloader choice keeps a configured but missing downloader visible instead of silently dropping it. */
-    private static void verifyDownloaderSelection(PlayConfigurationView view, FXMLLoader loader, Locale locale) {
+    private static void verifyDownloaderSelection(FXMLLoader parent, Locale locale) throws Exception {
+        if (!(parent.getNamespace().get("externalToolsController") instanceof ExternalToolsView))
+            throw new AssertionError("Plugin settings missing from launcher");
+        var resources = ResourceBundle.getBundle("resources.UIResources", locale);
+        var loader = new FXMLLoader(ExternalToolsView.class.getResource("ExternalToolsView.fxml"),resources);
+        loader.load();
+        ExternalToolsView view = loader.getController();
+        var fields = loader.getNamespace();
         @SuppressWarnings("unchecked")
-        var downloader = (ComboBox<String>) loader.getNamespace().get("downloader");
-        if (downloader == null || ResourceBundle.getBundle("resources.UIResources", locale).getString("SONG_DOWNLOADER").isBlank())
-            throw new AssertionError("Downloader selection missing: " + locale);
+        var downloader = (ComboBox<String>) fields.get("downloader");
+        var open = (javafx.scene.control.Button) fields.get("openDownloader");
+        var allow = (CheckBox) fields.get("allowDownload");
+        var preview = (CheckBox) fields.get("allowPreview");
         var config = new Config();
         config.setDownloader("missing-downloader");
-        view.updateDownloaders(config);
-        if (!downloader.getItems().get(0).isEmpty() || !"missing-downloader".equals(downloader.getValue())
-                || !downloader.getConverter().toString("missing-downloader").contains("not found")
-                || !downloader.getConverter().toString("").equals("-"))
-            throw new AssertionError("Downloader selection did not keep the configured id: " + locale);
-        var open = (javafx.scene.control.Button) loader.getNamespace().get("openDownloader");
-        if (open == null || open.getText().isBlank() || open.getText().contains("%"))
-            throw new AssertionError("Localized downloader open button missing: " + locale);
-        // Tab content is attached to the scene graph lazily, so compare with each tab's own content.
-        var external = (TabPane) loader.getNamespace().get("externalToolsTabs");
-        var tab = external.getTabs().get(external.getTabs().size() - 1);
-        if (downloader.getParent() != tab.getContent() || open.getParent() != tab.getContent())
-            throw new AssertionError("Downloader settings belong to the external tools tab: " + locale);
-        if (!open.isDisable()) throw new AssertionError("A missing downloader has no screen to open: " + locale);
-        config.setDownloader("");
-        view.updateDownloaders(config);
-        if (!"".equals(downloader.getValue())) throw new AssertionError("Empty downloader must select none: " + locale);
-        if (!open.isDisable()) throw new AssertionError("No downloader selected, nothing to open: " + locale);
+        var root = java.nio.file.Files.createTempDirectory("plugin-ui");
+        try {
+            view.update(config,root);
+            if (!"missing-downloader".equals(downloader.getValue()) || !open.isDisable()
+                    || !allow.isDisable() || !preview.isDisable() || preview.isSelected()
+                    || !downloader.getConverter().toString("missing-downloader").contains(resources.getString("TOOL_MISSING")))
+                throw new AssertionError("Missing plugin state: "+locale);
+            config.setDownloader("");
+            view.update(config,root);
+            if (!"".equals(downloader.getValue())) throw new AssertionError("Disabled selection");
+            var dir = java.nio.file.Files.createDirectories(root.resolve("tools/demo"));
+            String os = bms.player.beatoraja.tool.ToolRegistry.currentOs();
+            java.nio.file.Files.writeString(dir.resolve("tool.json"), """
+                {"manifestVersion":1,"id":"demo","name":"Demo","version":"1","lifecycle":"persistent",
+                 "capabilities":{"song.download":[1]},"rpc":{"protocol":[1],"command":{"%s":["java","-version"]}},
+                 "gui":{"%s":["java","-version"]}}
+                """.formatted(os,os));
+            view.rescan();
+            downloader.setValue("demo");
+            view.commit(config);
+            if (!config.getDownloaderApproval().isEmpty() || !open.isDisable() || allow.isSelected())
+                throw new AssertionError("Selecting a tool must not approve it");
+            allow.fire();
+            view.rescan();
+            view.commit(config);
+            if (open.isDisable() || !"tools/demo".equals(config.getDownloaderApproval()))
+                throw new AssertionError("Explicit approval");
+            allow.fire();
+            view.commit(config);
+            if (!open.isDisable() || !config.getDownloaderApproval().isEmpty())
+                throw new AssertionError("Approval revocation");
+            var brewer = java.nio.file.Files.createDirectories(root.resolve("tools/bmsbrewer"));
+            java.nio.file.Files.writeString(brewer.resolve("tool.json"), """
+                {"manifestVersion":1,"name":"BMSBrewer","version":"1","capabilities":{"preview.generate":[1]},
+                 "gui":{"%1$s":["java","-version"]},
+                 "rpc":{"protocol":[1],"command":{"%s":["java","-version"]}}}
+                """.formatted(os));
+            view.rescan();
+            @SuppressWarnings("unchecked")
+            var generator = (ComboBox<String>) fields.get("generator");
+            if (!generator.getValue().isEmpty() || generator.getItems().contains("demo")
+                    || downloader.getItems().contains("bmsbrewer")) throw new AssertionError("Capability filter");
+            generator.setValue("bmsbrewer");
+            var check = (javafx.scene.control.Button) fields.get("checkPreview");
+            var editor = (javafx.scene.control.Button) fields.get("openPreview");
+            if (!editor.isDisable() || editor.getText().isBlank()) throw new AssertionError("Unapproved editor");
+            if (!check.isDisable() || preview.isSelected()) throw new AssertionError("Unapproved AUTO");
+            preview.fire();
+            view.commit(config);
+            if (!config.isBmsBrewerEnabled() || check.isDisable() || editor.isDisable()) throw new AssertionError("Approved AUTO");
+            var other = java.nio.file.Files.createDirectories(root.resolve("tools/other"));
+            java.nio.file.Files.writeString(other.resolve("tool.json"), """
+                {"manifestVersion":1,"id":"other","name":"Other","version":"1","lifecycle":"on-demand",
+                 "capabilities":{"preview.generate":[1]},"rpc":{"protocol":[1],"command":{"%s":["java","-version"]}}}
+                """.formatted(os));
+            view.rescan();
+            if (!generator.getItems().contains("other") || downloader.getItems().contains("other"))
+                throw new AssertionError("Alternative generator missing");
+            generator.setValue("other");
+            if (preview.isSelected() || !check.isDisable()) throw new AssertionError("Approval leaked");
+            preview.fire();
+            view.commit(config);
+            view.update(config,root);
+            if (!"other".equals(generator.getValue()) || !preview.isSelected() || check.isDisable()
+                    || !editor.isDisable() || config.isBmsBrewerEnabled()) throw new AssertionError("Alternate approval");
+            preview.fire();
+            generator.setValue("bmsbrewer");
+            if (!preview.isSelected()) throw new AssertionError("Independent approvals");
+            view.commit(config);
+            config.setPreviewPolicy(bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.OFF,true);
+            view.update(config,root);
+            if (!check.isDisable() || !editor.isDisable() || !preview.isSelected()) throw new AssertionError("OFF blocks diagnostics");
+            java.nio.file.Files.delete(brewer.resolve("tool.json"));
+            config.setPreviewPolicy(bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON,true);
+            view.update(config,root);
+            if (!check.isDisable() || !((Label) fields.get("previewStatus")).getText()
+                    .contains(resources.getString("TOOL_WARNING"))) throw new AssertionError("Unavailable ON");
+            view.commit(config);
+            if (!config.isBrewerApproved()) throw new AssertionError("Missing tool must keep settings");
+            java.nio.file.Files.writeString(brewer.resolve("tool.json"),"{");
+            view.rescan();
+            if (!check.isDisable() || !((Label)fields.get("report")).getText().contains("bmsbrewer"))
+                throw new AssertionError("Broken registration must remain diagnosable");
+            generator.setValue("");
+            view.commit(config);
+            if (config.isPreviewGenerationEnabled() || !config.getPreviewProvider().isEmpty())
+                throw new AssertionError("Empty selection");
+        } finally {
+            try (var files = java.nio.file.Files.walk(root)) {
+                for (var file : files.sorted(java.util.Comparator.reverseOrder()).toList())
+                    java.nio.file.Files.deleteIfExists(file);
+            }
+        }
     }
 
     private static void verifyDiscordWebhookSettings(Locale locale) throws Exception {

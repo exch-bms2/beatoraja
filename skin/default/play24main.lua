@@ -236,7 +236,7 @@ local function main()
 		{id = 13, path = "judgedetail.png"}
 	}
 	skin.font = {
-		{id = 0, path = "VL-Gothic-Regular.ttf"}
+		{id = 0, path = "../../font/VL-Gothic-Regular.ttf"}
 	}
 
 	skin.image = {

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<ScrollPane fitToWidth="true" xmlns:fx="http://javafx.com/fxml/1" fx:controller="bms.player.beatoraja.launcher.ExternalToolsView">
+    <VBox spacing="10">
+        <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Button text="%TOOL_SCAN" onAction="#rescan"/>
+            <Button text="%TOOL_FOLDER" onAction="#folder"/>
+            <Label text="%TOOL_TRUST" wrapText="true"/>
+        </HBox>
+        <Separator/>
+        <Label text="%SONG_DOWNLOADER" style="-fx-font-weight: bold;"/>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <ComboBox fx:id="downloader" prefWidth="285"/>
+            <CheckBox fx:id="allowDownload" text="%TOOL_ALLOW"/>
+            <Button fx:id="openDownloader" text="%TOOL_GUI" onAction="#openGui"/>
+            <Button fx:id="checkDownload" text="%TOOL_CHECK" onAction="#testDownload"/>
+        </HBox>
+        <Label fx:id="downloadStatus" wrapText="true"/>
+        <Separator/>
+        <Label text="%TOOL_PREVIEW" style="-fx-font-weight: bold;"/>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <ComboBox fx:id="generator" prefWidth="285"/>
+            <CheckBox fx:id="allowPreview" text="%TOOL_ALLOW"/>
+            <Button fx:id="openPreview" text="%TOOL_GUI" onAction="#openEditor"/>
+            <Button fx:id="checkPreview" text="%TOOL_CHECK" onAction="#testPreview"/>
+        </HBox>
+        <Label fx:id="previewStatus" wrapText="true"/>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <ComboBox fx:id="policy" prefWidth="115"/>
+            <Label text="%TOOL_MODES" wrapText="true" HBox.hgrow="ALWAYS"/>
+        </HBox>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Label text="%TOOL_SECONDS"/><Spinner fx:id="seconds" prefWidth="90"/>
+            <Label text="%TOOL_QUALITY"/><ComboBox fx:id="quality" prefWidth="120"/>
+            <CheckBox fx:id="upgrade" text="%TOOL_UPGRADE"/>
+        </HBox>
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Label text="%TOOL_CACHE"/><Spinner fx:id="cache" prefWidth="115"/>
+            <Button fx:id="clearPreview" text="%TOOL_CLEAR" onAction="#clearCache"/>
+        </HBox>
+        <Separator/>
+        <Label fx:id="report" wrapText="true"/>
+    </VBox>
+</ScrollPane>
