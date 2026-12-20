@@ -15,7 +15,10 @@ final class SkinUi {
 	private final Map<Key, TextureRegion> textures = new HashMap<>();
 	private record Key(String id, int width, int height) {}
 
+	private final JsonSkin.Insets safeArea;
+
 	SkinUi(JsonSkin.Skin skin) {
+		safeArea = skin.safeArea;
 		for (var c : skin.color) {
 			if (colors.put(c.id, c.value) != null) throw new IllegalArgumentException("Duplicate color " + c.id);
 			color(c.value);
@@ -50,6 +53,18 @@ final class SkinUi {
 		}
 		for (var d : skin.destination) {
 			checkPointer(d, d.id);
+			if (d.anchor != null) {
+				SkinAnchor.validate(d.anchor);
+				if (parents.containsKey(d.id)) throw new IllegalArgumentException("Anchor the group instead of " + d.id);
+			} else if (d.margin != null) throw new IllegalArgumentException("Missing anchor for " + d.id);
+			if (d.hasEffect()) {
+				var image = images.get(d.id);
+				if (!shapes.containsKey(d.id) && (image == null || image.ninepatch != null))
+					throw new IllegalArgumentException("Effects require a shape or plain image: " + d.id);
+				if (d.maskSource != null && Arrays.stream(skin.source).noneMatch(s -> d.maskSource.equals(s.id)))
+					throw new IllegalArgumentException("Unknown mask source " + d.maskSource);
+				new SkinEffect(d, null);
+			}
 			if (d.dst == null) continue;
 			for (var frame : d.dst) {
 				if (frame.easing != null) SkinEasing.parse(frame.easing);
@@ -79,7 +94,12 @@ final class SkinUi {
 
 	SkinObject group(String id) { return groups.get(id); }
 
+	void anchor(Skin skin, SkinObject obj, JsonSkin.Destination d) {
+		if (d.anchor != null) obj.setAnchor(new SkinAnchor(skin, d.anchor, d.margin, safeArea, d.fit));
+	}
+
 	void bind(Skin skin, SkinObject obj, JsonSkin.Destination d) {
+		anchor(skin, obj, d);
 		obj.setGroup(parents.get(d.id));
 		var image = images.get(d.id);
 		if (image != null && image.ninepatch != null && obj instanceof SkinImage si)

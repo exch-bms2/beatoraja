@@ -60,6 +60,15 @@ public abstract class SkinObject extends DisposableObject {
 			if (names[i] != null) easing[i] = SkinEasing.parse(names[i]);
 	}
 	private SkinObject parent;
+	private SkinEffect effect;
+	private SkinAnchor anchor;
+
+	public final void setEffect(SkinEffect effect) { this.effect = effect; }
+	public final void setAnchor(SkinAnchor anchor) { this.anchor = anchor; }
+	private SkinAnchor layout() { return parent == null ? anchor : parent.anchor; }
+	final float layoutX() { return layout() == null ? 1 : layout().scaleX(); }
+	final float layoutY() { return layout() == null ? 1 : layout().scaleY(); }
+	final boolean insideMask(int x, int y) { return effect == null || effect.contains(region, x, y); }
 	PointerBinding pointer;
 
 	public final void setGroup(SkinObject group) { parent = group; }
@@ -487,6 +496,8 @@ public abstract class SkinObject extends DisposableObject {
 		}
 
 		applyOffsets(clipRegion);
+		if (anchor != null) anchor.clip(clipRegion);
+		else if (parent != null && parent.anchor != null) parent.anchor.scale(clipRegion);
 		clipRegion.x += offsetX;
 		clipRegion.y += offsetY;
 		clip = clipRegion.width > 0 && clipRegion.height > 0;
@@ -644,11 +655,13 @@ public abstract class SkinObject extends DisposableObject {
 		}
 		draw = true;
 		prepareRegion(time, state);
+		if (anchor != null) anchor.apply(this);
+		else if (parent != null && parent.anchor != null) parent.anchor.scale(region);
 		region.x += offsetX;
 		region.y += offsetY;
 		prepareClip(offsetX, offsetY);
-		if (mouseRect != null && (!isPanelActive(state) || !mouseRect.contains(state.main.getInputProcessor().getMouseX() -region.x,
-				state.main.getInputProcessor().getMouseY() - region.y))) {
+		if (mouseRect != null && (!isPanelActive(state) || !mouseRect.contains((state.main.getInputProcessor().getMouseX() - region.x) / layoutX(),
+				(state.main.getInputProcessor().getMouseY() - region.y) / layoutY()))) {
 			draw = false;
 			return;
 		}
@@ -670,25 +683,7 @@ public abstract class SkinObject extends DisposableObject {
 	}
 
 	protected void draw(SkinObjectRenderer sprite, TextureRegion image) {
-		if (color.a == 0f || image == null) {
-			return;
-		}
-		
-		tmpRect.set(region);
-		if(stretch != null) {
-			stretch.stretchRect(tmpRect, tmpImage, image);
-		}
-		sprite.setColor(color);
-		sprite.setBlend(dstblend);
-		sprite.setType(dstfilter != 0 && imageType == SkinObjectRenderer.TYPE_NORMAL ? 
-				(tmpRect.width == tmpImage.getRegionWidth() && tmpRect.height == tmpImage.getRegionHeight() ?
-				SkinObjectRenderer.TYPE_NORMAL : SkinObjectRenderer.TYPE_BILINEAR) : imageType);
-		
-		if (angle != 0) {
-			sprite.draw(tmpImage, tmpRect.x, tmpRect.y, tmpRect.width, tmpRect.height, centerx , centery, angle);
-		} else {
-			sprite.draw(tmpImage, tmpRect.x, tmpRect.y, tmpRect.width, tmpRect.height);
-		}
+		draw(sprite, image, region.x, region.y, region.width, region.height, color, angle);
 	}
 
 	protected void draw(SkinObjectRenderer sprite, TextureRegion image, float x, float y, float width, float height) {
@@ -703,6 +698,10 @@ public abstract class SkinObject extends DisposableObject {
 		tmpRect.set(x, y, width, height);
 		if(stretch != null) {
 			stretch.stretchRect(tmpRect, tmpImage, image);
+		}
+		if (effect != null) {
+			effect.draw(sprite.getSpriteBatch(), tmpImage, tmpRect, color, centerx, centery, angle);
+			return;
 		}
 		sprite.setColor(color);
 		sprite.setBlend(dstblend);
@@ -719,7 +718,7 @@ public abstract class SkinObject extends DisposableObject {
 
 	protected boolean mousePressed(MainState state, int button, int x, int y) {
 		if (clickevent == null) return false;
-		if (pointer != null ? !pointer.contains(region, x, y) : !region.contains(x, y)) return false;
+		if (pointer != null ? !pointer.contains(this, x, y) : !region.contains(x, y) || !insideMask(x,y)) return false;
 		int inc = switch (button) {
 			case 0, 2, 3 -> 1;
 			case 1, 4 -> -1;

@@ -120,6 +120,7 @@ public final class Lwjgl3BgaSkinIntegrationTest {
             var camera = new OrthographicCamera(); camera.setToOrtho(false, WIDTH, HEIGHT);
             renderer = new SkinObjectRenderer(batch, camera);
             check(ShaderManager.getShader("bilinear") != null, "Bilinear shader compiles on the real GL backend");
+            verifyEffects();
             var transparent = new Pixmap(16, 16, Pixmap.Format.RGBA8888);
             Path stillImage = output.resolve("generated-transparent.png");
             try {
@@ -222,6 +223,47 @@ public final class Lwjgl3BgaSkinIntegrationTest {
             check(SongResources.getMaterializedStatistics().fileCount() == 0, "ZIP video plays without extraction");
         }
         private void next(int phase) { this.phase = phase; deadline = System.nanoTime() + 10_000_000_000L; }
+        private void verifyEffects() {
+            var pixels = new Pixmap(8, 4, Pixmap.Format.RGBA8888);
+            pixels.setColor(Color.RED);
+            pixels.fillRectangle(0, 0, 4, 4);
+            var atlas = new Texture(pixels);
+            pixels.dispose();
+            try {
+                Gdx.gl.glClearColor(0, 0, 0, 1);
+                Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+                var source = new TextureRegion(atlas, 0, 0, 4, 4);
+                var d = new bms.player.beatoraja.skin.json.JsonSkin.Destination();
+                d.mask = "circle";
+                d.shader = "invert";
+                var normal = batch.getShader();
+                batch.begin();
+                new SkinEffect(d, null).draw(batch, source, new Rectangle(0,0,100,100), Color.WHITE,0,0,0);
+                d.mask = "alpha";
+                d.maskSource = "test";
+                d.shader = "grayscale";
+                new SkinEffect(d, atlas).draw(batch, source, new Rectangle(100,0,100,100), Color.WHITE,0,0,0);
+                d.mask = d.maskSource = null;
+                d.shader = "blur";
+                new SkinEffect(d, null).draw(batch, source, new Rectangle(200,0,100,100), Color.WHITE,0,0,0);
+                d.shader = "invert";
+                d.composite = "screen";
+                new SkinEffect(d, null).draw(batch, source, new Rectangle(200,0,50,100), Color.WHITE,0,0,0);
+                check(batch.getShader() == normal && batch.getBlendSrcFunc() == GL20.GL_SRC_ALPHA
+                        && batch.getBlendDstFunc() == GL20.GL_ONE_MINUS_SRC_ALPHA, "Effect state restored");
+                batch.draw(source,300,0,100,100);
+                batch.end();
+                int[] center = pixel(50,50), gray = pixel(120,50);
+                check(center[0] < 5 && center[1] > 245 && center[2] > 245 && pixel(4,4)[1] < 5, "Circle mask and invert");
+                check(gray[0] > 70 && gray[0] < 85 && gray[0] == gray[1] && pixel(180,50)[0] < 5, "Alpha mask and grayscale");
+                check(pixel(298,50)[0] > 245, "Blur stays within atlas region");
+                check(pixel(225,50)[0] > 245 && pixel(225,50)[1] > 245, "Screen composite");
+                check(hasColor(350,50,0), "Following draw uses normal shader");
+            } finally {
+                if (batch.isDrawing()) batch.end();
+                atlas.dispose();
+            }
+        }
         private void verifySkinPixels() {
             check(pixel(15, 290)[0] < 10, "Outside destination clip stays black");
             check(pixel(50, 290)[0] > 230, "Destination clip interior visible");

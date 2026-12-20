@@ -4,7 +4,12 @@ import bms.player.beatoraja.skin.SkinText;
 import bms.player.beatoraja.skin.property.*;
 
 public class JsonSkin {
+	public static class Insets {
+		public float left, bottom, right, top;
+	}
+
 	public static class Skin {
+		public Insets safeArea;
 
 		public int type = -1;
 		public int apiVersion = 1;
@@ -533,6 +538,16 @@ public class JsonSkin {
 
 	public static class Destination extends Pointer implements Cloneable {
 		public String when, action;
+		public String anchor;
+		public Insets margin;
+		public boolean fit = true;
+		public String mask, maskSource, shader, composite;
+		public boolean invertMask;
+		public float strength = 1, maskRadius = .15f;
+
+		boolean hasEffect() {
+			return mask != null || maskSource != null || shader != null || composite != null || invertMask;
+		}
 		transient StringProperty rowValue;
 		transient Event rowEvent;
 		Destination copy() {

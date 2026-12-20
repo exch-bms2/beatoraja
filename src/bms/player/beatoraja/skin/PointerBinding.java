@@ -43,8 +43,16 @@ public final class PointerBinding {
 	}
 
 	public boolean contains(Rectangle region, int x, int y) {
-		float w = rect == null ? region.width : rect.width, h = rect == null ? region.height : rect.height;
-		float u = x - region.x - (rect == null ? 0 : rect.x), v = y - region.y - (rect == null ? 0 : rect.y);
+		return contains(region, x, y, 1, 1);
+	}
+
+	boolean contains(SkinObject obj, int x, int y) {
+		return obj.insideMask(x, y) && contains(obj.region, x, y, obj.layoutX(), obj.layoutY());
+	}
+
+	private boolean contains(Rectangle region, int x, int y, float sx, float sy) {
+		float w = rect == null ? region.width : rect.width*sx, h = rect == null ? region.height : rect.height*sy;
+		float u = x - region.x - (rect == null ? 0 : rect.x*sx), v = y - region.y - (rect == null ? 0 : rect.y*sy);
 		if (w <= 0 || h <= 0 || u < 0 || v < 0 || u > w || v > h) return false;
 		if ("polygon".equals(shape)) return geometry != null && inPolygon(geometry.points, u/w, v/h);
 		float dx = (2*u-w)/("circle".equals(shape) ? Math.min(w,h) : w);
@@ -96,7 +104,7 @@ public final class PointerBinding {
 				var o = objects[i];
 				var p = o.pointer;
 				if (p == null || (p.enter == null && p.leave == null && (scroll == 0 || p.wheel == null))
-						|| !active(o,state) || !p.contains(o.region,x,y)) continue;
+						|| !active(o,state) || !p.contains(o,x,y)) continue;
 				if (next == null && (p.enter != null || p.leave != null)) next = o;
 				if (target == null && p.wheel != null) target = o;
 			}
@@ -121,7 +129,7 @@ public final class PointerBinding {
 
 		boolean press(MainState state, SkinObject o, int b, int x, int y) {
 			var p = o.pointer;
-			if (p == null || !p.contains(o.region,x,y)) return false;
+			if (p == null || !p.contains(o,x,y)) return false;
 			if (p.press == null && p.release == null && p.drag == null && p.focus == null && p.blur == null
 					&& !(b == 0 && (p.click != null || p.twice != null)) && !(b == 1 && p.right != null)) return false;
 			captured = o;
@@ -144,7 +152,7 @@ public final class PointerBinding {
 			if (!active(o,state)) return;
 			var p = o.pointer;
 			fire(state,p.release,x,y);
-			if (!p.contains(o.region,x,y)) return;
+			if (!p.contains(o,x,y)) return;
 			if (b == 1) fire(state,p.right,-1,0);
 			if (b != 0) return;
 			long now = System.nanoTime();

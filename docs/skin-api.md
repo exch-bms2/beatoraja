@@ -38,6 +38,8 @@ local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_m
 | shape / color | 図形と名前付きカラー |
 | group / easing | 相対配置、透明度、表示条件、補間 |
 | pointer / ninepatch | マウスイベント、クリック領域、9 スライス |
+| anchor | 画面比率に追従する配置と余白 |
+| mask / shader / composite | 幾何・画像マスク、組み込みシェーダー、描画合成 |
 | play_context / lane / judge_history | プレイ状態、レーン別集計、直近の判定 |
 | gauge_info | プレイ・リザルトのゲージと履歴 |
 | select_context / select_bar | 選曲カーソルとバー |

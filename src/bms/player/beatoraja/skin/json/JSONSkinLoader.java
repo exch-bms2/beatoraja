@@ -379,6 +379,7 @@ public class JSONSkinLoader extends SkinLoader {
 			for (var dst : sk.destination) {
 				var group = ui.group(dst.id);
 				if (group == null) continue;
+				ui.anchor(skin, group, dst);
 				skin.add(group);
 				setDestination(skin, group, dst);
 			}
@@ -405,6 +406,14 @@ public class JSONSkinLoader extends SkinLoader {
 				if (obj != null) {
 					if (dst.rowEvent != null) obj.setClickevent(dst.rowEvent);
 					ui.bind(skin, obj, dst);
+					if (dst.hasEffect()) {
+						if (obj.getImageType() == Skin.SkinObjectRenderer.TYPE_FFMPEG)
+							throw new IllegalArgumentException("Movie effect unsupported: " + dst.id);
+						Object mask = dst.maskSource == null ? null : getSource(dst.maskSource, p);
+						if (dst.maskSource != null && !(mask instanceof Texture))
+							throw new IllegalArgumentException("Expected a mask texture: " + dst.maskSource);
+						obj.setEffect(new SkinEffect(dst, (Texture)mask));
+					}
 					skin.add(obj);
 					setDestination(skin, obj, dst);
 				}

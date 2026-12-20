@@ -106,3 +106,75 @@ return skin
 
 実用例は [キーコンフィグの皿](../skin/default/keyconfig/keyconfigmain.lua) と
 [スキン設定の見出し・スキン切り替え](../skin/default/skinselect/skinselectmain.lua) を参照してください。
+
+## 画面比率に追従する配置と画像効果
+
+Lua と JSON で同じフィールドを使えます。次の例は右上にグラデーションの円を表示します。
+背景に重なる部分はスクリーン合成で明るくなります。画面の縁からの距離は、共通の余白 16 と個別の余白 8 を足した 24 です。
+
+~~~lua
+local skin = {
+    type = 8, name = "Corner light", w = 1280, h = 720, apiVersion = 2,
+    requires = {"shape", "anchor", "mask", "shader", "composite"},
+    safeArea = {left = 16, right = 16, top = 16, bottom = 16}
+}
+if not skin_config then return skin end
+skin.shape = {
+    {id = "light", type = "gradient", color = "#F3AD78", endColor = "#625390"}
+}
+skin.destination = {
+    {id = "light", anchor = "top-right", margin = {right = 8, top = 8},
+     mask = "circle", shader = "grayscale", strength = 0.25, composite = "screen",
+     dst = {{w = 96, h = 96}}}
+}
+return skin
+~~~
+
+### アンカー
+
+`destination.anchor` は部品と画面のどの点を合わせるかを指定します。省略した部品は従来の座標変換を使います。
+
+| 左 | 中央 | 右 |
+|---|---|---|
+| top-left | top | top-right |
+| left | center | right |
+| bottom-left | bottom | bottom-right |
+
+- `dst.x`、`dst.y` はアンカーからの移動量です。右と上が正です。
+- `safeArea` はスキン共通、`margin` は部品ごとの余白です。左下を原点とするスキンの単位で、left、bottom、right、top を指定します。省略した辺は 0 です。
+- `fit` は既定で true です。描画先の幅と高さから小さい方の拡大率を選び、ウィンドウのリサイズやプレビューのサイズ変更に合わせて配置と寸法を計算します。false では従来どおり縦横を別々に拡大します。
+- グループは親にアンカーを付け、親の dst に幅と高さを指定してください。子の配置は親の左下が基準です。子には個別のアンカーを指定できません。
+- 文字の揃え、クリップ、マウスの判定領域にも配置を反映します。画面の空きに応じた改行や部品の並べ替えはスキン側で行います。
+
+### マスク
+
+通常の image と shape の destination に指定します。マスクは部品の描画領域に合わせます。
+
+| mask | 内容 |
+|---|---|
+| circle | 短辺を直径とする円 |
+| ellipse | 幅と高さに合わせた楕円 |
+| roundrect | 角丸。maskRadius は短辺に対する半径の割合で 0〜0.5、既定 0.15 |
+| alpha | maskSource で指定した静止画像全体のアルファ値 |
+
+`invertMask = true` で部品内のマスクを反転します。幾何マスクは回転前の矩形を基準にクリック領域も制限します。画像のアルファ値は描画にのみ使用します。必要に応じて hitShape や hitRect を指定してください。
+
+~~~json
+{
+  "source": [{"id":"cutout","path":"mask.png"},{"id":"photo","path":"photo.png"}],
+  "image": [{"id":"jacket","src":"photo","x":0,"y":0,"w":256,"h":256}],
+  "destination": [{
+    "id":"jacket","mask":"alpha","maskSource":"cutout",
+    "anchor":"center","shader":"blur","strength":0.8,
+    "dst":[{"w":256,"h":256}]
+  }]
+}
+~~~
+
+### シェーダーと合成
+
+`shader` は grayscale（白黒）、invert（反転）、sepia（セピア）、blur（3×3 のぼかし）、none から選択します。`strength` は 0 で元画像、1 で効果のみです。既定は 1 です。ぼかしは画像の切り出し範囲を越えて隣のパーツを参照しません。
+
+`composite` は normal（通常）、add（加算）、multiply（乗算）、screen（スクリーン）です。既定は normal です。画像にシェーダーを適用し、部品の色・透明度とマスクを反映して、先に描いた内容と合成します。
+
+これらの描画効果は組み込みシェーダーで部品ごとに処理します。独自 GLSL、画面全体の後処理、動画、9 スライス、文字、グループ全体への効果は対象外です。効果を使う部品では従来の blend は未指定または 0 にし、合成は composite に指定してください。従来の filter 用シェーダーも重ねて適用されません。

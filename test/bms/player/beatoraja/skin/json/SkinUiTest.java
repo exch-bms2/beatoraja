@@ -21,6 +21,8 @@ public final class SkinUiTest extends JSONSkinLoader {
 		GdxNativesLoader.load();
 		try (var gl = new MockTextureEnvironment()) {
 			new SkinUiTest().verify();
+			new SkinUiTest().effects();
+			SkinAnchorTest.verify();
 		}
 		System.out.println("SkinUiTest passed");
 	}
@@ -120,6 +122,60 @@ public final class SkinUiTest extends JSONSkinLoader {
 		try {
 			SkinImage.validatePatch(new int[]{4,2,4,2},8,8);
 			throw new AssertionError("empty patch center");
+		} catch (IllegalArgumentException expected) {}
+	}
+
+	private void effects() throws Exception {
+		Path file = java.nio.file.Files.createTempFile("skin-effect-", ".luaskin");
+		try {
+			java.nio.file.Files.writeString(file, """
+				return {type=8, name="Effects", apiVersion=2, requires={"anchor","mask","composite","shader"},
+				  safeArea={right=10}, shape={{id="tile", type="rect", color="#FFFFFF"}},
+				  destination={{id="tile", anchor="top-right", margin={right=20,top=20}, fit=false,
+				    mask="circle", shader="grayscale", strength=0.5, composite="screen",
+				    onWheel="keyconfig_cursor", dst={{w=100,h=100}}}}}
+				""");
+			var skin = bms.player.beatoraja.skin.lua.LuaSkinLoader.sandboxed(file)
+					.load(file, SkinType.KEY_CONFIG, new SkinConfig.Property());
+			check(skin != null, "Lua effects load");
+			try {
+				var main = allocate(MainController.class);
+				set(main, MainController.class, "config", new Config());
+				var state = new KeyConfiguration(main);
+				skin.prepare(state);
+				var tile = skin.getAllSkinObjects()[0];
+				tile.prepare(0, state);
+				near(tile.region.x, 1150);
+				near(tile.region.y, 600);
+				check(!skin.pointerMoved(state,1152,602,1), "mask excludes corners");
+				check(skin.pointerMoved(state,1200,650,1), "mask includes center");
+			} finally { skin.dispose(); }
+		} finally { java.nio.file.Files.deleteIfExists(file); }
+		var json = new Json();
+		var def = json.fromJson(JsonSkin.Skin.class, """
+			{"shape":[{"id":"a","type":"rect"}],"destination":[{"id":"a","mask":"ellipse",
+			  "shader":"blur","anchor":"center","margin":{"left":3},"dst":[{"w":48,"h":48}]}]}
+			""");
+		new SkinUi(def);
+		var d = def.destination[0];
+		d.shader = "unknown";
+		reject(def);
+		d.shader = "blur";
+		d.strength = 1.1f;
+		reject(def);
+		d.strength = 1;
+		d.anchor = "corner";
+		reject(def);
+		d.anchor = "left";
+		d.mask = "alpha";
+		d.maskSource = "missing";
+		reject(def);
+	}
+
+	private static void reject(JsonSkin.Skin def) {
+		try {
+			new SkinUi(def);
+			throw new AssertionError("Expected invalid effect to fail");
 		} catch (IllegalArgumentException expected) {}
 	}
 
