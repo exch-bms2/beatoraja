@@ -110,7 +110,7 @@ pass is not judged after failure. The game checks the settled judgment
 state before advancing to normal song completion.
 
 [The automatic comparison](../../../../scripts/openlr2-compare/README.md) plays
-random inputs through this rule and OpenLR2's own code.
+random inputs through this rule and the reconstructed code of the original LR2.
 
 Original LR2 measurements should be recorded separately before treating the
 reference column as a strict compatibility target.

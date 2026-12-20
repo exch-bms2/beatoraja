@@ -1,31 +1,42 @@
-# Comparing the LunaticRave2 rule with OpenLR2
+# Comparing the LunaticRave2 rule with LR2
 
-Plays random inputs through beatoraja's experimental LunaticRave2 rule and through OpenLR2's own
-code, then compares every judgment, combo and gauge value without tolerance. It is opt-in and not
+Plays random inputs through beatoraja's experimental LunaticRave2 rule and through LR2's loader, judging
+and gauges, then compares every judgment, combo and gauge value without tolerance. It is opt-in and not
 part of `regressionTest`.
 
+The reference is the original LR2 beta3 100201, as reconstructed in the branch `LR2Beta3-v100201` of
+OpenLR2. That branch takes no improvements, only corrections of reverse-engineering mistakes. Its newest
+commits (from `583a385`) lack a brace and do not compile, so use `c7e4c9f`:
+
 ```sh
-git clone --branch v261101 https://github.com/GOMazk/OpenLR2.git
-./gradlew openLr2Compare -PopenLr2=/path/to/OpenLR2 -Pcount=3000 -Pseed=1
-./gradlew openLr2Compare -PopenLr2=/path/to/OpenLR2 -Pcount=3000 -Pcharts=/path/to/bms
+git clone --branch LR2Beta3-v100201 https://github.com/GOMazk/OpenLR2.git LR2-original
+git -C LR2-original checkout c7e4c9f
+./gradlew openLr2Compare -PopenLr2=/path/to/LR2-original -Pcount=3000 -Pseed=1
+./gradlew openLr2Compare -PopenLr2=/path/to/LR2-original -Pcount=3000 -Pcharts=/path/to/bms
 ```
 
-It needs a C++20 compiler (`CXX`, default `c++`). It has been run on macOS only; `build.sh` has an
+A checkout of an OpenLR2 release such as `v261101` works in the same way.
+
+It needs Clang with C++20 (`CXX`, default `c++`), and Python 3 for the original. It has been run on macOS only; `build.sh` has an
 untested Linux branch and there is no Windows build. No songs, window, audio or song database of
-OpenLR2 are needed. `-Pcharts` only reads the charts; the inputs are random.
+LR2 are needed. `-Pcharts` only reads the charts; the inputs are random.
 
 ## How it works
 
-- `build.sh` compiles `LR2_bmsload.cpp`, `Scene04_Play.cpp` and four helper files from the given
-  checkout, unmodified. `shim/` replaces the graphics, audio and XML headers with inert ones.
+- For the original, `original/extract.py` copies the functions it needs from `LR2f.cpp`, unmodified, into
+  the build directory. For a release, `build.sh` compiles `LR2_bmsload.cpp`, `Scene04_Play.cpp` and four
+  helper files. Inert headers replace Windows, graphics, audio and XML.
   OpenLR2 has no license statement, so none of its code is copied here: do not add any.
-- `oracle.cpp` loads a chart with `ParseBmsFile`, calls `ProcNoteOnTiming` for all lanes every
-  millisecond, and prints each judgment and the gauges after it.
+- `oracle.cpp` and `original/oracle.cpp` load a chart with `ParseBmsFile`, call `ProcNoteOnTiming` for all
+  lanes every millisecond, and print each judgment and the gauges after it. `oracle.h` is their shared part.
+- LR2 was a 32-bit program that calculated `float` expressions in double precision and rounded them when
+  storing. `build.sh` reproduces this. OpenLR2 releases divide gauge recovery in single precision
+  instead (a difference of about 0.00001%), which the comparison leaves out.
 - `OpenLr2Comparison` generates 5/7/9/10/14KEY charts and inputs from a seed, plays them in both and
   compares them. It repeats matching plays with uneven frames of 1 to 34 ms.
 
 Cases that differ stay in `build-gradle/openlr2-compare/cases` as a chart and a list of edges. Run
-`openlr2-oracle CHART KEYMODE GAUGE END_MS < CASE.edges` there to see the OpenLR2 side.
+`openlr2-oracle CHART KEYMODE GAUGE END_MS < CASE.edges` there to see the LR2 side.
 
 ## Results
 
@@ -41,10 +52,12 @@ Cases that differ stay in `build-gradle/openlr2-compare/cases` as a chart and a 
 
 ## Known differences
 
-- beatoraja adds up whole microseconds and OpenLR2 uses `double`, so a note can fall in the
-  neighbouring millisecond (`ROUNDING`, and `ORDER` when the result ends up the same).
-- OpenLR2 ignores the fraction of `#STOP` values, and extreme BPM changes can add up to more than 20 us of
+- LR2 rounds the position of a note within its measure to single precision, and beatoraja adds up whole
+  microseconds. Both are off by less than a few microseconds, but a note can fall in the neighbouring
+  millisecond (`ROUNDING`, and `ORDER` when the result ends up the same).
+- LR2 ignores the fraction of `#STOP` values, and extreme BPM changes can add up to more than 20 us of
   rounding (`CHART`).
-- OpenLR2 adds an empty measure before a chart with a note at its very start (`SKIPPED`).
-- Not compared: `#RANDOM`, arrangements, courses, lanes with mines only (OpenLR2 then judges unused
-  array slots), both scratch directions, and the real polling interval of OpenLR2, which can exceed 1 ms.
+- LR2 adds an empty measure before a chart with a note at its very start (`SKIPPED`).
+- Not compared: `#RANDOM`, arrangements, courses, lanes with mines only (LR2 then judges unused
+  array slots), both scratch directions, and the real polling interval of LR2, which can exceed 1 ms.
+- The reconstruction has not been checked against the original executable here.

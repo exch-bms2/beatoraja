@@ -225,7 +225,7 @@ public final class LunaticRave2ComparisonTest {
         }
         var lowTotal = new LunaticRave2Rules(new BMSPlayerRule.ChartParameters(2, 100.9), 1_000);
         check(lowTotal.gaugeChanges(HARD, 1_000)[Judge.MISS.ordinal()] == -100, "low TOTAL HARD damage");
-        check(lowTotal.gaugeChanges(NORMAL, 1_000)[0] == 0.1f, "fractional TOTAL is truncated, single precision");
+        check(lowTotal.gaugeChanges(NORMAL, 1_000)[0] == 0.1, "fractional TOTAL is truncated");
     }
 
     private static void checkIntegratedGauge() throws Exception {

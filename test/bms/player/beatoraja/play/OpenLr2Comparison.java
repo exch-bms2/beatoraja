@@ -23,13 +23,13 @@ import java.util.TreeMap;
 import static bms.player.beatoraja.play.AbstractGrooveGauge.*;
 
 /**
- * Plays random inputs through the LunaticRave2 rule and through OpenLR2's own code, and compares every result.
+ * Plays random inputs through the LunaticRave2 rule and through LR2's own code, and compares every result.
  * Opt-in: see scripts/openlr2-compare/README.md.
  */
 public final class OpenLr2Comparison {
-    /** Our gauge types in the order of OpenLR2's gauge numbers. */
+    /** Our gauge types in the order of LR2's gauge numbers. */
     private static final int[] GAUGES = {NORMAL, HARD, HAZARD, EASY};
-    /** beatoraja adds up whole microseconds; OpenLR2 keeps a double. */
+    /** beatoraja adds up whole microseconds; LR2 keeps a double. */
     private static final int ROUNDING_US = 20;
     private static final Mode[] MODES = {Mode.BEAT_7K, Mode.BEAT_5K, Mode.BEAT_14K, Mode.BEAT_10K, Mode.POPN_9K};
 
@@ -140,7 +140,7 @@ public final class OpenLr2Comparison {
         }
 
         boolean report(boolean sameCharts) {
-            System.out.println("OpenLR2 comparison, " + title + ": " + counts + (skipped.isEmpty() ? "" : " skipped: " + skipped));
+            System.out.println("LR2 comparison, " + title + ": " + counts + (skipped.isEmpty() ? "" : " skipped: " + skipped));
             return counts.getOrDefault(Outcome.JUDGE, 0) == 0 && counts.getOrDefault(Outcome.FRAME, 0) == 0
                     && (!sameCharts || counts.getOrDefault(Outcome.CHART, 0) == 0) && counts.getOrDefault(Outcome.MATCH, 0) > 0;
         }
@@ -164,9 +164,9 @@ public final class OpenLr2Comparison {
         int endMs = model.getLastNoteTime() + 2_000;
         var edges = edges(model, random);
         var reference = runOracle(chart, name, mode, lr2Gauge, endMs, edges);
-        if (reference == null) return new Result(Outcome.SKIPPED, "not loaded by OpenLR2");
+        if (reference == null) return new Result(Outcome.SKIPPED, "not loaded by LR2");
         if (startsWithNote(model) && isShifted(reference.notes(), notes(model))) {
-            return new Result(Outcome.SKIPPED, "OpenLR2 adds a measure before a note at the very start");
+            return new Result(Outcome.SKIPPED, "LR2 adds a measure before a note at the very start");
         }
         String chartDifference = firstDifference(reference.notes(), notes(model));
         if (chartDifference != null) return new Result(Outcome.CHART, chartDifference);
@@ -202,7 +202,7 @@ public final class OpenLr2Comparison {
                 chart.toString().toLowerCase().endsWith(".pms"), new int[0]);
     }
 
-    /** OpenLR2 judges unused array slots as notes after a lane that never had a playable note. */
+    /** LR2 judges unused array slots as notes after a lane that never had a playable note. */
     private static boolean hasMineOnlyLane(BMSModel model) {
         for (var lane : model.getLanes()) {
             var notes = lane.getNotes();
@@ -261,7 +261,7 @@ public final class OpenLr2Comparison {
             var left = i < expected.size() ? expected.get(i) : null;
             var right = i < actual.size() ? actual.get(i) : null;
             if (left == null || right == null || !left.isSame(right)) {
-                return "notes " + expected.size() + "/" + actual.size() + "\nOpenLR2:   " + left + "\nbeatoraja: " + right;
+                return "notes " + expected.size() + "/" + actual.size() + "\nLR2:       " + left + "\nbeatoraja: " + right;
             }
         }
         return null;
@@ -272,12 +272,12 @@ public final class OpenLr2Comparison {
             var left = i < expected.states().size() ? expected.states().get(i) : null;
             var right = i < actual.states().size() ? actual.states().get(i) : null;
             if (left == null || right == null || !left.matches(right)) {
-                return "after:     " + (i == 0 ? "start" : expected.states().get(i - 1)) + "\nOpenLR2:   " + left
+                return "after:     " + (i == 0 ? "start" : expected.states().get(i - 1)) + "\nLR2:       " + left
                         + "\nbeatoraja: " + right;
             }
         }
         return expected.closed() == actual.closed() && expected.endMs() == actual.endMs() ? null
-                : "end: OpenLR2 " + expected.endMs() + " " + expected.closed() + ", beatoraja " + actual.endMs() + " " + actual.closed();
+                : "end: LR2 " + expected.endMs() + " " + expected.closed() + ", beatoraja " + actual.endMs() + " " + actual.closed();
     }
 
     private Reference runOracle(Path chart, String name, Mode mode, int gauge, int endMs, List<Edge> edges) throws Exception {

@@ -504,20 +504,20 @@ tasks.register<JavaExec>("brewerIntegrationTest") {
     doFirst { args(home.orNull ?: error("Specify -PbrewerHome=/path/to/bmsbrewer")) }
 }
 
-// Opt-in: compares the LunaticRave2 rule with OpenLR2's own code. See scripts/openlr2-compare/README.md.
+// Opt-in: compares the LunaticRave2 rule with LR2's own code. See scripts/openlr2-compare/README.md.
 val openLr2Oracle by tasks.registering(Exec::class) {
     group = "verification"
-    description = "Build the OpenLR2 oracle (-PopenLr2=/path/to/OpenLR2)."
+    description = "Build the LR2 oracle (-PopenLr2=/path/to/checkout)."
     val checkout = providers.gradleProperty("openLr2")
     val output = layout.buildDirectory.dir("openlr2-compare")
     doFirst {
         commandLine("sh", file("scripts/openlr2-compare/build.sh").path,
-            checkout.orNull ?: error("Specify -PopenLr2=/path/to/OpenLR2"), output.get().asFile.path)
+            checkout.orNull ?: error("Specify -PopenLr2=/path/to/checkout"), output.get().asFile.path)
     }
 }
 tasks.register<JavaExec>("openLr2Compare") {
     group = "verification"
-    description = "Compare random plays with OpenLR2 (-PopenLr2=... [-Pseed=1] [-Pcount=1000] [-Pcharts=/path/to/charts])."
+    description = "Compare random plays with LR2 (-PopenLr2=... [-Pseed=1] [-Pcount=1000] [-Pcharts=/path/to/charts])."
     dependsOn(tasks.testClasses, openLr2Oracle)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("bms.player.beatoraja.play.OpenLr2Comparison")
