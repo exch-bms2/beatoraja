@@ -38,8 +38,12 @@ local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_m
 | shape / color | 図形と名前付きカラー |
 | group / easing | 相対配置、透明度、表示条件、補間 |
 | pointer / ninepatch | マウスイベント、クリック領域、9 スライス |
+| play_context / lane / judge_history | プレイ状態、レーン別集計、直近の判定 |
+| gauge_info | プレイ・リザルトのゲージと履歴 |
+| select_context / select_bar | 選曲カーソルとバー |
+| result_context | 表示中のリザルトと前回ベスト |
 
-詳細は [描画とマウス操作](skin-ui.md) を参照してください。
+詳細は [描画とマウス操作](skin-ui.md) と [ゲーム情報の取得](skin-game-state.md) を参照してください。
 
 ## 名前と ID の一覧
 

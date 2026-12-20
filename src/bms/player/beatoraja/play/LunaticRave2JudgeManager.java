@@ -258,7 +258,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 				Note note = notes[state.nextLunaticRave2Note];
 				long noteUs = note.getMicroTime();
 				if (note instanceof MineNote mine) {
-					if (rules.isMinePress(inputMs, noteUs)) hitLunaticRave2Mine(state, mine, volume);
+					if (rules.isMinePress(inputMs, noteUs)) hitLunaticRave2Mine(state, mine, volume, inputMs * 1000);
 					return;
 				}
 				long earlyMs = noteUs / 1_000 - inputMs;
@@ -321,11 +321,13 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 		updateMicro(state, head, nowUs, earlyRelease ? 3 : state.lnstartJudge, state.lnstartDuration, true);
 	}
 
-	private void hitLunaticRave2Mine(Lr2Lane state, MineNote mine, float volume) {
+	private void hitLunaticRave2Mine(Lr2Lane state, MineNote mine, float volume, long timeUs) {
 		advanceLunaticRave2Note(state);
 		mine.setState(1);
 		// One POOR without consuming a scorable note, breaking combo, or applying the empty-POOR gauge delta.
 		getScoreData().addJudgeCount(5, true, 1);
+		var history = getSkinJudgments();
+		if (history != null) history.record(state.lane, state.player, 5, timeUs, 0);
 		gauge().applyMine(mine.getDamage());
 		playKeySound(mine, volume);
 	}
@@ -353,7 +355,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 			long noteUs = note.getMicroTime();
 			if (note instanceof MineNote mine) {
 				if (nowMs * 1_000 <= noteUs) break;
-				if (state.lr2Held != 0) hitLunaticRave2Mine(state, mine, volume);
+				if (state.lr2Held != 0) hitLunaticRave2Mine(state, mine, volume, noteUs);
 				else advanceLunaticRave2Note(state);
 				continue;
 			}

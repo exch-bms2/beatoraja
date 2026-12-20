@@ -610,6 +610,12 @@ public final class BarManager {
 		return dirString;
 	}
 
+	public int getBarCount() { return currentsongs == null ? 0 : currentsongs.length; }
+	public int getSelectedIndex() { return selectedindex; }
+	public Bar getBarAt(int index) {
+		return index >= 0 && index < getBarCount() ? currentsongs[index] : null;
+	}
+
 	public Bar getSelected() {
 		return currentsongs != null && selectedindex >= 0 && selectedindex < currentsongs.length
 				? currentsongs[selectedindex] : null;

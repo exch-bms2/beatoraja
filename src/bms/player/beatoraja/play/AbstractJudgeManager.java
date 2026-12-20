@@ -169,6 +169,9 @@ public abstract class AbstractJudgeManager {
 	}
 	boolean usesChartJudgeRank() { return !isHeadless(); }
 
+	private volatile SkinJudgments skinJudgments;
+	public final SkinJudgments getSkinJudgments() { return skinJudgments; }
+
 	public final void init(BMSModel model, PlayerResource resource) {
 		final Mode orgmode = resource.getOriginalMode();
 		final BMSPlayerRule playerRule = ruleFor(orgmode);
@@ -215,7 +218,9 @@ public abstract class AbstractJudgeManager {
 		judge = new int[model.getMode().player][model.getMode().key / model.getMode().player + 1];
 		auto_presstime = new long[keyassign.length];
 		Arrays.fill(auto_presstime, Long.MIN_VALUE);
-		states = initLanes(lanes, model.getLanes());
+		Lane[] chartLanes = model.getLanes();
+		states = initLanes(lanes, chartLanes);
+		skinJudgments = isHeadless() ? null : new SkinJudgments(chartLanes, model.getLntype());
 		if (keyPressLog != null) {
 			final int[] players = new int[states.length];
 			final int[] offsets = new int[states.length];
@@ -483,6 +488,8 @@ public abstract class AbstractJudgeManager {
 		}
 		n.setMicroPlayTime(mfast);
 		score.addJudgeCount(judge, mfast >= 0, 1);
+		var history = skinJudgments;
+		if (history != null) history.record(state.lane, state.player, judge, mtime, mfast);
 		if (state.lane == pendingPressLane && pendingPressJudge == KeyPressLog.JUDGE_NONE) {
 			pendingPressJudge = judge;
 			pendingPressFast = mfast;

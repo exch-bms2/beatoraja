@@ -30,23 +30,20 @@ final class BattleSides {
 		// 数え方は BMSModel#getTotalNotes (TimeLine#getTotalNotes) と同じ。レーンの割り当ては LaneProperty と同じ
 		final Mode mode = model.getMode();
 		final int lanes = mode.key / mode.player;
-		final int lntype = model.getLntype();
 		int count = 0;
 		for (TimeLine tl : model.getAllTimeLines()) {
 			for (int lane = player * lanes; lane < (player + 1) * lanes; lane++) {
-				final Note note = tl.getNote(lane);
-				if (note instanceof LongNote ln) {
-					if (ln.getType() == LongNote.TYPE_CHARGENOTE || ln.getType() == LongNote.TYPE_HELLCHARGENOTE
-							|| (ln.getType() == LongNote.TYPE_UNDEFINED && lntype != BMSModel.LNTYPE_LONGNOTE)
-							|| !ln.isEnd()) {
-						count++;
-					}
-				} else if (note instanceof NormalNote) {
-					count++;
-				}
+				if (countsNote(tl.getNote(lane), model.getLntype())) count++;
 			}
 		}
 		return count;
+	}
+
+	static boolean countsNote(Note note, int lnType) {
+		if (!(note instanceof LongNote ln)) return note instanceof NormalNote;
+		return !ln.isEnd() || ln.getType() == LongNote.TYPE_CHARGENOTE
+				|| ln.getType() == LongNote.TYPE_HELLCHARGENOTE
+				|| (ln.getType() == LongNote.TYPE_UNDEFINED && lnType != BMSModel.LNTYPE_LONGNOTE);
 	}
 
 	/**

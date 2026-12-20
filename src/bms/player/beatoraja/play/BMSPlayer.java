@@ -1761,6 +1761,15 @@ public class BMSPlayer extends MainState {
 		return playtime;
 	}
 
+	public Mode getLaneModeIfReady() {
+		return model == null ? null : model.getMode();
+	}
+
+	public FloatArray[] getGaugeSamples(int side) {
+		if (side == 1) return getBattleGaugeLog();
+		return players[0] == null ? null : players[0].gaugelog;
+	}
+
 	public Mode getMode() {
 		return model.getMode();
 	}

@@ -371,6 +371,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.play.KeyPressStatsTest",
     "bms.player.beatoraja.play.KeyDensityRegistryTest",
     "bms.player.beatoraja.skin.lua.KeyPressLogLuaApiTest",
+    "bms.player.beatoraja.play.GameStateLuaApiTest",
     "bms.player.beatoraja.skin.lua.KeyDensityLuaApiTest",
     "bms.player.beatoraja.play.LunaticRave2ComparisonTest",
     "bms.player.beatoraja.play.AngolmoisComparisonTest",

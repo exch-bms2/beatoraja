@@ -26,6 +26,7 @@ public class MainStateAccessor implements com.badlogic.gdx.utils.Disposable {
 		SkinLuaPathResolver pathResolver = new SkinLuaPathResolver(skinDirectorySupplier);
 		exporters = List.of(
 				new MainStatePropertyLuaApiExporter(state),
+				new GameStateLuaApi(state),
 				new SkinFileLuaApiExporter(pathResolver, allowExternalEffects),
 				new SkinRuntimeLuaApiExporter(allowExternalEffects),
 				new SkinHttpLuaApiExporter(),

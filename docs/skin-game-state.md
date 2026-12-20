@@ -1,0 +1,74 @@
+# Lua からゲーム情報を取得する
+
+スキン API 2 の `main_state` にある読み取り専用の関数です。各関数名をヘッダーの `requires` または `optional` に指定できます。既存の数値 ID や `main_state.gauge()` も引き続き使えます。
+
+~~~lua
+local m = require("main_state")
+local function lane_status()
+    local lane = m.lane(1)
+    if not lane or lane.judge == nil then return "—" end
+    return string.format("%d / %d  %+.1f ms",
+        lane.hit_count, lane.note_count, lane.last_timing)
+end
+~~~
+
+描画時のコールバック内で呼び出してください。返されたテーブルは呼び出した時点のコピーです。画面が違う場合、初期化前、範囲外のレーンやバーの参照では nil を返します。番号は特記のない限り 1 始まりです。履歴は必要な件数だけ取得し、同じフレームの中で使い回せます。
+
+## プレイと左右の区別
+
+`play_context()` は変換前の譜面モード ID を `mode`、実際のモード ID を `lane_mode`、スクラッチを含むレーン数を `lane_count` に返します。`play_mode` は PLAY、REPLAY、PRACTICE など、`key_mode_convert` は OFF、SEVEN_TO_NINE、DOUBLE_MIRROR、BATTLE などの変換名です。
+
+| 例 | side_count | player_count | battle | scores |
+|---|---:|---:|---|---|
+| 7KEYS | 1 | 1 | false | 1人分 |
+| 14KEYS | 2 | 1 | false | 左右合算 |
+| BATTLE | 2 | 2 | true | 左右別 |
+
+- `side` は使用中のプレイサイド（1 または 2）、`independent_sides` はサイド別設定の有効状態です。SP のプレイサイドと、譜面内のレーンの左右は別々です。
+- `sides[i]` は描画準備後に hispeed、lane_cover、bpm を返します。通常の DP では共通の描画設定を参照します。
+- `scores[i]` は判定準備後に combo、exscore、past_notes、notes を返します。
+
+## レーンと判定履歴
+
+`lane(n)` は実際の譜面の先頭から数えます。14KEYS の 8 と 16 は各側のスクラッチです。
+
+| フィールド | 意味 |
+|---|---|
+| side / offset | 譜面の左右とスキン用番号。スクラッチの offset は 0 |
+| pressed / analog / holding | 押下中（自動押下を含む）、アナログ入力の有無、LN 処理中 |
+| scratch / scratch_direction | スクラッチかどうか。割り当ての第1方向が +1、第2方向が −1、両方またはどちらも押していないときは 0 |
+| note_count | 譜面上のノーツ数。CN、HCN では終点も数える |
+| hit_count / miss_count | PGREAT〜GOOD の合計と BAD・見逃し POOR の合計。空 POOR はどちらにも含めない |
+| judge / last_judge_time / last_timing | 最新の判定番号、曲内時刻、判定のズレ。判定前は nil |
+| fast / slow / mean / stddev | PGREAT〜BAD の正・負の件数、平均、母標準偏差。ズレ 0 は平均と標準偏差にのみ含める |
+
+`judge_history(limit)` は新しい順の配列です。既定は 16 件、上限は 256 件です。各要素は lane、side、judge、time、timing を持ちます。時刻とズレはミリ秒で、小数部分を含みます。ズレが正なら FAST、負なら SLOW です。見逃しや空 POOR の timing は精度の計算から除外してください。
+
+判定番号は 0 PGREAT、1 GREAT、2 GOOD、3 BAD、4 見逃し POOR、5 空 POOR です。LR2 判定の地雷は 5 として記録します。履歴が一周してもレーン別の集計は残り、判定の再初期化で両方をリセットします。副判定は記録しません。
+
+~~~lua
+local function latest_for_side(side)
+    for _, event in ipairs(m.judge_history(32) or {}) do
+        if event.side == side then return event end
+    end
+end
+~~~
+
+## ゲージ
+
+`gauge_info(player)` は type（本体のゲージ ID）、value、max、border、history を返します。引数の既定値は 1 です。プレイ中の BATTLE では 2 で対戦相手のゲージを取得できます。リザルトでは表示中のゲージを取得します。history はそのゲージのサンプルを直近 256 点まで古い順に並べます。
+
+## 選曲
+
+`select_context()` は現在のバー数 count、選択番号 index、位置 position（0 以上 1 未満）、ソート番号 sort、階層の表示文字列 directory、選択中のバー selected を返します。選択がなければ index と selected は nil です。
+
+`select_bar(index)` は現在の並びで指定位置のバーを返します。先頭や末尾で折り返しません。読み込み済みのデータだけを使用します。
+
+- 共通項目は type（SongBar など）、title、score、rival です。リプレイ対応バーでは replay が各スロットの有無を示します。
+- 楽曲バーには artist、genre、level、difficulty、mode、notes、min_bpm、max_bpm、sha256 が加わります。未取得の項目は nil の場合があります。
+
+## リザルト
+
+`result_context()` は表示対象の current と previous、両方があれば exscore_diff を返します。タイミング集計があれば mean、stddev、timing_distribution も取得できます。分布のキーは 0 や負の値を含むミリ秒です。参照には `timing_distribution[-5]` のように時差を直接指定します。
+
+選曲とリザルトのスコアには exscore、score、max_score、clear、notes、max_combo、min_bp、judges が入ります。score と max_score は使用中の採点方式の値です。`judges[0]` から `judges[5]` は各判定の fast と slow を返します。ここではスコア本体の集計に従い、ズレ 0 は fast に含まれます。
