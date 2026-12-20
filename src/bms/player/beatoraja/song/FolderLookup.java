@@ -29,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 final class FolderLookup implements ResourceResolver.Lookup {
 
 	private final Path directory;
+	private final DirectoryLookup fallback;
 	private final Map<String, Optional<Listing>> listings = new ConcurrentHashMap<>();
 
 	private record Listing(Set<String> exact, Set<String> lower) {
@@ -36,6 +37,7 @@ final class FolderLookup implements ResourceResolver.Lookup {
 
 	FolderLookup(Path directory) {
 		this.directory = directory;
+		fallback = new DirectoryLookup(SongResources.local(directory));
 	}
 
 	@Override
@@ -67,6 +69,12 @@ final class FolderLookup implements ResourceResolver.Lookup {
 			return true;
 		}
 		return listing.lower().contains(key(name)) && statExists(relativePath);
+	}
+
+	@Override
+	public String fallback(String name) throws IOException {
+		if (!name.contains("/") && !existsIgnoringCase(name)) return null;
+		return fallback.fallback(name);
 	}
 
 	/** True when a file whose name differs only in letter case exists. */
@@ -105,7 +113,7 @@ final class FolderLookup implements ResourceResolver.Lookup {
 		return listing;
 	}
 
-	private static String key(String name) {
+	static String key(String name) {
 		for (int i = 0; i < name.length(); i++) {
 			if (name.charAt(i) >= 0x80) {
 				return Normalizer.normalize(name, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);

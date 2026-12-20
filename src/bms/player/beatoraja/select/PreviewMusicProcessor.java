@@ -14,6 +14,7 @@ import java.util.logging.Logger;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.Config.SongPreview;
 import bms.player.beatoraja.audio.AudioDriver;
+import bms.player.beatoraja.song.ResourceResolver;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
@@ -166,15 +167,9 @@ public class PreviewMusicProcessor {
         if (song != null && song.getPreview() != null && song.getPreview().length() > 0) {
             try {
                 SongResource chartResource = SongResources.fromPath(java.nio.file.Path.of(song.getPath()));
-                SongResource requested = chartResource.parent().resolve(song.getPreview());
-                if (requested.exists()) {
-                    return requested;
-                }
-                for (SongResource candidate : AudioDriver.getResources(requested)) {
-                    if (candidate.exists()) {
-                        return candidate;
-                    }
-                }
+                var directory = chartResource.parent();
+                String resolved = ResourceResolver.resolveSound(song.getPreview(), ResourceResolver.Lookup.of(directory));
+                if (resolved != null) return directory.resolve(resolved);
             } catch (InvalidPathException | java.io.IOException e) {
                 Logger.getGlobal().warning(e.getMessage());
             }

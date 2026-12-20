@@ -132,6 +132,23 @@ public abstract class ResourcePool<K, V> implements Disposable {
 		}
 	}
 	
+	/** Release entries outside the active selection. */
+	public void retainOnly(java.util.function.Predicate<V> retain) {
+		lifecycleLock.writeLock().lock();
+		try {
+			var iterator = resourceMap.values().iterator();
+			while (iterator.hasNext()) {
+				var element = iterator.next();
+				if (!retain.test(element.resource)) {
+					iterator.remove();
+					dispose(element.resource);
+				}
+			}
+		} finally {
+			lifecycleLock.writeLock().unlock();
+		}
+	}
+
 	public void dispose() {
 		lifecycleLock.writeLock().lock();
 		try {

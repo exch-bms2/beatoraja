@@ -200,6 +200,11 @@ public final class SongArchives {
 		return archiveForRequired(archive).openEntry(archive, entryName);
 	}
 
+	/** Same order as the archive listing, without re-reading it for case fallback. */
+	static Iterable<String> cachedEntries(Path archive) throws IOException {
+		return INDEXES.entries(archive);
+	}
+
 	static boolean hasEntry(Path archive, String entryName) throws IOException {
 		return INDEXES.entries(archive).contains(entryName);
 	}

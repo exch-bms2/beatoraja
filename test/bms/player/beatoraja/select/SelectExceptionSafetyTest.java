@@ -74,7 +74,15 @@ public final class SelectExceptionSafetyTest {
 		check(load.invoke(resource, new bms.model.ChartInformation(early, 0, null), true) != null, "Loads the chart to play");
 		long margin = resource.getMarginTime();
 		check(margin > 0, "The first note needs a margin");
-		check(resource.loadBMSModel(late, 0) != null, "Loads the previewed chart");
+		var preview = resource.loadBMSModel(late, 0);
+		check(preview != null, "Loads the previewed chart");
+		var song = new SongData();
+		song.setPath(late.toString());
+		song.addAnotherPath("another.bme");
+		song.setBMSModel(preview);
+		song.setBMSModel(preview);
+		check(Arrays.equals(song.getAllPaths(), new String[]{late.toString(), "another.bme"}),
+				"Repeated graph loads preserve distinct chart locations");
 		check(resource.getMarginTime() == margin, "Previewing another chart keeps the margin");
 	}
 

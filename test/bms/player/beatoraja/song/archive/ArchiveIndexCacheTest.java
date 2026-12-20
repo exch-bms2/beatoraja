@@ -173,13 +173,20 @@ public final class ArchiveIndexCacheTest {
         for (var chart : charts.entrySet()) {
             String folder = chart.getKey().contains("/") ? "set/" : "";
             Set<String> names = Set.copyOf(SongArchives.listEntries(archive));
-            ResourceResolver.Lookup uncached = name -> names.contains(folder + name.replace('\\', '/'));
+            ResourceResolver.Lookup uncached = name -> names.stream()
+                    .anyMatch(entry -> entry.equalsIgnoreCase(folder + name.replace('\\', '/')));
             BMSModel model = new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(chart.getValue(), false, null);
             ResourceCheck expected = ResourceChecker.check(model, uncached);
             SongData song = song(db, archive, chart.getKey(), collapsed);
             check(song.getContent() == expected.applyContent(song.getContent()), "Content: " + chart.getKey());
-            check(song.isResourceChecked() && song.hasMissingBGA(), "Missing BGA: " + chart.getKey());
+            // Both BGA.bmp and bga.bmp resolve to set/BGA.png. The root chart has no images.
+            check(song.isResourceChecked() && song.hasMissingBGA() == folder.isEmpty(),
+                    "Case-insensitive BGA fallback: " + chart.getKey());
             ResourceCheck actual = db.getResourceCheck(song.getPath());
+            if (expected.isComplete()) {
+                check(actual == null, "Complete charts have no missing-file row: " + chart.getKey());
+                continue;
+            }
             check(actual != null && actual.getSoundEvents() == expected.getSoundEvents()
                     && actual.getSoundMissingEvents() == expected.getSoundMissingEvents()
                     && actual.getBgaRefs() == expected.getBgaRefs() && actual.getBgaMissing() == expected.getBgaMissing()

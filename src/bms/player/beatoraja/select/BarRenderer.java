@@ -247,12 +247,6 @@ public final class BarRenderer {
 			}
 		}
 
-		// check terminated loader thread and load song images
-		if(manager.loader != null && manager.loader.getState() == Thread.State.TERMINATED){
-			select.loadSelectedSongImages();
-			manager.loader = null;
-		}
-
 		// bar image
 		for (int i = 0; i < barlength; i++) {
 			final BarArea ba = bararea[i];
