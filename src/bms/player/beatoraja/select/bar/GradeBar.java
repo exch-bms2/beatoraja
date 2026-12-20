@@ -44,6 +44,7 @@ public class GradeBar extends SelectableBar {
     }
 
     public final boolean existsAllSongs() {
+        if (course.getSong() == null || course.getSong().length == 0) return false;
         for (SongData song : course.getSong()) {
             if (song == null || song.getPath() == null) {
                 return false;

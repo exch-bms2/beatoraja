@@ -125,6 +125,15 @@ public class SongData implements Validatable {
 	private String parent = "";
 
 	private BMSModel model;
+	// A graph is temporary. Never replace the database metadata or the actual play model.
+	private transient volatile SelectionGraph selectionGraph;
+
+	public record SelectionGraph(BMSModel model, SongInformation information) {}
+
+	public void setSelectionGraph(SelectionGraph graph) {
+		selectionGraph = graph;
+	}
+
 	private TimeLine[] timelines;
 	private SongInformation info;
 
@@ -242,7 +251,8 @@ public class SongData implements Validatable {
 	}
 
 	public BMSModel getBMSModel() {
-		return model;
+		SelectionGraph graph = selectionGraph;
+		return graph != null ? graph.model() : model;
 	}
 
 	public int getFavorite() {
@@ -541,7 +551,8 @@ public class SongData implements Validatable {
 	}
 
 	public TimeLine[] getTimelines() {
-		return timelines;
+		SelectionGraph graph = selectionGraph;
+		return graph != null ? graph.model().getAllTimeLines() : timelines;
 	}
 
 	public String getStagefile() {
@@ -569,7 +580,8 @@ public class SongData implements Validatable {
 	}
 
 	public SongInformation getInformation() {
-		return info;
+		SelectionGraph graph = selectionGraph;
+		return graph != null && graph.information() != null ? graph.information() : info;
 	}
 
 	public void setInformation(SongInformation info) {

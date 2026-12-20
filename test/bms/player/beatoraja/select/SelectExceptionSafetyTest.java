@@ -32,6 +32,8 @@ public final class SelectExceptionSafetyTest {
 	private static final List<String> failures = new ArrayList<>();
 
 	public static void main(String[] args) throws Exception {
+		run("missing first course chart", SelectExceptionSafetyTest::missingFirstCourseChart);
+		run("graph lifetime", SelectExceptionSafetyTest::graphLifetime);
 		run("margin", SelectExceptionSafetyTest::previewKeepsPlayMargin);
 		run("score cache", SelectExceptionSafetyTest::scoreCacheThreads);
 		run("sort", SelectExceptionSafetyTest::sortExtremes);
@@ -58,6 +60,81 @@ public final class SelectExceptionSafetyTest {
 			Throwable cause = e instanceof java.lang.reflect.InvocationTargetException && e.getCause() != null ? e.getCause() : e;
 			System.out.println("NG " + name + " : " + cause);
 			failures.add(name);
+		}
+	}
+
+	private static void missingFirstCourseChart() throws Exception {
+		Path chart = Files.createTempFile("select-course", ".bms");
+		try {
+			Files.writeString(chart, "#TITLE Test\n#BPM 120\n#TOTAL 400\n#WAV01 a.wav\n#00411:01\n");
+			var course = new CourseData() {
+				@Override public CourseDataConstraint[] getConstraint() {
+					// The first decode succeeded. Simulate removal before applying the course options.
+					try {
+						Files.delete(chart);
+					} catch (java.io.IOException e) {
+						throw new AssertionError(e);
+					}
+					return new CourseDataConstraint[]{CourseDataConstraint.CLASS, CourseDataConstraint.HCN};
+				}
+			};
+			var song = new SongData();
+			song.setPath(chart.toString());
+			course.setSong(new SongData[]{song});
+			var config = new PlayerConfig();
+			config.setRandom(3);
+			config.setLnmode(1);
+			var resource = new PlayerResource(null, new Config(), config);
+			var selector = KeyboardQueueTestSupport.allocate(MusicSelector.class);
+			set(selector, MainState.class, "resource", resource);
+			set(selector, MusicSelector.class, "config", config);
+			var read = MusicSelector.class.getDeclaredMethod("_readCourse", BMSPlayerMode.class, GradeBar.class);
+			read.setAccessible(true);
+			check(Boolean.FALSE.equals(read.invoke(selector, BMSPlayerMode.PLAY, new GradeBar(course))),
+					"Failed first load stays in selection");
+			check(config.getRandom() == 3 && config.getLnmode() == 1, "Failed course restores options");
+			check(resource.getCourseBMSModels() == null && course.getSong()[0] == song, "Failed course keeps the original list");
+		} finally {
+			Files.deleteIfExists(chart);
+		}
+	}
+
+	private static void graphLifetime() throws Exception {
+		Path dir = Files.createTempDirectory("select-graph-");
+		try {
+			Path chart = dir.resolve("test.bme");
+			Files.writeString(chart, "#TITLE Original\n#BPM 120\n#TOTAL 400\n#WAV01 a.wav\n#00411:01\n");
+			var resource = new PlayerResource(null, new Config(), new PlayerConfig());
+			var song = new SongData();
+			song.setTitle("Database");
+			song.setPath(chart.toString());
+			var info = new bms.player.beatoraja.song.SongInformation();
+			song.setInformation(info);
+			var loader = new SelectionGraphLoader(song, resource, 0);
+			loader.start();
+			loader.join(5000);
+			check(!loader.isAlive() && song.getBMSModel() != null && song.getTimelines() != null, "Selected graph loads");
+			check("Database".equals(song.getTitle()), "Graph does not overwrite chart metadata");
+			loader.cancelLoad();
+			check(song.getBMSModel() == null && song.getTimelines() == null && song.getInformation() == info,
+					"Moving away releases the graph and retains the original information");
+
+			var cancelled = new SelectionGraphLoader(song, resource, 0);
+			cancelled.cancelLoad();
+			cancelled.run();
+			check(song.getBMSModel() == null, "Cancelled graph stays detached");
+
+			var model = resource.loadBMSModel(chart, 0);
+			new IRChartData(new SongData() {
+				private boolean read;
+				@Override public bms.model.BMSModel getBMSModel() {
+					check(!read, "IR must snapshot the graph just once");
+					read = true;
+					return model;
+				}
+			});
+		} finally {
+			TestFiles.deleteTree(dir);
 		}
 	}
 

@@ -175,10 +175,16 @@ public class IRChartData {
 	}
 	
 	public IRChartData(SongData song) {
-		this(song, song.getBMSModel() != null ? song.getBMSModel().getLntype() : 0);
+		this(song, song.getBMSModel(), null);
 	}
 	
 	public IRChartData(SongData song, int lntype) {
+		this(song, song.getBMSModel(), lntype);
+	}
+
+	// The selection graph can be released while an IR request is being prepared.
+	private IRChartData(SongData song, BMSModel model, Integer overrideLnType) {
+		int lntype = overrideLnType != null ? overrideLnType : model != null ? model.getLntype() : 0;
 		this.title = song.getTitle();
 		this.subtitle = song.getSubtitle();
 		this.genre = song.getGenre();
@@ -190,7 +196,6 @@ public class IRChartData {
 		this.appendurl = song.getAppendurl();
 		this.level = song.getLevel();
 		
-		final BMSModel model = song.getBMSModel();
 		this.total = (int) (model != null ? model.getTotal() : 0);
 		this.mode = model != null ? model.getMode() : null;
 		this.judge = song.getJudge();

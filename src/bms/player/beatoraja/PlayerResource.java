@@ -438,6 +438,7 @@ public final class PlayerResource {
 	}
 	
 	public boolean setCourseBMSFiles(Path[] files) {
+		if (files == null || files.length == 0) return false;
 		Array<BMSModel> models = new Array();
 		for (Path f : files) {
 			BMSModel model = loadBMSModel(f, pconfig.getLnmode());
@@ -447,6 +448,7 @@ public final class PlayerResource {
 			models.add(model);
 		}
 		course = models.toArray(BMSModel.class);
+		courseindex = 0;
 		updateCourseScore = true;
 		return true;
 	}
@@ -466,42 +468,33 @@ public final class PlayerResource {
 
 	public void setAutoPlaySongs(Path[] paths, boolean loop) {
 		this.bmsPaths = paths;
+		courseindex = 0;
 		this.loop = loop;
 	}
 	
 	public boolean nextSong() {
-		if(bmsPaths == null) {
-			return false;
-		}
-		final int orgindex = courseindex;
-		do {
-			if(courseindex == bmsPaths.length) {
-				if(loop) {
-					courseindex = 0;
-				} else {
-					return false;
-				}
+		if (bmsPaths == null) return false;
+		// Try each entry at most once, including when every file in a loop has disappeared.
+		for (int remaining = bmsPaths.length; remaining > 0; remaining--) {
+			if (courseindex >= bmsPaths.length) {
+				if (!loop) return false;
+				courseindex = 0;
 			}
 			songdata = null;
-			if(setBMSFile(bmsPaths[courseindex++], BMSPlayerMode.AUTOPLAY)) {
-				return true;
-			};
-		} while(orgindex != courseindex);
+			if (setBMSFile(bmsPaths[courseindex++], BMSPlayerMode.AUTOPLAY)) return true;
+		}
 		return false;
 	}
 	
 	public boolean nextCourse() {
-		courseindex++;
-		if (courseindex == course.length) {
-			return false;
-		} else {
-			songdata = null;
-			if (!setBMSFile(Paths.get(course[courseindex].getPath()), mode)) {
-				// 前の曲のまま始めない。MainController が選曲画面へ戻す。 / Never replay the previous chart; MainController returns to selection.
-				model = null;
-			}
-			return true;
+		if (course == null || courseindex >= course.length) return false;
+		if (++courseindex == course.length) return false;
+		songdata = null;
+		if (!setBMSFile(Paths.get(course[courseindex].getPath()), mode)) {
+			// 前の曲のまま始めない。MainController が選曲画面へ戻す。 / Never replay the previous chart; MainController returns to selection.
+			model = null;
 		}
+		return true;
 	}
 
 	public int getCourseIndex() {

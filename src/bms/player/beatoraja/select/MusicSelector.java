@@ -86,7 +86,7 @@ public class MusicSelector extends MainState {
 	
 	private long currentRankingDuration = -1;
 
-	private Thread graphLoader;
+	private SelectionGraphLoader graphLoader;
 	private boolean showNoteGraph = false;
 
 	private ScoreDataCache scorecache;
@@ -322,15 +322,14 @@ public class MusicSelector extends MainState {
 			}
 		}
 
+		if (graphLoader != null && (play != null || graphLoader.song != resource.getSongdata())) {
+			stopGraphLoader();
+			showNoteGraph = false;
+		}
 		// read bms information
 		if (timer.getNowTime() > timer.getTimer(TIMER_SONGBAR_CHANGE) + notesGraphDuration && !showNoteGraph && play == null) {
 			if (current instanceof SongBar && ((SongBar) current).existsSong()) {
-				SongData song = resource.getSongdata();
-				int lnmode = config.getLnmode();
-				graphLoader = new Thread(() -> {
-					var model = resource.loadBMSModel(Paths.get(song.getPath()), lnmode);
-					if (!Thread.currentThread().isInterrupted()) song.setBMSModel(model);
-				}, "selection-note-graph");
+				graphLoader = new SelectionGraphLoader(resource.getSongdata(), resource, config.getLnmode());
 				graphLoader.start();
 			}
 			showNoteGraph = true;
@@ -622,6 +621,8 @@ public class MusicSelector extends MainState {
 		final SongData[] songs = gradeBar.getSongDatas();
 		final Path[] files = Stream.of(songs).map(song -> Paths.get(song.getPath())).toArray(Path[]::new);
 		if (resource.setCourseBMSFiles(files)) {
+			int random = config.getRandom(), random2 = config.getRandom2();
+			int doubleOption = config.getDoubleoption(), lnmode = config.getLnmode();
 			if (mode.mode == BMSPlayerMode.Mode.PLAY || mode.mode == BMSPlayerMode.Mode.AUTOPLAY) {
 				for (CourseData.CourseDataConstraint constraint : gradeBar.getCourseData().getConstraint()) {
 					switch (constraint) {
@@ -655,9 +656,17 @@ public class MusicSelector extends MainState {
 					}
 				}
 			}
+			// The first chart is decoded again with the course options. It may no longer be readable.
+			if (!resource.setBMSFile(files[0], mode)) {
+				config.setRandom(random);
+				config.setRandom2(random2);
+				config.setDoubleoption(doubleOption);
+				config.setLnmode(lnmode);
+				resource.clear();
+				return false;
+			}
 			gradeBar.getCourseData().setSong(resource.getCourseBMSModels());
 			resource.setCourseData(gradeBar.getCourseData());
-			resource.setBMSFile(files[0], mode);
 			playedcourse = gradeBar.getCourseData();
 
 			if(main.getIRStatus().length > 0 && currentir == null) {
@@ -817,7 +826,7 @@ public class MusicSelector extends MainState {
 
 	private void stopGraphLoader() {
 		if (graphLoader != null) {
-			graphLoader.interrupt();
+			graphLoader.cancelLoad();
 			graphLoader = null;
 		}
 	}
