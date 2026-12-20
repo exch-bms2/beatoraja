@@ -24,6 +24,7 @@ resolved inside the current skin directory where applicable.
 | `main_state.exscore()` | number | Current EX score. |
 | `main_state.rate_best()` | number | Best score rate. |
 | `main_state.exscore_best()` | number | Best EX score. |
+| `main_state.clear_best()` | number or nil | Best saved [clear type](../src/bms/player/beatoraja/ClearType.java) ID for the current chart and primary scoring rule at play start. Returns 0 (NoPlay) if no record was loaded, or `nil` outside play and before scores load. Read it in a draw or value callback. |
 | `main_state.rate_rival()` | number | Rival score rate. |
 | `main_state.exscore_rival()` | number | Rival EX score. |
 | `main_state.gauge()` | number | Current gauge value in play state, otherwise `0`. |

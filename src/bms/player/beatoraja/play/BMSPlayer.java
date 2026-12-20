@@ -35,6 +35,7 @@ import bms.player.beatoraja.skin.SkinType;
 public class BMSPlayer extends MainState {
 
 	private BMSModel model;
+	private ClearType bestClear;
 
 	private final PlayerProperty[] players = new PlayerProperty[1];
 	/**
@@ -512,6 +513,7 @@ public class BMSPlayer extends MainState {
 	}
 
 	public void create() {
+		bestClear = null;
 		resource.setAlternateResultScores(List.of());
 		final BMSPlayerMode autoplay = resource.getPlayMode();
 		final PlayerConfig config = resource.getPlayerConfig();
@@ -582,6 +584,7 @@ public class BMSPlayer extends MainState {
 		if (score == null) {
 			score = new ScoreData();
 		}
+		bestClear = ClearType.getClearTypeByID(score.getClear());
 
 		if (autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {
 			getScoreDataProperty().setTargetScore(0, null, 0, null, model.getTotalNotes());
@@ -1597,6 +1600,11 @@ public class BMSPlayer extends MainState {
 				player.keyPressStats.save(player.keyPressLog, timer.getMicroTimer(TIMER_PLAY));
 			}
 		}
+	}
+
+	/** 現在の譜面と採点ルールの自己ベストランプ。スコアの読み込み前は null。 */
+	public ClearType getBestClear() {
+		return bestClear;
 	}
 
 	/** 打鍵数の累計と今日の分。プレイヤー登録前は null / Total and today's key presses, or null before the player is registered */

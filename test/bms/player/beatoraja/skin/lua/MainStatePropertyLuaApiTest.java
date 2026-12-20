@@ -51,6 +51,7 @@ public final class MainStatePropertyLuaApiTest {
         verifySettings(api(selector), true, "selection uses chart mode");
         configure(chartConfig, false);
         verifySettings(api(selector), false, "selection OFF");
+        check(api(selector).get("clear_best").call().isnil(), "no play lamp outside gameplay");
 
         var player = allocate(BMSPlayer.class);
         set(player, MainState.class, "resource", resource);
@@ -60,6 +61,13 @@ public final class MainStatePropertyLuaApiTest {
         set(player, BMSPlayer.class, "players", new BMSPlayer.PlayerProperty[1]);
         configure(chartConfig, true);
         verifySettings(api(player), true, "skin loading before lane initialization uses chart mode");
+        // 読み込み中に取得した関数からも、後で確定した自己ベストを参照できる。
+        var clearBest = api(player).get("clear_best");
+        check(clearBest.call().isnil(), "best lamp not loaded yet");
+        for (ClearType lamp : ClearType.values()) {
+            set(player, BMSPlayer.class, "bestClear", lamp);
+            check(clearBest.call().checkint() == lamp.id, "saved lamp " + lamp);
+        }
         configure(chartConfig, false);
         var lane = allocate(LaneRenderer.class);
         var liveConfig = new PlayConfig();

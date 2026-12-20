@@ -90,6 +90,10 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		table.set("exscore", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowEXScore())));
 		table.set("rate_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowBestScoreRate())));
 		table.set("exscore_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getBestScore())));
+		table.set("clear_best", zeroArg(() -> {
+			var clear = state instanceof BMSPlayer player ? player.getBestClear() : null;
+			return clear != null ? LuaInteger.valueOf(clear.id) : LuaValue.NIL;
+		}));
 		table.set("rate_rival", zeroArg(() -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
 				? LuaDouble.valueOf(state.getScoreDataProperty().getRivalScoreRate()) : LuaValue.NIL));
 		table.set("exscore_rival", zeroArg(() -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
