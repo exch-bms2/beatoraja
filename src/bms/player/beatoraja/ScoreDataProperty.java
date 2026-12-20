@@ -14,14 +14,15 @@ public class ScoreDataProperty {
     private int nowscore;
     private int bestscore;
     private float bestscorerate;
-    // プレー開始時の保存記録。スコア読み込み前は各項目を null にする。
-    private Integer bestClear;
-    private Integer bestMinBp;
-    private Integer bestMaxCombo;
-    private Integer playCount;
-    private Integer clearCount;
     private int nowbestscore;
     private float nowbestscorerate;
+
+    // 保存記録の読み込み前や未記録の値は、有効な 0 と区別する。
+    private int bestclear = Integer.MIN_VALUE;
+    private int bestminbp = Integer.MIN_VALUE;
+    private int bestmaxcombo = Integer.MIN_VALUE;
+    private int playcount = Integer.MIN_VALUE;
+    private int clearcount = Integer.MIN_VALUE;
 
     private float nowrate;
     private int nowrateInt;
@@ -317,36 +318,36 @@ public class ScoreDataProperty {
 
     /** スキンの読み込み前に、前の譜面の保存記録だけを消す。 */
     public void clearChartRecords() {
-        bestClear = bestMinBp = bestMaxCombo = playCount = clearCount = null;
+        bestclear = bestminbp = bestmaxcombo = playcount = clearcount = Integer.MIN_VALUE;
     }
 
     /** 練習時の比較スコアは0になるため、保存記録は setTargetScore とは別に設定する。 */
     public void setChartRecords(ScoreData saved) {
-        bestClear = saved == null ? ClearType.NoPlay.id : ClearType.getClearTypeByID(saved.getClear()).id;
-        bestMinBp = saved == null || saved.getMinbp() == Integer.MAX_VALUE ? null : saved.getMinbp();
-        bestMaxCombo = saved == null ? null : saved.getCombo();
-        playCount = saved == null ? 0 : saved.getPlaycount();
-        clearCount = saved == null ? 0 : saved.getClearcount();
+        bestclear = saved == null ? ClearType.NoPlay.id : ClearType.getClearTypeByID(saved.getClear()).id;
+        bestminbp = saved == null || saved.getMinbp() == Integer.MAX_VALUE ? Integer.MIN_VALUE : saved.getMinbp();
+        bestmaxcombo = saved == null ? Integer.MIN_VALUE : saved.getCombo();
+        playcount = saved == null ? 0 : saved.getPlaycount();
+        clearcount = saved == null ? 0 : saved.getClearcount();
     }
 
-    public Integer getBestClear() {
-        return bestClear;
+    public int getBestClear() {
+        return bestclear;
     }
 
-    public Integer getBestMinBp() {
-        return bestMinBp;
+    public int getBestMinBp() {
+        return bestminbp;
     }
 
-    public Integer getBestMaxCombo() {
-        return bestMaxCombo;
+    public int getBestMaxCombo() {
+        return bestmaxcombo;
     }
 
-    public Integer getPlayCount() {
-        return playCount;
+    public int getPlayCount() {
+        return playcount;
     }
 
-    public Integer getClearCount() {
-        return clearCount;
+    public int getClearCount() {
+        return clearcount;
     }
 
     public float getBestScoreRate() {

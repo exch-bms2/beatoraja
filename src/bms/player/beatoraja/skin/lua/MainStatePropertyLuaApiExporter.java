@@ -1,7 +1,6 @@
 package bms.player.beatoraja.skin.lua;
 
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.ScoreDataProperty;
 import bms.player.beatoraja.audio.EffectControl;
 import bms.player.beatoraja.audio.EffectSettings;
 import bms.player.beatoraja.audio.EffectTarget;
@@ -91,11 +90,16 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		table.set("exscore", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowEXScore())));
 		table.set("rate_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowBestScoreRate())));
 		table.set("exscore_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getBestScore())));
-		table.set("clear_best", chartRecord(ScoreDataProperty::getBestClear));
-		table.set("minbp_best", chartRecord(ScoreDataProperty::getBestMinBp));
-		table.set("maxcombo_best", chartRecord(ScoreDataProperty::getBestMaxCombo));
-		table.set("playcount", chartRecord(ScoreDataProperty::getPlayCount));
-		table.set("clearcount", chartRecord(ScoreDataProperty::getClearCount));
+		table.set("clear_best", zeroArg(() -> state instanceof BMSPlayer
+				? scoreValue(state.getScoreDataProperty().getBestClear()) : LuaValue.NIL));
+		table.set("minbp_best", zeroArg(() -> state instanceof BMSPlayer
+				? scoreValue(state.getScoreDataProperty().getBestMinBp()) : LuaValue.NIL));
+		table.set("maxcombo_best", zeroArg(() -> state instanceof BMSPlayer
+				? scoreValue(state.getScoreDataProperty().getBestMaxCombo()) : LuaValue.NIL));
+		table.set("playcount", zeroArg(() -> state instanceof BMSPlayer
+				? scoreValue(state.getScoreDataProperty().getPlayCount()) : LuaValue.NIL));
+		table.set("clearcount", zeroArg(() -> state instanceof BMSPlayer
+				? scoreValue(state.getScoreDataProperty().getClearCount()) : LuaValue.NIL));
 		table.set("rate_rival", zeroArg(() -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
 				? LuaDouble.valueOf(state.getScoreDataProperty().getRivalScoreRate()) : LuaValue.NIL));
 		table.set("exscore_rival", zeroArg(() -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
@@ -268,13 +272,9 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		};
 	}
 
-	// スキンの読み込み後に記録が確定するため、関数を呼び出すたびに参照する。
-	private ZeroArgFunction chartRecord(Function<ScoreDataProperty, Integer> read) {
-		return zeroArg(() -> {
-			var properties = state instanceof BMSPlayer ? state.getScoreDataProperty() : null;
-			Integer value = properties != null ? read.apply(properties) : null;
-			return value != null ? LuaInteger.valueOf(value) : LuaValue.NIL;
-		});
+	// 未取得を表す本体の値だけを nil に変換し、記録済みの 0 はそのまま返す。
+	private static LuaValue scoreValue(int value) {
+		return value != Integer.MIN_VALUE ? LuaDouble.valueOf(value) : LuaValue.NIL;
 	}
 
 	private LuaValue getGauge() {
