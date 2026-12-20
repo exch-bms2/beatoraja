@@ -51,7 +51,6 @@ public final class MainStatePropertyLuaApiTest {
         verifySettings(api(selector), true, "selection uses chart mode");
         configure(chartConfig, false);
         verifySettings(api(selector), false, "selection OFF");
-        check(api(selector).get("clear_best").call().isnil(), "no play lamp outside gameplay");
 
         var player = allocate(BMSPlayer.class);
         set(player, MainState.class, "resource", resource);
@@ -61,13 +60,7 @@ public final class MainStatePropertyLuaApiTest {
         set(player, BMSPlayer.class, "players", new BMSPlayer.PlayerProperty[1]);
         configure(chartConfig, true);
         verifySettings(api(player), true, "skin loading before lane initialization uses chart mode");
-        // 読み込み中に取得した関数からも、後で確定した自己ベストを参照できる。
-        var clearBest = api(player).get("clear_best");
-        check(clearBest.call().isnil(), "best lamp not loaded yet");
-        for (ClearType lamp : ClearType.values()) {
-            set(player, BMSPlayer.class, "bestClear", lamp);
-            check(clearBest.call().checkint() == lamp.id, "saved lamp " + lamp);
-        }
+        verifyChartRecords(api(selector), player);
         configure(chartConfig, false);
         var lane = allocate(LaneRenderer.class);
         var liveConfig = new PlayConfig();
@@ -116,6 +109,42 @@ public final class MainStatePropertyLuaApiTest {
         verifyResultRates(main, resource);
         verifyLevels(selector, song);
         System.out.println("MainStatePropertyLuaApiTest passed");
+    }
+
+    private static void verifyChartRecords(LuaTable select, BMSPlayer player) throws Exception {
+        // スキン読み込み時と同じ関数から、後で確定した記録を取得する。
+        var play = api(player);
+        for (String key : new String[]{"clear_best", "minbp_best", "maxcombo_best", "playcount", "clearcount"}) {
+            check(select.get(key).call().isnil(), key + " outside gameplay");
+            check(play.get(key).call().isnil(), key + " before scores load");
+        }
+        set(player, BMSPlayer.class, "chartRecords", BMSPlayer.ChartRecords.from(null));
+        for (String key : new String[]{"clear_best", "playcount", "clearcount"}) {
+            check(play.get(key).call().checkint() == 0, key + " without a record");
+        }
+        check(play.get("minbp_best").call().isnil() && play.get("maxcombo_best").call().isnil(), "no record");
+
+        var score = new ScoreData();
+        score.setPlaycount(9);
+        score.setClearcount(4);
+        for (ClearType lamp : ClearType.values()) {
+            score.setClear(lamp.id);
+            set(player, BMSPlayer.class, "chartRecords", BMSPlayer.ChartRecords.from(score));
+            check(play.get("clear_best").call().checkint() == lamp.id, "saved lamp " + lamp);
+        }
+        check(play.get("minbp_best").call().isnil(), "unset min BP");
+        check(play.get("maxcombo_best").call().checkint() == 0, "recorded zero combo");
+        score.setMinbp(0);
+        score.setCombo(456);
+        set(player, BMSPlayer.class, "chartRecords", BMSPlayer.ChartRecords.from(score));
+        score.setMinbp(7);
+        score.setPlaycount(10);
+        check(play.get("minbp_best").call().checkint() == 0, "recorded zero BP");
+        check(play.get("maxcombo_best").call().checkint() == 456, "saved max combo");
+        check(play.get("playcount").call().checkint() == 9, "plays before this play");
+        check(play.get("clearcount").call().checkint() == 4, "saved clears");
+        set(player, BMSPlayer.class, "chartRecords", BMSPlayer.ChartRecords.from(score));
+        check(play.get("minbp_best").call().checkint() == 7, "positive min BP");
     }
 
     private static LuaTable api(MainState state) {

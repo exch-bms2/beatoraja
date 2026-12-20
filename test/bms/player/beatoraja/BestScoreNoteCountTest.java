@@ -24,6 +24,8 @@ public final class BestScoreNoteCountTest {
             var best = new PlayDataAccessor(config).readRuleBest(rule, hash, 0);
             checkBest(best, 3, 3, nativePoints ? 800 : 6, nativePoints ? 1200 : 6, "Winning branch persists after reopen: " + rule);
             check(best.getClear() == ClearType.Hard.id, "Higher score preserves the best clear: " + rule);
+            check(best.getPlaycount() == 4 && best.getClearcount() == 3, "Saved counts: " + rule);
+            check(best.getMinbp() == 0 && best.getCombo() == 3, "Saved BP and combo: " + rule);
             data.writeRuleAttempt(rule, attempt(hash, 4, 4, nativePoints ? 1000 : -1, nativePoints ? 1800 : -1, ClearType.Normal), false);
             check(data.readRuleBest(rule, hash, 0).getNotes() == 3, "Ineligible score preserves the best denominator");
         }
@@ -31,11 +33,15 @@ public final class BestScoreNoteCountTest {
         var first = score(model, 2, 2); data.writeScoreData(first, model, 0, true);
         var lower = score(model, 1, 0);
         lower.setClear(ClearType.Hard.id);
+        lower.setCombo(1);
         data.writeScoreData(lower, model, 0, true);
         checkBest(data.readScoreData(model, 0), 2, 2, 4, 4, "Independent beatoraja best also retains its branch");
         data.writeScoreData(score(model, 3, 3), model, 0, true);
         checkBest(data.readScoreData(model, 0), 3, 3, 6, 6, "Beatoraja score improvement replaces the denominator");
-        check(data.readScoreData(model, 0).getClear() == ClearType.Hard.id, "Beatoraja retains the lower score's better lamp");
+        var saved = data.readScoreData(model, 0);
+        check(saved.getClear() == ClearType.Hard.id, "Beatoraja retains the lower score's better lamp");
+        check(saved.getPlaycount() == 3 && saved.getClearcount() == 1, "Beatoraja saved counts");
+        check(saved.getMinbp() == 0 && saved.getCombo() == 1, "Beatoraja independent BP and combo");
         System.out.println("BestScoreNoteCountTest passed (native/EX best notes, ties, clear-only updates, reopen and independent beatoraja)");
     }
     private static ScoreData score(BMSModel model, int notes, int pg) {

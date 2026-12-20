@@ -35,7 +35,17 @@ import bms.player.beatoraja.skin.SkinType;
 public class BMSPlayer extends MainState {
 
 	private BMSModel model;
-	private ClearType bestClear;
+	private ChartRecords chartRecords;
+
+	/** プレー開始時点の譜面別記録。未記録の最小BPと最大コンボは実績の0と区別する。 */
+	public record ChartRecords(int clear, Integer minBp, Integer maxCombo, int playCount, int clearCount) {
+		public static ChartRecords from(ScoreData score) {
+			if (score == null) return new ChartRecords(ClearType.NoPlay.id, null, null, 0, 0);
+			return new ChartRecords(ClearType.getClearTypeByID(score.getClear()).id,
+					score.getMinbp() == Integer.MAX_VALUE ? null : score.getMinbp(),
+					score.getCombo(), score.getPlaycount(), score.getClearcount());
+		}
+	}
 
 	private final PlayerProperty[] players = new PlayerProperty[1];
 	/**
@@ -513,7 +523,7 @@ public class BMSPlayer extends MainState {
 	}
 
 	public void create() {
-		bestClear = null;
+		chartRecords = null;
 		resource.setAlternateResultScores(List.of());
 		final BMSPlayerMode autoplay = resource.getPlayMode();
 		final PlayerConfig config = resource.getPlayerConfig();
@@ -581,10 +591,10 @@ public class BMSPlayer extends MainState {
 				: main.getPlayDataAccessor().readRuleBest(resource.getPrimaryScoringSelection().effective(), model.getSHA256(),
 						model.containsUndefinedLongNote() ? model.getLntype() : 0);
 		Logger.getGlobal().info("スコアデータベースからスコア取得");
+		chartRecords = ChartRecords.from(score);
 		if (score == null) {
 			score = new ScoreData();
 		}
-		bestClear = ClearType.getClearTypeByID(score.getClear());
 
 		if (autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {
 			getScoreDataProperty().setTargetScore(0, null, 0, null, model.getTotalNotes());
@@ -1602,9 +1612,9 @@ public class BMSPlayer extends MainState {
 		}
 	}
 
-	/** 現在の譜面と採点ルールの自己ベストランプ。スコアの読み込み前は null。 */
-	public ClearType getBestClear() {
-		return bestClear;
+	/** 現在の譜面と採点ルールの記録。スコアの読み込み前は null。 */
+	public ChartRecords getChartRecords() {
+		return chartRecords;
 	}
 
 	/** 打鍵数の累計と今日の分。プレイヤー登録前は null / Total and today's key presses, or null before the player is registered */
