@@ -21,15 +21,13 @@ import java.util.concurrent.CompletableFuture;
 public final class ExternalToolsView {
     @FXML private ComboBox<String> downloader, generator, quality;
     @FXML private ComboBox<PreviewSetting> policy;
-    @FXML private CheckBox allowDownload, allowPreview, upgrade;
+    @FXML private CheckBox upgrade;
     @FXML private Spinner<Integer> seconds, cache;
     @FXML private Button clearPreview, openDownloader, openPreview, checkDownload, checkPreview;
     @FXML private Label downloadStatus, previewStatus, report;
     @FXML private ResourceBundle resources;
 
     private final Map<String,Entry> entries = new LinkedHashMap<>();
-    private String approved = "";
-    private final Set<String> previewApprovals = new HashSet<>();
     private Config config;
     private Path root = Path.of(".");
     private boolean scanning, busy;
@@ -42,17 +40,6 @@ public final class ExternalToolsView {
         generator.valueProperty().addListener((o,old,id) -> refresh());
         downloader.valueProperty().addListener((o,old,id) -> refresh());
         policy.valueProperty().addListener((o,old,value) -> refresh());
-        allowDownload.setOnAction(e -> {
-            Tool tool = selected(false);
-            approved = allowDownload.isSelected() && tool!=null ? ToolSettings.registration(tool) : "";
-            refresh();
-        });
-        allowPreview.setOnAction(e -> {
-            String id = generator.getValue();
-            if (!allowPreview.isSelected()) previewApprovals.remove(id);
-            else if (selected(true)!=null) previewApprovals.add(id);
-            refresh();
-        });
     }
 
     void update(Config config) {
@@ -62,9 +49,6 @@ public final class ExternalToolsView {
     void update(Config config, Path root) {
         this.root = root;
         this.config = config;
-        approved = config.getDownloaderApproval();
-        previewApprovals.clear();
-        previewApprovals.addAll(config.getPreviewApprovals());
         policy.setValue(config.getPreviewMode());
         quality.setValue(config.getBrewerQuality());
         upgrade.setSelected(config.isBrewerUpgrade());
@@ -76,8 +60,8 @@ public final class ExternalToolsView {
     void commit(Config config) {
         String id = downloader.getValue();
         if (id==null) return;
-        config.selectDownloader(id,approved);
-        config.selectPreview(generator.getValue(),policy.getValue(),previewApprovals);
+        config.setDownloader(id);
+        config.selectPreview(generator.getValue(),policy.getValue());
         config.setBrewerOptions(seconds.getValue(),cache.getValue(),quality.getValue(),upgrade.isSelected());
     }
 
@@ -137,7 +121,7 @@ public final class ExternalToolsView {
         return entry!=null && ToolSettings.compatible(entry.tool(),preview) ? entry.tool() : null;
     }
 
-    private String status(boolean preview, boolean allowed) {
+    private String status(boolean preview) {
         Entry e = entry(preview);
         if ("".equals(preview ? generator.getValue() : downloader.getValue())) return text("DISABLED");
         if (e==null) return text("MISSING");
@@ -146,26 +130,21 @@ public final class ExternalToolsView {
         String prefix = ToolSettings.registration(tool)+" · "+tool.name()+" "+tool.version()+" · ";
         if (selected(preview)==null) return prefix+text("INVALID");
         if (preview && policy.getValue()==PreviewSetting.OFF) return prefix+text("DISABLED");
-        return prefix+text(allowed ? "READY" : "APPROVAL");
+        return prefix+text("READY");
     }
 
     private void refresh() {
         if (scanning) return;
         Tool download = selected(false);
-        boolean allowed = download!=null && ToolSettings.registration(download).equals(approved);
-        allowDownload.setSelected(allowed);
-        allowDownload.setDisable(download==null);
-        allowPreview.setSelected(previewApprovals.contains(generator.getValue()));
+        Tool preview = selected(true);
         clearPreview.setDisable(busy || !ToolRegistry.validId(generator.getValue()));
-        allowPreview.setDisable(selected(true)==null && !allowPreview.isSelected());
-        openDownloader.setDisable(!allowed || download.gui().isEmpty() || busy);
-        checkDownload.setDisable(!allowed || busy);
-        checkPreview.setDisable(selected(true)==null || !allowPreview.isSelected() || busy
-                || policy.getValue()==PreviewSetting.OFF);
-        openPreview.setDisable(checkPreview.isDisable() || selected(true).gui().isEmpty());
-        downloadStatus.setText(status(false,allowed));
-        boolean warn = policy.getValue()==PreviewSetting.ON && (selected(true)==null || !allowPreview.isSelected());
-        previewStatus.setText((warn ? text("WARNING")+" · " : "")+status(true,allowPreview.isSelected()));
+        openDownloader.setDisable(download==null || download.gui().isEmpty() || busy);
+        checkDownload.setDisable(download==null || busy);
+        checkPreview.setDisable(preview==null || busy || policy.getValue()==PreviewSetting.OFF);
+        openPreview.setDisable(checkPreview.isDisable() || preview.gui().isEmpty());
+        downloadStatus.setText(status(false));
+        boolean warn = policy.getValue()==PreviewSetting.ON && preview==null;
+        previewStatus.setText((warn ? text("WARNING")+" · " : "")+status(true));
     }
 
     @FXML private void folder() {

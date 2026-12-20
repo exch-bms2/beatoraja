@@ -266,15 +266,14 @@ public final class PlayConfigurationViewTest {
         @SuppressWarnings("unchecked")
         var downloader = (ComboBox<String>) fields.get("downloader");
         var open = (javafx.scene.control.Button) fields.get("openDownloader");
-        var allow = (CheckBox) fields.get("allowDownload");
-        var preview = (CheckBox) fields.get("allowPreview");
+        if (fields.containsKey("allowDownload") || fields.containsKey("allowPreview"))
+            throw new AssertionError("Unexpected permission control");
         var config = new Config();
         config.setDownloader("missing-downloader");
         var root = java.nio.file.Files.createTempDirectory("plugin-ui");
         try {
             view.update(config,root);
             if (!"missing-downloader".equals(downloader.getValue()) || !open.isDisable()
-                    || !allow.isDisable() || !preview.isDisable() || preview.isSelected()
                     || !downloader.getConverter().toString("missing-downloader").contains(resources.getString("TOOL_MISSING")))
                 throw new AssertionError("Missing plugin state: "+locale);
             config.setDownloader("");
@@ -290,17 +289,13 @@ public final class PlayConfigurationViewTest {
             view.rescan();
             downloader.setValue("demo");
             view.commit(config);
-            if (!config.getDownloaderApproval().isEmpty() || !open.isDisable() || allow.isSelected())
-                throw new AssertionError("Selecting a tool must not approve it");
-            allow.fire();
             view.rescan();
+            if (open.isDisable() || !"demo".equals(config.getDownloader()))
+                throw new AssertionError("Selected downloader");
+            downloader.setValue("");
             view.commit(config);
-            if (open.isDisable() || !"tools/demo".equals(config.getDownloaderApproval()))
-                throw new AssertionError("Explicit approval");
-            allow.fire();
-            view.commit(config);
-            if (!open.isDisable() || !config.getDownloaderApproval().isEmpty())
-                throw new AssertionError("Approval revocation");
+            if (!open.isDisable() || !config.getDownloader().isEmpty())
+                throw new AssertionError("Cleared downloader");
             var brewer = java.nio.file.Files.createDirectories(root.resolve("tools/bmsbrewer"));
             java.nio.file.Files.writeString(brewer.resolve("tool.json"), """
                 {"manifestVersion":1,"name":"BMSBrewer","version":"1","capabilities":{"preview.generate":[1]},
@@ -315,11 +310,9 @@ public final class PlayConfigurationViewTest {
             generator.setValue("bmsbrewer");
             var check = (javafx.scene.control.Button) fields.get("checkPreview");
             var editor = (javafx.scene.control.Button) fields.get("openPreview");
-            if (!editor.isDisable() || editor.getText().isBlank()) throw new AssertionError("Unapproved editor");
-            if (!check.isDisable() || preview.isSelected()) throw new AssertionError("Unapproved AUTO");
-            preview.fire();
             view.commit(config);
-            if (!config.isBmsBrewerEnabled() || check.isDisable() || editor.isDisable()) throw new AssertionError("Approved AUTO");
+            if (!config.isBmsBrewerEnabled() || check.isDisable() || editor.isDisable() || editor.getText().isBlank())
+                throw new AssertionError("Selected AUTO");
             var other = java.nio.file.Files.createDirectories(root.resolve("tools/other"));
             java.nio.file.Files.writeString(other.resolve("tool.json"), """
                 {"manifestVersion":1,"id":"other","name":"Other","version":"1","lifecycle":"on-demand",
@@ -329,26 +322,23 @@ public final class PlayConfigurationViewTest {
             if (!generator.getItems().contains("other") || downloader.getItems().contains("other"))
                 throw new AssertionError("Alternative generator missing");
             generator.setValue("other");
-            if (preview.isSelected() || !check.isDisable()) throw new AssertionError("Approval leaked");
-            preview.fire();
             view.commit(config);
             view.update(config,root);
-            if (!"other".equals(generator.getValue()) || !preview.isSelected() || check.isDisable()
-                    || !editor.isDisable() || config.isBmsBrewerEnabled()) throw new AssertionError("Alternate approval");
-            preview.fire();
+            if (!"other".equals(generator.getValue()) || check.isDisable()
+                    || !editor.isDisable() || config.isBmsBrewerEnabled()) throw new AssertionError("Alternate selection");
             generator.setValue("bmsbrewer");
-            if (!preview.isSelected()) throw new AssertionError("Independent approvals");
+            if (check.isDisable() || editor.isDisable()) throw new AssertionError("Reselected generator");
             view.commit(config);
-            config.setPreviewPolicy(bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.OFF,true);
+            config.selectPreview("bmsbrewer",bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.OFF);
             view.update(config,root);
-            if (!check.isDisable() || !editor.isDisable() || !preview.isSelected()) throw new AssertionError("OFF blocks diagnostics");
+            if (!check.isDisable() || !editor.isDisable()) throw new AssertionError("OFF blocks diagnostics");
             java.nio.file.Files.delete(brewer.resolve("tool.json"));
-            config.setPreviewPolicy(bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON,true);
+            config.selectPreview("bmsbrewer",bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON);
             view.update(config,root);
             if (!check.isDisable() || !((Label) fields.get("previewStatus")).getText()
                     .contains(resources.getString("TOOL_WARNING"))) throw new AssertionError("Unavailable ON");
             view.commit(config);
-            if (!config.isBrewerApproved()) throw new AssertionError("Missing tool must keep settings");
+            if (!"bmsbrewer".equals(config.getPreviewProvider())) throw new AssertionError("Missing tool must keep settings");
             java.nio.file.Files.writeString(brewer.resolve("tool.json"),"{");
             view.rescan();
             if (!check.isDisable() || !((Label)fields.get("report")).getText().contains("bmsbrewer"))

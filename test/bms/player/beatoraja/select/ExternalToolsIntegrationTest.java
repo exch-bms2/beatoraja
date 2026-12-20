@@ -83,7 +83,7 @@ public final class ExternalToolsIntegrationTest {
     private void scan(boolean download, boolean generate) throws Exception {
         var entries = new ToolRegistry().discover(root);
         check(entries.size() == (download ? 1 : 0) + (generate ? 1 : 0), "Discovery " + entries);
-        check(ToolSettings.download(root, config).isPresent() == download, "Downloader approval");
+        check(ToolSettings.download(root, config).isPresent() == download, "Downloader selection");
         for (var entry : entries) {
             boolean isPreview = ToolSettings.compatible(entry.tool(),true);
             check(isPreview ? generate : download, "Unexpected " + entry);
@@ -200,7 +200,7 @@ public final class ExternalToolsIntegrationTest {
                 "bmsbrewer-0.9.1/", true);
         ExternalToolsFixture.install(root, "bmsdripper", Path.of(System.getProperty("legacyDripperZip")),
                 "bmsdripper/", true);
-        check(ToolSettings.download(root, config).isEmpty(), "Unexpected legacy approval");
+        check(ToolSettings.download(root, config).isEmpty(), "Unexpected legacy selection");
         config.setDownloader("bmsdripper");
         scan(false, true);
         Path previous = listen(song);
@@ -208,7 +208,7 @@ public final class ExternalToolsIntegrationTest {
         Files.move(brewer, root.resolve("v0"));
         Files.move(root.resolve("v1"), brewer);
         Files.move(root.resolve("plugin"), dripper);
-        check(ToolSettings.download(root, config).isEmpty(), "Unexpected plugin approval");
+        check(ToolSettings.download(root, config).isPresent(), "Selected plugin missing");
         Files.move(oldDripper, root.resolve("old-dripper"));
         ExternalToolsFixture.enable(config);
         scan(true, true);
@@ -249,9 +249,8 @@ public final class ExternalToolsIntegrationTest {
         data.put("id","alternate").put("name","Alternate").put("lifecycle","on-demand");
         Files.write(manifest,BrewerClient.JSON.writeValueAsBytes(data));
         scan(false,true);
-        config.selectPreview("alternate",config.getPreviewMode(),config.getPreviewApprovals());
-        check(!config.isPreviewGenerationEnabled(),"Inherited another provider's approval");
-        config.selectPreview("alternate",config.getPreviewMode(),List.of("alternate","bmsbrewer"));
+        config.selectPreview("alternate",config.getPreviewMode());
+        check(config.isPreviewGenerationEnabled(),"Selected provider disabled");
         Path other = listen(song);
         check(other.startsWith(cache.resolve("alternate")) && original.startsWith(cache.resolve("bmsbrewer")),
                 "Provider cache collision");
@@ -259,9 +258,9 @@ public final class ExternalToolsIntegrationTest {
         check(!Files.exists(other) && Files.exists(original),"Cache clear crossed providers");
         Files.write(manifest,saved);
         Files.move(alternate,brewer);
-        config.selectPreview("bmsbrewer",config.getPreviewMode(),config.getPreviewApprovals());
+        config.selectPreview("bmsbrewer",config.getPreviewMode());
         check(original.equals(listen(song)),"Cache not reused after switch");
-        System.out.println("PASS alternate preview provider, approvals and isolated cache");
+        System.out.println("PASS alternate preview provider, selections and isolated cache");
     }
 
     private void run() throws Exception {
@@ -274,7 +273,7 @@ public final class ExternalToolsIntegrationTest {
         alternateProvider(song,cached);
         install("bmsdripper");
         scan(true, true);
-        config.selectDownloader("", "");
+        config.setDownloader("");
         check(ToolSettings.download(root, config).isEmpty(), "Downloader disabled");
         listen(chart("preview-only"));
         ExternalToolsFixture.enable(config);
@@ -287,7 +286,7 @@ public final class ExternalToolsIntegrationTest {
             preview.selectionChanged(null);
         }
         ExternalToolsFixture.enable(config);
-        System.out.println("PASS discovery and independent approval");
+        System.out.println("PASS discovery and independent selection");
         crashAndRecover();
         faults();
         Files.move(brewer, root.resolve("saved-brewer"));

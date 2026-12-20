@@ -81,9 +81,9 @@ public final class ExternalToolsFixture implements AutoCloseable {
     }
 
     public static void enable(Config config) {
-        config.selectDownloader("bmsdripper", "tools/bmsdripper");
+        config.setDownloader("bmsdripper");
         config.setSongPreview(Config.SongPreview.LOOP);
-        config.setPreviewPolicy(PreviewSetting.AUTO, true);
+        config.selectPreview("bmsbrewer", PreviewSetting.AUTO);
         config.setBrewerOptions(5, 64, "fast", false);
     }
 

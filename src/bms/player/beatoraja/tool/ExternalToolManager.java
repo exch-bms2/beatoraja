@@ -11,14 +11,6 @@ public final class ExternalToolManager {
 
     public enum PreviewSetting { AUTO, ON, OFF }
 
-    /** A missing field is distinct from an explicit false in the old config. */
-    public record Selection(String downloader, PreviewSetting preview) {
-        public static Selection migrate(String downloader, Boolean enabled) {
-            return new Selection(downloader==null ? "" : downloader,
-                    enabled==null ? PreviewSetting.AUTO : enabled ? PreviewSetting.ON : PreviewSetting.OFF);
-        }
-    }
-
     public static Tool preview(Path directory) throws IOException {
         try {
             Tool tool = ToolRegistry.load(directory);

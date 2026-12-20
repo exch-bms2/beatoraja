@@ -544,7 +544,7 @@ public final class MainController {
 				download = new SongDownloadService(manifest.get(), config::getBmsroot, VERSION.replaceFirst("^beatoraja ", ""));
 				download.start();
 			} else {
-				Logger.getGlobal().warning("ダウンローダーが利用できないか未承認です: " + config.getDownloader());
+				Logger.getGlobal().warning("ダウンローダーが利用できません: " + config.getDownloader());
 			}
 		}
 

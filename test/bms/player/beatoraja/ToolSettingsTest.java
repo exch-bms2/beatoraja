@@ -21,7 +21,10 @@ public final class ToolSettingsTest {
         Json json = new Json();
         json.setUsePrototypes(false);
         json.setOutputType(com.badlogic.gdx.utils.JsonWriter.OutputType.json);
-        return load(root,json.prettyPrint(config));
+        String saved = json.prettyPrint(config);
+        assert !saved.contains("downloaderApproval") && !saved.contains("previewApprovals")
+                && !saved.contains("brewerApproved") && !saved.contains("bmsBrewerEnabled");
+        return load(root,saved);
     }
 
     public static void main(String[] args) throws Exception {
@@ -37,29 +40,41 @@ public final class ToolSettingsTest {
             Config config = roundTrip(root,load(root,"{}"));
             assert config.getPreviewMode()==PreviewSetting.AUTO && !config.isBmsBrewerEnabled();
             config = roundTrip(root,load(root,"{\"bmsBrewerEnabled\":false,\"downloader\":\"\"}"));
-            assert config.getPreviewMode()==PreviewSetting.OFF && !config.isBrewerApproved();
-            assert config.getDownloader().isEmpty() && config.getDownloaderApproval().isEmpty();
+            assert config.getPreviewMode()==PreviewSetting.OFF && config.getPreviewProvider().isEmpty();
+            assert config.getDownloader().isEmpty();
             config = roundTrip(root,load(root,"{\"bmsBrewerEnabled\":true,\"downloader\":\"demo\"}"));
             assert config.getPreviewMode()==PreviewSetting.ON && config.isBmsBrewerEnabled();
             assert config.getDownloader().equals("demo") && ToolSettings.download(root,config).isEmpty();
-            config.setPreviewPolicy(PreviewSetting.ON,false);
+            config.selectPreview("",PreviewSetting.ON);
             config.setBrewerOptions(15,256,"standard",false);
             config = roundTrip(root,config);
             assert !config.isBmsBrewerEnabled() && config.getPreviewMode()==PreviewSetting.ON;
             assert config.getBrewerSeconds()==15 && config.getBrewerCacheMiB()==256
                     && config.getBrewerQuality().equals("standard") && !config.isBrewerUpgrade();
-            config.setPreviewPolicy(PreviewSetting.AUTO,true);
+            config.selectPreview("bmsbrewer",PreviewSetting.AUTO);
             config = roundTrip(root,config);
             assert config.isBmsBrewerEnabled() && config.getPreviewMode()==PreviewSetting.AUTO;
             Config migrated = roundTrip(root,load(root,"{\"previewMode\":\"AUTO\",\"brewerApproved\":true}"));
             assert migrated.getPreviewProvider().equals("bmsbrewer") && migrated.isPreviewGenerationEnabled();
-            migrated.selectPreview("other",PreviewSetting.ON,migrated.getPreviewApprovals());
-            assert !migrated.isPreviewGenerationEnabled();
-            migrated.selectPreview("other",PreviewSetting.ON,java.util.List.of("other","bmsbrewer","../invalid"));
+            migrated.selectPreview("other",PreviewSetting.ON);
             migrated = roundTrip(root,migrated);
             assert migrated.getPreviewProvider().equals("other") && migrated.isPreviewGenerationEnabled();
-            assert !migrated.isBmsBrewerEnabled() && !migrated.isBrewerApproved();
-            assert migrated.getPreviewApprovals().equals(java.util.List.of("bmsbrewer","other"));
+            assert !migrated.isBmsBrewerEnabled();
+            migrated = roundTrip(root,load(root,"""
+                    {"downloader":"demo","downloaderApproval":"","previewProvider":"other",
+                     "previewApprovals":["bmsbrewer"],"brewerApproved":true}
+                    """));
+            assert migrated.getDownloader().isEmpty() && migrated.getPreviewProvider().isEmpty();
+            migrated = roundTrip(root,load(root,"""
+                    {"downloader":"demo","downloaderApproval":"tools/demo","previewProvider":"other",
+                     "previewApprovals":["other","bmsbrewer"],"previewMode":"OFF"}
+                    """));
+            assert migrated.getDownloader().equals("demo") && migrated.getPreviewProvider().equals("other");
+            assert !migrated.isPreviewGenerationEnabled();
+            migrated = roundTrip(root,load(root,"""
+                    {"downloader":"demo","previewProvider":"other"}
+                    """));
+            assert migrated.getDownloader().equals("demo") && migrated.isPreviewGenerationEnabled();
             migrated = load(root,"{\"previewProvider\":\"../other\",\"previewApprovals\":[\"../other\"],\"brewerApproved\":true}");
             assert migrated.getPreviewProvider().isEmpty() && !migrated.isPreviewGenerationEnabled();
             String os = ToolRegistry.currentOs();
@@ -67,10 +82,10 @@ public final class ToolSettingsTest {
             Files.writeString(old.resolve("downloader.json"),"""
                 {"manifestVersion":1,"name":"Demo","version":"1","protocol":[1],"command":{"%s":["java","-version"]}}
                 """.formatted(os));
-            assert config.getDownloaderApproval().isEmpty();
+            config.setDownloader("demo");
             assert ToolSettings.download(root,config).isEmpty();
             config = roundTrip(root,load(root,"{\"downloader\":\"demo\",\"downloaderApproval\":\"downloader/demo\"}"));
-            assert config.getDownloader().equals("demo") && config.getDownloaderApproval().isEmpty();
+            assert config.getDownloader().isEmpty();
             assert ToolSettings.download(root,config).isEmpty();
             Path modern = Files.createDirectories(root.resolve("tools/demo"));
             Path manifest = modern.resolve("tool.json");
@@ -80,7 +95,7 @@ public final class ToolSettingsTest {
                 """.formatted(os);
             Files.writeString(manifest,json);
             assert ToolSettings.download(root,config).isEmpty();
-            config.selectDownloader("demo","tools/demo");
+            config.setDownloader("demo");
             config = roundTrip(root,config);
             assert ToolSettings.download(root,config).orElseThrow().directory().equals(modern);
             Files.writeString(manifest,json.replace("[1]","[2]"));
@@ -93,7 +108,7 @@ public final class ToolSettingsTest {
             Files.createDirectory(modern);
             Files.writeString(manifest,json);
             assert ToolSettings.download(root,config).isPresent();
-            config.selectDownloader("demo","");
+            config.setDownloader("");
             assert ToolSettings.download(root,roundTrip(root,config)).isEmpty();
 
             Path cache = Files.createDirectories(root.resolve("cache/bmsbrewer"));

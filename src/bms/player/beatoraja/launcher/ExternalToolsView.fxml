@@ -14,7 +14,6 @@
         <Label text="%SONG_DOWNLOADER" style="-fx-font-weight: bold;"/>
         <HBox alignment="CENTER_LEFT" spacing="8">
             <ComboBox fx:id="downloader" prefWidth="285"/>
-            <CheckBox fx:id="allowDownload" text="%TOOL_ALLOW"/>
             <Button fx:id="openDownloader" text="%TOOL_GUI" onAction="#openGui"/>
             <Button fx:id="checkDownload" text="%TOOL_CHECK" onAction="#testDownload"/>
         </HBox>
@@ -23,7 +22,6 @@
         <Label text="%TOOL_PREVIEW" style="-fx-font-weight: bold;"/>
         <HBox alignment="CENTER_LEFT" spacing="8">
             <ComboBox fx:id="generator" prefWidth="285"/>
-            <CheckBox fx:id="allowPreview" text="%TOOL_ALLOW"/>
             <Button fx:id="openPreview" text="%TOOL_GUI" onAction="#openEditor"/>
             <Button fx:id="checkPreview" text="%TOOL_CHECK" onAction="#testPreview"/>
         </HBox>

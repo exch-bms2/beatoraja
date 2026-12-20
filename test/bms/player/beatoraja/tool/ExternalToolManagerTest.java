@@ -87,9 +87,6 @@ public final class ExternalToolManagerTest {
             Files.writeString(drip,"{");
             Entry broken = registry.discover(root).get(1);
             check(broken.tool()==null && broken.error()!=null,"no silent fallback");
-            check(Selection.migrate("",false).equals(new Selection("",PreviewSetting.OFF)),"explicit off");
-            check(Selection.migrate("bmsdripper",true).equals(new Selection("bmsdripper",PreviewSetting.ON)),"selected");
-            check(Selection.migrate(null,null).equals(new Selection("",PreviewSetting.AUTO)),"absent");
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path p : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);

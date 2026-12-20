@@ -13,15 +13,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
 import bms.player.beatoraja.tool.ToolRegistry;
 import java.util.Objects;
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.math.MathUtils;
 import bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting;
-import bms.player.beatoraja.tool.ExternalToolManager.Selection;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -170,17 +167,12 @@ public class Config implements Validatable {
 	 * プレビュー再生
 	 */
 	private SongPreview songPreview = SongPreview.LOOP;
-	// Preserve the old flag for older launchers. Approval and playback policy are independent.
-	private boolean bmsBrewerEnabled;
 	private String previewMode = "AUTO";
-	private boolean brewerApproved;
 	private String previewProvider = "";
-	private String[] previewApprovals = {};
 	private int brewerSeconds = 30;
 	private int brewerCacheMiB = 512;
 	private String brewerQuality = "fast";
 	private boolean brewerUpgrade = true;
-	private String downloaderApproval = "";
 
 	public PreviewSetting getPreviewMode() {
 		return switch (previewMode == null ? "" : previewMode) {
@@ -191,36 +183,21 @@ public class Config implements Validatable {
 	}
 
 	public String getPreviewProvider() { return previewProvider; }
-	public List<String> getPreviewApprovals() { return List.of(previewApprovals); }
-	public boolean isPreviewApproved() {
-		return !previewProvider.isEmpty() && Arrays.asList(previewApprovals).contains(previewProvider);
-	}
 	public boolean isPreviewGenerationEnabled() {
-		return getPreviewMode() != PreviewSetting.OFF && isPreviewApproved();
+		return !previewProvider.isEmpty() && getPreviewMode() != PreviewSetting.OFF;
 	}
 
-	// Each approval applies only to tools/<id> for preview generation.
-	public void selectPreview(String id, PreviewSetting mode, Collection<String> approvals) {
+	public void selectPreview(String id, PreviewSetting mode) {
 		previewProvider = ToolRegistry.validId(id) ? id : "";
-		previewApprovals = approvals.stream().filter(ToolRegistry::validId).distinct().sorted().toArray(String[]::new);
 		previewMode = mode.name();
-		// Older hosts can only run BMSBrewer. Never enable it on behalf of another provider.
-		brewerApproved = "bmsbrewer".equals(previewProvider) && isPreviewApproved();
-		bmsBrewerEnabled = isBmsBrewerEnabled();
 	}
 
-	public boolean isBrewerApproved() { return brewerApproved; }
-	public boolean isBmsBrewerEnabled() { return brewerApproved && getPreviewMode() != PreviewSetting.OFF; }
+	public boolean isBmsBrewerEnabled() {
+		return "bmsbrewer".equals(previewProvider) && isPreviewGenerationEnabled();
+	}
 
 	public void setBmsBrewerEnabled(boolean enabled) {
-		setPreviewPolicy(enabled ? PreviewSetting.ON : PreviewSetting.OFF, enabled);
-	}
-
-	public void setPreviewPolicy(PreviewSetting mode, boolean approved) {
-		var approvals = new java.util.HashSet<>(getPreviewApprovals());
-		if (approved) approvals.add("bmsbrewer");
-		else approvals.remove("bmsbrewer");
-		selectPreview("bmsbrewer", mode, approvals);
+		selectPreview(enabled ? "bmsbrewer" : "", enabled ? PreviewSetting.ON : PreviewSetting.OFF);
 	}
 
 	public int getBrewerSeconds() { return brewerSeconds; }
@@ -235,32 +212,34 @@ public class Config implements Validatable {
 		brewerUpgrade = upgrade;
 	}
 
-	public String getDownloaderApproval() { return downloaderApproval; }
-
-	public void selectDownloader(String id, String approval) {
-		downloader = id == null ? "" : id;
-		downloaderApproval = !downloader.isEmpty() && ("tools/" + id).equals(approval) ? approval : "";
-	}
-
-	private void normalizePreview() {
-		selectPreview(previewProvider, getPreviewMode(),
-				previewApprovals == null ? List.of() : Arrays.asList(previewApprovals));
-	}
-
+	// Old configs could select a tool without allowing execution. Carry over only
+	// effective selections. New configs store only the selected IDs.
 	private void migrateTools(JsonValue values) {
-		Boolean old = values.has("bmsBrewerEnabled") ? bmsBrewerEnabled : null;
-		Selection selection = Selection.migrate(downloader, old);
-		if (!values.has("previewProvider") && !values.has("previewApprovals")) {
-			if (values.has("previewMode") || values.has("brewerApproved")) {
-				setPreviewPolicy(getPreviewMode(), brewerApproved);
-			} else if (old != null) {
-				setPreviewPolicy(selection.preview(), old);
-			}
-		} else {
-			normalizePreview();
+		setDownloader(downloader);
+		if (values.has("downloaderApproval")
+				&& !("tools/" + downloader).equals(values.getString("downloaderApproval", ""))) {
+			downloader = "";
 		}
-		selectDownloader(selection.downloader(), values.has("downloaderApproval") ? downloaderApproval : "");
+
+		if (values.has("previewApprovals")) {
+			JsonValue approvals = values.get("previewApprovals");
+			boolean allowed = false;
+			if (approvals.isArray()) {
+				for (JsonValue id : approvals) {
+					if (id.isString() && id.asString().equals(previewProvider)) allowed = true;
+				}
+			}
+			if (!allowed) previewProvider = "";
+		} else if (!values.has("previewProvider")) {
+			if (values.has("brewerApproved")) {
+				previewProvider = values.getBoolean("brewerApproved", false) ? "bmsbrewer" : "";
+			} else if (!values.has("previewMode") && values.has("bmsBrewerEnabled")) {
+				setBmsBrewerEnabled(values.getBoolean("bmsBrewerEnabled", false));
+			}
+		}
+		selectPreview(previewProvider, getPreviewMode());
 	}
+
 	/**
 	 * スキン画像のキャッシュイメージを作成するかどうか
 	 */
@@ -737,8 +716,7 @@ public class Config implements Validatable {
 	}
 
 	public void setDownloader(String downloader) {
-		// An ID alone cannot authorize a tools registration.
-		selectDownloader(downloader, "");
+		this.downloader = ToolRegistry.validId(downloader) ? downloader : "";
 	}
 
 	public String getSongpath() {
@@ -851,10 +829,8 @@ public class Config implements Validatable {
 
 		bga = MathUtils.clamp(bga, 0, 2);
 		bgaExpand = MathUtils.clamp(bgaExpand, 0, 2);
-		if (!bms.player.beatoraja.download.DownloaderManifest.isValidId(downloader)) {
-			selectDownloader("", "");
-		}
-		normalizePreview();
+		setDownloader(downloader);
+		selectPreview(previewProvider, getPreviewMode());
 		setBrewerOptions(brewerSeconds, brewerCacheMiB, brewerQuality, brewerUpgrade);
 
 		songpath = sanitizePath(songpath, SONGPATH_DEFAULT);

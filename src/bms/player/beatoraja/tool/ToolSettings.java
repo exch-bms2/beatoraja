@@ -11,7 +11,7 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
-/** Shared by the launcher and game. Approval belongs to a registration, not just an ID. */
+/** Shared by the launcher and game. */
 public final class ToolSettings {
     private ToolSettings() {}
 
@@ -28,7 +28,7 @@ public final class ToolSettings {
 
     public static void warnIfUnavailable(Path root, Config config) {
         try {
-            if (!config.isPreviewApproved()) throw new IOException("Approval required");
+            if (config.getPreviewProvider().isEmpty()) throw new IOException("No provider selected");
             ExternalToolManager.preview(root.resolve(ToolRegistry.DIRECTORY).resolve(config.getPreviewProvider()));
         } catch (IOException ex) {
             Logger.getGlobal().warning("Preview "+config.getPreviewProvider()+": "+ex.getMessage());
@@ -40,7 +40,7 @@ public final class ToolSettings {
         try {
             return new ToolRegistry().discover(root).stream()
                     .filter(e -> config.getDownloader().equals(e.id()) && compatible(e.tool(),false))
-                    .map(Entry::tool).filter(t -> registration(t).equals(config.getDownloaderApproval()))
+                    .map(Entry::tool)
                     .findFirst();
         } catch (IOException | DirectoryIteratorException ex) {
             Logger.getGlobal().warning("External tools: "+ex.getMessage());
