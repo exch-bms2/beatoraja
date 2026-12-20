@@ -31,6 +31,7 @@ public final class ToolProcess implements AutoCloseable {
     }
 
     private final Process process;
+    public long pid() { return process.pid(); }
     private final Listener listener;
     private final String name;
     private final ConcurrentMap<Long,CompletableFuture<JsonNode>> pending = new ConcurrentHashMap<>();

@@ -58,6 +58,7 @@ public final class PackagedGameSupport {
         Files.copy(root.resolve("skin/default/system.png"), songs.resolve("stage.png"));
         Files.writeString(songs.resolve("smoke.bms"), "#PLAYER 1\n#TITLE Packaged game smoke\n#ARTIST Generated fixture\n"
                 + "#BPM 240\n#PLAYLEVEL 1\n#RANK 2\n#TOTAL 100\n#WAV01 silence.wav\n#BMP01 stage.png\n"
+                + (System.getenv("BMS_TEST_PREVIEW_PLAY") == null ? "" : "#WAV02 tone.wav\n#00001:02\n")
                 + "#00004:01\n#00111:01010101\n#00219:01\n");
         var config = new Config();
         config.setControllerBackend(bms.player.beatoraja.input.controller.ControllerBackend.valueOf(System.getProperty("beatoraja.packagedGameTest.controllerBackend", "JINPUT")));

@@ -180,7 +180,8 @@ public final class ExternalToolsIntegrationTest {
         } finally {
             Files.write(manifest, original);
         }
-        await(ExternalToolsIntegrationTest::noChildren, "Leaked downloader");
+        preview.stop();
+        await(ExternalToolsIntegrationTest::noChildren, "Leaked downloader or preview after screen exit");
         System.out.println("PASS Brewer exit/hang, Dripper hang and recovery");
     }
 
@@ -241,6 +242,8 @@ public final class ExternalToolsIntegrationTest {
     }
 
     private void alternateProvider(SongData song, Path original) throws Exception {
+        preview.stop();
+        await(ExternalToolsIntegrationTest::noChildren, "Provider still active before relocation");
         Path alternate = root.resolve("tools/alternate");
         Path manifest = alternate.resolve("tool.json");
         Files.move(brewer, alternate);
@@ -254,11 +257,13 @@ public final class ExternalToolsIntegrationTest {
         Path other = listen(song);
         check(other.startsWith(cache.resolve("alternate")) && original.startsWith(cache.resolve("bmsbrewer")),
                 "Provider cache collision");
+        config.selectPreview("bmsbrewer",config.getPreviewMode());
+        preview.selectionChanged(null);
+        await(ExternalToolsIntegrationTest::noChildren, "Alternate provider still active after switch");
         BrewerCache.clear(cache.resolve("alternate"));
         check(!Files.exists(other) && Files.exists(original),"Cache clear crossed providers");
         Files.write(manifest,saved);
         Files.move(alternate,brewer);
-        config.selectPreview("bmsbrewer",config.getPreviewMode());
         check(original.equals(listen(song)),"Cache not reused after switch");
         System.out.println("PASS alternate preview provider, selections and isolated cache");
     }

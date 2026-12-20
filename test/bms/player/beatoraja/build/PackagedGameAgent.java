@@ -129,11 +129,86 @@ final class PackagedGameAgentDriver {
             var song = main.getSongDatabase().getSongDatas("title", "Packaged game smoke")[0];
             selector.getBarManager().setBars(null, new bms.player.beatoraja.select.bar.Bar[]{
                     new bms.player.beatoraja.select.bar.SongBar(song)}, 0);
+            // setBars alone bypasses the normal preview wait. Exercise the actual selection timer.
+            selector.selectedBarMoved();
             preview = field(selector, "preview");
             return false;
         }
         if (scenario.startsWith("bmsbrewer")) return Files.exists(evidence.resolve("fault"));
         return field(preview, "audible") != null;
+    }
+
+    private static final String comparison = System.getenv("BMS_TEST_PREVIEW_PLAY");
+    private static int round;
+    private static long started, firstFrame, previousFrame, childPid;
+    private static final long[] intervals = new long[16384];
+    private static int count;
+
+    private static void measureFrame() {
+        var state = main.getCurrentState();
+        if (state == null || state.type == MainStateType.RESULT) return;
+        if (state.type == MainStateType.PLAY && main.getTimer().isTimerOn(bms.player.beatoraja.skin.SkinProperty.TIMER_PLAY)) {
+            long now = System.nanoTime();
+            if (firstFrame == 0) {
+                firstFrame = now;
+                System.err.println("PREVIEW_PLAY_BEGIN " + round + " " + System.currentTimeMillis());
+            } else if (count < intervals.length) intervals[count++] = now - previousFrame;
+            previousFrame = now;
+        }
+        if (phase == 1) Gdx.app.postRunnable(PackagedGameAgentDriver::measureFrame);
+    }
+
+    private static void beginPlay(MainState state) throws Exception {
+        if (comparison != null) {
+            Object process = field(field(preview,"session"),"process");
+            long pid = ((bms.player.beatoraja.tool.ToolProcess)process).pid();
+            if (round > 0) PackagedGameSupport.check((pid == childPid) == comparison.equals("reuse"), "Unexpected session lifetime");
+            childPid = pid;
+            System.err.println("PREVIEW_WORKER " + round + " " + pid);
+            count = 0;
+            firstFrame = 0;
+            started = System.nanoTime();
+            Gdx.app.postRunnable(PackagedGameAgentDriver::measureFrame);
+        }
+        ((bms.player.beatoraja.select.MusicSelector)state).selectSong(BMSPlayerMode.PLAY);
+        phase = 1;
+    }
+
+    private static void reportPlay() {
+        PackagedGameSupport.check(count > 10, "Insufficient frame samples");
+        java.util.Arrays.sort(intervals,0,count);
+        System.err.println("PREVIEW_PLAY_END " + round + " " + System.currentTimeMillis()
+                + " startUs=" + (firstFrame-started)/1000 + " frames=" + count
+                + " medianUs=" + intervals[count/2]/1000 + " p95Us=" + intervals[(int)Math.ceil(count*.95)-1]/1000
+                + " maxUs=" + intervals[count-1]/1000);
+        PackagedGameSupport.check(ProcessHandle.of(childPid).map(ProcessHandle::isAlive).orElse(false)
+                == comparison.equals("reuse"), "Worker lifetime during RESULT");
+    }
+
+    private static boolean returned(MainState state) throws Exception {
+        if (preview == null) {
+            var selector = (bms.player.beatoraja.select.MusicSelector)state;
+            var song = main.getSongDatabase().getSongDatas("title","Packaged game smoke")[0];
+            Path source = root.resolve("test-song/smoke.bms");
+            Path next = source.resolveSibling("return" + round + ".bms");
+            Files.writeString(next, Files.readString(source) + "\n#COMMENT return" + round + "\n");
+            song.setPath(next.toString());
+            selector.getBarManager().setBars(null, new bms.player.beatoraja.select.bar.Bar[]{
+                    new bms.player.beatoraja.select.bar.SongBar(song)}, 0);
+            selector.selectedBarMoved();
+            preview = field(selector, "preview");
+            return false;
+        }
+        if (field(preview,"audible") == null) return false;
+        if (round < 2) {
+            playSeen = false;
+            beginPlay(state);
+            return false;
+        }
+        long pid = ((bms.player.beatoraja.tool.ToolProcess)field(field(preview,"session"),"process")).pid();
+        PackagedGameSupport.check((pid == childPid) == comparison.equals("reuse"),"Unexpected final worker");
+        System.err.println("PREVIEW_RETURN " + pid);
+        return true;
     }
 
     private static void gameTick() throws Exception {
@@ -162,8 +237,7 @@ final class PackagedGameAgentDriver {
                     + "\nclasspath=" + System.getProperty("java.class.path") + "\nrenderer=" + Gdx.gl.glGetString(com.badlogic.gdx.graphics.GL20.GL_RENDERER)
                     + "\nbackend=" + org.lwjgl.glfw.GLFW.glfwGetPlatform() + "\n");
             if (tools) {
-                ((bms.player.beatoraja.select.MusicSelector)state).selectSong(BMSPlayerMode.PLAY);
-                phase = 1;
+                beginPlay(state);
                 return;
             }
             main.setPlayMode(BMSPlayerMode.PLAY);
@@ -171,7 +245,7 @@ final class PackagedGameAgentDriver {
             main.changeState(MainStateType.DECIDE); phase = 1;
         } else if (phase == 1 && state.type == MainStateType.PLAY
                 && main.getTimer().isTimerOn(bms.player.beatoraja.skin.SkinProperty.TIMER_PLAY)) {
-            if (!playSeen && download != null) {
+            if (!playSeen && download != null && round == 0) {
                 PackagedGameSupport.check((downloaderFault || main.getSongDownloadService().isActive(download))
                         && field(preview, "audible") == null, "Expected pending download and stopped preview in PLAY");
                 Files.writeString(evidence.resolve("play-start"), scenario + " preview stopped");
@@ -187,12 +261,18 @@ final class PackagedGameAgentDriver {
         } else if (phase == 1 && state.type == MainStateType.RESULT) {
             PackagedGameSupport.check(playSeen, "Actual PLAY timer/pixels must precede RESULT");
             if (pressed) { key(false); pressed = false; }
+            if (comparison != null) {
+                reportPlay();
+                round++;
+                preview = null;
+            }
             capture("result.png"); main.changeState(MainStateType.MUSICSELECT); phase = 2;
         } else if (phase == 2 && state.type == MainStateType.MUSICSELECT) {
             if (download != null) {
                 if (!downloaderFault && main.getSongDatabase().getSongDatas(new String[]{download.getSha256()}).length != 1) return;
                 Files.writeString(evidence.resolve("tools-pass"), scenario + (downloaderFault ? " preview and PLAY completed" : " downloaded chart registered after PLAY"));
             }
+            if (comparison != null && !returned(state)) return;
             capture("select-after.png");
             PackagedGameSupport.check(inputSeen && inputWorker.isAlive(), "Real input polling thread observed before shutdown");
             Files.writeString(evidence.resolve("game-ready.txt"), "actual SELECT -> DECIDE -> PLAY -> RESULT -> SELECT; normal main.exit requested\n");

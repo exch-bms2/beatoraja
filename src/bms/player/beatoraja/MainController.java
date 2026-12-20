@@ -40,6 +40,7 @@ import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.select.MusicSelector;
+import bms.player.beatoraja.select.PreviewMusicProcessor;
 import bms.player.beatoraja.select.bar.TableBar;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
@@ -77,6 +78,11 @@ public final class MainController {
 	private SkinAdjustmentOverlay skinAdjustment;
 	private MusicDecide decide;
 	private MusicSelector selector;
+	private final PreviewMusicProcessor.GameSession previewSession = new PreviewMusicProcessor.GameSession();
+
+	public PreviewMusicProcessor enterSongPreview() {
+		return previewSession.enter(audio, config);
+	}
 	private MusicResult result;
 	private CourseResult gresult;
 	private KeyConfiguration keyconfig;
@@ -801,6 +807,7 @@ public final class MainController {
 
 	public void dispose() {
 		disposing = true;
+		previewSession.close();
 		if (resourceBackfill != null) {
 			resourceBackfill.shutdown();
 		}

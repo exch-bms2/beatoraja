@@ -149,14 +149,17 @@ public final class BrewerCache {
         try {
             Input local=input;
             if (input.archived!=null) {
+                client.timing.mark("extract");
                 removeStaleSources();
                 source=Files.createTempDirectory(root,"source-");
                 long limit=Math.min(MAX_SOURCE,Files.getFileStore(root).getUsableSpace()-KEEP_FREE);
                 require(limit>0,"Not enough disk space to extract the archive");
                 local=input(SongArchives.extractChartWithAudio(chart,source,limit,active),client);
+                client.timing.mark("extracted");
             }
             Path audio=job.resolve("preview.wav");
             var result = client.generate(local.chart,local.hash,job,mode,options.keySet(),active);
+            client.timing.mark("verify");
             require(result.isObject(),"Missing result");
             if (result.path("reused").asBoolean()) {
                 Shared shared=options.get(result.path("audioKey").textValue());
@@ -179,12 +182,14 @@ public final class BrewerCache {
                 ((ObjectNode)result).set("archive",JSON.valueToTree(Map.of("path",input.archived.archive.toString(),
                         "entry",input.archived.entry,"size",input.archived.size,"mtimeMillis",input.archived.mtimeMillis)));
             }
+            client.timing.mark("store");
             byte[] metadata=JSON.writeValueAsBytes(result);
             require(metadata.length<=LIMIT,"Oversize metadata");
             Files.write(job.resolve("result.json"), metadata, StandardOpenOption.CREATE_NEW);
             if (!active.getAsBoolean()) throw new IOException("Selection changed");
             prune(Files.size(audio)+metadata.length,root.resolve(input.key("fast")));
             Files.move(job,entry);
+            client.timing.mark("stored");
             return wav;
         } finally {
             try {

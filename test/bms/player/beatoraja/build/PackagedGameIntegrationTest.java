@@ -52,6 +52,16 @@ public final class PackagedGameIntegrationTest {
                 sound[i + 1] = (byte)(value >> 8);
             }
             Files.write(sample, sound);
+            if (System.getenv("BMS_TEST_PREVIEW_PLAY") != null) {
+                // A continuous 3-second BGM, routed only to the OpenAL Soft WAV writer.
+                byte[] tone = java.util.Arrays.copyOf(sound,44+44100*6);
+                var header = java.nio.ByteBuffer.wrap(tone).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                header.putInt(4,tone.length-8).putInt(40,tone.length-44);
+                for (int i=44; i<tone.length; i+=sound.length-44)
+                    System.arraycopy(sound,44,tone,i,sound.length-44);
+                Files.write(sample.resolveSibling("tone.wav"),tone);
+                config.getAudioConfig().setBgvolume(0.25f);
+            }
             ExternalToolsFixture.enable(config);
         }
         Files.writeString(configPath, json.toJson(config));
@@ -77,6 +87,19 @@ public final class PackagedGameIntegrationTest {
         environment.put("JAVA_TOOL_OPTIONS", "-javaagent:" + quoted(Path.of(args[2]).toAbsolutePath())
                 + " -Dbeatoraja.packagedGameTest.root=" + quoted(root));
         environment.put("ALSOFT_DRIVERS", "null");
+        if (System.getenv("BMS_TEST_PREVIEW_PLAY") != null) {
+            PackagedGameSupport.check(tools && scenario.equals("normal")
+                    && java.util.Set.of("baseline","reuse").contains(System.getenv("BMS_TEST_PREVIEW_PLAY")),
+                    "Requires normal tools scenario and baseline or reuse");
+            Path conf = root.resolve("wave.conf");
+            Files.writeString(conf, "[general]\nchannels=stereo\nsample-type=int16\n[wave]\nfile="
+                    + evidence.resolve("output.wav") + "\n");
+            environment.put("ALSOFT_CONF",conf.toString());
+            environment.put("ALSOFT_DRIVERS","wave");
+            environment.put("JAVA_TOOL_OPTIONS",environment.get("JAVA_TOOL_OPTIONS")
+                    + " -Dbeatoraja.audioDiagnostics=true -Xlog:gc:file=gc-%p.log:time"
+                    + " -Dbeatoraja.preview.closeOnLeave=" + "baseline".equals(System.getenv("BMS_TEST_PREVIEW_PLAY")));
+        }
         for (String name : new String[]{"HOME", "USERPROFILE"}) environment.put(name, root.resolve("home").toString());
         for (String name : new String[]{"TMPDIR", "TMP", "TEMP"}) environment.put(name, root.resolve("tmp").toString());
         Process launcher = null;

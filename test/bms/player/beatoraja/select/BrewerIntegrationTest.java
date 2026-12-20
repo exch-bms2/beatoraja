@@ -28,7 +28,7 @@ public final class BrewerIntegrationTest {
         }
     }
 
-    private static boolean jobInProgress(Path cache) throws IOException {
+    static boolean jobInProgress(Path cache) throws IOException {
         try (var files=Files.list(cache)) {
             return files.anyMatch(path -> path.getFileName().toString().startsWith("job-"));
         }
@@ -84,7 +84,7 @@ public final class BrewerIntegrationTest {
             song.setPath(chart.toString());
             events.clear();
             processor.start(null);
-            processor.start(song);
+            processor.selectionChanged(song);
             Path played = events.poll(15,TimeUnit.SECONDS);
             check(played!=null && played.startsWith(cache) && Arrays.equals(expected,Files.readAllBytes(played)),"archived selection plays");
             processor.start(null);
@@ -144,11 +144,13 @@ public final class BrewerIntegrationTest {
         Path chart = root.resolve("main.bme"), sample = root.resolve("a.wav"), cache = root.resolve("cache/bmsbrewer");
         var events = new LinkedBlockingQueue<Path>();
         var playing = new AtomicReference<Path>();
+        var loop = new AtomicReference<Boolean>();
         var driver = (AudioDriver) Proxy.newProxyInstance(AudioDriver.class.getClassLoader(),
                 new Class<?>[]{AudioDriver.class}, (proxy,method,params) -> {
                     if (params[0] instanceof SongResource resource) {
                         Path file = resource.localPath().orElseThrow();
                         if (method.getName().equals("play")) {
+                            loop.set((Boolean) params[2]);
                             playing.set(file);
                             events.add(file);
                         }
@@ -176,13 +178,115 @@ public final class BrewerIntegrationTest {
             processor.start(song);
             check(sample.equals(events.poll(5,TimeUnit.SECONDS)) && !Files.exists(cache),"bundled first");
             processor.start(null);
+            check(ProcessHandle.current().children().noneMatch(ProcessHandle::isAlive),"included preview started generator");
             song.setPreview("");
+            config.setBrewerOptions(30,512,"fast",false);
             processor.start(song);
             Path first = events.poll(10,TimeUnit.SECONDS);
             check(first!=null && first.startsWith(cache),"RPC playback");
             byte[] original = Files.readAllBytes(first);
-            processor.start(null);
-            for (int i=0; i<100 && BrewerCache.playing.contains(first); i++) Thread.sleep(20);
+            var child = ProcessHandle.current().children().filter(ProcessHandle::isAlive).findFirst();
+            boolean longIdle = "1".equals(System.getenv("BMS_TEST_PREVIEW_IDLE"));
+            if (longIdle) {
+                check(child.isPresent(),"idle test requires a sessionReuse provider");
+                Thread.sleep(62000);
+                check(child.get().isAlive(),"expired after 60 seconds");
+            }
+            processor.selectionChanged(null);
+            for (int i=0; i<100 && playing.get()!=null; i++) Thread.sleep(20);
+            check(playing.get()==null,"folder stops audio");
+            var folder = Files.createDirectory(root.resolve("other-folder"));
+            Files.copy(sample,folder.resolve("a.wav"));
+            Path warmChart = Files.writeString(folder.resolve("warm.bms"),
+                    "#BPM 120\n#WAV01 a.wav\n#00311:01");
+            var warm = new SongData();
+            warm.setPath(warmChart.toString());
+            processor.selectionChanged(warm);
+            var refreshed = new SongData();
+            refreshed.setPath(warmChart.toString());
+            processor.selectionChanged(refreshed);
+            check(processor.getSongData()==refreshed,"bar refresh");
+            Path secondPreview = events.poll(8,TimeUnit.SECONDS);
+            check(secondPreview!=null && !secondPreview.equals(first),"second miss");
+            if (child.isPresent()) {
+                check(child.get().isAlive() && ProcessHandle.current().children().count()==1,"reuse across folders");
+                System.out.println("PASS folder reuse pid="+child.get().pid()+" longIdle="+longIdle);
+            }
+            processor.stop();
+            if (child.isPresent()) child.get().onExit().get(3,TimeUnit.SECONDS);
+            for (int i=0; i<100 && playing.get()!=null; i++) Thread.sleep(20);
+            check(playing.get()==null,"screen exit stops audio");
+            Path cold = new BrewerCache(root.resolve("cold")).get(warmChart,new BrewerClient(tool),()->true);
+            check(Files.mismatch(cold,secondPreview)==-1,"WAV after folder move");
+            var reference = BrewerClient.JSON.readTree(cold.resolveSibling("result.json").toFile());
+            var actual = BrewerClient.JSON.readTree(secondPreview.resolveSibling("result.json").toFile());
+            for (String field : List.of("start","duration"))
+                check(reference.required(field).equals(actual.required(field)),"selection parity "+field);
+
+            if (child.isPresent()) {
+                for (String setting : List.of("OFF","NONE")) {
+                    var probe = new SongData();
+                    probe.setPath(Files.writeString(root.resolve(setting+".bms"),
+                            "#TITLE "+setting+"\n#BPM 120\n#WAV01 a.wav\n#00201:01").toString());
+                    processor.start(probe);
+                    check(events.poll(8,TimeUnit.SECONDS)!=null,"generated before "+setting);
+                    var running = ProcessHandle.current().children().filter(ProcessHandle::isAlive).findFirst().orElseThrow();
+                    if (setting.equals("OFF")) config.setBmsBrewerEnabled(false);
+                    else config.setSongPreview(Config.SongPreview.NONE);
+                    processor.selectionChanged(null);
+                    running.onExit().get(3,TimeUnit.SECONDS);
+                    config.setBmsBrewerEnabled(true);
+                    config.setSongPreview(Config.SongPreview.LOOP);
+                }
+                processor.start(song);
+                check(first.equals(events.poll(5,TimeUnit.SECONDS)),"cache after disabling");
+                check(ProcessHandle.current().children().noneMatch(ProcessHandle::isAlive),"cache started generator");
+                processor.start(null);
+                for (int i=0; i<100 && playing.get()!=null; i++) Thread.sleep(20);
+            }
+            // Bar events and repeated render ticks must share one deadline per selection.
+            config.setBmsBrewerEnabled(false);
+            config.setSongPreview(Config.SongPreview.ONCE);
+            song.setPreview("a.wav");
+            processor.selectionChanged(song);
+            Thread.sleep(180);
+            processor.selectionChanged(warm);
+            Thread.sleep(15);
+            long selected = System.nanoTime();
+            processor.selectionChanged(song);
+            for (int i=0; i<10; i++) {
+                Thread.sleep(10);
+                processor.selectionChanged(song);
+            }
+            check(sample.equals(events.poll(3,TimeUnit.SECONDS)) && !loop.get()
+                    && System.nanoTime()-selected >= 400_000_000L,"A-B-A OFF included ONCE deadline");
+            config.setSongPreview(Config.SongPreview.NONE);
+            processor.selectionChanged(song);
+            Thread.sleep(450);
+            check(playing.get()==null && events.isEmpty(),"NONE suppresses included preview");
+            config.setSongPreview(Config.SongPreview.LOOP);
+            config.setBmsBrewerEnabled(true);
+            song.setPreview("late.wav");
+            processor.selectionChanged(song);
+            Thread.sleep(200);
+            Path late = Files.copy(sample,root.resolve("late.wav"));
+            check(late.equals(events.poll(3,TimeUnit.SECONDS)) && loop.get(),"late included beats cache");
+            song.setPreview("");
+            selected = System.nanoTime();
+            processor.selectionChanged(song);
+            check(first.equals(events.poll(3,TimeUnit.SECONDS)) && System.nanoTime()-selected >= 400_000_000L,
+                    "cache deadline");
+            processor.selectionChanged(null);
+            var scroll = new SongData();
+            scroll.setPath(Files.writeString(root.resolve("scroll.bms"),"#TITLE scroll\n#BPM 120\n#WAV01 a.wav\n#00611:01").toString());
+            processor.selectionChanged(scroll);
+            Thread.sleep(75);
+            processor.selectionChanged(null);
+            check(events.poll(500,TimeUnit.MILLISECONDS)==null &&
+                    ProcessHandle.current().children().noneMatch(ProcessHandle::isAlive),"scroll launched provider");
+            processor.stop();
+
+            config.setBrewerOptions(30,512,"fast",true);
             var client = new BrewerClient(tool);
             var store = new BrewerCache(cache);
             check(first.equals(store.get(chart,client,()->false)),"cache hit without launching tool");
@@ -258,10 +362,8 @@ public final class BrewerIntegrationTest {
                         .path("reused").asBoolean(),"equivalent lane variant reused");
                 check(Arrays.equals(Files.readAllBytes(alias),Files.readAllBytes(best.audio())),"shared WAV");
                 looping.selectionChanged(other);
-                looping.start(other);
                 check(alias.equals(events.poll(5,TimeUnit.SECONDS)),"first selection of variant");
                 looping.selectionChanged(song);
-                looping.start(song);
                 check(events.poll(500,TimeUnit.MILLISECONDS)==null && alias.equals(playing.get()),"shared playback continuity");
                 Files.writeString(second,"#BPM 120\n#WAV01 a.wav\n#00111:01");
                 Path different=store.get(second,client,"quality",()->true);
@@ -283,16 +385,15 @@ public final class BrewerIntegrationTest {
             var thirdSong = new SongData();
             thirdSong.setPath(third.toString());
             try {
-                interruptible.start(thirdSong);
+                interruptible.selectionChanged(thirdSong);
                 check(backup.equals(events.poll(5,TimeUnit.SECONDS)),"FAST after failed quality");
                 long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
                 while (!jobInProgress(cache) && System.nanoTime()<deadline) Thread.sleep(10);
                 check(jobInProgress(cache),"quality upgrade started");
                 interruptible.selectionChanged(song);
-                interruptible.start(song);
                 check(store.best(chart,client).audio().equals(events.poll(5,TimeUnit.SECONDS)),"new selection priority");
                 check(store.best(third,client).mode().equals("fast") && !jobInProgress(cache),"cancelled upgrade");
-                interruptible.start(thirdSong);
+                interruptible.selectionChanged(thirdSong);
                 check(backup.equals(events.poll(5,TimeUnit.SECONDS)),"resume FAST");
                 deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
                 while (!jobInProgress(cache) && System.nanoTime()<deadline) Thread.sleep(10);
@@ -306,6 +407,9 @@ public final class BrewerIntegrationTest {
             Path standard = store.get(third,client,"standard",()->true);
             check(store.best(third,client).audio().equals(standard),"STANDARD before FAST");
             archives(root,cache,client,processor,events);
+            processor.stop();
+            PreviewSessionTest.verify(root);
+            PreviewSessionTest.transitions(root,driver,client,events);
             System.out.println("BrewerIntegrationTest passed");
         } finally {
             processor.stop();
