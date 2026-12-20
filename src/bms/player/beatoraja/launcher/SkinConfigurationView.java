@@ -68,6 +68,16 @@ public class SkinConfigurationView implements Initializable {
 	private Map<CustomOffset, Spinner<Integer>[]> offsetbox = new HashMap<CustomOffset, Spinner<Integer>[]>();
 	private Map<CustomNumber, Spinner<Integer>> numberbox = new HashMap<CustomNumber, Spinner<Integer>>();
 	private ComboBox<Integer> notesOffsetCenter;
+	private final Map<String, Control> settingControls = new LinkedHashMap<>();
+
+	private void collectSettings(SkinConfig.Property property) {
+		settingControls.forEach((id, control) -> {
+			String value = control instanceof ColorPicker picker
+					? "#" + picker.getValue().toString().substring(2).toUpperCase(Locale.ROOT)
+					: ((TextField) control).getText();
+			property.putSetting(id,value);
+		});
+	}
 
 	@Override
 	public void initialize(URL location, ResourceBundle resources) {
@@ -94,6 +104,7 @@ public class SkinConfigurationView implements Initializable {
 				o.name = option.name;
 				if(index != optionbox.get(option).getItems().size() - 1) {
 					o.value = option.option[index];
+					o.choice = option.choice(o.value);
 				} else {
 					o.value = OPTION_RANDOM_VALUE;
 				}
@@ -153,6 +164,7 @@ public class SkinConfigurationView implements Initializable {
 			property.setNotesOffsetCenter(notesOffsetCenter.getValue());
 		}
 
+		collectSettings(property);
 		return property;
 	}
 
@@ -352,6 +364,9 @@ public class SkinConfigurationView implements Initializable {
 		if(property == null) {
 			property = new SkinConfig.Property();
 		}
+		header.settings().restore(property);
+		settingControls.clear();
+		Map<javafx.scene.Node,Map<String,String>> conditions = new LinkedHashMap<>();
 		VBox main = new VBox();
 		
 		List items = new ArrayList();
@@ -382,6 +397,7 @@ public class SkinConfigurationView implements Initializable {
 		numberbox.clear();
 		
 		for(Object item : items) {
+			int firstRow = main.getChildren().size();
 			if(item instanceof CustomOption) {
 				// Option項目生成
 				final CustomOption option = (CustomOption) item;
@@ -418,7 +434,7 @@ public class SkinConfigurationView implements Initializable {
 					combo.getSelectionModel().select(selection);
 				}
 
-				Label label = new Label(option.name);
+				Label label = new Label(option.label);
 				label.setMinWidth(250.0);
 				hbox.getChildren().addAll(label, combo);
 				optionbox.put(option, combo);
@@ -476,7 +492,7 @@ public class SkinConfigurationView implements Initializable {
 						combo.getSelectionModel().select(0);
 					}
 
-					Label label = new Label(file.name);
+					Label label = new Label(file.label);
 					label.setMinWidth(250.0);
 					hbox.getChildren().addAll(label, combo);
 					filebox.put(file, combo);
@@ -489,7 +505,7 @@ public class SkinConfigurationView implements Initializable {
 				// Offset項目生成
 				final String[] values = {"x","y","w","h","r","a"};
 				HBox hbox = new HBox();
-				Label label = new Label(option.name);
+				Label label = new Label(option.label);
 				label.setMinWidth(250.0);
 				hbox.getChildren().add(label);
 
@@ -552,7 +568,7 @@ public class SkinConfigurationView implements Initializable {
 				spinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(number.min, number.max, value, 1));
 				spinner.setPrefWidth(100);
 				spinner.setEditable(true);
-				Label label = new Label(number.name);
+				Label label = new Label(number.label);
 				label.setMinWidth(250.0);
 				numberbox.put(number, spinner);
 				main.getChildren().add(new HBox(label, spinner));
@@ -564,8 +580,64 @@ public class SkinConfigurationView implements Initializable {
 				hbox.getChildren().add(label);
 				main.getChildren().add(hbox);
 			}
+			if (item instanceof CustomItem custom && custom.visibleWhen != null)
+				for (int i = firstRow; i < main.getChildren().size(); i++)
+					conditions.put(main.getChildren().get(i),custom.visibleWhen);
 		}
 
+		for (var item : header.settings().items()) {
+			String value = header.settings().read(property,item.id);
+			Control editor = "color".equals(item.type) ? new ColorPicker(javafx.scene.paint.Color.web(value)) : new TextField(value);
+			settingControls.put(item.id,editor);
+			var label = new Label(item.name);
+			label.setMinWidth(250);
+			var row = new HBox(label,editor);
+			main.getChildren().add(row);
+			if (item.visibleWhen != null) conditions.put(row,item.visibleWhen);
+		}
+		for (var preset : header.settings().presets()) {
+			var button = new Button(preset.name);
+			button.setOnAction(event -> {
+				var draft = getProperty();
+				header.settings().apply(draft,preset);
+				skinconfig.setContent(create(header,draft));
+			});
+			main.getChildren().add(button);
+			if (preset.visibleWhen != null) conditions.put(button,preset.visibleWhen);
+		}
+		if (!conditions.isEmpty()) {
+			// Keep hidden controls alive so toggling a condition never drops user values.
+			Runnable refresh = () -> {
+				var snapshot = new SkinConfig.Property();
+				collectSettings(snapshot);
+				snapshot.setOption(optionbox.entrySet().stream().map(e -> {
+					var item = e.getKey();
+					int index = e.getValue().getSelectionModel().getSelectedIndex();
+					var entry = new SkinConfig.Option();
+					entry.name = item.name;
+					entry.value = index < 0 || index >= item.option.length ? OPTION_RANDOM_VALUE : item.option[index];
+					return entry;
+				}).toArray(SkinConfig.Option[]::new));
+				snapshot.setNumber(numberbox.entrySet().stream().map(e -> {
+					var entry = new SkinConfig.NumberValue();
+					entry.name = e.getKey().name;
+					entry.value = e.getValue().getValue();
+					return entry;
+				}).toArray(SkinConfig.NumberValue[]::new));
+				conditions.forEach((row,when) -> {
+					boolean visible = header.settings().visible(snapshot,when);
+					row.setVisible(visible);
+					row.setManaged(visible);
+				});
+			};
+			optionbox.values().forEach(box -> box.getSelectionModel().selectedIndexProperty().addListener(o -> refresh.run()));
+			numberbox.values().forEach(box -> box.valueProperty().addListener(o -> refresh.run()));
+			for (var control : settingControls.values()) {
+				if (control instanceof ColorPicker picker) picker.valueProperty().addListener(o -> refresh.run());
+				else ((TextField)control).textProperty().addListener(o -> refresh.run());
+			}
+			refresh.run();
+		}
 		return main;
 	}
 	

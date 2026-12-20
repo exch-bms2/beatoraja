@@ -1251,6 +1251,16 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 	}
 
 	private void exportSkinPropertyToTable(SkinHeader header, SkinConfig.Property property, Function<String, String> filePathGetter, LuaTable table) {
+		var settings = header.settings();
+		settings.restore(property);
+		var colors = new LuaTable();
+		var strings = new LuaTable();
+		for (var item : settings.items()) {
+			var target = "color".equals(item.type) ? colors : strings;
+			target.set(item.id,settings.read(property,item.id));
+		}
+		table.set("color",colors);
+		table.set("string",strings);
 		LuaTable file_path = new LuaTable();
 		for (SkinConfig.FilePath file : property.getFile()) {
 			file_path.set(file.name, file.path);
@@ -1265,14 +1275,17 @@ public class SkinLuaAccessor implements com.badlogic.gdx.utils.Disposable {
 
 		LuaTable options = new LuaTable();
 		LuaTable enabled_options = new LuaTable();
+		LuaTable choices = new LuaTable();
 		
 		for (CustomOption option : header.getCustomOptions()) {
 			int opvalue = option.getSelectedOption();
 			options.set(option.name, opvalue);
+			if (option.choice(opvalue) != null) choices.set(option.name,option.choice(opvalue));
 			enabled_options.insert(enabled_options.length() + 1, LuaInteger.valueOf(opvalue));				
 		}
 
 		table.set("option", options);
+		table.set("choice", choices);
 		table.set("enabled_options", enabled_options);
 
 		LuaTable offsets = new LuaTable();

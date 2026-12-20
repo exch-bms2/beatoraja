@@ -161,7 +161,11 @@ public final class SkinHeader {
 		this.categories = categories;
 	}
 	
+	private final SkinSettings settings = new SkinSettings(this);
+	public SkinSettings settings() { return settings; }
+
 	public void setSkinConfigProperty(SkinConfig.Property property) {
+		settings.restore(property);
 		var requiredFiles = SkinCustomization.resolveRequiredFiles(this, property.getRequiredSelection());
 		for (SkinHeader.CustomOption customOption : getCustomOptions()) {
 			int op = customOption.getDefaultOption();
@@ -274,9 +278,11 @@ public final class SkinHeader {
 		 * カスタムファイル名称
 		 */
 		public final String name;
-		
+		public String label;
+		public Map<String,String> visibleWhen;
+
 		public CustomItem(String name) {
-			this.name = name;
+			this.name = label = name;
 		}
 	}
 	
@@ -293,6 +299,13 @@ public final class SkinHeader {
 		 * 各オプションID
 		 */
 		public final int[] option;
+		public String[] choices;
+
+		public String choice(int value) {
+			if (choices != null) for (int i = 0; i < option.length; i++)
+				if (option[i] == value) return choices[i];
+			return null;
+		}
 		/**
 		 * 各オプション名
 		 */
@@ -320,7 +333,7 @@ public final class SkinHeader {
 
 		public int getDefaultOption() {
 			for (int i = 0; i < option.length; i++) {
-				if (contents[i].equals(def))
+				if (def != null && (def.equals(contents[i]) || choices != null && def.equals(choices[i])))
 					return option[i];
 			}
 			return option.length > 0 ? option[0] : SkinProperty.OPTION_RANDOM_VALUE;

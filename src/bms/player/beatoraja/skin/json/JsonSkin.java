@@ -24,6 +24,10 @@ public class JsonSkin {
 		public int finishmargin = 0;
 
 		public Category[] category = new Category[0];
+		public SkinList[] list = new SkinList[0];
+		public RowTemplate[] rowTemplate = new RowTemplate[0];
+		public Setting[] setting = new Setting[0];
+		public Preset[] preset = new Preset[0];
 		public Property[] property = new Property[0];
 		public Filepath[] filepath = new Filepath[0];
 		public Offset[] offset = new Offset[0];
@@ -63,7 +67,32 @@ public class JsonSkin {
 		public Destination[] destination;
 	}
 	
+	public static final class Values extends java.util.LinkedHashMap<String,String> {}
+
+	public static class SkinList {
+		public String id, source, template;
+		public int x, y, visibleRows, rowHeight;
+		public boolean scroll = true;
+	}
+
+	public static class RowTemplate {
+		public String id;
+		public Destination[] destination = new Destination[0];
+	}
+
+	public static class Setting {
+		public String id, name, type, def;
+		public Values visibleWhen;
+	}
+
+	public static class Preset {
+		public String id, name;
+		public Values values, visibleWhen;
+	}
+
 	public static class Property {
+		public String id;
+		public Values visibleWhen;
 		public String category;
 		public String name;
 		public PropertyItem[] item = new PropertyItem[0];
@@ -71,11 +100,14 @@ public class JsonSkin {
 	}
 
 	public static class PropertyItem {
+		public String id;
 		public String name;
 		public int op;
 	}
 
 	public static class Filepath {
+		public String id;
+		public Values visibleWhen;
 		public String category;
 		public String name;
 		public String path;
@@ -83,6 +115,8 @@ public class JsonSkin {
 	}
 
 	public static class Offset {
+		public String saveId;
+		public Values visibleWhen;
 		public String category;
 		public String name;
 		public int id;
@@ -98,6 +132,8 @@ public class JsonSkin {
 	 * スキン設定画面で編集する数値オプション (JSON/Luaのキーは "number")
 	 */
 	public static class CustomNumber {
+		public String id;
+		public Values visibleWhen;
 		public String category;
 		public String name;
 		public int min;
@@ -128,7 +164,7 @@ public class JsonSkin {
 	}
 
 	public static class ThemeColor {
-		public String id, value;
+		public String id, value, setting;
 	}
 
 	public static class Group {
@@ -224,6 +260,7 @@ public class JsonSkin {
 	}
 
 	public static class Text {
+		transient String item;
 		public String id;
 		public String font;
 		public int size;
@@ -232,6 +269,7 @@ public class JsonSkin {
 		public StringProperty value;
 		public StringWriter event;
 		public String constantText;
+		public String setting;
 		public boolean editable = false;
 		public boolean wrapping = false;
 		public int overflow = SkinText.OVERFLOW_OVERFLOW;
@@ -493,7 +531,14 @@ public class JsonSkin {
 		public Destination graph;
 	}
 
-	public static class Destination extends Pointer {
+	public static class Destination extends Pointer implements Cloneable {
+		public String when, action;
+		transient StringProperty rowValue;
+		transient Event rowEvent;
+		Destination copy() {
+			try { return (Destination)clone(); }
+			catch (CloneNotSupportedException impossible) { throw new AssertionError(impossible); }
+		}
 		public String id;
 		public int blend;
 		public int filter;
@@ -549,7 +594,11 @@ public class JsonSkin {
 		public int h;
 	}
 
-	public static class Animation {
+	public static class Animation implements Cloneable {
+		Animation copy() {
+			try { return (Animation)clone(); }
+			catch (CloneNotSupportedException impossible) { throw new AssertionError(impossible); }
+		}
 		public String color, easing;
 		public int time = Integer.MIN_VALUE;
 

@@ -28,7 +28,7 @@ The JSON form uses the same top-level key and fields:
 
 ## Fields
 
-- `name`: key of the saved value and the label shown to the player. Required.
+- `name`: display label and default storage key. Set `id` for a [stable storage key](skin-settings.md).
 - `min`, `max`: inclusive integer range. A reversed range is swapped.
 - `def`: default, clamped to the range. Used until the player changes the value.
 - `category`: optional, as for the other custom items.
@@ -39,7 +39,7 @@ clamped when the skin loads.
 
 ## Reading the value in Lua
 
-`skin_config.number[name]` holds the saved value, or `def` when nothing is saved.
+`skin_config.number[id or name]` holds the saved value, or `def` when nothing is saved.
 This is currently the only way to read a number: JSON skins can declare and edit numbers,
 but have no reference that uses them.
 

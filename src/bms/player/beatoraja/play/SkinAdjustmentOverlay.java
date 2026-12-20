@@ -161,7 +161,7 @@ public final class SkinAdjustmentOverlay implements Disposable {
         String[] captions = {"X", "Y", "Width", "Height"};
         for (var edit : session.offsets) {
             if (!edit.allowed(0) && !edit.allowed(1) && !edit.allowed(2) && !edit.allowed(3)) continue;
-            rows.add(new Label(edit.definition.name, labelStyle)).colspan(4).left().row();
+            rows.add(new Label(edit.definition.label, labelStyle)).colspan(4).left().row();
             for (int axis = 0; axis < captions.length; axis++) {
                 if (!edit.allowed(axis)) continue;
                 final int index = axis;
@@ -189,7 +189,7 @@ public final class SkinAdjustmentOverlay implements Disposable {
             }
             names.add("Random");
             if (current == OPTION_RANDOM_VALUE) selected = length;
-            addChoice(rows, option.name, names, selected, labelStyle, buttonStyle,
+            addChoice(rows, option.label, names, selected, labelStyle, buttonStyle,
                     index -> session.selectOption(option.name, index == length ? OPTION_RANDOM_VALUE : option.option[index]));
         }
         for (var file : skin.header.getCustomFiles()) {
@@ -197,7 +197,7 @@ public final class SkinAdjustmentOverlay implements Disposable {
             if (choices.isEmpty()) continue;
             String current = session.file(file.name, SkinCustomization.defaultFile(file, choices));
             choices.add(SkinCustomization.RANDOM_FILE);
-            addChoice(rows, file.name, choices, choices.indexOf(current), labelStyle, buttonStyle,
+            addChoice(rows, file.label, choices, choices.indexOf(current), labelStyle, buttonStyle,
                     index -> session.selectFile(file.name, choices.get(index)));
         }
         if (!rows.hasChildren()) return;

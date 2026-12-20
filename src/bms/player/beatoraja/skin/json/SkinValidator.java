@@ -40,6 +40,7 @@ public final class SkinValidator {
         List<String> issues = new ArrayList<>();
         if (skin.destination != null) {
             try {
+                KeyList.expand(skin,type);
                 new SkinUi(skin);
             } catch (IllegalArgumentException e) {
                 issues.add(e.getMessage());
@@ -109,7 +110,7 @@ public final class SkinValidator {
         for (var judge : skin.judge) embedded.add(judge.id);
         Set<String> objects = new HashSet<>();
         for (var field : JsonSkin.Skin.class.getFields()) {
-            if (Set.of("destination", "font", "source", "color").contains(field.getName())) continue;
+            if (Set.of("destination", "font", "source", "color", "setting", "preset", "rowTemplate", "number", "property", "filepath").contains(field.getName())) continue;
             try {
                 Object value = field.get(skin);
                 if (value == null) continue;

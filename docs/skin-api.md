@@ -1,5 +1,7 @@
 # スキン API 第2世代
 
+[設定と動的リスト](skin-settings.md) では `setting_id`、`setting_color`、`setting_string`、`visible_when`、`preset`、`keyconfig.list` の宣言と使用例を説明します。
+
 ## 互換性の宣言
 
 JSON と Lua のヘッダーで、スキンが必要とする機能を指定できます。次の例は Lua 用です。

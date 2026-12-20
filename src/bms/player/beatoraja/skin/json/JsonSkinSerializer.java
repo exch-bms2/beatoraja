@@ -33,6 +33,10 @@ public class JsonSkinSerializer {
 
 	public void setSerializers(Json json, HashSet<Integer> enabledOptions, Path path) {
 		Class[] classes = {
+				JsonSkin.SkinList.class,
+				JsonSkin.RowTemplate.class,
+				JsonSkin.Setting.class,
+				JsonSkin.Preset.class,
 				JsonSkin.Property.class,
 				JsonSkin.Filepath.class,
 				JsonSkin.Offset.class,
@@ -71,6 +75,10 @@ public class JsonSkinSerializer {
 		}
 
 		Class[] array_classes = {
+				JsonSkin.SkinList[].class,
+				JsonSkin.RowTemplate[].class,
+				JsonSkin.Setting[].class,
+				JsonSkin.Preset[].class,
 				JsonSkin.Property[].class,
 				JsonSkin.Filepath[].class,
 				JsonSkin.Offset[].class,
@@ -102,6 +110,13 @@ public class JsonSkinSerializer {
 			json.setSerializer(c, new ArraySerializer<>(enabledOptions, path));
 		}
 
+		json.setSerializer(JsonSkin.Values.class, new Json.ReadOnlySerializer<JsonSkin.Values>() {
+			@Override public JsonSkin.Values read(Json json, JsonValue value, Class type) {
+				var values = new JsonSkin.Values();
+				for (var item : value) values.put(item.name, item.asString());
+				return values;
+			}
+		});
 		json.setSerializer(JsonSkin.FontFallback.class, new FontFallbackSerializer());
 		json.setSerializer(BooleanProperty.class, new LuaScriptSerializer<>(SkinLuaAccessor::loadBooleanProperty,
 				BooleanPropertyFactory::getBooleanProperty, BooleanPropertyFactory::getBooleanProperty));

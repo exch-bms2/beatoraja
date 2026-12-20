@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.json;
 
+import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.play.SkinGauge;
 import bms.player.beatoraja.result.SkinGaugeGraphObject;
 import bms.player.beatoraja.select.SkinDistributionGraph;
@@ -388,7 +389,7 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 		// text
 		for (JsonSkin.Text text : sk.text) {
 			if (dst.id.equals(text.id)) {
-				obj = createText(text, p);
+				obj = createText(text, p, dst.rowValue);
 				return obj;
 			}
 		}
@@ -629,11 +630,15 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 	}
 
 	protected SkinText createText(JsonSkin.Text text, Path skinPath) {
+		return createText(text,skinPath,null);
+	}
+
+	private SkinText createText(JsonSkin.Text text, Path skinPath, StringProperty rowValue) {
 		for (JsonSkin.Font font : loader.sk.font) {
 			if (font.id.equals(text.font)) {
 				Path path = skinPath.getParent().resolve(font.path);
 				SkinText skinText;
-				StringProperty property = text.value;
+				StringProperty property = rowValue != null ? rowValue : text.value;
 				if (property == null) {
 					property = StringPropertyFactory.getStringProperty(text.ref);
 				}
@@ -686,6 +691,10 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 				}
 				skinText.setConstantText(text.constantText);
 				StringWriter writer = text.event != null ? text.event : StringPropertyFactory.getStringWriter(text.ref);
+				if (writer == null && text.value == null && loader.sk.type == SkinType.SKIN_SELECT.getId()
+						&& text.ref >= SkinProperty.STRING_SKIN_CUSTOMIZE_ITEM1 && text.ref <= SkinProperty.STRING_SKIN_CUSTOMIZE_ITEM10) {
+					writer = SkinConfiguration.settingWriter(text.ref - SkinProperty.STRING_SKIN_CUSTOMIZE_ITEM1);
+				}
 				skinText.setWriter(writer);
 				skinText.setEditable(text.editable || (text.event == null && writer != null));
 				skinText.setAlign(text.align);

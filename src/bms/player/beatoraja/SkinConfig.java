@@ -81,8 +81,27 @@ public class SkinConfig implements Validatable {
 		 */
 		private Offset[] offset = new Offset[0];
 		/**
-		 * 設定項目名-カスタム数値のセット
+		 * 設定IDと色・文字列のセット
 		 */
+		private SettingValue[] setting = new SettingValue[0];
+
+		public SettingValue[] getSetting() { return setting; }
+		public void setSetting(SettingValue[] values) { setting = values != null ? values : new SettingValue[0]; }
+
+		public void putSetting(String id, String value) {
+			for (var entry : setting) {
+				if (id.equals(entry.id)) {
+					entry.value = value;
+					return;
+				}
+			}
+			setting = java.util.Arrays.copyOf(setting, setting.length + 1);
+			var entry = setting[setting.length - 1] = new SettingValue();
+			entry.id = id;
+			entry.value = value;
+		}
+
+		/** 設定項目名-カスタム数値のセット */
 		private NumberValue[] number = new NumberValue[0];
 		private int notesOffsetCenter;
 		private int[] noteAdjustment;
@@ -103,6 +122,7 @@ public class SkinConfig implements Validatable {
 			candidate.file = selection == null ? file.clone() : merge(file, selection.files, f -> f.name, FilePath[]::new);
 			candidate.offset = offset.clone();
 			candidate.number = number.clone();
+			for (var entry : setting) candidate.putSetting(entry.id, entry.value);
 			candidate.notesOffsetCenter = notesOffsetCenter;
 			candidate.setNoteAdjustment(noteAdjustment);
 			candidate.requiredSelection = selection;
@@ -203,6 +223,8 @@ public class SkinConfig implements Validatable {
 				number = new NumberValue[0];
 			}
 			number = Validatable.removeInvalidElements(number);
+			setSetting(setting);
+			setting = Validatable.removeInvalidElements(setting);
 
 			return true;
 		}
@@ -229,7 +251,13 @@ public class SkinConfig implements Validatable {
 		}
 	}
 
+	public static final class SettingValue implements Validatable {
+		public String id, value;
+		@Override public boolean validate() { return id != null && !id.isBlank() && value != null; }
+	}
+
 	public static class Option implements Validatable {
+		public String choice;
 		public String name;
 		public int value;
 

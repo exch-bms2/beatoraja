@@ -14,6 +14,8 @@ import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
 import com.badlogic.gdx.utils.IntMap;
 import bms.player.beatoraja.skin.json.JSONSkinLoader;
+import bms.player.beatoraja.skin.json.JsonSkin;
+import bms.player.beatoraja.skin.property.StringWriter;
 import bms.player.beatoraja.skin.lr2.LR2SkinHeaderLoader;
 import bms.player.beatoraja.skin.lua.LuaSkinLoader;
 import bms.player.beatoraja.preview.PreviewContext;
@@ -87,7 +89,7 @@ public class SkinConfiguration extends MainState {
 	public void render() {
 		if (watcher.changed()) hotReload();
 
-		if (main.getInputProcessor().isControlKeyPressed(ControlKeys.ESCAPE)) {
+		if (!getSkin().isTextInputActive() && main.getInputProcessor().isControlKeyPressed(ControlKeys.ESCAPE)) {
 			main.saveConfig();
 			main.changeState(MainStateType.MUSICSELECT);
 		}
@@ -95,12 +97,16 @@ public class SkinConfiguration extends MainState {
 
 	public void input() {
 		BMSPlayerInputProcessor input = main.getInputProcessor();
-		if (player.isIndependentPlaySides() && PlaySide.supports(type) && !getSkin().isTextInputActive()
+		if (getSkin().isTextInputActive()) {
+			input.resetScroll();
+			return;
+		}
+		if (player.isIndependentPlaySides() && PlaySide.supports(type)
 				&& input.isActivated(KeyboardShortcut.SWITCH_SKIN_SIDE)) {
 			changeSkinType(type, side.other());
 		}
-		if (!getSkin().isTextInputActive() && input.isActivated(KeyboardShortcut.PREVIEW_RELOAD)) hotReload();
-		if (previewContext != null && !getSkin().isTextInputActive()) {
+		if (input.isActivated(KeyboardShortcut.PREVIEW_RELOAD)) hotReload();
+		if (previewContext != null) {
 			if (input.isActivated(KeyboardShortcut.PREVIEW_RESTART)) {
 				restartPreview();
 			}
@@ -275,15 +281,36 @@ public class SkinConfiguration extends MainState {
 			config.setProperties(new SkinConfig.Property());
 		}
 		try {
+			selectedSkinHeader.settings().restore(config.getProperties());
 			updateCustomOptions();
 			updateCustomFiles();
 			updateCustomOffsets();
 			updateCustomNumbers();
+			var settings = selectedSkinHeader.settings();
+			for (var item : settings.items()) if (settings.visible(config.getProperties(),item.visibleWhen))
+				customOptions.add(new SettingItem(item));
+			for (var preset : settings.presets()) if (settings.visible(config.getProperties(),preset.visibleWhen))
+				customOptions.add(new PresetItem(preset));
 		} catch (RuntimeException e) {
 			// 選択肢のない設定やファイル名として扱えない指定など。読めた項目だけを出す。 / Broken skin settings: keep the items read so far.
 			Logger.getGlobal().warning("スキンの設定項目を読み込めませんでした : " + config.getPath() + " : " + e);
 		}
-		customOptionOffsetMax = Math.max(0, customOptions.size() - skin.getCustomPropertyCount());
+		customOptionOffsetMax = Math.max(0, customOptions.size() - (skin == null ? 6 : skin.getCustomPropertyCount()));
+	}
+
+	private void settingsChanged() {
+		if (selectedSkinHeader == null) return;
+		if (selectedSkinHeader.settings().enabled()) {
+			int previous = customOptionOffset;
+			refreshOptions();
+			customOptionOffset = Math.min(previous,customOptionOffsetMax);
+		}
+		reloadSelectedSkinPreview();
+	}
+
+	private boolean visible(SkinHeader.CustomItem item, CustomItemBase row) {
+		row.label = item.label;
+		return selectedSkinHeader.settings().visible(config.getProperties(),item.visibleWhen);
 	}
 
 	private void saveSkinHistory() {
@@ -355,7 +382,7 @@ public class SkinConfiguration extends MainState {
 			optionAddedRandom[option.option.length] = OPTION_RANDOM_VALUE;
 
 			CustomOptionItem item = new CustomOptionItem(option.name, contentsAddedRandom, optionAddedRandom, selection);
-			customOptions.add(item);
+			if (visible(option,item)) customOptions.add(item);
 		}
 	}
 
@@ -416,7 +443,7 @@ public class SkinConfiguration extends MainState {
 					setFilePath(file.name, selection);
 				}
 				CustomFileItem item = new CustomFileItem(file.name, items, selection);
-				customOptions.add(item);
+				if (visible(file,item)) customOptions.add(item);
 			} catch (IOException e) {
 				e.printStackTrace();
 			}
@@ -446,7 +473,10 @@ public class SkinConfiguration extends MainState {
 			for(int i = 0; i < 6; i++) {
 				if(b[i]) {
 					CustomOffsetItem item = new CustomOffsetItem(option.name, values[i], i, -9999, 9999, v[i]);
-					customOptions.add(item);
+					if (visible(option,item)) {
+						item.label += " - " + values[i];
+						customOptions.add(item);
+					}
 				}
 			}
 		}
@@ -466,7 +496,8 @@ public class SkinConfiguration extends MainState {
 			if (!stored) {
 				setCustomNumber(number.name, value);
 			}
-			customOptions.add(new CustomNumberItem(number.name, number.min, number.max, value));
+			var item = new CustomNumberItem(number.name, number.min, number.max, value);
+			if (visible(number,item)) customOptions.add(item);
 		}
 	}
 
@@ -487,9 +518,13 @@ public class SkinConfiguration extends MainState {
 	}
 
 	private void setCustomOption(String name, int value) {
+		String choice = null;
+		if (selectedSkinHeader != null) for (var o : selectedSkinHeader.getCustomOptions())
+			if (name.equals(o.name)) choice = o.choice(value);
 		for (SkinConfig.Option option : config.getProperties().getOption()) {
 			if (option.name.equals(name)) {
 				option.value = value;
+				option.choice = choice;
 				return;
 			}
 		}
@@ -499,6 +534,7 @@ public class SkinConfiguration extends MainState {
 		options[length] = new SkinConfig.Option();
 		options[length].name = name;
 		options[length].value = value;
+		options[length].choice = choice;
 		config.getProperties().setOption(options);
 	}
 
@@ -840,6 +876,7 @@ public class SkinConfiguration extends MainState {
 
 	private abstract static class CustomItemBase {
 		protected final String categoryName;
+		String label;
 		protected final int min;
 		protected final int max;
 		protected int value;
@@ -858,7 +895,7 @@ public class SkinConfiguration extends MainState {
 		}
 
 		public String getCategoryName() {
-			return categoryName;
+			return label == null ? categoryName : label;
 		}
 
 		public int getMin() {
@@ -880,6 +917,71 @@ public class SkinConfiguration extends MainState {
 		public abstract void setValue(int value);
 	}
 
+	private final class PresetItem extends CustomItemBase {
+		private final JsonSkin.Preset preset;
+
+		PresetItem(JsonSkin.Preset preset) {
+			super(preset.name,1);
+			this.preset = preset;
+			displayValue = "適用";
+		}
+
+		public void setValue(int ignored) {
+			selectedSkinHeader.settings().apply(config.getProperties(),preset);
+			settingsChanged();
+		}
+	}
+
+	/** Bind the visible row once, so an edit never lands on a different setting after scrolling. */
+	public static StringWriter settingWriter(int index) {
+		return new StringWriter() {
+			@Override public void set(MainState state, String value) {
+				StringWriter writer = bind(state);
+				if (writer != null) writer.set(state, value);
+			}
+
+			@Override public StringWriter bind(MainState state) {
+				if (!(state instanceof SkinConfiguration view) || view.customOptions == null) return null;
+				int i = view.customOptionOffset + index;
+				if (i < 0 || i >= view.customOptions.size()
+						|| !(view.customOptions.get(i) instanceof SettingItem row)) return null;
+				var header = view.selectedSkinHeader;
+				var target = view.config;
+				return (current, value) -> {
+					if (current == view && view.config == target && view.selectedSkinHeader == header)
+						row.commit(value);
+				};
+			}
+		};
+	}
+
+	private static final String[] PALETTE = {"#E9B98F", "#92D9CC", "#94BEFF", "#D5A8FF", "#FF9696", "#FFFFFF"};
+
+	private final class SettingItem extends CustomItemBase {
+		private final JsonSkin.Setting item;
+
+		SettingItem(JsonSkin.Setting item) {
+			super(item.name, "color".equals(item.type) ? PALETTE.length : 1);
+			this.item = item;
+			displayValue = selectedSkinHeader.settings().read(config.getProperties(), item.id);
+			for (int i = 0; i <= max; i++)
+				if (PALETTE[i].equalsIgnoreCase(displayValue)) value = i;
+		}
+
+		@Override public void setValue(int index) {
+			if ("color".equals(item.type)) commit(PALETTE[index]);
+		}
+
+		private void commit(String text) {
+			if (!SkinSettings.valid(item, text)) {
+				main.getMessageRenderer().addMessage("Use #RRGGBB or #RRGGBBAA", 3000, com.badlogic.gdx.graphics.Color.RED, 1);
+				return;
+			}
+			config.getProperties().putSetting(item.id, text);
+			settingsChanged();
+		}
+	}
+
 	private class CustomOptionItem extends CustomItemBase {
 		String[] values;
 		int[] options;
@@ -896,7 +998,7 @@ public class SkinConfiguration extends MainState {
 			value = i;
 			displayValue = values[value];
 			setCustomOption(categoryName, options[value]);
-			reloadSelectedSkinPreview();
+			settingsChanged();
 		}
 	}
 
@@ -964,7 +1066,7 @@ public class SkinConfiguration extends MainState {
 			value = i;
 			displayValue = String.valueOf(value);
 			setCustomNumber(categoryName, value);
-			reloadSelectedSkinPreview();
+			settingsChanged();
 		}
 	}
 }

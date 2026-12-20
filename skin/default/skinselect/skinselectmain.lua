@@ -124,7 +124,7 @@ local function main()
 
     place("options-panel", 856, 88, 400, 556, {255,255,255})
     text("custom-heading", "カスタマイズ", 876, 610, 320, 22, c.text)
-    text("custom-help", "値の左側で戻す / 右側で進める", 876, 582, 344, 13, c.muted)
+    text("custom-help", "左右で変更 / 色・文字は中央をクリックして入力", 876, 582, 344, 13, c.muted)
     for i = 1, 6 do
         local rowY = 498 - (i - 1) * 78
         text("custom-label-" .. i, nil, 876, rowY + 39, 344, 15, c.muted, 99 + i)

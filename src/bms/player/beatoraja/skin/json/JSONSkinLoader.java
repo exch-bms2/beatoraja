@@ -152,7 +152,10 @@ public class JSONSkinLoader extends SkinLoader {
 						op[j] = pr.item[j].op;
 						name[j] = pr.item[j].name;
 					}
-					options[i] = new SkinHeader.CustomOption(pr.name, op, name, pr.def);
+					options[i] = new SkinHeader.CustomOption(pr.id != null ? pr.id : pr.name, op, name, pr.def);
+					options[i].label = pr.name != null ? pr.name : options[i].name;
+					options[i].visibleWhen = pr.visibleWhen;
+					options[i].choices = Arrays.stream(pr.item).map(item -> item.id).toArray(String[]::new);
 					
 					for(JsonSkin.Category category : sk.category) {
 						for(int index = 0;index < category.item.length;index++) {
@@ -167,7 +170,9 @@ public class JSONSkinLoader extends SkinLoader {
 				SkinHeader.CustomFile[] files = new SkinHeader.CustomFile[sk.filepath.length];
 				for (int i = 0; i < sk.filepath.length; i++) {
 					JsonSkin.Filepath pr = sk.filepath[i];
-					files[i] = new SkinHeader.CustomFile(pr.name, p.getParent().toString() + "/" + pr.path, pr.def);
+					files[i] = new SkinHeader.CustomFile(pr.id != null ? pr.id : pr.name, p.getParent().toString() + "/" + pr.path, pr.def);
+					files[i].label = pr.name != null ? pr.name : files[i].name;
+					files[i].visibleWhen = pr.visibleWhen;
 					for(JsonSkin.Category category : sk.category) {
 						for(int index = 0;index < category.item.length;index++) {
 							if(category.item[index].equals(pr.category)) {
@@ -186,7 +191,9 @@ public class JSONSkinLoader extends SkinLoader {
 				SkinHeader.CustomOffset[] offsets = new SkinHeader.CustomOffset[sk.offset.length + offsetLengthAddition];
 				for (int i = 0; i < sk.offset.length; i++) {
 					JsonSkin.Offset pr = sk.offset[i];
-					offsets[i] = new SkinHeader.CustomOffset(pr.name, pr.id, pr.x, pr.y, pr.w, pr.h, pr.r, pr.a);
+					offsets[i] = new SkinHeader.CustomOffset(pr.saveId != null ? pr.saveId : pr.name, pr.id, pr.x, pr.y, pr.w, pr.h, pr.r, pr.a);
+					offsets[i].label = pr.name != null ? pr.name : offsets[i].name;
+					offsets[i].visibleWhen = pr.visibleWhen;
 					for(JsonSkin.Category category : sk.category) {
 						for(int index = 0;index < category.item.length;index++) {
 							if(category.item[index].equals(pr.category)) {
@@ -209,7 +216,9 @@ public class JSONSkinLoader extends SkinLoader {
 				SkinHeader.CustomNumber[] numbers = new SkinHeader.CustomNumber[sk.number.length];
 				for (int i = 0; i < sk.number.length; i++) {
 					JsonSkin.CustomNumber pr = sk.number[i];
-					numbers[i] = new SkinHeader.CustomNumber(pr.name, pr.min, pr.max, pr.def);
+					numbers[i] = new SkinHeader.CustomNumber(pr.id != null ? pr.id : pr.name, pr.min, pr.max, pr.def);
+					numbers[i].label = pr.name != null ? pr.name : numbers[i].name;
+					numbers[i].visibleWhen = pr.visibleWhen;
 					for(JsonSkin.Category category : sk.category) {
 						for(int index = 0;index < category.item.length;index++) {
 							if(category.item[index].equals(pr.category)) {
@@ -232,9 +241,11 @@ public class JSONSkinLoader extends SkinLoader {
 					category[i] = new SkinHeader.CustomCategory(pr.name, array.toArray(SkinHeader.CustomItem.class)); 
 				}
 				header.setCustomCategories(category);
+				header.settings().configure(sk.setting, sk.preset);
 			}
 		} catch (Throwable e) {
-			e.printStackTrace();
+			Logger.getGlobal().warning(p + " : " + e);
+			return null;
 		}
 		return header;
 	}
@@ -294,6 +305,11 @@ public class JSONSkinLoader extends SkinLoader {
 
 	protected Skin loadJsonSkin(SkinHeader header, JsonSkin.Skin sk, SkinType type, SkinConfig.Property property, Path p){
 		if (!compatible(sk, p)) return null;
+		KeyList.expand(sk,type);
+		for (var color : sk.color) if (color.setting != null)
+			color.value = header.settings().read(property,color.setting);
+		for (var text : sk.text) if (text.setting != null)
+			text.constantText = header.settings().read(property,text.setting);
 		var sandbox = bms.player.beatoraja.preview.PreviewGuard.current();
 		boolean strict = sandbox != null && sandbox.isReloading();
 		if (strict || Boolean.getBoolean("beatoraja.skin.validate")) {
@@ -387,6 +403,7 @@ public class JSONSkinLoader extends SkinLoader {
 				}
 
 				if (obj != null) {
+					if (dst.rowEvent != null) obj.setClickevent(dst.rowEvent);
 					ui.bind(skin, obj, dst);
 					skin.add(obj);
 					setDestination(skin, obj, dst);

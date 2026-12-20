@@ -1,7 +1,8 @@
 -- Key configuration screen. Coordinates use the skin's bottom-left origin.
 -- IDs are listed in docs/keyconfig-skin.md.
 local header = {
-	type = 8, apiVersion = 2, requires = {"shape", "color", "pointer"},
+	type = 8, apiVersion = 2, requires = {"shape", "color", "pointer", "setting_id", "setting_color", "setting_string",
+		"visible_when", "preset", "keyconfig.list"},
 	name = "beatoraja default (lua)",
 	w = 1280,
 	h = 720,
@@ -9,20 +10,31 @@ local header = {
 	input = 500,
 	fadeout = 500,
 	property = {
-		{name = "表示", item = {
-			{name = "コントローラー", op = 901},
-			{name = "一覧", op = 900}
+		{id = "layout", name = "表示", item = {
+			{id = "controller", name = "コントローラー", op = 901},
+			{id = "list", name = "一覧", op = 900}
 		}}
+	},
+	number = {{id = "rows", name = "一覧の行数", min = 12, max = 20, def = 16, visibleWhen = {layout = "list"}}},
+	setting = {
+		{id = "accent", name = "アクセント色", type = "color", def = "#E9B98F"},
+		{id = "title", name = "見出し", type = "string", def = "キーコンフィグ"}
+	},
+	preset = {
+		{id = "standard", name = "標準レイアウト", values = {layout = "controller", accent = "#E9B98F", rows = 16}},
+		{id = "compact", name = "コンパクト一覧", values = {layout = "list", accent = "#92D9CC", rows = 20}}
 	},
 	filepath = {}
 }
 
-local ROWS = 16 -- KeyConfiguration.LIST_ROWS
 
 local function main()
 	local skin = {}
+	local accent = skin_config and skin_config.color.accent or "#E9B98F"
+	local title = skin_config and skin_config.string.title or "キーコンフィグ"
+	local rows = skin_config and skin_config.number.rows or 16
 	for k, v in pairs(header) do skin[k] = v end
-	skin.color = {{id = "rim", value = "#E9B98F"}, {id = "disc", value = "#3B2F29"}}
+	skin.color = {{id = "rim", value = accent}, {id = "disc", value = "#3B2F29"}}
 	skin.shape = {{id = "spindle", type = "circle", color = "rim"}}
 	skin.source = {{id = "palette", path = "palette.png"}}
 	skin.font = {{id = 0, path = "../../../font/VL-Gothic-Regular.ttf"}}
@@ -33,7 +45,8 @@ local function main()
 	local c = {
 		bg = {33, 26, 23}, panel = {45, 36, 32}, field = {59, 47, 41},
 		line = {96, 76, 65}, text = {244, 232, 222}, muted = {203, 185, 171},
-		accent = {233, 185, 143}, well = {38, 30, 27}, wait = {120, 62, 50}
+		accent = {tonumber(accent:sub(2,3),16), tonumber(accent:sub(4,5),16),
+			tonumber(accent:sub(6,7),16), tonumber(accent:sub(8,9),16) or 255}, well = {38, 30, 27}, wait = {120, 62, 50}
 	}
 	-- Destinations placed while `view` is set also need those options
 	-- (3115: shortcut editor, -3115: key config, 900: list view, 901: controller view).
@@ -79,7 +92,7 @@ local function main()
 	rect(0, 0, 1280, 56, c.panel)
 	rect(0, 56, 1280, 1, c.line)
 	rect(24, 678, 4, 22, c.accent)
-	text("title", "キーコンフィグ", 40, 678, 240, 26, c.text, nil, 0, {-3115})
+	text("title", title, 40, 678, 240, 26, c.text, nil, 0, {-3115})
 	text("title-shortcut", "ショートカットキー", 40, 678, 300, 26, c.text, nil, 0, {3115})
 
 	view = {-3115} -- key config
@@ -95,36 +108,51 @@ local function main()
 	view = {-3115, 900}
 	local listX, listW = 24, 832
 	local columns = {
-		{title = "キーボード", x = 196, event = 3140, ref = 3130, slot = 0},
-		{title = "コントローラー1", x = 362, event = 3160, ref = 3150, slot = 1},
-		{title = "コントローラー2", x = 528, event = 3180, ref = 3170, slot = 2, op = 3110},
-		{title = "MIDI", x = 694, event = 3200, ref = 3190, slot = 3}
+		{title = "キーボード", x = 196, field = "keyboard", slot = 0},
+		{title = "コントローラー1", x = 362, field = "controller1", slot = 1},
+		{title = "コントローラー2", x = 528, field = "controller2", slot = 2, op = 3110},
+		{title = "MIDI", x = 694, field = "midi", slot = 3}
 	}
-	local cellW, rowH, top = 154, 32, 572
+	local cellW, rowH = 154, math.floor(512 / rows)
 	rect(listX, 70, listW, 572, c.panel)
 	text("head-target", "対象", 40, 616, 140, 13, c.muted)
 	for i, col in ipairs(columns) do
 		text("head-" .. i, col.title, col.x + cellW / 2, 616, cellW, 13, c.muted, nil, 1, col.op and {col.op} or nil)
 	end
 	rect(listX, 608, listW, 1, c.line)
-	for i = 1, ROWS do
-		local y = top - (i - 1) * rowH
-		local exists, selected = 3119 + i, 3139 + i
-		if i % 2 == 0 then rect(listX, y, listW, rowH, c.well, {exists}) end
-		rect(listX, y, listW, rowH, c.field, {selected})
-		rect(listX, y, listW, rowH, c.wait, {selected, 3108})
-		rect(listX, y, 4, rowH, c.accent, {selected})
-		hit("row-" .. i, 3119 + i, listX, y, 166, rowH, 0, {exists})
-		text("row-label-" .. i, nil, 40, y + 8, 148, 15, c.text, 3109 + i, 0, {exists})
-		for j, col in ipairs(columns) do
-			local op = {exists}
-			if col.op then table.insert(op, col.op) end
-			rect(col.x + 2, y + 3, cellW - 4, rowH - 6, c.accent, {selected, 3111 + col.slot})
-			hit("cell-" .. j .. "-" .. i, col.event + i - 1, col.x + 2, y + 3, cellW - 4, rowH - 6, 0, op)
-			text("cell-text-" .. j .. "-" .. i, nil, col.x + cellW / 2, y + 8, cellW - 12, 15, c.text,
-				col.ref + i - 1, 1, op)
-		end
+	-- Build one row in local coordinates. The loader binds it to the visible keys.
+	local outer = skin.destination
+	table.insert(outer, {id = "key-list", op = view})
+	skin.destination = {}
+	view = nil
+	local function part(id, x, y, w, h, color, when, op, action)
+		place(id, x, y, w, h, color, {when = when, op = op, action = action})
 	end
+	local function field(id, x, w, align, name, op)
+		text(id, nil, x, math.floor((rowH-15)/2), w, 15, c.text, 0, align, op)
+		skin.text[#skin.text].ref = "$item." .. name
+	end
+	local function cell(x, y, w, h, action, op)
+		part("white", x, y, w, h, {255,255,255,0}, nil, op, action)
+		place("white", x, y, w, h, {96,76,65,110}, {op = op, mouseRect = {x=0,y=0,w=w,h=h}})
+	end
+	part("white", listX, 0, listW, rowH, c.well, "even")
+	part("white", listX, 0, listW, rowH, c.field, "selected")
+	part("white", listX, 0, listW, rowH, c.wait, "waiting")
+	part("white", listX, 0, 4, rowH, c.accent, "selected")
+	cell(listX, 0, 166, rowH, "select")
+	field("row-label", 40, 148, 0, "name")
+	for j, col in ipairs(columns) do
+		local op = col.op and {col.op} or nil
+		part("white", col.x + 2, 3, cellW - 4, rowH - 6, c.accent, "selected", {3111 + col.slot})
+		cell(col.x + 2, 3, cellW - 4, rowH - 6, col.field, op)
+		field("cell-text-" .. j, col.x + cellW/2, cellW - 12, 1, col.field, op)
+	end
+	skin.rowTemplate = {{id = "key-row", destination = skin.destination}}
+	skin.list = {{id = "key-list", source = "keyconfig.keys", template = "key-row",
+		x = 0, y = 604 - rowH, rowHeight = rowH, visibleRows = rows, scroll = true}}
+	skin.destination = outer
+	view = {-3115, 900}
 	text("list-help", "行をクリックで選択、もう一度で割り当て / セルをクリックでそのデバイスだけ割り当て",
 		40, 80, listW - 32, 12, c.muted)
 

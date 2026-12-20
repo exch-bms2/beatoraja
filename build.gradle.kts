@@ -259,6 +259,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.lua.SkinApiLoaderTest",
     "bms.player.beatoraja.skin.json.DefaultSkinValidationTest",
     "bms.player.beatoraja.skin.json.SkinUiTest",
+    "bms.player.beatoraja.skin.json.SkinSettingsTest",
     "bms.player.beatoraja.skin.lua.LuaRuntimeCompatibilityTest",
     "bms.player.beatoraja.select.SongReviewSelectionTest",
     "bms.player.beatoraja.skin.property.FavoriteEventTest",

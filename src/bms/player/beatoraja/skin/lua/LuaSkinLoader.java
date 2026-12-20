@@ -117,6 +117,11 @@ public class LuaSkinLoader extends JSONSkinLoader {
 
 	private Map<Class, Function<LuaValue, Object>> serializerMap = new HashMap<Class, Function<LuaValue, Object>>() {
 		{
+			put(JsonSkin.Values.class, lv -> {
+				var values = new JsonSkin.Values();
+				for (var key : lv.checktable().keys()) values.put(key.tojstring(), lv.get(key).tojstring());
+				return values;
+			});
 			put(boolean.class, LuaValue::toboolean);
 			put(Boolean.class, LuaValue::toboolean);
 			put(int.class, LuaValue::toint);

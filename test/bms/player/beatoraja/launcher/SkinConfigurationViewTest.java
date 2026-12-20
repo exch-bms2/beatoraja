@@ -104,6 +104,26 @@ public final class SkinConfigurationViewTest {
         player.setIndependentPlaySides(false);
         view.update(player);
         scroll.setContent((VBox) create.invoke(view, header, player.getSkin()[SkinType.PLAY_7KEYS.getId()].getProperties()));
+        var bundled = bms.player.beatoraja.skin.lua.LuaSkinLoader.loadSandboxedHeader(
+                Path.of("skin/default/keyconfig/keyconfig.luaskin"));
+        panel = (VBox) create.invoke(view, bundled, new SkinConfig.Property());
+        scroll.setContent(panel);
+        var controls = panel.getChildren().stream().filter(HBox.class::isInstance)
+                .flatMap(node -> ((HBox) node).getChildren().stream()).toList();
+        var picker = controls.stream().filter(javafx.scene.control.ColorPicker.class::isInstance)
+                .map(javafx.scene.control.ColorPicker.class::cast).findFirst().orElseThrow();
+        picker.setValue(javafx.scene.paint.Color.RED);
+        controls.stream().filter(javafx.scene.control.TextField.class::isInstance)
+                .map(javafx.scene.control.TextField.class::cast).findFirst().orElseThrow().setText("見出しテスト");
+        if (!"#FF0000FF".equals(bundled.settings().read(view.getProperty(), "accent"))
+                || panel.getChildren().stream().noneMatch(node -> !node.isManaged() && !node.isVisible()))
+            throw new AssertionError("Color picker or conditional visibility");
+        ((javafx.scene.control.Button) panel.getChildren().get(panel.getChildren().size() - 1)).fire();
+        if (!"20".equals(bundled.settings().read(view.getProperty(), "rows"))
+                || !"見出しテスト".equals(bundled.settings().read(view.getProperty(), "title"))
+                || ((VBox) scroll.getContent()).getChildren().stream().anyMatch(node -> !node.isManaged()))
+            throw new AssertionError("Preset must reveal row count and retain title");
+        scroll.setContent((VBox) create.invoke(view, header, player.getSkin()[SkinType.PLAY_7KEYS.getId()].getProperties()));
         System.out.println("SkinConfigurationView Notes Offset Center passed (real FXML, placement, choices, save/history/restore/reset)");
         return root;
     }

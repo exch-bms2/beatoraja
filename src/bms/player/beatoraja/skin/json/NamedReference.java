@@ -21,6 +21,10 @@ public final class NamedReference {
         } catch (NumberFormatException ignored) {
             // A symbolic reference.
         }
+        if (object instanceof JsonSkin.Text text && name.startsWith("$item.")) {
+            text.item = name.substring(6);
+            return 0;
+        }
         Kind kind;
         if (object instanceof JsonSkin.Graph || object instanceof JsonSkin.Slider)
             kind = isRefNum ? Kind.NUMBER : Kind.RATE;

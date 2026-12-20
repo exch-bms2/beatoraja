@@ -109,6 +109,7 @@ public class KeyConfiguration extends MainState {
 	/** 入力待ちで受け付けるスロット。-1 はすべてのデバイス */
 	private int captureSlot = -1;
 	private int scrollpos = 0;
+	private final int[] listStarts = new int[KEY_ROWS + 1];
 	private boolean keyinput = false;
 	private int deviceSelectionSlot = -1;
 	private final boolean assignmentDiagnostics = Boolean.getBoolean("beatoraja.inputDiagnostics");
@@ -821,6 +822,25 @@ public class KeyConfiguration extends MainState {
 	// ---- beatoraja 独自のスキン用の値 ----
 
 	/** 一覧の先頭に表示する行。選択中の行が一覧に入るように動かす */
+	public int dynamicRow(int line, int count, boolean scroll) {
+		if (line < 0 || line >= count || count > KEY_ROWS) return -1;
+		if (keyboardConfig == null) setMode(modeSlot);
+		int first = 0;
+		if (scroll) {
+			first = Math.max(cursorpos - count + 1, Math.min(cursorpos,listStarts[count]));
+			first = Math.max(0,Math.min(first,KEYS[mode].length - count));
+			listStarts[count] = first;
+		}
+		return keyRow(first + line);
+	}
+
+	public void scrollKeys(int delta) {
+		if (idle()) {
+			cursorpos = (int)Math.max(0,Math.min(KEYS[mode].length-1,(long)cursorpos-delta));
+			cursorButton = 0;
+		}
+	}
+
 	private int listTop() {
 		if (keyboardConfig == null) setMode(modeSlot);
 		int rows = KEYS[mode].length;

@@ -23,6 +23,7 @@ public final class ConfigurationSkinCompatibilityTest {
         verifyScrollAndButtons(fixture);
         verifyChangeSkinEvent(fixture);
         verifyFiles(fixture);
+        verifySettingsEditor(fixture);
         verifyPreviewOffsets(fixture);
         verifyKeyEvents(fixture);
         verifyDefaultKeyConfigSkin();
@@ -128,6 +129,24 @@ public final class ConfigurationSkinCompatibilityTest {
             view.shutdown();
             skin.dispose();
         }
+    }
+
+    private static void verifySettingsEditor(Fixture f) throws Exception {
+        var view = new SkinConfiguration(f.main, f.player);
+        var header = bms.player.beatoraja.skin.lua.LuaSkinLoader.loadSandboxedHeader(
+                Path.of("skin/default/keyconfig/keyconfig.luaskin"));
+        set(view, SkinConfiguration.class, "config", new SkinConfig());
+        set(view, SkinConfiguration.class, "selectedSkinHeader", header);
+        set(view, SkinConfiguration.class, "type", SkinType.SKIN_SELECT);
+        invoke(view, "refreshOptions");
+        check(SkinConfiguration.settingWriter(0).bind(view) == null, "ordinary option passes click through");
+        var title = SkinConfiguration.settingWriter(2).bind(view);
+        SkinConfiguration.settingWriter(1).set(view, "#123456");
+        eq(view.getDisplayValue(1), "#123456", "edit color");
+        view.executeEvent(224, 1, 0);
+        eq(view.getCategoryName(1), "一覧の行数", "preset reveals rows");
+        title.set(view, "設定");
+        eq(view.getDisplayValue(3), "設定", "bound title follows item");
     }
 
     private static void verifyFiles(Fixture f) throws Exception {
@@ -740,7 +759,9 @@ public final class ConfigurationSkinCompatibilityTest {
         var texts = skin.get("text");
         check(texts.length() > 0, "texts");
         for (int i = 1; i <= texts.length(); i++) {
-            int ref = texts.get(i).get("ref").optint(0);
+            var raw = texts.get(i).get("ref");
+            if (raw.tojstring().startsWith("$item.")) continue;
+            int ref = raw.optint(0);
             if (ref != 0) check(StringPropertyFactory.getStringProperty(ref) != null, "text ref " + ref);
         }
         var destinations = skin.get("destination");
@@ -762,6 +783,14 @@ public final class ConfigurationSkinCompatibilityTest {
             }
         }
         check(conditions > 0, "conditions");
+        var list = skin.get("list").get(1);
+        eq(list.get("visibleRows").toint(), 16, "default row count");
+        eq(list.get("source").tojstring(), "keyconfig.keys", "dynamic list");
+        var actions = new HashSet<String>();
+        var template = skin.get("rowTemplate").get(1).get("destination");
+        for (int i = 1; i <= template.length(); i++)
+            if (!template.get(i).get("action").isnil()) actions.add(template.get(i).get("action").tojstring());
+        check(actions.equals(Set.of("select","keyboard","controller1","controller2","midi")), "template actions");
         var images = skin.get("image");
         var acts = new HashSet<Integer>();
         for (int i = 1; i <= images.length(); i++) {
@@ -795,8 +824,7 @@ public final class ConfigurationSkinCompatibilityTest {
             eq(rows.size(), keys[mode].length, "controller view keys in mode " + mode);
             eq(rows.last(), keys[mode].length - 1, "controller view last key in mode " + mode);
         }
-        for (int act : new int[]{150, 151, 152, 153, 3114, 3115, 3116, 3117, 3118, 3119, 3220, 3229, 143, 3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108, 3109, 3110, 3111, 3112, 3113,
-                3120, 3135, 3140, 3155, 3160, 3180, 3200, 3215}) {
+        for (int act : new int[]{150, 151, 152, 153, 3114, 3115, 3116, 3117, 3118, 3119, 3220, 3229, 143, 3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108, 3109, 3110, 3111, 3112, 3113}) {
             check(acts.contains(act), "act " + act);
         }
     }
