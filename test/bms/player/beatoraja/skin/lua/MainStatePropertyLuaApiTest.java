@@ -80,6 +80,7 @@ public final class MainStatePropertyLuaApiTest {
 
         for (AbstractResult result : new AbstractResult[]{new MusicResult(main), new CourseResult(main)}) {
             var api = api(result);
+            verifyNoChartRecords(api);
             resource.setSongdata(song);
             resource.setReplayData(null);
             configure(chartConfig, true);
@@ -111,14 +112,20 @@ public final class MainStatePropertyLuaApiTest {
         System.out.println("MainStatePropertyLuaApiTest passed");
     }
 
+    private static void verifyNoChartRecords(LuaTable api) {
+        for (String key : new String[]{"clear_best", "minbp_best", "maxcombo_best", "playcount", "clearcount"}) {
+            check(api.get(key).call().isnil(), key + " unavailable");
+        }
+    }
+
     private static void verifyChartRecords(LuaTable select, BMSPlayer player) throws Exception {
+        var properties = new ScoreDataProperty();
+        set(player, MainState.class, "score", properties);
         // スキン読み込み時と同じ関数から、後で確定した記録を取得する。
         var play = api(player);
-        for (String key : new String[]{"clear_best", "minbp_best", "maxcombo_best", "playcount", "clearcount"}) {
-            check(select.get(key).call().isnil(), key + " outside gameplay");
-            check(play.get(key).call().isnil(), key + " before scores load");
-        }
-        set(player, BMSPlayer.class, "chartRecords", BMSPlayer.ChartRecords.from(null));
+        verifyNoChartRecords(select);
+        verifyNoChartRecords(play);
+        properties.setChartRecords(null);
         for (String key : new String[]{"clear_best", "playcount", "clearcount"}) {
             check(play.get(key).call().checkint() == 0, key + " without a record");
         }
@@ -129,22 +136,51 @@ public final class MainStatePropertyLuaApiTest {
         score.setClearcount(4);
         for (ClearType lamp : ClearType.values()) {
             score.setClear(lamp.id);
-            set(player, BMSPlayer.class, "chartRecords", BMSPlayer.ChartRecords.from(score));
+            properties.setChartRecords(score);
             check(play.get("clear_best").call().checkint() == lamp.id, "saved lamp " + lamp);
         }
         check(play.get("minbp_best").call().isnil(), "unset min BP");
         check(play.get("maxcombo_best").call().checkint() == 0, "recorded zero combo");
         score.setMinbp(0);
         score.setCombo(456);
-        set(player, BMSPlayer.class, "chartRecords", BMSPlayer.ChartRecords.from(score));
+        properties.setChartRecords(score);
         score.setMinbp(7);
         score.setPlaycount(10);
         check(play.get("minbp_best").call().checkint() == 0, "recorded zero BP");
         check(play.get("maxcombo_best").call().checkint() == 456, "saved max combo");
         check(play.get("playcount").call().checkint() == 9, "plays before this play");
         check(play.get("clearcount").call().checkint() == 4, "saved clears");
-        set(player, BMSPlayer.class, "chartRecords", BMSPlayer.ChartRecords.from(score));
+        properties.setChartRecords(score);
         check(play.get("minbp_best").call().checkint() == 7, "positive min BP");
+
+        // 通常プレーと練習で、既存の自己ベストと差分が従来どおりの値を返すことを確認する。
+        var current = new ScoreData(Mode.POPN_9K);
+        current.setNotes(8);
+        current.setEpg(4);
+        for (int best : new int[]{12, 0}) {
+            properties.setTargetScore(best, null, 0, null, 8);
+            properties.update(current, 4);
+            check(play.get("exscore").call().checkint() == 8, "current EX score");
+            check(play.get("exscore_best").call().checkint() == best, "best EX score");
+            near(play.get("rate_best").call().todouble(), best / 32.0, "best at half progress");
+            for (int id : new int[]{150, 170}) {
+                check(play.get("number").call(LuaValue.valueOf(id)).checkint() == best, "high score " + id);
+            }
+            for (int id : new int[]{152, 172}) {
+                check(play.get("number").call(LuaValue.valueOf(id)).checkint() == 8 - best / 2, "difference " + id);
+            }
+            near(play.get("float_number").call(LuaValue.valueOf(183)).todouble(), best / 16.0, "final best rate");
+            check(play.get("clear_best").call().checkint() == score.getClear(), "saved lamp unaffected");
+            check(play.get("playcount").call().checkint() == 10, "saved count unaffected");
+        }
+        properties.setTargetScore(12, 0, 8);
+        properties.clearChartRecords();
+        verifyNoChartRecords(play);
+        check(play.get("exscore_best").call().checkint() == 12, "reset only the saved records");
+        properties.setChartRecords(score);
+        properties.clear();
+        verifyNoChartRecords(play);
+        check(play.get("exscore_best").call().checkint() == 0, "full reset");
     }
 
     private static LuaTable api(MainState state) {

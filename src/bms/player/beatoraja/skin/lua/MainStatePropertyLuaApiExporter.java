@@ -1,6 +1,7 @@
 package bms.player.beatoraja.skin.lua;
 
 import bms.player.beatoraja.MainState;
+import bms.player.beatoraja.ScoreDataProperty;
 import bms.player.beatoraja.audio.EffectControl;
 import bms.player.beatoraja.audio.EffectSettings;
 import bms.player.beatoraja.audio.EffectTarget;
@@ -90,11 +91,11 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		table.set("exscore", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowEXScore())));
 		table.set("rate_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getNowBestScoreRate())));
 		table.set("exscore_best", zeroArg(() -> LuaDouble.valueOf(state.getScoreDataProperty().getBestScore())));
-		table.set("clear_best", chartRecord(BMSPlayer.ChartRecords::clear));
-		table.set("minbp_best", chartRecord(BMSPlayer.ChartRecords::minBp));
-		table.set("maxcombo_best", chartRecord(BMSPlayer.ChartRecords::maxCombo));
-		table.set("playcount", chartRecord(BMSPlayer.ChartRecords::playCount));
-		table.set("clearcount", chartRecord(BMSPlayer.ChartRecords::clearCount));
+		table.set("clear_best", chartRecord(ScoreDataProperty::getBestClear));
+		table.set("minbp_best", chartRecord(ScoreDataProperty::getBestMinBp));
+		table.set("maxcombo_best", chartRecord(ScoreDataProperty::getBestMaxCombo));
+		table.set("playcount", chartRecord(ScoreDataProperty::getPlayCount));
+		table.set("clearcount", chartRecord(ScoreDataProperty::getClearCount));
 		table.set("rate_rival", zeroArg(() -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
 				? LuaDouble.valueOf(state.getScoreDataProperty().getRivalScoreRate()) : LuaValue.NIL));
 		table.set("exscore_rival", zeroArg(() -> bms.player.beatoraja.play.TargetProperty.isTargetAvailable(state)
@@ -268,10 +269,10 @@ final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 	}
 
 	// スキンの読み込み後に記録が確定するため、関数を呼び出すたびに参照する。
-	private ZeroArgFunction chartRecord(Function<BMSPlayer.ChartRecords, Integer> read) {
+	private ZeroArgFunction chartRecord(Function<ScoreDataProperty, Integer> read) {
 		return zeroArg(() -> {
-			var records = state instanceof BMSPlayer player ? player.getChartRecords() : null;
-			Integer value = records != null ? read.apply(records) : null;
+			var properties = state instanceof BMSPlayer ? state.getScoreDataProperty() : null;
+			Integer value = properties != null ? read.apply(properties) : null;
 			return value != null ? LuaInteger.valueOf(value) : LuaValue.NIL;
 		});
 	}

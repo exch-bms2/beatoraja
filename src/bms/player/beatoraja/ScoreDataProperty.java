@@ -14,6 +14,12 @@ public class ScoreDataProperty {
     private int nowscore;
     private int bestscore;
     private float bestscorerate;
+    // プレー開始時の保存記録。スコア読み込み前は各項目を null にする。
+    private Integer bestClear;
+    private Integer bestMinBp;
+    private Integer bestMaxCombo;
+    private Integer playCount;
+    private Integer clearCount;
     private int nowbestscore;
     private float nowbestscorerate;
 
@@ -52,6 +58,7 @@ public class ScoreDataProperty {
 
     /** Clears derived values without replacing the object held by skins. */
     public void clear() {
+        clearChartRecords();
         score = rival = null;
         nowpoint = nowscore = bestscore = nowbestscore = rivalscore = nowrivalscore = 0;
         nowrateInt = nowrateAfterDot = rateInt = rateAfterDot = bestrateInt = bestrateAfterDot = 0;
@@ -306,6 +313,40 @@ public class ScoreDataProperty {
 
     public int getBestScore() {
         return bestscore;
+    }
+
+    /** スキンの読み込み前に、前の譜面の保存記録だけを消す。 */
+    public void clearChartRecords() {
+        bestClear = bestMinBp = bestMaxCombo = playCount = clearCount = null;
+    }
+
+    /** 練習時の比較スコアは0になるため、保存記録は setTargetScore とは別に設定する。 */
+    public void setChartRecords(ScoreData saved) {
+        bestClear = saved == null ? ClearType.NoPlay.id : ClearType.getClearTypeByID(saved.getClear()).id;
+        bestMinBp = saved == null || saved.getMinbp() == Integer.MAX_VALUE ? null : saved.getMinbp();
+        bestMaxCombo = saved == null ? null : saved.getCombo();
+        playCount = saved == null ? 0 : saved.getPlaycount();
+        clearCount = saved == null ? 0 : saved.getClearcount();
+    }
+
+    public Integer getBestClear() {
+        return bestClear;
+    }
+
+    public Integer getBestMinBp() {
+        return bestMinBp;
+    }
+
+    public Integer getBestMaxCombo() {
+        return bestMaxCombo;
+    }
+
+    public Integer getPlayCount() {
+        return playCount;
+    }
+
+    public Integer getClearCount() {
+        return clearCount;
     }
 
     public float getBestScoreRate() {
