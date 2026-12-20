@@ -69,7 +69,7 @@ public class BMSResource {
 			stagefile = null;
 		}
 		try {
-			PixmapResourcePool.PixmapResource picture = PixmapResourcePool.loadPictureResource(chartResource.parent().resolve(model.getStagefile()));
+			PixmapResourcePool.PixmapResource picture = PixmapResourcePool.loadPictureResource(bms.player.beatoraja.song.ResourceResolver.resolveFile(chartResource.parent(), model.getStagefile()));
 			Pixmap pix = picture != null ? picture.getPixmap() : null;
 			if(pix != null) {
 				stagefile = new TextureRegion(new Texture(pix));
@@ -84,7 +84,7 @@ public class BMSResource {
 			backbmp = null;
 		}
 		try {
-			PixmapResourcePool.PixmapResource picture = PixmapResourcePool.loadPictureResource(chartResource.parent().resolve(model.getBackbmp()));
+			PixmapResourcePool.PixmapResource picture = PixmapResourcePool.loadPictureResource(bms.player.beatoraja.song.ResourceResolver.resolveFile(chartResource.parent(), model.getBackbmp()));
 			Pixmap pix = picture != null ? picture.getPixmap() : null;
 			if(pix != null) {
 				backbmp = new TextureRegion(new Texture(pix));

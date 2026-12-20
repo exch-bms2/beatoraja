@@ -273,6 +273,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.PooledSQLiteDataSourceTest",
     "bms.player.beatoraja.SaveSafetyTest",
     "bms.player.beatoraja.play.PlayExceptionSafetyTest",
+    "bms.player.beatoraja.select.SelectionImagesTest",
     "bms.player.beatoraja.select.SelectExceptionSafetyTest",
     "bms.player.beatoraja.stream.StreamControllerTest",
     "bms.player.beatoraja.song.HashLookupTest",
@@ -283,6 +284,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.BitmapTextRunsTest",
     "bms.player.beatoraja.skin.FontLifetimeTest",
     "bms.player.beatoraja.skin.BitmapFontLoaderTest",
+    "bms.player.beatoraja.PictureDecoderSelectionTest",
     "bms.player.beatoraja.skin.lr2.PlayerReviewLevelTest",
     "bms.player.beatoraja.result.MusicResultReviewTest",
     "bms.player.beatoraja.result.MusicResultScoreDisplayTest",
@@ -386,9 +388,11 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.play.ReplayScoringSettingsTest",
     "bms.player.beatoraja.skin.lua.ScoringLuaApiTest",
     "bms.player.beatoraja.result.PrimaryResultPersistenceTest",
+    "bms.player.beatoraja.result.ReplayLogPersistenceTest",
     "bms.player.beatoraja.AngolmoisScoreDatabaseTest",
     "bms.player.beatoraja.play.LunaticRave2LongNoteComparisonTest",
     "bms.player.beatoraja.play.LunaticRave2MineComparisonTest",
+    "bms.player.beatoraja.play.LunaticRave2NoteTimesTest",
     "bms.player.beatoraja.play.LunaticRave2ModeComparisonTest",
     "bms.player.beatoraja.play.LunaticRave2DpOrderTest",
     "bms.player.beatoraja.play.SecondaryJudgingTest",
@@ -475,6 +479,8 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.lua.LuaTextCacheTest",
     "bms.player.beatoraja.skin.lua.LuaNumberCacheTest",
     "bms.player.beatoraja.skin.lua.LuaStringResultCacheTest",
+    "bms.player.beatoraja.tool.ExternalToolManagerTest",
+    "bms.player.beatoraja.ToolSettingsTest",
     "bms.player.beatoraja.download.SongDownloadServiceTest"
 )
 tasks.register("validateSkins") {
@@ -510,6 +516,42 @@ val regressionTasks = regressionClasses.map { className ->
         }
     }
 }
+// Opt-in: requires a prepared installation with a supported parser.
+tasks.register<JavaExec>("brewerIntegrationTest") {
+    group = "verification"
+    description = "Exercise the real preview tool (-PbrewerHome=/path/to/bmsbrewer)."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.select.BrewerIntegrationTest")
+    systemProperty("java.awt.headless", "true")
+    val home = providers.gradleProperty("brewerHome")
+    doFirst { args(home.orNull ?: error("Specify -PbrewerHome=/path/to/bmsbrewer")) }
+}
+
+// Opt-in: compares the LunaticRave2 rule with LR2's own code. See scripts/openlr2-compare/README.md.
+val openLr2Oracle by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Build the LR2 oracle (-PopenLr2=/path/to/checkout)."
+    val checkout = providers.gradleProperty("openLr2")
+    val output = layout.buildDirectory.dir("openlr2-compare")
+    doFirst {
+        commandLine("sh", file("scripts/openlr2-compare/build.sh").path,
+            checkout.orNull ?: error("Specify -PopenLr2=/path/to/checkout"), output.get().asFile.path)
+    }
+}
+tasks.register<JavaExec>("openLr2Compare") {
+    group = "verification"
+    description = "Compare random plays with LR2 (-PopenLr2=... [-Pseed=1] [-Pcount=1000] [-Pcharts=/path/to/charts])."
+    dependsOn(tasks.testClasses, openLr2Oracle)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.play.OpenLr2Comparison")
+    systemProperty("java.awt.headless", "true")
+    val output = layout.buildDirectory.dir("openlr2-compare").get().asFile
+    args(output.resolve("openlr2-oracle").path, output.resolve("cases").path,
+        providers.gradleProperty("seed").orNull ?: "1", providers.gradleProperty("count").orNull ?: "1000")
+    providers.gradleProperty("charts").orNull?.let { args(it) }
+}
+
 // Skin image decode throughput by worker count (no GL): -PbenchArgs="threads=1,2,4,8 rounds=5 list1.txt list2.txt"
 tasks.register<JavaExec>("skinImageDecodeBenchmark") {
     group = "verification"
@@ -774,7 +816,19 @@ tasks.register<JavaExec>("fatJarGameIntegrationTest") {
         fatJar.get().archiveFile.get().asFile.absolutePath)
     timeout.set(Duration.ofMinutes(5))
 }
+fun JavaExec.configureExternalTools() {
+    systemProperty("bmsdripperZip", file(providers.gradleProperty("bmsdripperZip")
+        .getOrElse("../bmdownloader/build/distributions/BMSDripper-0.1.0-beatoraja.zip")).absolutePath)
+    systemProperty("bmsbrewerZip", file(providers.gradleProperty("bmsbrewerZip")
+        .getOrElse("../BMSBrewer/build/distributions/BMSBrewer-1.0.0-beatoraja.zip")).absolutePath)
+}
+
 tasks.register<JavaExec>("packagedGameIntegrationTest") {
+    if (providers.gradleProperty("externalTools").getOrElse("false").toBoolean()) {
+        systemProperty("beatoraja.testTools", "true")
+        systemProperty("beatoraja.testToolFailures", providers.gradleProperty("externalToolsFaults").getOrElse("false"))
+        configureExternalTools()
+    }
     systemProperty("beatoraja.packagedGameTest.controllerBackend", providers.gradleProperty("controllerBackendTest").getOrElse("JINPUT"))
     group = "verification"
     description = "Real extracted-ZIP JavaFX START, MainController gameplay, input shutdown and child-process exit."
@@ -784,7 +838,7 @@ tasks.register<JavaExec>("packagedGameIntegrationTest") {
     args(tasks.named<Zip>("distZip").get().archiveFile.get().asFile.absolutePath,
         java17.get().executablePath.asFile.absolutePath, packagedGameObserverJar.get().archiveFile.get().asFile.absolutePath,
         layout.buildDirectory.dir("packaged-game").get().asFile.absolutePath)
-    timeout.set(Duration.ofMinutes(5))
+    timeout.set(Duration.ofMinutes(if (providers.gradleProperty("externalToolsFaults").getOrElse("false").toBoolean()) 20L else 5L))
 }
 val glTestOutput = providers.gradleProperty("glTestOutput").getOrElse("build-gradle/ci/gl")
 tasks.register<JavaExec>("glDiagnosticFailureTest") {
@@ -1286,4 +1340,22 @@ tasks.register<JavaExec>("favoriteReviewWindowTest") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("bms.player.beatoraja.ir.Lwjgl3FavoriteReviewTest")
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}
+
+tasks.register<JavaExec>("externalToolsIntegrationTest") {
+    group = "verification"
+    description = "Test both tools together using distribution ZIPs, local HTTP and isolated host data."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.select.ExternalToolsIntegrationTest")
+    systemProperty("java.awt.headless", "true")
+    configureExternalTools()
+    if (providers.gradleProperty("externalToolsLegacy").getOrElse("false").toBoolean()) {
+        systemProperty("legacyDripperZip", file(providers.gradleProperty("legacyDripperZip")
+            .getOrElse("../bmdownloader/build/distributions/bmsdripper-0.1.0.zip")).absolutePath)
+        systemProperty("legacyBrewerZip", file(providers.gradleProperty("legacyBrewerZip")
+            .getOrElse("../BMSBrewer/build/distributions/bmsbrewer-0.9.1.zip")).absolutePath)
+    }
+    args(file("lib").absolutePath)
+    timeout.set(Duration.ofMinutes(4))
 }

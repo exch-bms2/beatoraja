@@ -155,7 +155,7 @@ public final class ResourceCheck {
 			final boolean found = switch (entry.type()) {
 			case WAV -> ResourceResolver.resolveSound(entry.name(), lookup) != null;
 			case BMP -> ResourceResolver.resolveBga(entry.name(), lookup) != null;
-			default -> lookup.exists(entry.name());
+			default -> lookup.find(entry.name()) != null;
 			};
 			if (!found) {
 				still.add(entry);

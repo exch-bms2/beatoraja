@@ -10,7 +10,7 @@
 		{"id":0, "path":"skinselect.png"}
 	],
 	"font": [
-		{"id":0, "path":"VL-Gothic-Regular.ttf"}
+		{"id":0, "path":"../../font/VL-Gothic-Regular.ttf"}
 	],
 	"image":[
 		{"id":"preview-bg", "src":0, "x":0, "y":664, "w":640, "h":360},

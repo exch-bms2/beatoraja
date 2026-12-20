@@ -110,7 +110,7 @@ final class ArchiveSongResource implements SongResource {
 		String prefix = entryName.isEmpty() ? "" : entryName + "/";
 		List<SongResource> children = new ArrayList<>();
 		Set<String> childNames = new HashSet<>();
-		for (String candidate : SongArchives.listEntries(archive)) {
+		for (String candidate : SongArchives.cachedEntries(archive)) {
 			if (!candidate.startsWith(prefix)) {
 				continue;
 			}

@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.logging.Logger;
@@ -140,7 +141,7 @@ public final class DrawDiagnostics {
 			sb.append(String.format("=== Draw diagnostics: state=%s visit=%d frames=%d ===%n", state, visit, frames));
 			sb.append(String.format("flushes/frame: mean %.1f max %d%n", flushes / f, maxFlushes));
 			sb.append("  by cause/frame:");
-			for (Cause c : Cause.values()) sb.append(String.format(" %s=%.1f", c.name().toLowerCase(), byCause[c.ordinal()] / f));
+			for (Cause c : Cause.values()) sb.append(String.format(" %s=%.1f", c.name().toLowerCase(Locale.ROOT), byCause[c.ordinal()] / f));
 			sb.append(String.format("%ntexture switches/frame: %.1f, distinct textures/frame: %.1f%n", switches / f, distinctTextures / f));
 			List<Object[]> pairs = new ArrayList<>();
 			transitions.forEach((from, tos) -> tos.forEach((to, n) -> pairs.add(new Object[] { from, to, n[0] })));

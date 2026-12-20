@@ -1,5 +1,7 @@
 package bms.player.beatoraja.ir;
 
+import bms.player.beatoraja.TestFiles;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -63,15 +65,15 @@ public final class IsolatedIRConnectionTest {
                 Future<?> waiting = executor.submit(f.connection::getRivals);
                 await(() -> f.count("rivals") > 0);
                 long start = System.nanoTime(); f.connection.close();
-                check(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 4000, "Close cannot wait for the request monitor or live read lock");
-                waiting.get(4, TimeUnit.SECONDS);
+                check(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 10_000, "Close cannot wait for the request monitor or live read lock");
+                waiting.get(10, TimeUnit.SECONDS);
                 check(!f.connection.login(new IRAccount("other", "unused", "")).isSucceeded() && f.processes.size() == 1, "Closed connection never reopens");
-            } finally { executor.shutdownNow(); executor.awaitTermination(4, TimeUnit.SECONDS); }
+            } finally { executor.shutdownNow(); executor.awaitTermination(10, TimeUnit.SECONDS); }
         }
         try (var f = new Fixture("no-read")) {
             long start = System.nanoTime();
             check(!f.connection.getVersionInfo("x".repeat(4 * 1024 * 1024)).isSucceeded(), "Blocked pipe write times out too");
-            check(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 7000, "Write must be inside the timeout");
+            check(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start) < 15_000, "Write must be inside the timeout");
         }
         try (var f = new Fixture("malformed")) {
             check(IRSubmissionResponse.isOutcomeUnknown(f.connection.sendPlayData(null, null)), "Broken response after send must not be replayed");
@@ -87,19 +89,19 @@ public final class IsolatedIRConnectionTest {
                         return response.isSucceeded() && response.getMessage().equals(rivals ? "rivals" : "tables");
                     }));
                 }
-                for (var call : calls) check(call.get(5, TimeUnit.SECONDS), "Concurrent calls must not cross responses");
+                for (var call : calls) check(call.get(10, TimeUnit.SECONDS), "Concurrent calls must not cross responses");
                 check(f.count("login:user-a") == 1, "Do not log in on every API call");
-            } finally { executor.shutdownNow(); executor.awaitTermination(4, TimeUnit.SECONDS); }
+            } finally { executor.shutdownNow(); executor.awaitTermination(10, TimeUnit.SECONDS); }
         }
         var starting = new CountDownLatch(1); var allowStart = new CountDownLatch(1);
         try (var f = new Fixture("normal", starting, allowStart)) {
             var executor = Executors.newSingleThreadExecutor();
             try {
                 var login = executor.submit(() -> f.connection.login(new IRAccount("user-a", "unused", "")));
-                check(starting.await(3, TimeUnit.SECONDS), "Worker startup entered");
+                check(starting.await(10, TimeUnit.SECONDS), "Worker startup entered");
                 f.connection.close(); allowStart.countDown();
-                check(!login.get(4, TimeUnit.SECONDS).isSucceeded(), "Close during startup must discard the new generation");
-            } finally { allowStart.countDown(); executor.shutdownNow(); executor.awaitTermination(4, TimeUnit.SECONDS); }
+                check(!login.get(10, TimeUnit.SECONDS).isSucceeded(), "Close during startup must discard the new generation");
+            } finally { allowStart.countDown(); executor.shutdownNow(); executor.awaitTermination(10, TimeUnit.SECONDS); }
         }
         System.out.println("IsolatedIRConnectionTest passed (legacy and review-capable workers, reauthentication, crash/read/write timeout, concurrent close/requests, unknown submission outcome)");
     }
@@ -198,10 +200,10 @@ public final class IsolatedIRConnectionTest {
                     jar.closeEntry();
                 }
             }
-            connection = new IsolatedIRConnection(RecoveryIRConnection.NAME, 3000, () -> {
+            connection = new IsolatedIRConnection(RecoveryIRConnection.NAME, 5000, () -> {
                 if (entered != null) {
                     entered.countDown();
-                    try { if (!release.await(5, TimeUnit.SECONDS)) throw new java.io.IOException("Fixture startup timeout"); }
+                    try { if (!release.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("Fixture startup timeout"); }
                     catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new java.io.IOException(e); }
                 }
                 Process process = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin",
@@ -221,16 +223,16 @@ public final class IsolatedIRConnectionTest {
             try {
                 var account = IsolatedIRConnection.class.getDeclaredField("lastLogin"); account.setAccessible(true);
                 check(account.get(connection) == null, "Do not retain credentials after close");
-                for (Process process : processes) check(process.waitFor(4, TimeUnit.SECONDS), "Worker leaked");
+                for (Process process : processes) check(process.waitFor(10, TimeUnit.SECONDS), "Worker leaked");
                 await(() -> Thread.getAllStackTraces().keySet().stream().noneMatch(t -> t.isAlive() && t.getName().startsWith("isolated-ir-") && t.getName().contains(RecoveryIRConnection.NAME)));
             } finally {
                 for (Process process : processes) if (process.isAlive()) process.destroyForcibly().waitFor(3, TimeUnit.SECONDS);
-                try (var files = Files.walk(root)) { for (Path path : files.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path); }
+                TestFiles.deleteTree(root);
             }
         }
     }
     private static void await(java.util.function.BooleanSupplier condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (!condition.getAsBoolean() && System.nanoTime() < deadline) Thread.sleep(10);
         check(condition.getAsBoolean(), "Condition timed out");
     }

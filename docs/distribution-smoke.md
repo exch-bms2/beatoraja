@@ -238,12 +238,10 @@ third-party IR child processes, custom skins, IME, native Wayland, mixed-monitor
 HiDPI and long gameplay. Null audio and generated default-skin autoplay do not
 establish those. A macOS result is not evidence of Linux/Xvfb or Windows success.
 
-Known finding from the first real packaged run: default skins reference
-skin/default/VL-Gothic-Regular.ttf, while this ZIP contains font/VL-Gothic-Regular.ttf.
-Skin Font load failed warnings are retained unchanged in logs; the test does not
-copy an alias into the skin or silently repair it. Nonblank screenshots do not
-prove text/font completeness. This pre-existing default-skin resource-path issue
-needs separate correction/acceptance; the lifecycle test alone does not certify it.
+Default skins reference the packaged font/VL-Gothic-Regular.ttf using paths
+relative to each skin. The game test fails on font loading warnings and retains
+the affected log lines. The distribution check also requires random/default.json
+and the external tools guide. These checks do not establish glyph coverage.
 
 Local execution: the packaged Launcher/game test and input/child-exit regression
 fixtures passed on macOS x86_64/Rosetta Java 17. Windows and Linux/Xvfb executions

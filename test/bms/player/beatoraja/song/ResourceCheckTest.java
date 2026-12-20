@@ -67,6 +67,14 @@ public final class ResourceCheckTest {
 		check("a.png".equals(ResourceResolver.resolveBga("a", set("a", "a.png"))), "no extension retries kinds");
 		check(ResourceResolver.resolveBga("a", set("a")) == null, "bare name without extension does not load");
 		check(ResourceResolver.resolveBga("a.bmp", set("b.bmp")) == null, "missing bga");
+		check("umi1.PNG".equals(ResourceResolver.resolveBga("umi1.PNG", set("umi1.PNG"))),
+				"uppercase picture extension loads when exact file exists");
+		check("bga.MP4".equals(ResourceResolver.resolveBga("bga.MP4", set("bga.MP4"))),
+				"uppercase movie extension loads when exact file exists");
+		check("a.jpg".equals(ResourceResolver.resolveBga("a.PNG", set("a.PNG", "a.jpg"))),
+				"picture priority still prefers higher-priority lowercase extension when present");
+		check("dir.v2/bga.png".equals(ResourceResolver.resolveBga("dir.v2/bga", set("dir.v2/bga.png"))),
+				"extension-less bga name in dotted folder");
 	}
 
 	private static void verifyJson() {
@@ -90,10 +98,7 @@ public final class ResourceCheckTest {
 		ResourceCheck check = ResourceChecker.check(model, new FolderLookup(dir));
 		// Lane notes 01,02,02,02 + BG 04 = 5 events; #WAV02 (3 events) is missing.
 		check(check.getSoundEvents() == 5, "sound events: " + check.getSoundEvents());
-		// Where letter case matters, Case.wav (1 event) is missing too: only case.wav exists.
-		final boolean caseInsensitive = Files.exists(dir.resolve("CASE.WAV"));
-		final int caseEvents = caseInsensitive ? 0 : 1;
-		check(check.getSoundMissingEvents() == 3 + caseEvents, "missing events: " + check.getSoundMissingEvents());
+		check(check.getSoundMissingEvents() == 3, "missing events: " + check.getSoundMissingEvents());
 		check(check.getBgaRefs() == 2 && check.getBgaMissing() == 1, "bga counts");
 		check(check.getMissing().stream().noneMatch(m -> m.name().equals("unused.wav")), "unused definitions ignored");
 		check(check.getMissing().stream().anyMatch(m -> m.type() == Type.STAGEFILE), "stagefile reported");
@@ -101,8 +106,8 @@ public final class ResourceCheckTest {
 
 		Missing caseEntry = check.getMissing().stream().filter(m -> m.name().equals("Case.wav")).findFirst()
 				.orElse(null);
-		check(caseInsensitive ? caseEntry == null : caseEntry != null && caseEntry.caseOnly(),
-				"letter case follows the file system");
+		check(caseEntry == null,
+				"case-only differences are playable");
 
 		// The folder listing and the loaders' per-file lookup must agree.
 		ResourceCheck viaResource = ResourceChecker.check(model,
@@ -114,8 +119,8 @@ public final class ResourceCheckTest {
 		Files.createDirectory(dir.resolve("wav"));
 		Files.writeString(dir.resolve("wav/b.flac"), "x");
 		ResourceCheck rechecked = check.recheck(new FolderLookup(dir));
-		check(rechecked.hasMissingSound() != caseInsensitive, "recheck clears added sound");
-		check(rechecked.getSoundMissingEvents() == caseEvents, "recheck missing events");
+		check(!rechecked.hasMissingSound(), "recheck clears added sound");
+		check(rechecked.getSoundMissingEvents() == 0, "recheck missing events");
 		check(rechecked.hasMissingBga(), "recheck keeps missing bga");
 
 		// #RANDOM charts count every definition.

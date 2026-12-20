@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 
 import com.github.junrar.Archive;
 import com.github.junrar.ArchiveOptions;
@@ -120,7 +122,8 @@ public final class RarSongArchive extends SongArchive {
 	}
 
 	@Override
-	public void extract(Path archive, Path root) throws IOException {
+	public void extract(Path archive, Path root, Predicate<String> filter, long maxSize, BooleanSupplier active)
+			throws IOException {
 		try (Archive rar = open(archive)) {
 			List<FileHeader> headers = rar.getFileHeaders();
 			if (headers.size() > MAX_ENTRY_COUNT) {
@@ -134,14 +137,22 @@ public final class RarSongArchive extends SongArchive {
 					continue;
 				}
 				String name = checkedEntryName(names, header.getFileName());
+				if (!filter.test(name)) {
+					continue;
+				}
+				requireActive(active);
 				Path target = extractionTarget(root, name, "RAR entry");
 				Files.createDirectories(target.getParent());
 				try (OutputStream output = new LimitedOutputStream(Files.newOutputStream(target), extractedSize,
-						MAX_EXTRACTED_SIZE, "RAR is too large after extraction: " + archive)) {
+						maxSize, "RAR is too large after extraction: " + archive, active)) {
 					rar.extractFile(header, output);
 				}
 			}
 		} catch (RarException e) {
+			// Junrar wraps failures of our own output stream, such as the size limit.
+			if (e.getCause() instanceof IOException cause) {
+				throw cause;
+			}
 			throw new IOException("Unable to extract RAR archive: " + archive, e);
 		}
 	}

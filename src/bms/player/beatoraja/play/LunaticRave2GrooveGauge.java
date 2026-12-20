@@ -44,7 +44,7 @@ public final class LunaticRave2GrooveGauge extends AbstractGrooveGauge {
 			var clearType = ClearType.getClearTypeByGauge(i);
 			double[] changes = rules.gaugeChanges(i, model.getTotalNotes());
 			gauges[i] = changes != null
-					? new LunaticRave2Gauge(properties[i], clearType, changes, i == HARD)
+					? new LunaticRave2Gauge(properties[i], clearType, changes, i == HARD || i == HAZARD)
 					: GrooveGauge.standardGauge(model, properties[i], clearType);
 		}
 		return gauges;
@@ -52,12 +52,12 @@ public final class LunaticRave2GrooveGauge extends AbstractGrooveGauge {
 
 	private static final class LunaticRave2Gauge extends Gauge {
 		private final double[] changes;
-		private final boolean hard;
+		private final boolean survival;
 
-		LunaticRave2Gauge(GaugeElementProperty element, ClearType clearType, double[] changes, boolean hard) {
+		LunaticRave2Gauge(GaugeElementProperty element, ClearType clearType, double[] changes, boolean survival) {
 			super(element, clearType);
 			this.changes = changes;
-			this.hard = hard;
+			this.survival = survival;
 		}
 
 		@Override
@@ -68,20 +68,20 @@ public final class LunaticRave2GrooveGauge extends AbstractGrooveGauge {
 				return;
 			}
 			double change = changes[judge] * rate;
-			// HARD's low-health correction uses the lower 2% step.
-			if (hard && change < 0 && hp < 32) change *= 0.6;
+			// The survival gauges' low-health correction uses the lower 2% step.
+			if (survival && change < 0 && hp < 32) change *= 0.6;
 			setClampedValue(hp + change);
 		}
 
 		@Override
 		void applyMine(double damage) {
-			// Mine damage bypasses the HARD low-health correction.
+			// Mine damage bypasses the low-health correction.
 			setClampedValue(value - damage);
 		}
 
 		@Override
 		boolean isFailed() {
-			return hard ? value < 2 : super.isFailed();
+			return survival ? value < 2 : super.isFailed();
 		}
 	}
 }

@@ -63,6 +63,7 @@ public final class LunaticRave2LongNoteComparisonTest {
                 down(REVERSE, 4_000_000), up(REVERSE, 4_900_000));
         checkHoldAndGauge();
         checkRankDependentHeadDeadline();
+        checkBadChainIntoLongNote();
         if (!failures.isEmpty()) throw new AssertionError(String.join(System.lineSeparator(), failures));
         System.out.println("LunaticRave2LongNoteComparisonTest passed");
     }
@@ -110,6 +111,49 @@ public final class LunaticRave2LongNoteComparisonTest {
         fixture.input.setKeyState(KEY, false, 3_002_000);
         fixture.judge.update(3_100_000);
         check(fixture.judge.getPastNotes() == 1, "release after automatic end does not score again");
+    }
+
+    /** A BAD tap passes the same press to the next note as a single note, even when that note is an LN. */
+    private static void checkBadChainIntoLongNote() throws Exception {
+        // Tap at 2000 ms, LN at 2125 to 3875 ms.
+        String longBody = "#00111:01\n#00151:00010000000000000000000000000001\n";
+        for (long release : new long[]{2_126_000, 3_900_000}) {
+            checkChain("LN is judged at once without a hold", longBody, 2_125_000, release,
+                    new Result(1, 0, 0, 1, 0, 0), 2);
+        }
+        // Tap at 2000 ms, LN at 2015.625 to 2031.25 ms, tap at 2046.875 ms.
+        String dense = "#00111:" + objects(0, 3) + "\n#00151:" + objects(1, 2) + "\n";
+        checkChain("chained LN BAD continues to the next note", dense, 1_880_000, 1_900_000,
+                new Result(0, 0, 0, 3, 0, 0), 3);
+        checkChain("chained LN uses the BAD window when late", dense, 2_130_000, 2_140_000,
+                new Result(0, 0, 1, 2, 0, 0), 3);
+    }
+
+    private static String objects(int... positions) {
+        var data = new StringBuilder("00".repeat(128));
+        for (int position : positions) data.replace(position * 2, position * 2 + 2, "01");
+        return data.toString();
+    }
+
+    private static void checkChain(String name, String body, long press, long release, Result expected, int notes)
+            throws Exception {
+        String bms = "#PLAYER 1\n#BPM 120\n#RANK 2\n#TOTAL 300\n#WAV01 silent.wav\n" + body + "#00419:01\n";
+        var model = new BMSDecoder().decode(bms.getBytes(StandardCharsets.US_ASCII), "bad-chain.bms", false, new int[0]);
+        check(model != null && model.getMode() == Mode.BEAT_7K && model.getTotalNotes() == notes + 1, "BAD chain fixture");
+        var chart = BMSPlayerRule.ChartParameters.fromBms(model);
+        BMSPlayerRule.validate(model);
+        var fixture = new KeyboardJudgeCompatibilityTest.Fixture(model, true, LunaticRave2, chart, HARD);
+        fixture.input.setKeyState(KEY, true, press);
+        fixture.judge.update(press);
+        var judge = fixture.judge;
+        var pressed = new Result(judge.getJudgeCount(0), judge.getJudgeCount(1), judge.getJudgeCount(2),
+                judge.getJudgeCount(3), judge.getJudgeCount(4), judge.getJudgeCount(5));
+        check(expected.equals(pressed), name + ": expected " + expected + ", got " + pressed);
+        check(judge.getProcessingLongNote(KEY) == null, name + ": no hold");
+        fixture.input.setKeyState(KEY, false, release);
+        judge.update(5_000_000);
+        check(judge.getPastNotes() == notes && judge.getJudgeCount(3) == expected.bad() && judge.getJudgeCount(4) == 0,
+                name + ": release and LN end do not score again");
     }
 
     private static KeyboardJudgeCompatibilityTest.Fixture fixture(BMSPlayerRule rule) throws Exception {

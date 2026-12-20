@@ -82,6 +82,11 @@ public final class LunaticRave2ComparisonTest {
         compareGauge(failures, "HARD same seed below 2", HARD, 1.99f, step(Judge.PG, 0, 2.14));
         compareGauge(failures, "HARD at zero after damage", HARD, 4,
                 step(Judge.MISS, 0, 0), step(Judge.PG, 0, 0));
+        compareGauge(failures, "HAZARD ignores empty POOR", HAZARD, 100,
+                step(Judge.EMPTY, 100, 90), step(Judge.BAD, 0, 0), step(Judge.PG, 0, 0));
+        compareGauge(failures, "HAZARD does not recover", HAZARD, 50, step(Judge.PG, 50, 50.15));
+        compareGauge(failures, "HAZARD miss", HAZARD, 100, step(Judge.MISS, 0, 0));
+        compareGauge(failures, "HAZARD below 2", HAZARD, 1.5f, step(Judge.EMPTY, 0, 0));
         checkIntegratedGauge();
 
         if (!failures.isEmpty()) throw new AssertionError(String.join(System.lineSeparator(), failures));
@@ -172,7 +177,7 @@ public final class LunaticRave2ComparisonTest {
             if (!(Math.abs(step.reference() - lr2Actual) < 0.0001)) {
                 failures.add(label + ": LunaticRave2 expected " + step.reference() + ", got " + lr2Actual);
             }
-            check(lr2.isFailed() == (type == HARD && step.reference() < 2), label + ": LR2 failure threshold");
+            check(lr2.isFailed() == ((type == HARD || type == HAZARD) && step.reference() < 2), label + ": LR2 failure threshold");
             check(gauge.isFailed() == (step.current() == 0), label + ": standard failure threshold");
         }
     }
@@ -208,6 +213,16 @@ public final class LunaticRave2ComparisonTest {
         }
         var missingTotal = new LunaticRave2Rules(new BMSPlayerRule.ChartParameters(2, 0), 500);
         check(Math.abs(missingTotal.gaugeChanges(NORMAL, 500)[0] - 0.512) < 0.0001, "undefined TOTAL");
+        int[][] defaultTotals = {{399, 223}, {401, 224}, {601, 288}};
+        for (int[] expected : defaultTotals) {
+            int notes = expected[0];
+            var rules = new LunaticRave2Rules(new BMSPlayerRule.ChartParameters(2, 0), notes);
+            for (int type : new int[]{NORMAL, EASY}) {
+                double recovery = expected[1] / (double) notes * (type == EASY ? 1.2 : 1);
+                check(Math.abs(rules.gaugeChanges(type, notes)[0] - recovery) < 1e-7,
+                        "undefined TOTAL is truncated for " + notes + " notes");
+            }
+        }
         var lowTotal = new LunaticRave2Rules(new BMSPlayerRule.ChartParameters(2, 100.9), 1_000);
         check(lowTotal.gaugeChanges(HARD, 1_000)[Judge.MISS.ordinal()] == -100, "low TOTAL HARD damage");
         check(lowTotal.gaugeChanges(NORMAL, 1_000)[0] == 0.1, "fractional TOTAL is truncated");

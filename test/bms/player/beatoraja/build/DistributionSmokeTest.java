@@ -169,7 +169,7 @@ public final class DistributionSmokeTest {
             }
         }
         for (String file : List.of("bin/beatoraja", "bin/beatoraja.bat", "skin/default/select.json",
-                "docs/windows-ime.md",
+                "docs/windows-ime.md", "docs/external-tools-ja.md", "random/default.json",
                 "docs/ci.md",
                 "docs/ir-worker-recovery.md",
                 "docs/ir-worker-isolation.md",

@@ -1,0 +1,317 @@
+package bms.player.beatoraja.select;
+
+import bms.player.beatoraja.AudioConfig;
+import bms.player.beatoraja.Config;
+import bms.player.beatoraja.audio.AudioDriver;
+import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.song.SongResource;
+import bms.player.beatoraja.song.archive.SongArchives;
+import java.io.*;
+import java.lang.reflect.Proxy;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.sound.sampled.*;
+
+/** Pass a BMSBrewer installDist directory. No sound device, library DB or IR credentials required. */
+public final class BrewerIntegrationTest {
+    static void check(boolean ok, String reason) {
+        if (!ok) throw new AssertionError(reason);
+    }
+
+    static void sample(Path file, byte value) throws Exception {
+        byte[] pcm = new byte[16000];
+        Arrays.fill(pcm, value);
+        try (var in = new AudioInputStream(new ByteArrayInputStream(pcm),new AudioFormat(8000,16,1,true,false),8000)) {
+            AudioSystem.write(in,AudioFileFormat.Type.WAVE,file.toFile());
+        }
+    }
+
+    private static boolean jobInProgress(Path cache) throws IOException {
+        try (var files=Files.list(cache)) {
+            return files.anyMatch(path -> path.getFileName().toString().startsWith("job-"));
+        }
+    }
+
+    private static boolean sourceLeft(Path cache) throws IOException {
+        try (var files=Files.list(cache)) {
+            return files.anyMatch(path -> path.getFileName().toString().startsWith("source-"));
+        }
+    }
+
+    /** ZIP and RAR songs sound exactly like the same folder, and hits need neither the tool nor an extraction. */
+    private static void archives(Path root, Path cache, BrewerClient client, PreviewMusicProcessor processor,
+                                 BlockingQueue<Path> events) throws Exception {
+        var store = new BrewerCache(cache);
+        Path folder = Files.createDirectories(root.resolve("archived/set"));
+        Files.writeString(folder.resolve("chart.bms"),"#TITLE Archived\n#BPM 140\n#WAV01 a.wav\n#WAV02 sub/b.ogg\n#00001:0102");
+        sample(folder.resolve("a.wav"),(byte)21);
+        // The chart names an Ogg file. Extension fallback has to survive extraction.
+        sample(Files.createDirectory(folder.resolve("sub")).resolve("b.wav"),(byte)33);
+        byte[] expected = Files.readAllBytes(store.get(folder.resolve("chart.bms"),client,()->true));
+        var entries = new LinkedHashMap<String,byte[]>();
+        for (String name : List.of("chart.bms","a.wav","sub/b.wav"))
+            entries.put("set/"+name,Files.readAllBytes(folder.resolve(name)));
+        entries.put("set/movie.mp4",new byte[100_000]);
+        Path zip = root.resolve("archived/song.zip"), rar = root.resolve("archived/song.rar");
+        PreviewMusicProcessorTest.writeZip(zip,entries);
+        PreviewMusicProcessorTest.writeRar(rar,entries);
+        for (Path archive : List.of(zip,rar)) {
+            Path chart = SongArchives.virtualPath(archive,"set/chart.bms","set");
+            check(store.best(chart,client)==null,"no archived cache yet");
+            Path audio = store.get(chart,client,()->true);
+            check(Arrays.equals(expected,Files.readAllBytes(audio)),"archive renders like the folder: "+archive);
+            check(!sourceLeft(cache) && !jobInProgress(cache),"extracted song removed");
+            check(audio.equals(store.get(chart,client,()->false)) && audio.equals(store.best(chart,client).audio()),"archive cache hit");
+            check(audio.equals(store.best(SongArchives.virtualPath(archive,"set/chart.bms"),client).audio()),"same entry, either path form");
+            String metadata = Files.readString(audio.resolveSibling("result.json"));
+            check(!metadata.contains("source-"),"no temporary paths in metadata");
+            Files.setLastModifiedTime(archive,java.nio.file.attribute.FileTime.fromMillis(Files.getLastModifiedTime(archive).toMillis()+5000));
+            check(store.best(chart,client)==null,"changed archive invalidates");
+            Path stale = Files.createDirectories(cache.resolve("source-stale/set"));
+            Files.setLastModifiedTime(stale.getParent(),java.nio.file.attribute.FileTime.fromMillis(0));
+            Path recent = Files.createDirectory(cache.resolve("source-recent"));
+            // Cancel once extraction has started.
+            try {
+                store.get(chart,client,() -> !extracting(cache));
+                throw new AssertionError("cancelled extraction completed");
+            } catch (IOException cancelled) { }
+            check(!jobInProgress(cache) && !Files.exists(stale.getParent()) && Files.exists(recent),"cancel and stale cleanup");
+            Files.delete(recent);
+            check(!sourceLeft(cache),"cancelled extraction removed");
+            var song = new SongData();
+            song.setPath(chart.toString());
+            events.clear();
+            processor.start(null);
+            processor.start(song);
+            Path played = events.poll(15,TimeUnit.SECONDS);
+            check(played!=null && played.startsWith(cache) && Arrays.equals(expected,Files.readAllBytes(played)),"archived selection plays");
+            processor.start(null);
+        }
+        entries.remove("set/a.wav");
+        Path incomplete = root.resolve("archived/incomplete.zip");
+        PreviewMusicProcessorTest.writeZip(incomplete,entries);
+        Path partial = store.get(SongArchives.virtualPath(incomplete,"set/chart.bms"),client,()->true);
+        check(!Arrays.equals(expected,Files.readAllBytes(partial)),"missing sample skipped");
+        // The same song in a folder regenerates once the sample appears. An empty file stays silent.
+        Files.delete(folder.resolve("a.wav"));
+        check(store.best(folder.resolve("chart.bms"),client)==null,"removed sample invalidates");
+        Path local = store.get(folder.resolve("chart.bms"),client,()->true);
+        check(Arrays.equals(Files.readAllBytes(partial),Files.readAllBytes(local)),"folder skips the same sample");
+        Files.createFile(folder.resolve("a.wav"));
+        check(store.best(folder.resolve("chart.bms"),client)==null,"added sample invalidates");
+        local = store.get(folder.resolve("chart.bms"),client,()->true);
+        check(Arrays.equals(Files.readAllBytes(partial),Files.readAllBytes(local)),"empty sample skipped");
+        sample(folder.resolve("a.wav"),(byte)21);
+        check(Arrays.equals(expected,Files.readAllBytes(store.get(folder.resolve("chart.bms"),client,()->true))),"restored sample");
+        entries.put("set/a.wav","broken".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Path corrupt = root.resolve("archived/corrupt.zip");
+        PreviewMusicProcessorTest.writeZip(corrupt,entries);
+        try {
+            store.get(SongArchives.virtualPath(corrupt,"set/chart.bms"),client,()->true);
+            throw new AssertionError("corrupt sample accepted");
+        } catch (ExecutionException expectedFailure) {
+            check(!sourceLeft(cache) && !jobInProgress(cache),"failed generation cleanup");
+        }
+    }
+
+    /** One recent directory is always present, so a second one means the extraction has begun. */
+    private static boolean extracting(Path cache) {
+        try (var files=Files.list(cache)) {
+            return files.filter(path -> path.getFileName().toString().startsWith("source-") && !path.endsWith("source-stale")).count()>1;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        Path installation = Path.of(args[0]).toRealPath();
+        Path root = Files.createTempDirectory("brewer-host-").toRealPath();
+        Path tool = Files.createDirectories(root.resolve("tools/bmsbrewer"));
+        Files.copy(installation.resolve("tool.json"),tool.resolve("tool.json"));
+        var libraries = BrewerClient.JSON.readTree(tool.resolve("tool.json").toFile()).path("hostLibraries");
+        if (libraries.isObject()) {
+            Path hostLib = Files.createDirectory(root.resolve("lib"));
+            for (String name : List.of("jbms-parser.jar","jflac-codec-1.5.3.jar"))
+                Files.copy(installation.resolve("../../lib").normalize().resolve(name),hostLib.resolve(name));
+        }
+        Files.createDirectory(tool.resolve("lib"));
+        try (var libs = Files.list(installation.resolve("lib"))) {
+            for (Path lib : libs.filter(f -> f.toString().endsWith(".jar")).toList())
+                Files.copy(lib,tool.resolve("lib").resolve(lib.getFileName()));
+        }
+        Path chart = root.resolve("main.bme"), sample = root.resolve("a.wav"), cache = root.resolve("cache/bmsbrewer");
+        var events = new LinkedBlockingQueue<Path>();
+        var playing = new AtomicReference<Path>();
+        var driver = (AudioDriver) Proxy.newProxyInstance(AudioDriver.class.getClassLoader(),
+                new Class<?>[]{AudioDriver.class}, (proxy,method,params) -> {
+                    if (params[0] instanceof SongResource resource) {
+                        Path file = resource.localPath().orElseThrow();
+                        if (method.getName().equals("play")) {
+                            playing.set(file);
+                            events.add(file);
+                        }
+                        if (method.getName().equals("stop")) playing.set(null);
+                        if (method.getName().equals("isPlaying")) return file.equals(playing.get());
+                    }
+                    return null;
+                });
+        Config config = new Config();
+        config.setAudioConfig(new AudioConfig());
+        var processor = new PreviewMusicProcessor(driver,config,tool.toAbsolutePath().getParent(),cache.getParent());
+        try {
+            Files.writeString(chart,"#BPM 120\n#WAV01 a.wav\n#00001:01");
+            sample(sample,(byte)5);
+            SongData song = new SongData();
+            song.setPath(chart.toString());
+            processor.start(song);
+            check(events.poll(250,TimeUnit.MILLISECONDS)==null && !Files.exists(cache),"default disabled");
+            config.setBmsBrewerEnabled(true);
+            config.setSongPreview(Config.SongPreview.NONE);
+            processor.start(song);
+            check(events.poll(250,TimeUnit.MILLISECONDS)==null && !Files.exists(cache),"NONE");
+            config.setSongPreview(Config.SongPreview.LOOP);
+            song.setPreview("a.wav");
+            processor.start(song);
+            check(sample.equals(events.poll(5,TimeUnit.SECONDS)) && !Files.exists(cache),"bundled first");
+            processor.start(null);
+            song.setPreview("");
+            processor.start(song);
+            Path first = events.poll(10,TimeUnit.SECONDS);
+            check(first!=null && first.startsWith(cache),"RPC playback");
+            byte[] original = Files.readAllBytes(first);
+            processor.start(null);
+            for (int i=0; i<100 && BrewerCache.playing.contains(first); i++) Thread.sleep(20);
+            var client = new BrewerClient(tool);
+            var store = new BrewerCache(cache);
+            check(first.equals(store.get(chart,client,()->false)),"cache hit without launching tool");
+            check(store.best(chart,client,"standard")==null,"fast cache cannot satisfy standard");
+            var shorter = new BrewerClient(tool,10);
+            check(store.best(chart,shorter)==null,"duration separates cache entries");
+            Path shortPreview = store.get(chart,shorter,"standard",()->true);
+            check(!first.equals(shortPreview) && Files.size(shortPreview)<=10L*192000+44
+                    && store.best(chart,shorter,"standard").audio().equals(shortPreview),"short standard preview");
+            sample(sample,(byte)10);
+            Files.setLastModifiedTime(sample,java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis()+5000));
+            check(!Arrays.equals(original, Files.readAllBytes(store.get(chart,client,()->true))),"source invalidation");
+            Files.write(first,new byte[]{1,2,3});
+            check(Files.size(store.get(chart,client,()->true))>44,"corrupt cache invalidation");
+            if (client.version.startsWith("0.8.") || client.version.startsWith("1.")) {
+                Path fallback = root.resolve("fallback.bms");
+                Files.writeString(fallback, "#BPM 120\n#WAV01 a.ogg\n#00001:01");
+                store.get(fallback,client,()->true);
+                check(store.best(fallback,client)!=null,"fallback cache hit");
+                Path preferred = Files.createFile(root.resolve("a.ogg"));
+                check(store.best(fallback,client)==null,"new preferred sample invalidates fallback");
+                Files.delete(preferred);
+            }
+            var other = new SongData();
+            Path second = root.resolve("second.bms");
+            Files.copy(chart,second);
+            other.setPath(second.toString());
+            processor.start(other);
+            Thread.sleep(50);
+            processor.start(song);
+            check(first.equals(events.poll(8,TimeUnit.SECONDS)),"stale selection");
+            check(events.poll(300,TimeUnit.MILLISECONDS)==null,"no late preview");
+            processor.start(other);
+            processor.stop();
+            check(events.poll(500,TimeUnit.MILLISECONDS)==null,"shutdown");
+            // A Java launcher with a missing main class exits before the initialization reply.
+            Path broken = Files.createDirectories(root.resolve("broken/tools/bmsbrewer"));
+            var manifest = BrewerClient.JSON.readTree(tool.resolve("tool.json").toFile());
+            var commands = (com.fasterxml.jackson.databind.node.ObjectNode)manifest.at("/rpc/command");
+            for (String os : List.of("windows","linux","macos"))
+                commands.putArray(os).add("java").add("MissingBrewerTestMain");
+            Files.write(broken.resolve("tool.json"),BrewerClient.JSON.writeValueAsBytes(manifest));
+            try {
+                store.get(second,new BrewerClient(broken),()->true);
+                throw new AssertionError("unexpected success after disconnect");
+            } catch (ExecutionException expected) {
+                check(expected.getCause() instanceof EOFException,"abnormal exit");
+            }
+            try (var paths = Files.list(cache)) {
+                check(paths.noneMatch(path -> path.getFileName().toString().startsWith("job-")),"job cleanup");
+            }
+            check(first.equals(store.get(chart,client,()->false)),"old cache survived disconnect");
+            // Never replace a LOOP which is already playing. A later selection prefers QUALITY.
+            var looping = new PreviewMusicProcessor(driver,config,tool.toAbsolutePath().getParent(),cache.getParent());
+            try {
+                looping.start(song);
+                check(first.equals(events.poll(5,TimeUnit.SECONDS)),"initial FAST playback");
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(12);
+                BrewerCache.Entry best;
+                do {
+                    Thread.sleep(150);
+                    best=store.best(chart,client);
+                } while (!best.mode().equals("quality") && System.nanoTime()<deadline);
+                check(best.mode().equals("quality") && !first.equals(best.audio()),"idle upgrade");
+                check(events.isEmpty() && first.equals(playing.get()),"no mid-loop switch");
+                looping.start(null);
+                Thread.sleep(200);
+                looping.start(song);
+                check(best.audio().equals(events.poll(5,TimeUnit.SECONDS)),"prefer quality on reselection");
+                Files.writeString(second,"#TITLE Different difficulty\n#BPM 120\n#WAV01 a.wav\n#00011:01");
+                Path alias=store.get(second,client,"quality",()->true);
+                check(BrewerClient.JSON.readTree(alias.resolveSibling("result.json").toFile())
+                        .path("reused").asBoolean(),"equivalent lane variant reused");
+                check(Arrays.equals(Files.readAllBytes(alias),Files.readAllBytes(best.audio())),"shared WAV");
+                looping.selectionChanged(other);
+                looping.start(other);
+                check(alias.equals(events.poll(5,TimeUnit.SECONDS)),"first selection of variant");
+                looping.selectionChanged(song);
+                looping.start(song);
+                check(events.poll(500,TimeUnit.MILLISECONDS)==null && alias.equals(playing.get()),"shared playback continuity");
+                Files.writeString(second,"#BPM 120\n#WAV01 a.wav\n#00111:01");
+                Path different=store.get(second,client,"quality",()->true);
+                check(!BrewerClient.JSON.readTree(different.resolveSibling("result.json").toFile())
+                        .path("reused").asBoolean(),"different timing must not share");
+                check(store.best(chart,client).audio().equals(best.audio()),"independent dependencies");
+            } finally { looping.stop(); }
+            Thread.sleep(150);
+            Path third=root.resolve("third.bms");
+            Files.writeString(third,"#BPM 120\n#WAV01 a.wav\n#00211:01");
+            Path backup=store.get(third,client,()->true);
+            try {
+                store.get(third,new BrewerClient(broken),"quality",()->true);
+                throw new AssertionError("bad tool accepted");
+            } catch (ExecutionException expected) {
+                check(backup.equals(store.get(third,client,()->false)),"FAST preserved on failure");
+            }
+            var interruptible = new PreviewMusicProcessor(driver,config,tool.toAbsolutePath().getParent(),cache.getParent());
+            var thirdSong = new SongData();
+            thirdSong.setPath(third.toString());
+            try {
+                interruptible.start(thirdSong);
+                check(backup.equals(events.poll(5,TimeUnit.SECONDS)),"FAST after failed quality");
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
+                while (!jobInProgress(cache) && System.nanoTime()<deadline) Thread.sleep(10);
+                check(jobInProgress(cache),"quality upgrade started");
+                interruptible.selectionChanged(song);
+                interruptible.start(song);
+                check(store.best(chart,client).audio().equals(events.poll(5,TimeUnit.SECONDS)),"new selection priority");
+                check(store.best(third,client).mode().equals("fast") && !jobInProgress(cache),"cancelled upgrade");
+                interruptible.start(thirdSong);
+                check(backup.equals(events.poll(5,TimeUnit.SECONDS)),"resume FAST");
+                deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
+                while (!jobInProgress(cache) && System.nanoTime()<deadline) Thread.sleep(10);
+                check(jobInProgress(cache),"quality upgrade restarted");
+                interruptible.selectionChanged(null);
+                interruptible.stop();
+                deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+                while (jobInProgress(cache) && System.nanoTime()<deadline) Thread.sleep(10);
+                check(!jobInProgress(cache) && store.best(third,client).mode().equals("fast"),"play interruption");
+            } finally { interruptible.stop(); }
+            Path standard = store.get(third,client,"standard",()->true);
+            check(store.best(third,client).audio().equals(standard),"STANDARD before FAST");
+            archives(root,cache,client,processor,events);
+            System.out.println("BrewerIntegrationTest passed");
+        } finally {
+            processor.stop();
+            try (var paths=Files.walk(root)) {
+                for (Path p:paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(p);
+            }
+        }
+    }
+}

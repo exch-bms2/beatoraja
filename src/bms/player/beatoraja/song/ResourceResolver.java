@@ -26,9 +26,28 @@ public final class ResourceResolver {
 	public interface Lookup {
 		boolean exists(String relativePath) throws IOException;
 
-		static Lookup of(SongResource directory) {
-			return name -> directory.resolve(name).exists();
+		/** Actual relative path when only a case-insensitive match exists. */
+		default String fallback(String name) throws IOException {
+			return null;
 		}
+
+		/** Never enumerate a directory when the requested name already exists. */
+		default String find(String name) throws IOException {
+			if (exists(name)) return name;
+			String normalized = name.replace('\\', '/');
+			if (!normalized.equals(name) && exists(normalized)) return normalized;
+			if (normalized.startsWith("/") || normalized.contains(":")) return null;
+			return fallback(normalized);
+		}
+
+		static Lookup of(SongResource directory) {
+			return new DirectoryLookup(directory);
+		}
+	}
+
+	public static SongResource resolveFile(SongResource directory, String name) throws IOException {
+		String found = Lookup.of(directory).find(name);
+		return directory.resolve(found != null ? found : name);
 	}
 
 	private ResourceResolver() {
@@ -59,9 +78,8 @@ public final class ResourceResolver {
 		if (name == null || name.isEmpty()) {
 			return null;
 		}
-		if (lookup.exists(name)) {
-			return name;
-		}
+		String match = lookup.find(name);
+		if (match != null) return match;
 		// Same order as soundCandidates(), without building the list.
 		final int separator = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
 		final int index = name.lastIndexOf('.');
@@ -71,9 +89,8 @@ public final class ResourceResolver {
 		for (String candidateExtension : SOUND_EXTENSIONS) {
 			if (!candidateExtension.equalsIgnoreCase(extension)) {
 				final String candidate = base + candidateExtension;
-				if (lookup.exists(candidate)) {
-					return candidate;
-				}
+				match = lookup.find(candidate);
+				if (match != null) return match;
 			}
 		}
 		return null;
@@ -90,28 +107,23 @@ public final class ResourceResolver {
 		}
 		final String[] movies = VideoFormat.getAllExtensions();
 		final String[] pictures = PICTURE_EXTENSIONS;
-		if (lookup.exists(name)) {
-			final int index = name.lastIndexOf('.');
-			if (index != -1) {
-				final String extension = name.substring(index + 1).toLowerCase(Locale.ROOT);
-				final String base = name.substring(0, index);
-				if (Arrays.asList(movies).contains(extension)) {
-					String found = first(base, movies, lookup);
-					if (found != null) {
-						return found;
-					}
-				} else if (Arrays.asList(pictures).contains(extension)) {
-					String found = first(base, pictures, lookup);
-					if (found != null) {
-						return found;
-					}
-				} else {
-					return name;
-				}
+		final int separator = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+		final int index = name.lastIndexOf('.');
+		final boolean hasExtension = index > separator;
+		final String base = hasExtension ? name.substring(0, index) : name;
+		String match = hasExtension ? lookup.find(name) : null;
+		if (match != null) {
+			final String extension = name.substring(index + 1).toLowerCase(Locale.ROOT);
+			if (Arrays.asList(movies).contains(extension)) {
+				String found = first(base, movies, lookup::exists);
+				return found != null ? found : match;
+			} else if (Arrays.asList(pictures).contains(extension)) {
+				String found = first(base, pictures, lookup::exists);
+				return found != null ? found : match;
+			} else {
+				return match;
 			}
 		}
-		final int index = name.lastIndexOf('.');
-		final String base = index != -1 ? name.substring(0, index) : name;
 		String found = first(base, movies, lookup);
 		return found != null ? found : first(base, pictures, lookup);
 	}
@@ -119,9 +131,8 @@ public final class ResourceResolver {
 	private static String first(String base, String[] extensions, Lookup lookup) throws IOException {
 		for (String extension : extensions) {
 			final String candidate = base + "." + extension;
-			if (lookup.exists(candidate)) {
-				return candidate;
-			}
+			String match = lookup.find(candidate);
+			if (match != null) return match;
 		}
 		return null;
 	}

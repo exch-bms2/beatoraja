@@ -6,6 +6,8 @@ defaultsound/guide-gr.wav
 defaultsound/guide-pg.wav
 defaultsound/landmine.wav
 folder/default.json
+random/default.json
+docs/external-tools-ja.md
 font/NotoEmoji-VariableFont_wght.ttf
 font/OFL-NotoEmoji.txt
 font/VL-Gothic-Regular.ttf

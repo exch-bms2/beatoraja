@@ -10,6 +10,8 @@ window, input device, audio files, or LR2 installation.
 | `dense.bms` | 2000 and 2125 ms | Key 7 at 4000 ms |
 | `long-notes.bms` | 2000 to 3000 ms (`#LNOBJ`) | Scratch at 4000 to 5000 ms (channel 56), key 7 at 6000 ms |
 | `mines.bms` | Mines at 2000 and 3000 ms; playable note at 4000 ms | Key 2 at 1000 ms, scratch mine at 3000 ms, key 7 at 6000 ms |
+| `note-times.bms` | 699.99999 ms and others that LR2 places in another millisecond than beatoraja | Keys 2/3/4/7, with BPM, `#STOP` and measure length changes |
+| `note-at-start.bms` | A note at 0 ms, which LR2 moves behind an empty measure | Keys 2/7 |
 | `5key.bms` | Keys 1/5 | Long scratch and key/scratch mines |
 | `9key.pms` | Keys 1/9 | Key 9 LN and mines on keys 1/9; no scratch |
 | `10key.bms`, `14key.bms` | Left/right chord | Two long scratches and left-key/right-scratch mines |
@@ -52,6 +54,8 @@ older replays retain beatoraja. Non-beatoraja primary results are kept local.
 - [Gauge update](https://github.com/GOMazk/OpenLR2/blob/v261101/LR2/Scene04_Play.cpp#L149-L168)
   and [stage-fail check](https://github.com/GOMazk/OpenLR2/blob/v261101/LR2/Scene04_Play.cpp#L1488):
   NORMAL/EASY have a 2% floor and no low-HP damage reduction in single play.
+  HAZARD fails on any BAD or miss, ignores empty POOR and never recovers.
+  A chart without `#TOTAL` uses a derived value truncated to an integer.
   HARD damage is scaled by 0.6 when the starting HP rounded down to a 2%
   step is at most 30%. HARD fails below 2%; the scripted follow-up PG below
   that boundary probes the gauge's no-revival behavior, not gameplay after failure.
@@ -67,7 +71,9 @@ scores that head judgment. Releasing earlier scores BAD immediately.
 [OpenLR2 merges both scratch directions](https://github.com/GOMazk/OpenLR2/blob/main/LR2/En_input.cpp#L420-L438)
 into one lane input, so reverse is not required. In this prototype a
 same-timestamp handoff is continuous regardless of FIFO ordering; a
-timestamped gap is a release. The tests check both ordering cases,
+timestamped gap is a release. When a BAD tap passes its press to a following
+LN, OpenLR2 judges that LN at once as a single note: it uses the 200 ms miss
+window, starts no hold, and a BAD continues to the next note. The tests check both ordering cases,
 end timing, and that score and gauge are updated only once per LN.
 
 Run `./gradlew regressionLunaticRave2MineComparisonTest` for mine timing,
@@ -93,8 +99,9 @@ a right-side mine alone or two simultaneous mines on the shared HARD gauge.
 Right-side mine routing uses beatoraja's decoded chart lanes; this does not
 attempt to reproduce OpenLR2's chart-loader quirks.
 
-Run `./gradlew regressionLunaticRave2DpOrderTest` for `dp-order.bms`.
-The prototype groups input by chart millisecond and uses the
+Run `./gradlew regressionLunaticRave2DpOrderTest` for `dp-order.bms` and small
+single-play charts. Single and double play both group input by chart
+millisecond, settle at most one note per lane in each, and use the
 [OpenLR2 lane traversal](https://github.com/GOMazk/OpenLR2/blob/v261101/LR2/Scene04_Play.cpp#L1211-L1217):
 left before right, scratch before keys on each side. OpenLR2 actually polls
 input; grouping FIFO events by millisecond is beatoraja's deterministic
@@ -103,6 +110,9 @@ before right PG, which restores the gauge to 100%. For HARD, a PG in the
 same pass still counts but cannot revive a gauge below 2%; a PG in a later
 pass is not judged after failure. The game checks the settled judgment
 state before advancing to normal song completion.
+
+[The automatic comparison](../../../../scripts/openlr2-compare/README.md) plays
+random inputs through this rule and the reconstructed code of the original LR2.
 
 Original LR2 measurements should be recorded separately before treating the
 reference column as a strict compatibility target.

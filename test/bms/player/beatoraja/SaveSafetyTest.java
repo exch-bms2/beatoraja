@@ -35,6 +35,7 @@ public final class SaveSafetyTest {
 			lockedScores(root);
 			playerConfig(root);
 			missingChart(root);
+		invalidPlaylist(root);
 			systemConfig(root);
 		} finally {
 			TestFiles.deleteTree(root);
@@ -156,6 +157,22 @@ public final class SaveSafetyTest {
 		check(Files.size(file) > 1024 * 1024, "The fixture passes the old 1 MB limit: " + Files.size(file));
 		var loaded = PlayerConfig.readPlayerConfig(root.toString(), "settings");
 		check(loaded.getName().equals("KEEP") && loaded.getSkinHistory().length == 256, "A config this game saved is always read back");
+	}
+
+	private static void invalidPlaylist(Path root) throws Exception {
+		var resource = new PlayerResource(null, new Config(), new PlayerConfig());
+		check(!new bms.player.beatoraja.select.bar.GradeBar(new CourseData()).existsAllSongs(), "Empty course");
+		check(!resource.setCourseBMSFiles(new Path[0]) && !resource.nextCourse(), "No first chart");
+		resource.setAutoPlaySongs(new Path[0], true);
+		check(!resource.nextSong(), "Empty loop ends");
+		resource.setAutoPlaySongs(new Path[]{root.resolve("missing.bms"), root.resolve("gone.bms")}, true);
+		var attempt = new java.util.concurrent.FutureTask<Boolean>(resource::nextSong);
+		var thread = new Thread(attempt);
+		thread.setDaemon(true);
+		thread.start();
+		check(!attempt.get(3, TimeUnit.SECONDS), "An unreadable loop terminates after one pass");
+		resource.setAutoPlaySongs(new Path[]{root.resolve("gone.bms")}, false);
+		check(resource.getCourseIndex() == 0 && !resource.nextSong() && !resource.nextSong(), "New playlist starts at zero");
 	}
 
 	private static void missingChart(Path root) throws Exception {

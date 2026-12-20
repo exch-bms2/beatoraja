@@ -31,8 +31,6 @@ import bms.player.beatoraja.select.bar.ExecutableBar.RandomFolder;
 import bms.player.beatoraja.skin.property.EventFactory.EventType;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongInformationAccessor;
-import bms.player.beatoraja.song.SongResource;
-import bms.player.beatoraja.song.SongResources;
 
 /**
  * 楽曲バー管理用クラス
@@ -50,6 +48,7 @@ public final class BarManager {
 	private DirectoryBar openLocalTable;
 	private final IRTableLoader irTables = new IRTableLoader();
 	private boolean disposed;
+	private boolean suspended;
 
 	private Bar[] commands;
 	
@@ -272,7 +271,23 @@ public final class BarManager {
 		if (dir.size == 0) updateBar();
 	}
 
-	public void dispose() { disposed = true; irTables.close(); }
+	public void dispose() { disposed = true; stopLoader(); irTables.close(); }
+
+	void suspendLoading() {
+		suspended = true;
+		stopLoader();
+	}
+
+	void resumeLoading() {
+		suspended = false;
+	}
+
+	private void stopLoader() {
+		if (loader != null) {
+			loader.stopRunning();
+			loader = null;
+		}
+	}
 
 	static TableData toTableData(IRTableData entry) {
 		Objects.requireNonNull(entry);
@@ -314,6 +329,7 @@ public final class BarManager {
 	}
 
 	public boolean updateBar(DirectoryBar bar) {
+		stopLoader();
 		Bar prevbar = currentsongs != null ? currentsongs[selectedindex] : null;
 		int prevdirsize = dir.size;
 		Bar sourcebar = null;
@@ -453,12 +469,18 @@ public final class BarManager {
 			Array<Bar> bars = new Array<Bar>();
 			if (select.main.getPlayerConfig().isRandomSelect()) {
 				try {
+					SongData[] baseTargets = Stream.of(newcurrentsongs)
+							.filter(songBar -> songBar instanceof SongBar sb && sb.getSongData() != null && sb.getSongData().getPath() != null)
+							.map(songBar -> ((SongBar) songBar).getSongData()).toArray(SongData[]::new);
+					boolean scoresWarmed = false;
 					for (RandomFolder randomFolder : randomFolderList) {
-						SongData[] randomTargets = Stream.of(newcurrentsongs).filter(
-								songBar -> songBar instanceof SongBar && ((SongBar) songBar).getSongData().getPath() != null)
-								.map(songBar -> ((SongBar) songBar).getSongData()).toArray(SongData[]::new);
+						SongData[] randomTargets = baseTargets;
 						if (randomFolder.getFilter() != null) {
-							randomTargets = Stream.of(randomTargets).
+							if (!scoresWarmed && baseTargets.length > 0) {
+								select.getScoreDataCache().readScoreDatas((s, sc) -> {}, baseTargets, config.getLnmode());
+								scoresWarmed = true;
+							}
+							randomTargets = Stream.of(baseTargets).
 									filter(r -> randomFolder.filter(select.getScoreDataCache().readScoreData(r, config.getLnmode()))).toArray(SongData[]::new);
 						}
 						if ((randomFolder.getFilter() != null && randomTargets.length >= 1)
@@ -504,11 +526,10 @@ public final class BarManager {
 				}
 			}
 
-			if (loader != null) {
-				loader.stopRunning();
+			if (!disposed && !suspended) {
+				loader = new BarContentsLoaderThread(select, currentsongs);
+				loader.start();
 			}
-			loader = new BarContentsLoaderThread(select, currentsongs);
-			loader.start();
 			select.getScoreDataProperty().update(currentsongs[selectedindex].getScore(),
 					currentsongs[selectedindex].getRivalScore());
 
@@ -559,10 +580,7 @@ public final class BarManager {
 	 * @param selected 選択中のバーのインデックス
 	 */
 	public void setBars(DirectoryBar parent, Bar[] bars, int selected) {
-		if (loader != null) {
-			loader.stopRunning();
-			loader = null;
-		}
+		stopLoader();
 		dir.clear();
 		sourcebars.clear();
 		if (parent != null) {
@@ -744,7 +762,7 @@ public final class BarManager {
 		/**
 		 * データ読み込み対象の選曲バー
 		 */
-		private Bar[] bars;
+		private final Bar[] bars;
 		/**
 		 * 読み込み終了フラグ
 		 */
@@ -754,6 +772,7 @@ public final class BarManager {
 		private final String rivalName;
 
 		public BarContentsLoaderThread(MusicSelector select, Bar[] bar) {
+			super("selection-bar-loader");
 			this.select = select;
 			this.bars = bar;
 			this.rival = select.getRivalScoreDataCache();
@@ -762,31 +781,34 @@ public final class BarManager {
 
 		@Override
 		public void run() {
+			if (stop) return;
 			final MainController main = select.main;
 			final PlayerConfig config = select.resource.getPlayerConfig();
 
-			final SongData[] songs = Stream.of(bars).filter(bar -> bar instanceof SongBar && ((SongBar) bar).existsSong())
-					.map(bar -> ((SongBar) bar).getSongData()).toArray(SongData[]::new);
+			List<SongData> songs = new ArrayList<>();
 			// loading score
 			// TODO collectorを使用してスコアをまとめて取得
 			for (Bar bar : bars) {
+				if (stop) return;
 				try {
 					if (bar instanceof SongBar sb && sb.existsSong()) {
 						SongData sd = sb.getSongData();
+						songs.add(sd);
 						if (bar.getScore() == null) {
 							bar.setScore(select.getScoreDataCache().readScoreData(sd, config.getLnmode()));
 						}
+						if (stop) return;
 						boolean compatible = !(select.getScoreDataCache() instanceof PrimaryScoreDataCache cache)
 								|| cache.usesStandardRule(sd, config.getLnmode());
 						if (!compatible) bar.setRivalScore(null);
-						if (compatible && rival != null && bar.getRivalScore() == null) {
+						if (!stop && compatible && rival != null && bar.getRivalScore() == null) {
 							final ScoreData rivalScore = rival.readScoreData(sd, config.getLnmode());
 							if(rivalScore != null) {
 								rivalScore.setPlayer(rivalName);							
 							}
 							bar.setRivalScore(rivalScore);
 						}
-						for(int i = 0;i < MusicSelector.REPLAY;i++) {
+						for (int i = 0; !stop && i < MusicSelector.REPLAY; i++) {
 							sb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(sd.getSha256(), sd.hasUndefinedLongNote(),config.getLnmode(), i));						
 						}
 					} else if (bar instanceof GradeBar gb && gb.existsAllSongs()) {
@@ -798,14 +820,16 @@ public final class BarManager {
 						}
 						CourseDataConstraint[] constraint = gb.getCourseData().getConstraint();
 						gb.setScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 0, constraint));
+						if (stop) return;
 						gb.setMirrorScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 1, constraint));
+						if (stop) return;
 						gb.setRandomScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 2, constraint));
-						for(int i = 0;i < MusicSelector.REPLAY;i++) {
+						for (int i = 0; !stop && i < MusicSelector.REPLAY; i++) {
 							gb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(hash, ln ,config.getLnmode(), i, constraint));						
 						}
 					}
 
-					if (select.resource.getConfig().isFolderlamp()) {
+					if (!stop && select.resource.getConfig().isFolderlamp()) {
 						if (bar instanceof DirectoryBar) {
 							((DirectoryBar) bar).updateFolderStatus();
 						}
@@ -814,41 +838,12 @@ public final class BarManager {
 					// 1 つのバーの失敗で、残りのスコアやバナーを読まないままにしない。 / One bar must not keep the others from loading.
 					Logger.getGlobal().warning("選曲バーの情報を読み込めませんでした : " + e);
 				}
-				if (stop) {
-					break;
-				}
 			}
-			// loading song information
+			if (stop) return;
 			final SongInformationAccessor info = main.getInfoDatabase();
-			if(info != null) {
-				info.getInformation(songs);
-			}
-			// loading banner
-			// loading stagefile
-				for (Bar bar : bars) {
-					if (bar instanceof SongBar songbar && songbar.existsSong()) {
-						SongData song = songbar.getSongData();
-						try {
-							SongResource chartResource = SongResources.fromPath(Path.of(song.getPath()));
-							SongResource bannerResource = chartResource.parent().resolve(song.getBanner());
-							if (!song.getBanner().isEmpty() && bannerResource.exists()) {
-								songbar.setBanner(select.getBannerResource().getPixmap(bannerResource));
-							}
-						} catch (Exception e) {
-						Logger.getGlobal().warning("banner読み込み失敗 : " + song.getBanner());
-						}
-						try {
-							SongResource chartResource = SongResources.fromPath(Path.of(song.getPath()));
-							SongResource stagefileResource = chartResource.parent().resolve(song.getStagefile());
-							if (!song.getStagefile().isEmpty() && stagefileResource.exists()) {
-								songbar.setStagefile(select.getStagefileResource().getPixmap(stagefileResource));
-							}
-					} catch (Exception e) {
-						Logger.getGlobal().warning("stagefile読み込み失敗 : " + song.getStagefile());
-					}
-				}
-				if (stop) {
-					break;
+			if (info != null) {
+				for (int start = 0; !stop && start < songs.size(); start += 512) {
+					info.getInformation(songs.subList(start, Math.min(start + 512, songs.size())).toArray(SongData[]::new));
 				}
 			}
 		}
@@ -858,6 +853,7 @@ public final class BarManager {
 		 */
 		public void stopRunning() {
 			stop = true;
+			interrupt();
 		}
 	}
 }
