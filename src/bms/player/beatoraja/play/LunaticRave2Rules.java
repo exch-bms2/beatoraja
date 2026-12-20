@@ -63,12 +63,13 @@ final class LunaticRave2Rules {
     }
 
     double[] gaugeChanges(int type, int notes) {
-        double recovery = total / (double) Math.max(notes, 1);
+        // LR2 divides in single precision.
+        double recovery = total / (float) Math.max(notes, 1);
         return switch (type) {
             case GrooveGauge.NORMAL -> new double[]{recovery, recovery, recovery / 2, -4, -6, -2};
-            case GrooveGauge.EASY -> new double[]{recovery * 1.2, recovery * 1.2, recovery * 0.6, -3.2, -4.8, -1.6};
+            case GrooveGauge.EASY -> new double[]{recovery * 1.2, recovery * 1.2, recovery / 2 * 1.2, -3.2, -4.800000000000001, -1.6};
             case GrooveGauge.HARD -> {
-                double damage = Math.max(noteDamage(notes), 10.0 / Math.max(1, (total - 80) / 16));
+                double damage = Math.max(noteDamage(notes) * 10, 100.0 / Math.max(1, (total - 80) / 16)) / 10;
                 yield new double[]{0.1, 0.1, 0.05, -6 * damage, -10 * damage, -2 * damage};
             }
             case GrooveGauge.HAZARD -> new double[]{0, 0, 0, -100, -100, 0};

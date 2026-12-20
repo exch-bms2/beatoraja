@@ -504,6 +504,30 @@ tasks.register<JavaExec>("brewerIntegrationTest") {
     doFirst { args(home.orNull ?: error("Specify -PbrewerHome=/path/to/bmsbrewer")) }
 }
 
+// Opt-in: compares the LunaticRave2 rule with OpenLR2's own code. See scripts/openlr2-compare/README.md.
+val openLr2Oracle by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Build the OpenLR2 oracle (-PopenLr2=/path/to/OpenLR2)."
+    val checkout = providers.gradleProperty("openLr2")
+    val output = layout.buildDirectory.dir("openlr2-compare")
+    doFirst {
+        commandLine("sh", file("scripts/openlr2-compare/build.sh").path,
+            checkout.orNull ?: error("Specify -PopenLr2=/path/to/OpenLR2"), output.get().asFile.path)
+    }
+}
+tasks.register<JavaExec>("openLr2Compare") {
+    group = "verification"
+    description = "Compare random plays with OpenLR2 (-PopenLr2=... [-Pseed=1] [-Pcount=1000] [-Pcharts=/path/to/charts])."
+    dependsOn(tasks.testClasses, openLr2Oracle)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.play.OpenLr2Comparison")
+    systemProperty("java.awt.headless", "true")
+    val output = layout.buildDirectory.dir("openlr2-compare").get().asFile
+    args(output.resolve("openlr2-oracle").path, output.resolve("cases").path,
+        providers.gradleProperty("seed").orNull ?: "1", providers.gradleProperty("count").orNull ?: "1000")
+    providers.gradleProperty("charts").orNull?.let { args(it) }
+}
+
 // Skin image decode throughput by worker count (no GL): -PbenchArgs="threads=1,2,4,8 rounds=5 list1.txt list2.txt"
 tasks.register<JavaExec>("skinImageDecodeBenchmark") {
     group = "verification"

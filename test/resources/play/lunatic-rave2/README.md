@@ -97,8 +97,9 @@ a right-side mine alone or two simultaneous mines on the shared HARD gauge.
 Right-side mine routing uses beatoraja's decoded chart lanes; this does not
 attempt to reproduce OpenLR2's chart-loader quirks.
 
-Run `./gradlew regressionLunaticRave2DpOrderTest` for `dp-order.bms`.
-The prototype groups input by chart millisecond and uses the
+Run `./gradlew regressionLunaticRave2DpOrderTest` for `dp-order.bms` and small
+single-play charts. Single and double play both group input by chart
+millisecond, settle at most one note per lane in each, and use the
 [OpenLR2 lane traversal](https://github.com/GOMazk/OpenLR2/blob/v261101/LR2/Scene04_Play.cpp#L1211-L1217):
 left before right, scratch before keys on each side. OpenLR2 actually polls
 input; grouping FIFO events by millisecond is beatoraja's deterministic
@@ -107,6 +108,9 @@ before right PG, which restores the gauge to 100%. For HARD, a PG in the
 same pass still counts but cannot revive a gauge below 2%; a PG in a later
 pass is not judged after failure. The game checks the settled judgment
 state before advancing to normal song completion.
+
+[The automatic comparison](../../../../scripts/openlr2-compare/README.md) plays
+random inputs through this rule and OpenLR2's own code.
 
 Original LR2 measurements should be recorded separately before treating the
 reference column as a strict compatibility target.
