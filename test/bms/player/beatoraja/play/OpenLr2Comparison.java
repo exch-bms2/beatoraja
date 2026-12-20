@@ -39,7 +39,8 @@ public final class OpenLr2Comparison {
         static final Comparator<ChartNote> ORDER = Comparator.comparingInt(ChartNote::lane).thenComparingLong(ChartNote::us);
 
         boolean isSame(ChartNote other) {
-            return lane == other.lane && mine == other.mine && near(us, other.us) && near(endUs, other.endUs);
+            return lane == other.lane && mine == other.mine
+                    && (isSameMs(other) || near(us, other.us) && near(endUs, other.endUs));
         }
         /** Judging truncates to milliseconds, so a rounding difference matters only across a millisecond. */
         boolean isSameMs(ChartNote other) { return us / 1_000 == other.us / 1_000 && endUs / 1_000 == other.endUs / 1_000; }
@@ -163,12 +164,11 @@ public final class OpenLr2Comparison {
 
         int endMs = model.getLastNoteTime() + 2_000;
         var edges = edges(model, random);
-        var reference = runOracle(chart, name, mode, lr2Gauge, endMs, edges);
+        var reference = runOracle(chart, name, mode, lr2Gauge, endMs, edges,
+                (int) parameters.noteTimes().leadMs());
         if (reference == null) return new Result(Outcome.SKIPPED, "not loaded by LR2");
-        if (startsWithNote(model) && isShifted(reference.notes(), notes(model))) {
-            return new Result(Outcome.SKIPPED, "LR2 adds a measure before a note at the very start");
-        }
-        String chartDifference = firstDifference(reference.notes(), notes(model));
+        var notes = notes(model, parameters.noteTimes());
+        String chartDifference = firstDifference(reference.notes(), notes);
         if (chartDifference != null) return new Result(Outcome.CHART, chartDifference);
 
         // One update per millisecond, as the oracle polls.
@@ -176,7 +176,7 @@ public final class OpenLr2Comparison {
         String difference = difference(reference.play(), play);
         if (difference != null && reference.play().closed() == play.closed()
                 && last(reference.play()).sameResult(last(play))) return new Result(Outcome.ORDER, difference);
-        if (difference != null && crossesMillisecond(reference.notes(), notes(model))) {
+        if (difference != null && crossesMillisecond(reference.notes(), notes)) {
             return new Result(Outcome.ROUNDING, difference);
         }
         if (difference != null) return new Result(Outcome.JUDGE, difference + "\n" + "edges: " + output.resolve(name + ".edges"));
@@ -217,13 +217,13 @@ public final class OpenLr2Comparison {
         return lane / lanes * 10 + (lane % lanes + 1) % lanes;
     }
 
-    private static List<ChartNote> notes(BMSModel model) {
+    private static List<ChartNote> notes(BMSModel model, LunaticRave2NoteTimes times) {
         var result = new ArrayList<ChartNote>();
         for (int lane = 0; lane < model.getMode().key; lane++) {
             for (Note note : model.getLanes()[lane].getNotes()) {
                 if (note instanceof LongNote ln && ln.isEnd()) continue;
-                result.add(new ChartNote(lr2Lane(model.getMode(), lane), note.getMicroTime(),
-                        note instanceof LongNote ln ? ln.getPair().getMicroTime() : -1,
+                result.add(new ChartNote(lr2Lane(model.getMode(), lane), times.get(note.getMicroTime(), 0),
+                        note instanceof LongNote ln ? times.get(ln.getPair().getMicroTime(), 0) : -1,
                         note instanceof MineNote mine ? (int) mine.getDamage() : -1));
             }
         }
@@ -234,26 +234,6 @@ public final class OpenLr2Comparison {
     private static boolean crossesMillisecond(List<ChartNote> expected, List<ChartNote> actual) {
         for (int i = 0; i < expected.size(); i++) if (!expected.get(i).isSameMs(actual.get(i))) return true;
         return false;
-    }
-
-    /** Invisible notes count too. */
-    private static boolean startsWithNote(BMSModel model) {
-        for (var timeline : model.getAllTimeLines()) {
-            if (timeline.getMicroTime() != 0) continue;
-            for (int lane = 0; lane < model.getMode().key; lane++) {
-                if (timeline.getNote(lane) != null || timeline.getHiddenNote(lane) != null) return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean isShifted(List<ChartNote> expected, List<ChartNote> actual) {
-        if (expected.size() != actual.size()) return false;
-        long shift = expected.get(0).us() - actual.get(0).us();
-        for (int i = 0; i < expected.size(); i++) {
-            if (!ChartNote.near(expected.get(i).us(), actual.get(i).us() + shift)) return false;
-        }
-        return shift > ROUNDING_US;
     }
 
     private static String firstDifference(List<ChartNote> expected, List<ChartNote> actual) {
@@ -280,16 +260,17 @@ public final class OpenLr2Comparison {
                 : "end: LR2 " + expected.endMs() + " " + expected.closed() + ", beatoraja " + actual.endMs() + " " + actual.closed();
     }
 
-    private Reference runOracle(Path chart, String name, Mode mode, int gauge, int endMs, List<Edge> edges) throws Exception {
+    /** @param leadMs time of an empty measure that LR2 adds at the start; it is taken off all results */
+    private Reference runOracle(Path chart, String name, Mode mode, int gauge, int endMs, List<Edge> edges, int leadMs) throws Exception {
         var input = output.resolve(name + ".edges");
         var text = new StringBuilder();
         for (var edge : edges) {
-            text.append(edge.ms()).append(' ').append(lr2Lane(mode, edge.lane())).append(' ').append(edge.down() ? 1 : 0).append('\n');
+            text.append(edge.ms() + leadMs).append(' ').append(lr2Lane(mode, edge.lane())).append(' ').append(edge.down() ? 1 : 0).append('\n');
         }
         Files.writeString(input, text);
         int keys = mode == Mode.BEAT_5K ? 5 : mode == Mode.BEAT_7K ? 7 : mode == Mode.POPN_9K ? 9 : mode == Mode.BEAT_10K ? 10 : 14;
         var process = new ProcessBuilder(oracle.toString(), chart.toString(), String.valueOf(keys), String.valueOf(gauge),
-                String.valueOf(endMs)).redirectInput(input.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
+                String.valueOf(endMs + leadMs)).redirectInput(input.toFile()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
         var notes = new ArrayList<ChartNote>();
         var states = new ArrayList<State>();
         int[] counts = new int[6];
@@ -299,14 +280,14 @@ public final class OpenLr2Comparison {
             for (String line; (line = lines.readLine()) != null;) {
                 var field = line.split(" ");
                 switch (field[0]) {
-                    case "N" -> notes.add(new ChartNote(Integer.parseInt(field[1]), micros(field[2]),
-                            field[3].equals("-1") ? -1 : micros(field[3]), Integer.parseInt(field[4])));
+                    case "N" -> notes.add(new ChartNote(Integer.parseInt(field[1]), micros(field[2]) - leadMs * 1_000L,
+                            field[3].equals("-1") ? -1 : micros(field[3]) - leadMs * 1_000L, Integer.parseInt(field[4])));
                     case "J" -> counts[5 - Integer.parseInt(field[3])]++;
                     case "M" -> counts[5]++;
-                    case "S" -> states.add(new State(Integer.parseInt(field[1]), Arrays.toString(counts), Integer.parseInt(field[2]),
+                    case "S" -> states.add(new State(Integer.parseInt(field[1]) - leadMs, Arrays.toString(counts), Integer.parseInt(field[2]),
                             Integer.parseInt(field[3]), Arrays.stream(field, 4, 8).mapToDouble(Double::parseDouble).toArray()));
                     case "E" -> {
-                        end = Integer.parseInt(field[1]);
+                        end = Integer.parseInt(field[1]) - leadMs;
                         closed = field[2].equals("closed");
                     }
                     default -> { }
@@ -321,8 +302,9 @@ public final class OpenLr2Comparison {
     }
 
     private static long micros(String ms) {
-        // beatoraja keeps whole microseconds.
-        return (long) (Double.parseDouble(ms) * 1_000);
+        double time = Double.parseDouble(ms);
+        // Whole microseconds as in beatoraja, without letting the multiplication round up into the next millisecond.
+        return Math.min((long) (time * 1_000), (long) time * 1_000 + 999);
     }
 
     private static Play play(BMSModel model, BMSPlayerRule.ChartParameters parameters, int lr2Gauge, int endMs,
@@ -413,7 +395,9 @@ public final class OpenLr2Comparison {
         double density = 0.1 + random.nextDouble() * 0.6;
         double longNotes = random.nextInt(3) == 0 ? 0 : random.nextDouble() * 0.4;
         double mines = random.nextInt(2) == 0 ? 0 : random.nextDouble() * 0.2;
-        for (int measure = 1; timing && measure <= measures; measure++) {
+        // A note at the very start makes LR2 add an empty measure.
+        int first = random.nextInt(6) == 0 ? 0 : 1;
+        for (int measure = first; timing && measure <= measures; measure++) {
             if (random.nextInt(4) == 0) bms.append(line(measure, 8, slots(random.nextInt(192), "01")));
             if (random.nextInt(4) == 0) bms.append(line(measure, 9, slots(random.nextInt(192), "01")));
             if (random.nextInt(4) == 0) bms.append(String.format("#%03d02:%s%n", measure, new String[]{"0.5", "0.75", "1.25", "1.1"}[random.nextInt(4)]));
@@ -422,7 +406,7 @@ public final class OpenLr2Comparison {
             var normal = new String[measures][192];
             var hold = new String[measures][192];
             var mine = new String[measures][192];
-            for (int at = random.nextInt(step * 4); at < measures * 192; at += step * (1 + random.nextInt(8))) {
+            for (int at = first == 0 && random.nextInt(3) == 0 ? 0 : random.nextInt(step * 4); at < measures * 192; at += step * (1 + random.nextInt(8))) {
                 double kind = random.nextDouble();
                 if (random.nextDouble() > density) continue;
                 if (kind < longNotes) {
@@ -437,10 +421,10 @@ public final class OpenLr2Comparison {
                 }
             }
             for (int measure = 0; measure < measures; measure++) {
-                bms.append(line(measure + 1, channel, normal[measure]));
-                bms.append(line(measure + 1, channel + 40, hold[measure]));
+                bms.append(line(measure + first, channel, normal[measure]));
+                bms.append(line(measure + first, channel + 40, hold[measure]));
                 // Mine channels are D1-D9 and E1-E9.
-                String data = line(measure + 1, channel, mine[measure]);
+                String data = line(measure + first, channel, mine[measure]);
                 if (!data.isEmpty()) bms.append(data, 0, 4).append(channel < 20 ? 'D' : 'E').append(channel % 10).append(data.substring(6));
             }
             // Ends every lane with a playable note and fixes the key mode.

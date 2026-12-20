@@ -10,6 +10,8 @@ window, input device, audio files, or LR2 installation.
 | `dense.bms` | 2000 and 2125 ms | Key 7 at 4000 ms |
 | `long-notes.bms` | 2000 to 3000 ms (`#LNOBJ`) | Scratch at 4000 to 5000 ms (channel 56), key 7 at 6000 ms |
 | `mines.bms` | Mines at 2000 and 3000 ms; playable note at 4000 ms | Key 2 at 1000 ms, scratch mine at 3000 ms, key 7 at 6000 ms |
+| `note-times.bms` | 699.99999 ms and others that LR2 places in another millisecond than beatoraja | Keys 2/3/4/7, with BPM, `#STOP` and measure length changes |
+| `note-at-start.bms` | A note at 0 ms, which LR2 moves behind an empty measure | Keys 2/7 |
 | `5key.bms` | Keys 1/5 | Long scratch and key/scratch mines |
 | `9key.pms` | Keys 1/9 | Key 9 LN and mines on keys 1/9; no scratch |
 | `10key.bms`, `14key.bms` | Left/right chord | Two long scratches and left-key/right-scratch mines |

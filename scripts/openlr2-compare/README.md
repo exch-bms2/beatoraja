@@ -53,11 +53,15 @@ Cases that differ stay in `build-gradle/openlr2-compare/cases` as a chart and a 
 ## Known differences
 
 - LR2 rounds the position of a note within its measure to single precision, and beatoraja adds up whole
-  microseconds. Both are off by less than a few microseconds, but a note can fall in the neighbouring
-  millisecond (`ROUNDING`, and `ORDER` when the result ends up the same).
-- LR2 ignores the fraction of `#STOP` values, and extreme BPM changes can add up to more than 20 us of
-  rounding (`CHART`).
-- LR2 adds an empty measure before a chart with a note at its very start (`SKIPPED`).
+  microseconds. `LunaticRave2NoteTimes` finds the notes that LR2 places in another millisecond, and the rule judges
+  those by LR2's time. Display and sound keep beatoraja's time. Other references can calculate differently
+  (OpenLR2 `v261101` does), which shows up as `ORDER` or `ROUNDING`.
+- LR2 adds an empty measure before a chart with a note at its very start. The runner takes its whole
+  milliseconds off LR2's times; the rule includes the fraction.
+- LR2 ignores the fraction of `#STOP` values. The rule does not, because the judging would no longer fit the
+  sound and the display by up to several milliseconds (`CHART`).
+- beatoraja keeps `#STOP` as whole microseconds. With BPMs in the millions the original value is lost, and the
+  differences can add up to a millisecond (`CHART`).
 - Not compared: `#RANDOM`, arrangements, courses, lanes with mines only (LR2 then judges unused
   array slots), both scratch directions, and the real polling interval of LR2, which can exceed 1 ms.
 - The reconstruction has not been checked against the original executable here.
