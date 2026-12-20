@@ -1333,6 +1333,5 @@ tasks.register<JavaExec>("externalToolsIntegrationTest") {
         systemProperty("legacyBrewerZip", file(providers.gradleProperty("legacyBrewerZip")
             .getOrElse("../BMSBrewer/build/distributions/bmsbrewer-0.9.1.zip")).absolutePath)
     }
-    args(file("lib").absolutePath)
     timeout.set(Duration.ofMinutes(4))
 }

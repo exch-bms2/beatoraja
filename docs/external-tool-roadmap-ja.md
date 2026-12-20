@@ -39,7 +39,7 @@
 
 - 各製品の `./gradlew beatorajaZip` で作成した専用ZIPをホストのルートに展開する。BMSDripper側の `pluginSmoke` は新旧併存時の旧配置の除外、GUI導入通知、常駐ダウンロードとDB登録を一時環境で検証する。
 - BMSBrewer側の `pluginCheck` は4形式の試聴素材、ホスト依存物、CLIとRPCの比較に対応する。圧縮素材の試験は `BMSBREWER_FIXTURE_FFMPEG` で素材生成用FFmpegを指定する。
-- ホスト側では `./gradlew brewerIntegrationTest -PbrewerHome=/path/to/beatoraja/tools/bmsbrewer` を使う。専用ZIPの試験時には同じホストの `lib/jbms-parser.jar` と `lib/jflac-codec-1.5.3.jar` も一時環境へ複製する。運用時は両JARを元の場所から直接参照する。
+- ホスト側では `./gradlew brewerIntegrationTest -PbrewerHome=/path/to/beatoraja/tools/bmsbrewer` を使う。依存物同梱版はホストの `lib/` がない一時環境で検証する。
 
 ## Phase 6の再実行手順
 

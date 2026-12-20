@@ -25,11 +25,9 @@ public final class ExternalToolsIntegrationTest {
     private final PreviewMusicProcessor preview;
     private final String[] roots;
 
-    private ExternalToolsIntegrationTest(Path root, Path lib) throws Exception {
+    private ExternalToolsIntegrationTest(Path root) throws Exception {
         this.root = root;
-        Files.createDirectory(root.resolve("lib"));
-        for (String name : List.of("jbms-parser.jar", "jflac-codec-1.5.3.jar"))
-            Files.copy(lib.resolve(name), root.resolve("lib").resolve(name));
+        // A single-JAR host has no lib directory. Each plugin must bring its dependencies.
         music = Files.createDirectory(root.resolve("music"));
         roots = new String[]{music.toString()};
         sample = root.resolve("a.wav");
@@ -242,10 +240,10 @@ public final class ExternalToolsIntegrationTest {
     }
 
     private void alternateProvider(SongData song, Path original) throws Exception {
-        preview.stop();
-        await(ExternalToolsIntegrationTest::noChildren, "Provider still active before relocation");
         Path alternate = root.resolve("tools/alternate");
         Path manifest = alternate.resolve("tool.json");
+        preview.stop();
+        await(ExternalToolsIntegrationTest::noChildren, "Provider still active before relocation");
         Files.move(brewer, alternate);
         byte[] saved = Files.readAllBytes(manifest);
         var data = (com.fasterxml.jackson.databind.node.ObjectNode) BrewerClient.JSON.readTree(saved);
@@ -257,11 +255,11 @@ public final class ExternalToolsIntegrationTest {
         Path other = listen(song);
         check(other.startsWith(cache.resolve("alternate")) && original.startsWith(cache.resolve("bmsbrewer")),
                 "Provider cache collision");
+        BrewerCache.clear(cache.resolve("alternate"));
+        check(!Files.exists(other) && Files.exists(original),"Cache clear crossed providers");
         config.selectPreview("bmsbrewer",config.getPreviewMode());
         preview.selectionChanged(null);
         await(ExternalToolsIntegrationTest::noChildren, "Alternate provider still active after switch");
-        BrewerCache.clear(cache.resolve("alternate"));
-        check(!Files.exists(other) && Files.exists(original),"Cache clear crossed providers");
         Files.write(manifest,saved);
         Files.move(alternate,brewer);
         check(original.equals(listen(song)),"Cache not reused after switch");
@@ -325,7 +323,7 @@ public final class ExternalToolsIntegrationTest {
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("external tools ").toRealPath();
         System.out.println("Temporary host " + root);
-        var test = new ExternalToolsIntegrationTest(root, Path.of(args[0]));
+        var test = new ExternalToolsIntegrationTest(root);
         try { test.run(); }
         finally { test.preview.stop(); }
         await(ExternalToolsIntegrationTest::noChildren, "Leaked tool processes");
