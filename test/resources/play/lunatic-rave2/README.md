@@ -52,6 +52,8 @@ older replays retain beatoraja. Non-beatoraja primary results are kept local.
 - [Gauge update](https://github.com/GOMazk/OpenLR2/blob/v261101/LR2/Scene04_Play.cpp#L149-L168)
   and [stage-fail check](https://github.com/GOMazk/OpenLR2/blob/v261101/LR2/Scene04_Play.cpp#L1488):
   NORMAL/EASY have a 2% floor and no low-HP damage reduction in single play.
+  HAZARD fails on any BAD or miss, ignores empty POOR and never recovers.
+  A chart without `#TOTAL` uses a derived value truncated to an integer.
   HARD damage is scaled by 0.6 when the starting HP rounded down to a 2%
   step is at most 30%. HARD fails below 2%; the scripted follow-up PG below
   that boundary probes the gauge's no-revival behavior, not gameplay after failure.
@@ -67,7 +69,9 @@ scores that head judgment. Releasing earlier scores BAD immediately.
 [OpenLR2 merges both scratch directions](https://github.com/GOMazk/OpenLR2/blob/main/LR2/En_input.cpp#L420-L438)
 into one lane input, so reverse is not required. In this prototype a
 same-timestamp handoff is continuous regardless of FIFO ordering; a
-timestamped gap is a release. The tests check both ordering cases,
+timestamped gap is a release. When a BAD tap passes its press to a following
+LN, OpenLR2 judges that LN at once as a single note: it uses the 200 ms miss
+window, starts no hold, and a BAD continues to the next note. The tests check both ordering cases,
 end timing, and that score and gauge are updated only once per LN.
 
 Run `./gradlew regressionLunaticRave2MineComparisonTest` for mine timing,

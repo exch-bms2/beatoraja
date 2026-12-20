@@ -254,6 +254,8 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 	private void processLunaticRave2Press(Lr2Lane state, long inputMs, long nowUs, float volume) {
 		Note[] notes = state.lanemodel.getNotes();
 		if (state.nextLunaticRave2Note < notes.length) {
+			// After a BAD, LR2 judges the next note as a single note even when it is an LN.
+			boolean chained = false;
 			do {
 				Note note = notes[state.nextLunaticRave2Note];
 				long noteUs = note.getMicroTime();
@@ -262,7 +264,8 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 					return;
 				}
 				long earlyMs = noteUs / 1_000 - inputMs;
-				if (rules.isLate(inputMs, noteUs, note instanceof LongNote)) {
+				boolean longNoteHead = !chained && note instanceof LongNote;
+				if (rules.isLate(inputMs, noteUs, longNoteHead)) {
 					advanceLunaticRave2Note(state);
 					state.lastLunaticRave2Keysound = note;
 					updateMicro(state, note, nowUs, 4, noteUs - inputMs * 1_000, true);
@@ -276,8 +279,8 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 				boolean consumed = result < 4;
 				state.lastLunaticRave2Keysound = note;
 				playKeySound(note, volume);
-				if (consumed && note instanceof LongNote ln) {
-					state.processing = ln.getPair();
+				if (consumed && longNoteHead) {
+					state.processing = ((LongNote) note).getPair();
 					state.lnstartJudge = result;
 					state.lnstartDuration = earlyMs * 1_000;
 					setLaneJudgement(state, 8);
@@ -287,6 +290,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 				if (consumed) advanceLunaticRave2Note(state);
 				updateMicro(state, note, nowUs, result, earlyMs * 1_000, consumed);
 				if (result != 3) return;
+				chained = true;
 			} while (state.nextLunaticRave2Note < notes.length && LunaticRave2Rules.canChainBad(
 					notes[state.nextLunaticRave2Note].getMicroTime() / 1_000 - inputMs));
 			return;

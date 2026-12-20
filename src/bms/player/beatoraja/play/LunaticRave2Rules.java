@@ -10,13 +10,21 @@ final class LunaticRave2Rules {
     private static final int[] DAMAGE_DROP = {2, 1, 1, 1, 1, 1, 1};
 
     private final int[] hitWindows;
-    private final double total;
+    private final int total;
 
     LunaticRave2Rules(BMSPlayerRule.ChartParameters chart, int notes) {
         int rank = chart.rank();
         hitWindows = HIT_WINDOWS_MS[rank >= 0 && rank < HIT_WINDOWS_MS.length ? rank : 2];
-        total = chart.total() >= 1 ? (int) chart.total() : 0.8 * (200 + notes / 5.0
-                + Math.max(0, Math.min(200, notes - 400)) / 5.0);
+        total = chart.total() >= 1 ? (int) chart.total() : defaultTotal(notes);
+    }
+
+    /** LR2 keeps TOTAL as an integer, including the value it derives when the chart has none. */
+    private static int defaultTotal(int notes) {
+        double base;
+        if (notes < 400) base = notes / 5.0 + 200;
+        else if (notes < 600) base = (notes - 400) / 2.5 + 280;
+        else base = (notes - 600) / 5.0 + 360;
+        return (int) (base * 0.8);
     }
 
     boolean isLate(long timeMs, long noteUs, boolean longNoteHead) {
@@ -55,14 +63,15 @@ final class LunaticRave2Rules {
     }
 
     double[] gaugeChanges(int type, int notes) {
-        double recovery = total / Math.max(notes, 1);
+        double recovery = total / (double) Math.max(notes, 1);
         return switch (type) {
             case GrooveGauge.NORMAL -> new double[]{recovery, recovery, recovery / 2, -4, -6, -2};
             case GrooveGauge.EASY -> new double[]{recovery * 1.2, recovery * 1.2, recovery * 0.6, -3.2, -4.8, -1.6};
             case GrooveGauge.HARD -> {
-                double damage = Math.max(noteDamage(notes), 10.0 / Math.max(1, (int) ((total - 80) / 16)));
+                double damage = Math.max(noteDamage(notes), 10.0 / Math.max(1, (total - 80) / 16));
                 yield new double[]{0.1, 0.1, 0.05, -6 * damage, -10 * damage, -2 * damage};
             }
+            case GrooveGauge.HAZARD -> new double[]{0, 0, 0, -100, -100, 0};
             default -> null;
         };
     }
