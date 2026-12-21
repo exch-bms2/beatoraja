@@ -231,6 +231,8 @@ public class SkinProperty {
 	public static final int STRING_RIVAL = 1;
     public static final int STRING_NOTE_VISIBILITY_1P = 84;
     public static final int STRING_NOTE_VISIBILITY_2P = 85;
+	/** RANDOM の LUCK の設定名。プレイ中とリザルトでは配置の順位も付く */
+	public static final int STRING_RANDOM_LUCK = 87;
 	public static final int STRING_PLAYER = 2;
 	public static final int STRING_TITLE = 10;
 	public static final int STRING_SUBTITLE = 11;
@@ -634,6 +636,8 @@ public class SkinProperty {
 	public static final int NUMBER_RANDOM_2P_6KEY = 465;
 	public static final int NUMBER_RANDOM_2P_7KEY = 466;
 	public static final int NUMBER_RANDOM_2P_SCR = 469;
+	/** 7KEY の RANDOM の配置が当たりの順で上位何%か(1〜100) */
+	public static final int NUMBER_RANDOM_LUCK_PERCENT = 470;
 
 	public static final int NUMBER_JUDGERANK = 400;
 
@@ -1313,6 +1317,7 @@ public class SkinProperty {
 	public static final int BUTTON_LONGNOTEMODE = 353;
 	public static final int BUTTON_KEYMODE_CONVERT = 355;
 	public static final int BUTTON_DOUBLE_MIRROR_SCRATCH = 356;
+	public static final int BUTTON_RANDOM_LUCK = 357;
 	public static final int BUTTON_SEVENTONINE_PATTERN = 360;
 	public static final int BUTTON_SEVENTONINE_TYPE = 361;
 	public static final int BUTTON_PRACTICE_ITEM1 = 370;

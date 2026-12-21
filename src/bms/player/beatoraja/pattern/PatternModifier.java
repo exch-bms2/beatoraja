@@ -19,7 +19,7 @@ public abstract class PatternModifier {
 	 */
 	private AssistLevel assist = AssistLevel.NONE;
 	
-	private long seed = (long) (Math.random() * 65536 * 256);
+	private long seed = newSeed();
 
 	public final int player;
 
@@ -34,6 +34,13 @@ public abstract class PatternModifier {
 	public PatternModifier(AssistLevel assist) {
 		this(0);
 		this.assist = assist;
+	}
+
+	/**
+	 * 譜面オプションのシードを引く。IR とリプレイは 24bit の値として扱う
+	 */
+	public static long newSeed() {
+		return (long) (Math.random() * 65536 * 256);
 	}
 
 	public abstract void modify(BMSModel model);

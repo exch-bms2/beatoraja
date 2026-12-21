@@ -149,6 +149,14 @@ public final class ReplayData implements Validatable {
 	
 	public long randomoptionseed = -1;
 	/**
+	 * RANDOM の配置を引いたときの運。{@link bms.player.beatoraja.pattern.RandomLuck} の番号。旧形式は通常とみなす
+	 */
+	public int randomLuck = bms.player.beatoraja.pattern.RandomLuck.NORMAL.id();
+	/**
+	 * RANDOM の配置が当たりの順で上位何%か(1〜100)。採点していなければ -1
+	 */
+	public int randomLuckPercent = -1;
+	/**
 	 * 譜面オプション(2P)
 	 */
 	public int randomoption2 = 0;

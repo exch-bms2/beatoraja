@@ -157,16 +157,23 @@ public abstract class LaneShuffleModifier extends PatternModifier {
 		}
 		
 		protected int[] makeRandom(int[] keys, BMSModel model) {
-			java.util.Random rand = new java.util.Random(getSeed());
+			return shuffle(keys, model.getMode().key, getSeed());
+		}
+
+		/**
+		 * シードから決まる配置(移動先のレーン番号 → 元のレーン番号)
+		 */
+		static int[] shuffle(int[] keys, int lanes, long seed) {
+			java.util.Random rand = new java.util.Random(seed);
 			IntArray l = new IntArray(keys);
-			int[] result = IntStream.range(0, model.getMode().key).toArray();
+			int[] result = IntStream.range(0, lanes).toArray();
 			for (int lane = 0; lane < keys.length; lane++) {
 				int r = rand.nextInt(l.size);
 				result[keys[lane]] = l.get(r);
 				l.removeIndex(r);
 			}
 			return result;
-		}	
+		}
 	}
 
 	public static class PlayerFlipModifier extends LaneShuffleModifier {

@@ -11,6 +11,7 @@ import bms.player.beatoraja.ir.IRScoreData;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.TargetProperty;
+import bms.player.beatoraja.pattern.RandomLuck;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
@@ -275,6 +276,17 @@ public class StringPropertyFactory {
         return config != null ? bms.player.beatoraja.play.NoteVisibility.of(config.getNoteVisibility()).label() : "";
     }
 
+	private static String randomLuckLabel(MainState state) {
+		if (state instanceof BMSPlayer || state instanceof MusicResult) {
+			// LUCK の対象でなければ空
+			final ReplayData info = IntegerPropertyFactory.randomLuckInformation(state);
+			return info != null && info.randomLuckPercent > 0
+					? RandomLuck.get(info.randomLuck).label(info.randomLuckPercent) : "";
+		}
+		final ReplayData info = IntegerPropertyFactory.randomLuckInformation(state);
+		return RandomLuck.get(info != null ? info.randomLuck : state.resource.getPlayerConfig().getRandomLuck()).label();
+	}
+
 	private static String scoringRuleName(MainState state, boolean configured) {
 		bms.player.beatoraja.play.SecondaryScoringRule rule;
 		if (state instanceof MusicSelector selector) {
@@ -391,6 +403,7 @@ public class StringPropertyFactory {
 		sort(61, (state) -> state.resource.getPlayerConfig().getSortid()),
 		difficulty(62, (state) -> state.resource.getPlayerConfig().getDifficultyFilter().getDisplayName()),
 
+		random_luck(STRING_RANDOM_LUCK, StringPropertyFactory::randomLuckLabel),
 		chartreplication(86, (state) -> state.resource.getPlayerConfig().getChartReplicationMode()),
 
 		skinname(50, (state) -> {

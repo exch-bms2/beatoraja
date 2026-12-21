@@ -90,6 +90,10 @@ public final class PlayerConfig {
 	 */
 	private int random2;
 	/**
+	 * RANDOM で引く配置の運。{@link RandomLuck} の番号
+	 */
+	private int randomLuck = RandomLuck.NORMAL.id();
+	/**
 	 * DP用オプション
 	 */
 	private int doubleoption;
@@ -511,6 +515,14 @@ public final class PlayerConfig {
 
 	public void setLnmode(int lnmode) {
 		this.lnmode = lnmode;
+	}
+
+	public int getRandomLuck() {
+		return randomLuck;
+	}
+
+	public void setRandomLuck(int randomLuck) {
+		this.randomLuck = RandomLuck.get(randomLuck).id();
 	}
 
 	public int getRandom2() {
@@ -1274,6 +1286,7 @@ public final class PlayerConfig {
 		bottomShiftableGauge = MathUtils.clamp(bottomShiftableGauge, GrooveGauge.ASSISTEASY, GrooveGauge.NORMAL);
 		random = MathUtils.clamp(random, 0, 9);
 		random2 = MathUtils.clamp(random2, 0, 9);
+		setRandomLuck(randomLuck);
 		migrateKeyModeConvert();
 		name = sanitizePlayerName(name);
 		chartReplicationMode = chartReplicationMode != null && !chartReplicationMode.isBlank() ? chartReplicationMode : "NONE";

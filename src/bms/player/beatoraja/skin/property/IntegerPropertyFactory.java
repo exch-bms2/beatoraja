@@ -50,6 +50,21 @@ public class IntegerPropertyFactory {
 		return null;
 	}
 
+	/**
+	 * RANDOM の LUCK と配置の順位。プレイ・リザルトではそのプレイのもの、譜面を再現する決定画面では再現元のもの。
+	 * これから引く画面では null
+	 */
+	static ReplayData randomLuckInformation(MainState state) {
+		if (state instanceof BMSPlayer player) {
+			return player.getOptionInformation();
+		}
+		if (state instanceof MusicResult) {
+			return state.resource.getReplayData();
+		}
+		final ReplayData chart = state instanceof MusicDecide ? state.resource.getChartOption() : null;
+		return chart != null && chart.randomoptionseed != -1 ? chart : null;
+	}
+
 	private static IntegerProperty createBattle2PProperty(java.util.function.ToIntFunction<ScoreData> value) {
 		return (state) -> {
 			final ScoreData score = battle2PScore(state);
@@ -509,6 +524,10 @@ public class IntegerPropertyFactory {
 		chart_resource_soundrate_afterdot(NUMBER_RESOURCE_SOUND_RATE_AFTERDOT, state -> resourceRate(state, true, true)),
 		chart_resource_bgarate(NUMBER_RESOURCE_BGA_RATE, state -> resourceRate(state, false, false)),
 		chart_resource_bgarate_afterdot(NUMBER_RESOURCE_BGA_RATE_AFTERDOT, state -> resourceRate(state, false, true)),
+		random_luck_percent(NUMBER_RANDOM_LUCK_PERCENT, state -> {
+			final ReplayData info = randomLuckInformation(state);
+			return info != null && info.randomLuckPercent > 0 ? info.randomLuckPercent : Integer.MIN_VALUE;
+		}),
 		chart_resource_missingfiles(NUMBER_RESOURCE_MISSING_FILES, state -> {
 			final SongData song = state.resource.getSongdata();
 			if (song == null || !song.isResourceChecked()) {
@@ -1530,6 +1549,10 @@ public class IntegerPropertyFactory {
 		double_mirror_scratch(356, (state) -> {
 			final KeyModeConvert.Setting setting = keyModeConvert(state);
 			return setting != null ? setting.doubleMirrorScratch() : Integer.MIN_VALUE;
+		}),
+		random_luck(BUTTON_RANDOM_LUCK, (state) -> {
+			final ReplayData info = randomLuckInformation(state);
+			return info != null ? info.randomLuck : state.resource.getPlayerConfig().getRandomLuck();
 		}),
 		// 旧 7to9 皿位置互換: 7to9 以外の変換・OFF は 0
 		seventonine_pattern(360, (state) -> {

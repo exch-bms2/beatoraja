@@ -518,6 +518,7 @@ public class MusicSelector extends MainState {
 						chartOption = new ReplayData();
 						chartOption.randomoption = replay.randomoption;
 						chartOption.randomoptionseed = replay.randomoptionseed;
+						chartOption.randomLuck = replay.randomLuck;
 						chartOption.randomoption2 = replay.randomoption2;
 						chartOption.randomoption2seed = replay.randomoption2seed;
 						chartOption.doubleoption = replay.doubleoption;

@@ -10,6 +10,7 @@ import bms.player.beatoraja.external.DesktopActions;
 import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
+import bms.player.beatoraja.pattern.RandomLuck;
 import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.result.*;
@@ -1123,6 +1124,17 @@ public class EventFactory {
 			if(state instanceof MusicSelector) {
 				PlayerConfig config = state.resource.getPlayerConfig();
 				config.setDoubleMirrorScratch(1 - config.getDoubleMirrorScratch());
+				state.play(OPTION_CHANGE);
+			}
+		}),
+		/**
+		 * RANDOM の LUCK 0:大当たり 1:当たり 2:通常 3:外れ 4:大外れ を循環
+		 */
+		random_luck(SkinProperty.BUTTON_RANDOM_LUCK, (state, arg1) -> {
+			if(state instanceof MusicSelector) {
+				final int length = RandomLuck.values().length;
+				PlayerConfig config = state.resource.getPlayerConfig();
+				config.setRandomLuck((config.getRandomLuck() + (arg1 >= 0 ? 1 : length - 1)) % length);
 				state.play(OPTION_CHANGE);
 			}
 		}),

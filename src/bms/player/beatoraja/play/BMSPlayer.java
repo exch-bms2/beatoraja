@@ -143,6 +143,7 @@ public class BMSPlayer extends MainState {
 		final PlayerConfig config = resource.getPlayerConfig();
 
 		playinfo.randomoption = config.getRandom();
+		playinfo.randomLuck = config.getRandomLuck();
 		playinfo.randomoption2 = config.getRandom2();
 		playinfo.doubleoption = config.getDoubleoption();
 		// KEY MODE CONVERT。譜面再現・リプレイの指定があれば以下で置き換える
@@ -284,6 +285,8 @@ public class BMSPlayer extends MainState {
 			if (rd != null) {
 				playinfo.randomoption = rd.randomoption;
 				playinfo.randomoptionseed = rd.randomoptionseed;
+				playinfo.randomLuck = rd.randomLuck;
+				playinfo.randomLuckPercent = rd.randomLuckPercent;
 				playinfo.randomoption2 = rd.randomoption2;
 				playinfo.randomoption2seed = rd.randomoption2seed;
 				playinfo.doubleoption = KeyModeConvert.normalizeDoubleOption(rd.doubleoption);
@@ -322,6 +325,7 @@ public class BMSPlayer extends MainState {
 
 			// SP譜面オプション
 			PatternModifier pm = PatternModifier.create(playinfo.randomoption, 0, randomMode, config);
+			applyRandomLuck(targetMode == null ? sourceMode : null);
 			if(playinfo.randomoptionseed != -1) {
 				pm.setSeed(playinfo.randomoptionseed);
 			} else {
@@ -396,11 +400,40 @@ public class BMSPlayer extends MainState {
 		resource.getSongdata().setDifficulty(difficulty);
 	}
 
+	/**
+	 * 7KEY の RANDOM の配置を採点する。シードが決まっていなければ、LUCK の範囲に入る配置のシードを引く。
+	 * 引いた結果は通常の RANDOM と同じシードなので、リプレイや譜面再現は LUCK を知らなくても同じ配置になる。
+	 *
+	 * @param mode RANDOM を掛ける譜面のモード。KEY MODE CONVERT で変換するなら null
+	 */
+	private void applyRandomLuck(Mode mode) {
+		// 段位・コースでは配置を選ばせない
+		if (!LaneLuck.supports(mode, playinfo.randomoption) || resource.getCourseBMSModels() != null) {
+			playinfo.randomLuck = RandomLuck.NORMAL.id();
+			playinfo.randomLuckPercent = -1;
+			return;
+		}
+		// リプレイはプレイ時の採点を使う。運指の側がわからないため、採点のない旧リプレイは採点しない
+		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.REPLAY) {
+			return;
+		}
+		final RandomLuck luck = RandomLuck.get(playinfo.randomLuck);
+		final long start = System.nanoTime();
+		final LaneLuck laneLuck = new LaneLuck(model, resource.getPlaySide());
+		if (playinfo.randomoptionseed == -1) {
+			playinfo.randomoptionseed = laneLuck.draw(luck, PatternModifier::newSeed);
+		}
+		playinfo.randomLuckPercent = laneLuck.percent(LaneLuck.shuffle(playinfo.randomoptionseed));
+		Logger.getGlobal().info(String.format("RANDOM LUCK : %s - 上位%d%% (配置による負荷の差 %.2f倍, 採点 %dms)",
+				luck, playinfo.randomLuckPercent, laneLuck.spread(), (System.nanoTime() - start) / 1000000));
+	}
+
 	/** Replay modifiers are restored without changing the user's current configuration. */
 	private void restoreReplayChart(ReplayData source) {
 		chartReplay = source;
 		playinfo.randomoption = source.randomoption;
 		playinfo.randomoptionseed = source.randomoptionseed;
+		if (source.randomoptionseed != -1) playinfo.randomLuck = source.randomLuck;
 		playinfo.randomoption2 = source.randomoption2;
 		playinfo.randomoption2seed = source.randomoption2seed;
 		playinfo.doubleoption = KeyModeConvert.normalizeDoubleOption(source.doubleoption);
@@ -1348,6 +1381,8 @@ public class BMSPlayer extends MainState {
 		replay.sevenToNineHranThresholdBPM = playinfo.sevenToNineHranThresholdBPM;
 		replay.randomoption = playinfo.randomoption;
 		replay.randomoptionseed = playinfo.randomoptionseed;
+		replay.randomLuck = playinfo.randomLuck;
+		replay.randomLuckPercent = playinfo.randomLuckPercent;
 		replay.randomoption2 = playinfo.randomoption2;
 		replay.randomoption2seed = playinfo.randomoption2seed;
 		replay.doubleoption = playinfo.doubleoption;

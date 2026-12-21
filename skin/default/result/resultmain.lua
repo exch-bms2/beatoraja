@@ -99,6 +99,7 @@ local function main()
 	}
 	skin.text = {
 		{id = "title", font = 0, size = 24, align = 1, ref = 12},
+		{id = "random-luck", font = 0, size = 18, align = 1, ref = 87},
 	}
 	skin.gaugegraph = {
 		{id = "gaugegraph", color = {"ff8888","442222","ff00ff","440044",
@@ -177,6 +178,7 @@ local function main()
 		{id = "ir_total", dst = {{x = 236, y = 50, w = 18, h = 18}}},
 
 		{id = "title", dst = {{x = 640, y = 23, w = 24, h = 24}}},
+		{id = "random-luck", dst = {{x = 640, y = 56, w = 300, h = 18}}},
 
 		{id = "gaugegraph", dst = {{x = 20, y = 500, w = 400, h = 200}}},
 		{id = "judgegraph_j", dst = {{time = 0, x = 500, y = 500, w = 700, h = 200}}},

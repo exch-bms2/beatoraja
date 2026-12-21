@@ -275,6 +275,12 @@
                                          </NumericSpinner>
                                          </HBox>
                                          <Label text="%H_RANDOM_THRESHOLD_BPM" GridPane.columnIndex="0" GridPane.rowIndex="9" />
+                                         <Label text="%RANDOM_LUCK" GridPane.columnIndex="2" GridPane.rowIndex="9" />
+                                         <ComboBox fx:id="randomluck" prefWidth="150.0" GridPane.columnIndex="3" GridPane.rowIndex="9">
+                                             <tooltip>
+                                                 <Tooltip text="%RANDOM_LUCK_TOOLTIP" wrapText="true" prefWidth="440.0" />
+                                             </tooltip>
+                                         </ComboBox>
                                          <NumericSpinner fx:id="hranthresholdbpm" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="9">
                                              <valueFactory>
                                                  <SpinnerValueFactory.IntegerSpinnerValueFactory amountToStepBy="1" initialValue="120">

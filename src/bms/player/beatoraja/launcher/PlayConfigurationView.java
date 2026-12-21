@@ -14,6 +14,7 @@ import bms.player.beatoraja.external.ScoreDataImporter;
 
 import bms.model.Mode;
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.pattern.RandomLuck;
 import bms.player.beatoraja.download.DownloaderManifest;
 import bms.player.beatoraja.input.controller.ControllerBackend;
 import bms.player.beatoraja.play.JudgeAlgorithm;
@@ -135,6 +136,8 @@ public class PlayConfigurationView implements Initializable {
 	private ComboBox<Integer> scoreop;
 	@FXML
 	private ComboBox<Integer> scoreop2;
+	@FXML
+	private ComboBox<Integer> randomluck;
 	@FXML
 	private ComboBox<Integer> doubleop;
 	@FXML
@@ -389,6 +392,8 @@ public class PlayConfigurationView implements Initializable {
 				"ALL-SCR", "RANDOM-EX", "S-RANDOM-EX" };
 		initComboBox(scoreop, scoreOptions);
 		initComboBox(scoreop2, scoreOptions);
+		initComboBox(randomluck, Arrays.stream(RandomLuck.values())
+				.map(luck -> arg1.getString("RANDOM_LUCK_" + luck.name())).toArray(String[]::new));
 		initComboBox(doubleop, new String[] { "OFF", "FLIP" });
 		initComboBox(keymodeconvert, new String[] { "OFF", "7 to 9", "DOUBLE MIRROR", "BATTLE" });
 		initComboBox(doublemirrorscratch, new String[] { arg1.getString("DOUBLE_MIRROR_SCRATCH_MANUAL"), arg1.getString("DOUBLE_MIRROR_SCRATCH_AUTO") });
@@ -628,6 +633,7 @@ public class PlayConfigurationView implements Initializable {
 
 		scoreop.getSelectionModel().select(player.getRandom());
 		scoreop2.getSelectionModel().select(player.getRandom2());
+		randomluck.getSelectionModel().select(player.getRandomLuck());
 		doubleop.getSelectionModel().select(player.getDoubleoption());
 		keymodeconvert.getSelectionModel().select(player.getKeyModeConvert());
 		doublemirrorscratch.getSelectionModel().select(player.getDoubleMirrorScratch());
@@ -743,6 +749,7 @@ public class PlayConfigurationView implements Initializable {
 
 		player.setRandom(scoreop.getValue());
 		player.setRandom2(scoreop2.getValue());
+		player.setRandomLuck(randomluck.getValue());
 		player.setDoubleoption(doubleop.getValue());
 		player.setKeyModeConvert(keymodeconvert.getValue());
 		player.setDoubleMirrorScratch(doublemirrorscratch.getValue());

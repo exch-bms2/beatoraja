@@ -69,7 +69,8 @@
 		{"id":"ir_prevrank", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":5, "ref":182}		
 	],
 	"text":[
-		{"id":1000, "font":0, "size":24, "align":1, "ref":12}
+		{"id":1000, "font":0, "size":24, "align":1, "ref":12},
+		{"id":"random-luck", "font":0, "size":18, "align":1, "ref":87}
 	],
 	"gaugegraph": [
 		{"id":2000}
@@ -143,6 +144,7 @@
 		{"id":"ir_total", "dst":[{"x":236, "y":50, "w":18, "h":18}]},
 
 		{"id":1000, "dst":[{"x":640, "y":23, "w":24, "h":24}]},
+		{"id":"random-luck", "dst":[{"x":640, "y":56, "w":300, "h":18}]},
 
 		{"id":2000, "dst":[{"x":20, "y":500, "w":400, "h":200}]},
 		{"id":3000, "dst":[
