@@ -62,7 +62,10 @@ public final class ExternalToolsIntegrationTest {
 
     private SongData chart(String title) throws IOException {
         var song = new SongData();
-        song.setPath(Files.writeString(root.resolve(title + ".bms"),
+        // Charts in one folder would share the first preview.
+        Path folder = Files.createDirectories(root.resolve("charts").resolve(title));
+        Files.write(folder.resolve("a.wav"), Files.readAllBytes(root.resolve("a.wav")));
+        song.setPath(Files.writeString(folder.resolve("chart.bms"),
                 "#TITLE " + title + "\n#BPM 120\n#WAV01 a.wav\n#00001:01\n").toString());
         return song;
     }

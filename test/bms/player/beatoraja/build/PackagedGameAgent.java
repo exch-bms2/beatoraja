@@ -190,7 +190,13 @@ final class PackagedGameAgentDriver {
             var selector = (bms.player.beatoraja.select.MusicSelector)state;
             var song = main.getSongDatabase().getSongDatas("title","Packaged game smoke")[0];
             Path source = root.resolve("test-song/smoke.bms");
-            Path next = source.resolveSibling("return" + round + ".bms");
+            // Charts in one folder would share the first preview.
+            Path folder = Files.createDirectories(root.resolve("return" + round));
+            try (var files = Files.list(source.getParent())) {
+                for (Path file : files.filter(Files::isRegularFile).toList())
+                    Files.copy(file, folder.resolve(file.getFileName()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+            Path next = folder.resolve("return.bms");
             Files.writeString(next, Files.readString(source) + "\n#COMMENT return" + round + "\n");
             song.setPath(next.toString());
             selector.getBarManager().setBars(null, new bms.player.beatoraja.select.bar.Bar[]{

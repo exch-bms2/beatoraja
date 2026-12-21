@@ -39,6 +39,8 @@ public class PreviewMusicProcessor {
     private volatile Future<?> pending;
     private volatile Future<?> upgrade;
     private volatile String audible;
+    /** The last preview that started. Charts in its folder keep it, also after it has ended. */
+    private Held held;
     private final ConcurrentHashMap<String,String> known = new ConcurrentHashMap<>();
 
     private static final ScheduledExecutorService generator = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -156,6 +158,31 @@ public class PreviewMusicProcessor {
         }
     }
 
+    /** A song is a folder of charts. Compares paths only. */
+    private static String songFolder(String path) {
+        try {
+            Path parent = path != null ? Path.of(path).getParent() : null;
+            return parent != null ? parent.toString() : null;
+        } catch (InvalidPathException e) {
+            return null;
+        }
+    }
+
+    private record Held(String folder, String included, String key, SongPreview playback) {
+        boolean covers(Request next) {
+            return folder != null && folder.equals(songFolder(next.path)) && playback == next.playback
+                    && (next.included.isEmpty() || next.included.equals(included))
+                    && (key == null || next.enabled && key.startsWith(next.provider + ":"));
+        }
+    }
+
+    /** Drops the held preview unless the next selection keeps it. */
+    private synchronized boolean release(Request next) {
+        if (next != null && held != null && held.covers(next)) return false;
+        held = null;
+        return true;
+    }
+
     // A null song can be a folder. Leave the generator idle.
     public void start(SongData song) {
         if (song != null && request != null && song == current && request.matches(song)
@@ -174,12 +201,17 @@ public class PreviewMusicProcessor {
         }
         current = song;
         if (song == null || config.getSongPreview() == SongPreview.NONE) {
+            release(null);
             commands.add(new PreviewCommand(null,token,null));
             return;
         }
         Request next = new Request(song, token, phased);
         request = next;
         if (next.enabled) sessionProvider = next.provider;
+        if (!release(phased ? next : null)) {
+            next.timing.finish("held");
+            return;
+        }
         String file = audible;
         if (!next.enabled || file == null || next.path == null || !file.equals(known.get(next.path))
                 || next.included.length() > 0)
@@ -274,6 +306,13 @@ public class PreviewMusicProcessor {
             source = Path.of(path);
             timing.mark("cache");
             var entry = cache.best(source,client,mode);
+            if (entry != null) cache.remember(source);
+            else {
+                Path sibling = cache.sibling(source);
+                entry = sibling != null ? cache.best(sibling,client,mode) : null;
+                // An upgrade has to improve the preview that the whole folder uses.
+                if (entry != null) source = sibling;
+            }
             timing.mark(entry == null ? "miss" : "hit");
             if (entry == null) {
                 commands.add(new PreviewCommand(null,token,null));
@@ -288,7 +327,9 @@ public class PreviewMusicProcessor {
                 return;
             }
             timing.mark("dispatch");
-            ready(new BrewerCache.Entry(cache.get(source,client,mode,this::active),mode));
+            Path audio = cache.get(source,client,mode,this::active);
+            cache.replace(source);
+            ready(new BrewerCache.Entry(audio,mode));
         }
 
         void ready(BrewerCache.Entry entry) {
@@ -369,6 +410,7 @@ public class PreviewMusicProcessor {
     private void stopPlayback() {
         generation++;
         current = null;
+        release(null);
         cancelJobs();
         commands.clear();
         if (preview != null) {
@@ -418,7 +460,10 @@ public class PreviewMusicProcessor {
                         playing = command;
                         audible = command.key();
                     }
-                    if (command.resource()!=null) command.timing().finish("continued");
+                    if (command.resource()!=null) {
+                        command.timing().finish("continued");
+                        hold(command);
+                    }
                     if (!stop && valid(command) && command.quality()!=null)
                         upgrade = generator.schedule(command.quality(), 3, TimeUnit.SECONDS);
                 } else if(playing.resource() != null && !audio.isPlaying(playing.resource())){
@@ -436,6 +481,14 @@ public class PreviewMusicProcessor {
                 }
             }
             stopAll();
+        }
+
+        /** Under the lock, so that a selection which has just dropped the held preview does not get it back. */
+        private void hold(PreviewCommand command) {
+            synchronized (PreviewMusicProcessor.this) {
+                Request next = request;
+                if (valid(command)) held = new Held(songFolder(next.path), next.included, command.key(), next.playback);
+            }
         }
 
         private boolean valid(PreviewCommand command) {

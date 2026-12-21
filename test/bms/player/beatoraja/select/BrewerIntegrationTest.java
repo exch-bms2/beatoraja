@@ -117,6 +117,64 @@ public final class BrewerIntegrationTest {
     }
 
     /** One recent directory is always present, so a second one means the extraction has begun. */
+    private static Path songFolder(Path root, String name) throws Exception {
+        Path folder = Files.createDirectory(root.resolve(name));
+        sample(folder.resolve("a.wav"),(byte)5);
+        return folder;
+    }
+
+    private static SongData song(Path chart) {
+        var song = new SongData();
+        song.setPath(chart.toString());
+        return song;
+    }
+
+    /** All charts of a song share the preview that was generated first. */
+    private static void folders(Path root, Path cache, BrewerClient client, PreviewMusicProcessor processor,
+                                BlockingQueue<Path> events, AtomicReference<Path> playing) throws Exception {
+        var store = new BrewerCache(cache);
+        Path folder = songFolder(root,"shared");
+        var charts = new LinkedHashMap<String,byte[]>();
+        for (int i=1; i<=3; i++) {
+            String text = "#TITLE Shared "+i+"\n#BPM 120\n#WAV01 a.wav\n#00"+i+"11:01";
+            charts.put("set/"+i+".bms",text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            Files.writeString(folder.resolve(i+".bms"),text);
+        }
+        charts.put("set/a.wav",Files.readAllBytes(folder.resolve("a.wav")));
+        Path zip = root.resolve("shared.zip");
+        PreviewMusicProcessorTest.writeZip(zip,charts);
+        for (var chart : List.<java.util.function.IntFunction<Path>>of(i -> folder.resolve(i+".bms"),
+                i -> SongArchives.virtualPath(zip,"set/"+i+".bms","set"))) {
+            processor.start(null);
+            events.clear();
+            processor.selectionChanged(song(chart.apply(1)));
+            Path first = events.poll(15,TimeUnit.SECONDS);
+            check(first!=null,"first chart generates");
+            for (int i : new int[]{2,1,3}) {
+                processor.selectionChanged(song(chart.apply(i)));
+                Thread.sleep(150);
+            }
+            check(events.poll(700,TimeUnit.MILLISECONDS)==null && first.equals(playing.get()),"preview continues in the folder");
+            check(store.best(chart.apply(3),client)==null,"no generation while it continues");
+            // Coming from elsewhere, another chart starts the same preview without generating.
+            processor.selectionChanged(null);
+            processor.selectionChanged(song(chart.apply(2)));
+            check(first.equals(events.poll(5,TimeUnit.SECONDS)) && store.best(chart.apply(2),client)==null,"folder cache hit");
+        }
+        // Once the shared preview is stale, the selected chart replaces it.
+        processor.selectionChanged(null);
+        for (int i=0; i<100 && playing.get()!=null; i++) Thread.sleep(20);
+        Files.writeString(folder.resolve("1.bms"),"#TITLE Changed\n#BPM 120\n#WAV01 a.wav\n#00511:01");
+        processor.selectionChanged(song(folder.resolve("2.bms")));
+        Path second = events.poll(15,TimeUnit.SECONDS);
+        check(second!=null && second.equals(store.best(folder.resolve("2.bms"),client).audio()),"stale folder preview replaced");
+        check(folder.resolve("2.bms").equals(store.sibling(folder.resolve("3.bms"))),"folder record replaced");
+        processor.selectionChanged(null);
+        for (int i=0; i<100 && playing.get()!=null; i++) Thread.sleep(20);
+        BrewerCache.clear(cache);
+        check(!Files.exists(cache.resolve("folders")),"clear removes folder records");
+    }
+
     private static boolean extracting(Path cache) {
         try (var files=Files.list(cache)) {
             return files.filter(path -> path.getFileName().toString().startsWith("source-") && !path.endsWith("source-stale")).count()>1;
@@ -226,7 +284,7 @@ public final class BrewerIntegrationTest {
             if (child.isPresent()) {
                 for (String setting : List.of("OFF","NONE")) {
                     var probe = new SongData();
-                    probe.setPath(Files.writeString(root.resolve(setting+".bms"),
+                    probe.setPath(Files.writeString(songFolder(root,setting).resolve("chart.bms"),
                             "#TITLE "+setting+"\n#BPM 120\n#WAV01 a.wav\n#00201:01").toString());
                     processor.start(probe);
                     check(events.poll(8,TimeUnit.SECONDS)!=null,"generated before "+setting);
@@ -272,13 +330,14 @@ public final class BrewerIntegrationTest {
             Path late = Files.copy(sample,root.resolve("late.wav"));
             check(late.equals(events.poll(3,TimeUnit.SECONDS)) && loop.get(),"late included beats cache");
             song.setPreview("");
+            processor.selectionChanged(null);
             selected = System.nanoTime();
             processor.selectionChanged(song);
             check(first.equals(events.poll(3,TimeUnit.SECONDS)) && System.nanoTime()-selected >= 400_000_000L,
                     "cache deadline");
             processor.selectionChanged(null);
             var scroll = new SongData();
-            scroll.setPath(Files.writeString(root.resolve("scroll.bms"),"#TITLE scroll\n#BPM 120\n#WAV01 a.wav\n#00611:01").toString());
+            scroll.setPath(Files.writeString(songFolder(root,"scroll").resolve("chart.bms"),"#TITLE scroll\n#BPM 120\n#WAV01 a.wav\n#00611:01").toString());
             processor.selectionChanged(scroll);
             Thread.sleep(75);
             processor.selectionChanged(null);
@@ -314,12 +373,13 @@ public final class BrewerIntegrationTest {
             Path second = root.resolve("second.bms");
             Files.copy(chart,second);
             other.setPath(second.toString());
-            processor.start(other);
+            var passing = song(Files.copy(chart,songFolder(root,"passing").resolve("chart.bms")));
+            processor.start(passing);
             Thread.sleep(50);
             processor.start(song);
             check(first.equals(events.poll(8,TimeUnit.SECONDS)),"stale selection");
             check(events.poll(300,TimeUnit.MILLISECONDS)==null,"no late preview");
-            processor.start(other);
+            processor.start(passing);
             processor.stop();
             check(events.poll(500,TimeUnit.MILLISECONDS)==null,"shutdown");
             // A Java launcher with a missing main class exits before the initialization reply.
@@ -362,9 +422,9 @@ public final class BrewerIntegrationTest {
                         .path("reused").asBoolean(),"equivalent lane variant reused");
                 check(Arrays.equals(Files.readAllBytes(alias),Files.readAllBytes(best.audio())),"shared WAV");
                 looping.selectionChanged(other);
-                check(alias.equals(events.poll(5,TimeUnit.SECONDS)),"first selection of variant");
                 looping.selectionChanged(song);
-                check(events.poll(500,TimeUnit.MILLISECONDS)==null && alias.equals(playing.get()),"shared playback continuity");
+                looping.selectionChanged(other);
+                check(events.poll(700,TimeUnit.MILLISECONDS)==null && best.audio().equals(playing.get()),"shared playback continuity");
                 Files.writeString(second,"#BPM 120\n#WAV01 a.wav\n#00111:01");
                 Path different=store.get(second,client,"quality",()->true);
                 check(!BrewerClient.JSON.readTree(different.resolveSibling("result.json").toFile())
@@ -372,7 +432,7 @@ public final class BrewerIntegrationTest {
                 check(store.best(chart,client).audio().equals(best.audio()),"independent dependencies");
             } finally { looping.stop(); }
             Thread.sleep(150);
-            Path third=root.resolve("third.bms");
+            Path third=songFolder(root,"third").resolve("chart.bms");
             Files.writeString(third,"#BPM 120\n#WAV01 a.wav\n#00211:01");
             Path backup=store.get(third,client,()->true);
             try {
@@ -407,6 +467,7 @@ public final class BrewerIntegrationTest {
             Path standard = store.get(third,client,"standard",()->true);
             check(store.best(third,client).audio().equals(standard),"STANDARD before FAST");
             archives(root,cache,client,processor,events);
+            folders(root,cache,client,processor,events,playing);
             processor.stop();
             PreviewSessionTest.verify(root);
             PreviewSessionTest.transitions(root,driver,client,events);

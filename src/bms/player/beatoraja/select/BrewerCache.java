@@ -33,10 +33,55 @@ public final class BrewerCache {
         root = Files.createDirectories(path).toRealPath();
     }
 
-    /** Only remove complete generated entries, never jobs, user files or playing audio. */
+    /** Only remove complete generated entries and folder records, never jobs, user files or playing audio. */
     public static void clear(Path directory) throws IOException {
         if (!Files.isDirectory(directory,LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(directory.getParent())) return;
-        new BrewerCache(directory,0).prune(0,null);
+        var cache = new BrewerCache(directory,0);
+        cache.prune(0,null);
+        if (Files.isDirectory(cache.folders(),LinkOption.NOFOLLOW_LINKS)) removeTree(cache.folders());
+    }
+
+    private Path folders() {
+        return root.resolve("folders");
+    }
+
+    /** Names the chart whose preview all charts in the folder share. The preview itself is validated as usual. */
+    private Path folderRecord(Path chart) throws IOException, GeneralSecurityException {
+        String folder;
+        if (SongArchives.isVirtualPath(chart)) {
+            String entry = SongArchives.entryName(chart);
+            folder = SongArchives.archivePath(chart).toRealPath() + "!/" + entry.substring(0,entry.lastIndexOf('/')+1);
+        } else folder = chart.toRealPath().getParent().toString();
+        return folders().resolve(digest(folder.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** Another chart in the same folder which already has a preview, or null. */
+    Path sibling(Path chart) throws IOException, GeneralSecurityException {
+        Path record = folderRecord(chart);
+        if (!Files.isRegularFile(record,LinkOption.NOFOLLOW_LINKS) || Files.size(record)>LIMIT) return null;
+        try {
+            Path sibling = Path.of(Files.readString(record));
+            boolean exists = SongArchives.isVirtualPath(sibling) || Files.isRegularFile(sibling);
+            return exists && !sibling.equals(chart) && record.equals(folderRecord(sibling)) ? sibling : null;
+        } catch (IOException | InvalidPathException broken) {
+            return null;
+        }
+    }
+
+    void remember(Path chart) throws IOException, GeneralSecurityException {
+        if (!Files.exists(folderRecord(chart),LinkOption.NOFOLLOW_LINKS)) replace(chart);
+    }
+
+    void replace(Path chart) throws IOException, GeneralSecurityException {
+        Path record = folderRecord(chart);
+        Files.createDirectories(folders());
+        Path next = Files.createTempFile(folders(),"new-",null);
+        try {
+            Files.writeString(next,chart.toString());
+            Files.move(next,record,StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(next);
+        }
     }
 
     private static String digest(byte[] bytes) throws GeneralSecurityException {

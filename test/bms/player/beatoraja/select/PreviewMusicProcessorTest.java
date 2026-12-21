@@ -57,6 +57,8 @@ public final class PreviewMusicProcessorTest {
             }
             extractsChartAudio(root);
             stopsEverySound(root.resolve("local/set/chart.bms"));
+            keepsFolderPreview(root.resolve("local/set"), Config.SongPreview.LOOP);
+            keepsFolderPreview(root.resolve("local/set"), Config.SongPreview.ONCE);
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
@@ -156,6 +158,58 @@ public final class PreviewMusicProcessorTest {
             await(playing, song != null ? Map.of("select.wav", 1, "preview", 1) : Map.of("select.wav", 1));
             preview.stop();
             await(playing, Map.of());
+        }
+    }
+
+    /** Moving between charts of one song neither stops nor restarts its preview. */
+    private static void keepsFolderPreview(Path folder, Config.SongPreview mode) throws Exception {
+        var calls = new java.util.concurrent.LinkedBlockingQueue<String>();
+        var playing = new java.util.concurrent.atomic.AtomicBoolean();
+        var driver = (AudioDriver) Proxy.newProxyInstance(AudioDriver.class.getClassLoader(), new Class<?>[] {AudioDriver.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("isPlaying")) return playing.get();
+                    boolean play = method.getName().equals("play");
+                    if ((play || method.getName().equals("stop")) && !(args[0] instanceof String)) {
+                        playing.set(play);
+                        calls.add(method.getName());
+                    }
+                    return null;
+                });
+        var config = new Config();
+        config.setAudioConfig(new AudioConfig());
+        config.setSongPreview(mode);
+        var preview = new PreviewMusicProcessor(driver, config);
+        try {
+            preview.selectionChanged(song(folder.resolve("a.bms"), "exact.wav"));
+            check("play".equals(calls.poll(5, java.util.concurrent.TimeUnit.SECONDS)), "first chart plays");
+            Thread.sleep(100);
+            for (String chart : new String[] {"b.bms", "a.bms", "c.bms"}) {
+                var next = song(folder.resolve(chart), "exact.wav");
+                preview.selectionChanged(next);
+                Thread.sleep(500);
+                check(calls.isEmpty() && preview.getSongData() == next, mode + ": " + chart + " continues: " + calls);
+            }
+            if (mode == Config.SongPreview.ONCE) {
+                playing.set(false);
+                check("stop".equals(calls.poll(5, java.util.concurrent.TimeUnit.SECONDS)), "back to the select music");
+                preview.selectionChanged(song(folder.resolve("a.bms"), "exact.wav"));
+                check(calls.poll(700, java.util.concurrent.TimeUnit.MILLISECONDS) == null, "a finished preview does not restart");
+            }
+            preview.selectionChanged(song(folder.resolve("other.bms"), "exact.ogg"));
+            if (mode == Config.SongPreview.LOOP)
+                check("stop".equals(calls.poll(5, java.util.concurrent.TimeUnit.SECONDS)), "a chart with its own preview stops it");
+            check("play".equals(calls.poll(5, java.util.concurrent.TimeUnit.SECONDS)), "a chart with its own preview plays");
+            Thread.sleep(100);
+            preview.selectionChanged(song(folder.resolve("none.bms"), ""));
+            check(calls.poll(500, java.util.concurrent.TimeUnit.MILLISECONDS) == null, "a chart without a preview keeps it");
+            preview.selectionChanged(song(folder.resolve("wav/d.bms"), "preview.wav"));
+            check("stop".equals(calls.poll(5, java.util.concurrent.TimeUnit.SECONDS)), "another song stops it");
+            check("play".equals(calls.poll(5, java.util.concurrent.TimeUnit.SECONDS)), "another song plays");
+            preview.selectionChanged(song(folder.resolve("a.bms"), "exact.wav"));
+            check("stop".equals(calls.poll(5, java.util.concurrent.TimeUnit.SECONDS))
+                    && "play".equals(calls.poll(5, java.util.concurrent.TimeUnit.SECONDS)), "coming back plays again");
+        } finally {
+            preview.stop();
         }
     }
 
