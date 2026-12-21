@@ -200,6 +200,41 @@ public final class BrewerIntegrationTest {
         check(!cache.justValidated(entry),"missing audio accepted");
     }
 
+    /** Checks run in parallel. Any single stale file still invalidates the preview. */
+    private static void manySamples(Path root, BrewerClient client) throws Exception {
+        Path folder=songFolder(root,"many");
+        var text=new StringBuilder("#BPM 120\n#00111:01\n");
+        for (int i=1; i<=200; i++) {
+            String id=Integer.toString(36+i,36).toUpperCase(Locale.ROOT);
+            sample(folder.resolve(id+".wav"),(byte)i);
+            text.append("#WAV").append(id).append(' ').append(id).append(i%2==0 ? ".wav\n" : ".ogg\n")
+                    .append(String.format("#%03d01:%s\n",i/50,id));
+        }
+        text.append("#WAV01 11.wav\n");
+        Path chart=Files.writeString(folder.resolve("chart.bms"),text);
+        var cache=new BrewerCache(root.resolve("many-cache"));
+        Path wav=cache.get(chart,client,()->true);
+        var record=BrewerClient.JSON.readTree(wav.resolveSibling("result.json").toFile());
+        var files=record.get("dependencies");
+        var absent=record.get("absentDependencies");
+        check(files.size()>=200 && absent.size()>=100,"sample count "+files.size()+" "+absent.size());
+        for (int at : new int[]{0,files.size()/2,files.size()-1}) {
+            Path file=Path.of(files.get(at).get("path").asText());
+            if (file.equals(chart)) continue;
+            check(cache.best(chart,client)!=null,"valid preview rejected");
+            Files.setLastModifiedTime(file,java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis()+9000));
+            check(cache.best(chart,client)==null,"stale sample accepted "+at);
+            cache.get(chart,client,()->true);
+        }
+        for (int at : new int[]{0,absent.size()-1}) {
+            check(cache.best(chart,client)!=null,"valid preview rejected");
+            Path file=Files.createFile(Path.of(absent.get(at).asText()));
+            check(cache.best(chart,client)==null,"new preferred sample accepted "+at);
+            Files.delete(file);
+            cache.get(chart,client,()->true);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Path installation = Path.of(args[0]).toRealPath();
         Path root = Files.createTempDirectory("brewer-host-").toRealPath();
@@ -486,8 +521,10 @@ public final class BrewerIntegrationTest {
             archives(root,cache,client,processor,events);
             folders(root,cache,client,processor,events,playing);
             justValidated(root,client);
+            manySamples(root,client);
             processor.stop();
             PreviewSessionTest.verify(root);
+            PreviewSessionTest.startup(root,client.version);
             PreviewSessionTest.transitions(root,driver,client,events);
             System.out.println("BrewerIntegrationTest passed");
         } finally {

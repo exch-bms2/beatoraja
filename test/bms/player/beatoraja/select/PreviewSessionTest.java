@@ -35,12 +35,13 @@ public final class PreviewSessionTest {
                 }
                 var result = reply.putObject("result");
                 if (method.equals("initialize")) {
+                    if (args[0].equals("slow")) Thread.sleep(1200);
                     result.put("protocolVersion",1).put("maxConcurrent",1);
                     result.putObject("capabilities").putArray("preview.generate").add(1);
                     result.putArray("generationModes").add("fast").add("quality");
                     result.putArray("audioFormats").add("wav");
                     result.put("audioReuse",true);
-                    if (args[0].equals("play")) result.put("sessionReuse",true);
+                    if (args[0].equals("play") || args[0].equals("slow")) result.put("sessionReuse",true);
                     else if (args[0].equals("text")) result.put("sessionReuse","true");
                     else if (!args[0].equals("missing")) result.set("sessionReuse",JSON.readTree(args[0]));
                 } else {
@@ -137,6 +138,49 @@ public final class PreviewSessionTest {
             }
         }
         check(worker != null && !worker.isAlive(),"process survived game disposal");
+    }
+
+    private static java.util.List<ProcessHandle> children() {
+        return ProcessHandle.current().children().filter(ProcessHandle::isAlive).toList();
+    }
+
+    /** Scrolling on while the process starts keeps it for the next song, except for one-shot clients. */
+    static void startup(Path root, String version) throws Exception {
+        var dir = Files.createDirectories(root.resolve("tools/slow-test"));
+        var spec = JSON.createObjectNode().put("manifestVersion",1).put("id","slow-test")
+                .put("name","Test").put("version",version).put("lifecycle","on-demand");
+        spec.putObject("capabilities").putArray("preview.generate").add(1);
+        var rpc = spec.putObject("rpc");
+        rpc.putArray("protocol").add(1);
+        rpc.putObject("command").putArray(ToolRegistry.currentOs()).add("java").add("-cp")
+                .add(classPath()).add(PreviewSessionTest.class.getName()).add("slow");
+        Files.writeString(dir.resolve("tool.json"),spec.toString());
+        var before = children();
+        for (boolean reuse : new boolean[]{true,false}) {
+            var session = new BrewerClient.Session(reuse);
+            ProcessHandle first = null;
+            try {
+                for (int song=0; song<3; song++) {
+                    var client = new BrewerClient(dir,30,PreviewTiming.OFF,session);
+                    long end = System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(150);
+                    try {
+                        client.generate(dir,"ok",dir,"fast",Set.of(),() -> System.nanoTime()<end);
+                        throw new AssertionError("generated for an old selection");
+                    } catch (IOException expected) { }
+                    var added = new java.util.ArrayList<>(children());
+                    added.removeAll(before);
+                    if (!reuse) {
+                        for (var child : added) child.onExit().get(3,TimeUnit.SECONDS);
+                        continue;
+                    }
+                    check(added.size()==1 && (first==null || first.equals(added.get(0))),"process restarted while scrolling");
+                    first = added.get(0);
+                }
+                if (reuse) check(run(new BrewerClient(dir,30,PreviewTiming.OFF,session),dir,"ok")==first.pid(),"startup discarded");
+            } finally { session.close(); }
+            if (first!=null) first.onExit().get(3,TimeUnit.SECONDS);
+        }
+        System.out.println("PASS startup survives scrolling");
     }
 
     static void verify(Path root) throws Exception {

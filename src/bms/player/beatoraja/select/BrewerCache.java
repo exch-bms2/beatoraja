@@ -6,10 +6,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.*;
 import java.security.*;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
 import javax.sound.sampled.*;
 import static bms.player.beatoraja.select.BrewerClient.*;
@@ -22,6 +22,16 @@ public final class BrewerCache {
     private final Path root;
     /** Covers the 400 ms playback deadline of a preview generated ahead of it. */
     private static final long RECENT = 500_000_000L;
+    /** File checks mostly wait for the file system, one call at a time. */
+    private static final int CHECKS = Math.max(1,Math.min(4,Runtime.getRuntime().availableProcessors()-1));
+    private static final ThreadPoolExecutor checker = new ThreadPoolExecutor(CHECKS,CHECKS,10,TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(),job -> {
+                Thread thread = new Thread(job,"Preview check");
+                thread.setPriority(Thread.MIN_PRIORITY);
+                thread.setDaemon(true);
+                return thread;
+            });
+    static { checker.allowCoreThreadTimeOut(true); }
     private Path generated;
     private long validatedAt;
 
@@ -286,6 +296,58 @@ public final class BrewerCache {
         Path chart=input.chart;
         require("preview.wav".equals(result.path("file").textValue()) && mode.equals(result.path("mode").textValue())
                 && input.version.equals(result.path("generatorVersion").textValue()), "Unexpected preview result");
+        var checks = new ArrayList<Callable<Void>>();
+        checks.add(() -> { validateAudio(input,wav,result); return null; });
+        if (input.archived==null) {
+            require(result.path("dependencies").isArray(),"Missing dependencies");
+            split(result.get("dependencies"),checks,dep -> validateDependency(chart,dep));
+            // A newly added preferred sample supersedes the extension fallback.
+            split(result.path("absentDependencies"),checks,missing -> {
+                Path path = Path.of(missing.asText());
+                require(path.isAbsolute() && path.normalize().equals(path) && path.startsWith(chart.getParent())
+                        && Files.notExists(path, LinkOption.NOFOLLOW_LINKS), "Sample resolution changed");
+            });
+        }
+        for (var check : checker.invokeAll(checks)) {
+            try { check.get(); }
+            catch (ExecutionException e) {
+                if (e.getCause() instanceof Exception cause) throw cause;
+                throw e;
+            }
+        }
+        if (input.archived!=null) {
+            require(input.archived.matches(result.path("archive")),"Archive changed");
+            return;
+        }
+        boolean found = false;
+        for (JsonNode dep : result.get("dependencies")) found |= Path.of(dep.path("path").asText()).equals(chart);
+        require(found && Files.size(chart)<=8L<<20 && input.hash.equals(digest(Files.readAllBytes(chart))),"Chart changed");
+    }
+
+    private interface Check {
+        void run(JsonNode item) throws Exception;
+    }
+
+    private static void split(JsonNode items, List<Callable<Void>> checks, Check check) {
+        int step = Math.max(32,(items.size()+CHECKS*4-1)/(CHECKS*4));
+        for (int from=0; from<items.size(); from+=step) {
+            int start = from, end = Math.min(items.size(),from+step);
+            checks.add(() -> {
+                for (int i=start; i<end; i++) check.run(items.get(i));
+                return null;
+            });
+        }
+    }
+
+    private static void validateDependency(Path chart, JsonNode dep) throws IOException {
+        Path path = Path.of(dep.path("path").asText());
+        require(path.isAbsolute() && path.startsWith(chart.getParent()) && path.equals(path.toRealPath()),"Stale dependency");
+        var file = Files.readAttributes(path,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        require(file.isRegularFile() && file.size()==dep.path("size").asLong(-1)
+                && file.lastModifiedTime().toMillis()==dep.path("mtimeMillis").asLong(-1),"Stale dependency");
+    }
+
+    private static void validateAudio(Input input, Path wav, JsonNode result) throws Exception {
         require(validAudio(wav,result.path("wavSha256").asText()),"Invalid WAV");
         try (var audio = AudioSystem.getAudioInputStream(wav.toFile())) {
             long frames = audio.getFrameLength();
@@ -294,26 +356,6 @@ public final class BrewerCache {
                     && frames>0 && frames<=input.seconds*48000 && frames==Math.round(result.path("duration").asDouble()*48000)
                     && audio.transferTo(OutputStream.nullOutputStream())==frames*4,"Malformed WAV");
         }
-        if (input.archived!=null) {
-            require(input.archived.matches(result.path("archive")),"Archive changed");
-            return;
-        }
-        boolean found = false;
-        require(result.path("dependencies").isArray(),"Missing dependencies");
-        for (JsonNode dep : result.get("dependencies")) {
-            Path path = Path.of(dep.path("path").asText());
-            require(path.isAbsolute() && path.startsWith(chart.getParent()) && path.equals(path.toRealPath())
-                    && Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS) && Files.size(path)==dep.path("size").asLong(-1)
-                    && Files.getLastModifiedTime(path).toMillis()==dep.path("mtimeMillis").asLong(-1),"Stale dependency");
-            found |= path.equals(chart);
-        }
-        // A newly added preferred sample supersedes the extension fallback.
-        for (JsonNode missing : result.path("absentDependencies")) {
-            Path path = Path.of(missing.asText());
-            require(path.isAbsolute() && path.normalize().equals(path) && path.startsWith(chart.getParent())
-                    && Files.notExists(path, LinkOption.NOFOLLOW_LINKS), "Sample resolution changed");
-        }
-        require(found && Files.size(chart)<=8L<<20 && input.hash.equals(digest(Files.readAllBytes(chart))),"Chart changed");
     }
 
     private static void remove(Path entry) throws IOException {

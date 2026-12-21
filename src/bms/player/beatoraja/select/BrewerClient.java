@@ -51,6 +51,8 @@ final class BrewerClient {
         private ToolRegistry.Tool registration;
         private volatile ToolProcess process;
         private JsonNode caps;
+        /** The reply to initialize. It outlives the selection that started the process. */
+        private Future<JsonNode> hello;
         private PreviewTiming last = PreviewTiming.OFF;
 
         Session(boolean allowReuse) {
@@ -98,6 +100,7 @@ final class BrewerClient {
                 process = null;
                 registration = null;
                 caps = null;
+                hello = null;
             }
         }
 
@@ -105,15 +108,13 @@ final class BrewerClient {
             if (!healthy) {
                 process.close();
                 close();
-            } else if (allowReuse && caps.path("sessionReuse").booleanValue() && !process.isTerminated()) {
+            } else if (allowReuse && (caps == null || caps.path("sessionReuse").booleanValue()) && !process.isTerminated()) {
                 last.mark("retained");
             } else close();
         }
 
-        private JsonNode call(String method, ObjectNode params, BooleanSupplier active, int timeout) throws Exception {
-            require(active.getAsBoolean(),"Selection changed");
-            var call = process.call(method,params,null);
-            last.event(method,process.pid(),call.id());
+        /** Null when the selection changed first. */
+        private JsonNode await(Future<JsonNode> result, BooleanSupplier active, int timeout) throws Exception {
             long deadline = System.nanoTime()+TimeUnit.SECONDS.toNanos(timeout);
             long inspect = System.nanoTime()+TimeUnit.SECONDS.toNanos(1);
             while (active.getAsBoolean() && System.nanoTime()<deadline) {
@@ -121,24 +122,39 @@ final class BrewerClient {
                     if (!registered()) throw new IOException("Preview registration changed");
                     inspect = System.nanoTime()+TimeUnit.SECONDS.toNanos(1);
                 }
-                try { return call.result().get(20,TimeUnit.MILLISECONDS); }
+                try { return result.get(20,TimeUnit.MILLISECONDS); }
                 catch (TimeoutException ignored) { }
             }
             if (active.getAsBoolean()) throw new TimeoutException("Preview timed out");
-            if (method.equals("preview/generate")) {
-                last.event("cancelSent",process.pid(),call.id());
-                process.cancel(call.id());
-                try { call.result().get(500,TimeUnit.MILLISECONDS); }
-                catch (ExecutionException e) {
-                    if (!(e.getCause() instanceof ToolProcess.RemoteError)) throw e;
-                }
-                last.mark("cancelAck");
-                throw new Cancelled();
-            }
-            throw new IOException("Initialization cancelled");
+            return null;
         }
 
-        // Only this cancellation path has consumed a terminal response.
+        private void initialize() {
+            ObjectNode params = JSON.createObjectNode().put("protocolVersion",1);
+            params.putObject("host").put("name","beatoraja");
+            // The deadline also ends a process that nobody waits for any more.
+            var call = process.call("initialize",params,java.time.Duration.ofSeconds(10));
+            last.event("initialize",process.pid(),call.id());
+            hello = call.result();
+        }
+
+        private JsonNode request(ObjectNode params, BooleanSupplier active) throws Exception {
+            if (!active.getAsBoolean()) throw new Cancelled();
+            var call = process.call("preview/generate",params,null);
+            last.event("preview/generate",process.pid(),call.id());
+            JsonNode result = await(call.result(),active,60);
+            if (result != null) return result;
+            last.event("cancelSent",process.pid(),call.id());
+            process.cancel(call.id());
+            try { call.result().get(500,TimeUnit.MILLISECONDS); }
+            catch (ExecutionException e) {
+                if (!(e.getCause() instanceof ToolProcess.RemoteError)) throw e;
+            }
+            last.mark("cancelAck");
+            throw new Cancelled();
+        }
+
+        // The process has no unfinished generation: none was sent, or its terminal response was consumed.
         private static final class Cancelled extends IOException {
             private static final long serialVersionUID = 1L;
         }
@@ -161,17 +177,19 @@ final class BrewerClient {
                             if (!method.equals("task/progress")) throw new IllegalArgumentException("Unexpected notification");
                         });
                 last.event("started",process.pid(),0);
+                initialize();
             } else last.event("reused",process.pid(),0);
             boolean healthy = false;
             try {
                 if (caps == null) {
-                    ObjectNode hello = JSON.createObjectNode().put("protocolVersion",1);
-                    hello.putObject("host").put("name","beatoraja");
-                    caps = call("initialize",hello,active,10);
+                    JsonNode reply = await(hello,active,11);
+                    // Scrolling through songs must not restart the process each time. The next one waits for this reply.
+                    if (reply == null) throw new Cancelled();
+                    caps = reply;
+                    hello = null;
                     last.mark("initialized");
                 }
                 require(ToolSettings.supportsPreview(caps,mode),"Missing " + mode + " WAV support");
-                require(active.getAsBoolean(),"Selection changed");
                 var params = JSON.createObjectNode().put("outputDirectory",job.toString())
                         .put("mode",mode).put("preset","auto").put("duration",client.seconds).put("type","audio");
                 params.putArray("acceptedFormats").add("wav");
@@ -179,7 +197,7 @@ final class BrewerClient {
                     if ("skip".equals(policy.textValue())) params.put("missing","skip");
                 if (caps.path("audioReuse").asBoolean()) params.set("reuseKeys",JSON.valueToTree(keys));
                 params.putObject("chart").put("path",chart.toString()).put("sha256",hash);
-                JsonNode result = call("preview/generate",params,active,60);
+                JsonNode result = request(params,active);
                 last.mark("response");
                 require(result.isObject(),"Missing result");
                 require(registered(),"Preview registration changed");
