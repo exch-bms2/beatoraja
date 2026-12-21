@@ -183,6 +183,23 @@ public final class BrewerIntegrationTest {
         }
     }
 
+    /** Only the cache object which generated a preview may skip the check before playback, and only briefly. */
+    private static void justValidated(Path root, BrewerClient client) throws Exception {
+        Path chart=Files.writeString(songFolder(root,"validated").resolve("chart.bms"),"#BPM 120\n#WAV01 a.wav\n#00711:01");
+        Path directory=root.resolve("validated-cache");
+        var cache=new BrewerCache(directory);
+        var entry=new BrewerCache.Entry(cache.get(chart,client,()->true),"fast");
+        check(cache.justValidated(entry),"generated preview is checked twice");
+        var other=new BrewerCache(directory);
+        check(entry.audio().equals(other.get(chart,client,()->false)) && !other.justValidated(entry),"cache hit skips the check");
+        Thread.sleep(550);
+        check(!cache.justValidated(entry),"old validation reused");
+        Files.delete(entry.audio());
+        entry=new BrewerCache.Entry(cache.get(chart,client,()->true),"fast");
+        Files.delete(entry.audio());
+        check(!cache.justValidated(entry),"missing audio accepted");
+    }
+
     public static void main(String[] args) throws Exception {
         Path installation = Path.of(args[0]).toRealPath();
         Path root = Files.createTempDirectory("brewer-host-").toRealPath();
@@ -468,6 +485,7 @@ public final class BrewerIntegrationTest {
             check(store.best(third,client).audio().equals(standard),"STANDARD before FAST");
             archives(root,cache,client,processor,events);
             folders(root,cache,client,processor,events,playing);
+            justValidated(root,client);
             processor.stop();
             PreviewSessionTest.verify(root);
             PreviewSessionTest.transitions(root,driver,client,events);

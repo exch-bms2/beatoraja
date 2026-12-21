@@ -346,7 +346,7 @@ public class PreviewMusicProcessor {
                 commands.add(new PreviewCommand(supplied,token,null,null,null,timing));
                 return;
             }
-            if (entry == null || phased && !entry.equals(cache.best(source,client,mode))) {
+            if (entry == null || phased && !cache.justValidated(entry) && !entry.equals(cache.best(source,client,mode))) {
                 timing.finish("missing");
                 commands.add(new PreviewCommand(null,token,null));
                 return;

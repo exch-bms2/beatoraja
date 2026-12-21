@@ -20,6 +20,10 @@ public final class BrewerCache {
     private final long budget;
     static final Set<Path> playing = ConcurrentHashMap.newKeySet();
     private final Path root;
+    /** Covers the 400 ms playback deadline of a preview generated ahead of it. */
+    private static final long RECENT = 500_000_000L;
+    private Path generated;
+    private long validatedAt;
 
     BrewerCache(Path directory) throws IOException {
         this(directory,512);
@@ -135,6 +139,12 @@ public final class BrewerCache {
         return null;
     }
 
+    /** This cache just generated and validated the preview, so another full check would only repeat the work. */
+    boolean justValidated(Entry entry) {
+        return entry.audio.equals(generated) && System.nanoTime()-validatedAt<RECENT
+                && Files.isRegularFile(entry.audio,LinkOption.NOFOLLOW_LINKS);
+    }
+
     private Path lookup(Input input, String mode) throws Exception {
         Path entry = root.resolve(input.key(mode));
         Path meta = entry.resolve("result.json");
@@ -220,6 +230,7 @@ public final class BrewerCache {
             require(Files.isRegularFile(audio,LinkOption.NOFOLLOW_LINKS) && Files.size(audio)<=30L*192000+44,"Invalid WAV");
             ((ObjectNode)result).put("wavSha256",digest(Files.readAllBytes(audio)));
             validate(local,mode,audio,result);
+            long validated=System.nanoTime();
             if (input.archived!=null) {
                 // The extracted copy disappears below. Revalidate later hits against the archive itself.
                 require(input.archived.equals(Archived.read(chart)),"Archive changed");
@@ -234,6 +245,8 @@ public final class BrewerCache {
             if (!active.getAsBoolean()) throw new IOException("Selection changed");
             prune(Files.size(audio)+metadata.length,root.resolve(input.key("fast")));
             Files.move(job,entry);
+            generated=wav;
+            validatedAt=validated;
             client.timing.mark("stored");
             return wav;
         } finally {
