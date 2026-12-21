@@ -636,7 +636,7 @@ public class SkinProperty {
 	public static final int NUMBER_RANDOM_2P_6KEY = 465;
 	public static final int NUMBER_RANDOM_2P_7KEY = 466;
 	public static final int NUMBER_RANDOM_2P_SCR = 469;
-	/** 7KEY の RANDOM の配置が当たりの順で上位何%か(1〜100) */
+	/** 7KEY・9KEY の RANDOM の配置が当たりの順で上位何%か(1〜100) */
 	public static final int NUMBER_RANDOM_LUCK_PERCENT = 470;
 
 	public static final int NUMBER_JUDGERANK = 400;

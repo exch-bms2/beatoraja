@@ -401,7 +401,7 @@ public class BMSPlayer extends MainState {
 	}
 
 	/**
-	 * 7KEY の RANDOM の配置を採点する。シードが決まっていなければ、LUCK の範囲に入る配置のシードを引く。
+	 * 7KEY・9KEY の RANDOM の配置を採点する。シードが決まっていなければ、LUCK の範囲に入る配置のシードを引く。
 	 * 引いた結果は通常の RANDOM と同じシードなので、リプレイや譜面再現は LUCK を知らなくても同じ配置になる。
 	 *
 	 * @param mode RANDOM を掛ける譜面のモード。KEY MODE CONVERT で変換するなら null
@@ -419,11 +419,11 @@ public class BMSPlayer extends MainState {
 		}
 		final RandomLuck luck = RandomLuck.get(playinfo.randomLuck);
 		final long start = System.nanoTime();
-		final LaneLuck laneLuck = new LaneLuck(model, resource.getPlaySide());
+		final LaneLuck laneLuck = LaneLuck.create(model, resource.getPlaySide());
 		if (playinfo.randomoptionseed == -1) {
 			playinfo.randomoptionseed = laneLuck.draw(luck, PatternModifier::newSeed);
 		}
-		playinfo.randomLuckPercent = laneLuck.percent(LaneLuck.shuffle(playinfo.randomoptionseed));
+		playinfo.randomLuckPercent = laneLuck.percent(laneLuck.shuffle(playinfo.randomoptionseed));
 		Logger.getGlobal().info(String.format("RANDOM LUCK : %s - 上位%d%% (配置による負荷の差 %.2f倍, 採点 %dms)",
 				luck, playinfo.randomLuckPercent, laneLuck.spread(), (System.nanoTime() - start) / 1000000));
 	}

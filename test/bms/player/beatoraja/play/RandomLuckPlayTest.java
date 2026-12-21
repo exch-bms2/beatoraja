@@ -47,6 +47,21 @@ public final class RandomLuckPlayTest {
         }
         check(apply(info(2, -1, 0), BMSPlayerMode.PLAY, false, null).randomoptionseed == -1, "KEY MODE CONVERT ignores LUCK");
 
+        var sevenKeys = model;
+        file = Files.createTempFile("random-luck-", ".pms");
+        try {
+            Files.writeString(file, "#PLAYER 3\n#BPM 150\n#RANK 2\n#TOTAL 400\n#WAV01 a.wav\n"
+                    + "#00111:01010101\n#00112:01010101\n#00113:01010101\n#00124:0100000001000000\n");
+            model = ChartDecoder.getDecoder(file).decode(file);
+        } finally {
+            Files.deleteIfExists(file);
+        }
+        var nineWin = apply(info(2, -1, 0), BMSPlayerMode.PLAY, false, Mode.POPN_9K);
+        var nineLose = apply(info(2, -1, 4), BMSPlayerMode.PLAY, false, Mode.POPN_9K);
+        check(nineWin.randomoptionseed >= 0 && nineWin.randomLuckPercent < nineLose.randomLuckPercent, "9KEY RANDOM uses LUCK");
+        check(apply(info(8, -1, 0), BMSPlayerMode.PLAY, false, Mode.POPN_9K).randomoptionseed == -1, "P-RANDOM ignores LUCK");
+        model = sevenKeys;
+
         persistence();
         properties(retry);
         System.out.println("RandomLuckPlayTest passed");
