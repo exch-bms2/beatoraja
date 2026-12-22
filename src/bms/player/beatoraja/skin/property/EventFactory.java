@@ -30,6 +30,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.function.*;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
@@ -500,7 +501,7 @@ public class EventFactory {
 		open_document(17, (state) -> {
 			if(state instanceof MusicSelector selector && selector.getBarManager().getSelected() instanceof SongBar songbar && songbar.existsSong()) {
 				try (Stream<Path> paths = Files.list(Paths.get(songbar.getSongData().getPath()).getParent())) {
-					paths.filter(p -> !Files.isDirectory(p) && p.toString().toLowerCase().endsWith(".txt")).forEach(p -> {
+					paths.filter(p -> !Files.isDirectory(p) && p.toString().toLowerCase(Locale.ROOT).endsWith(".txt")).forEach(p -> {
 						DesktopActions.openPath(p);
 					});
 				} catch (Throwable e) {

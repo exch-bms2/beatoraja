@@ -13,10 +13,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import bms.player.beatoraja.tool.ToolRegistry;
 import java.util.Objects;
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.math.MathUtils;
+import bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -165,6 +167,79 @@ public class Config implements Validatable {
 	 * プレビュー再生
 	 */
 	private SongPreview songPreview = SongPreview.LOOP;
+	private String previewMode = "AUTO";
+	private String previewProvider = "";
+	private int brewerSeconds = 30;
+	private int brewerCacheMiB = 512;
+	private String brewerQuality = "fast";
+	private boolean brewerUpgrade = true;
+
+	public PreviewSetting getPreviewMode() {
+		return switch (previewMode == null ? "" : previewMode) {
+			case "ON" -> PreviewSetting.ON;
+			case "AUTO" -> PreviewSetting.AUTO;
+			default -> PreviewSetting.OFF;
+		};
+	}
+
+	public String getPreviewProvider() { return previewProvider; }
+	public boolean isPreviewGenerationEnabled() {
+		return !previewProvider.isEmpty() && getPreviewMode() != PreviewSetting.OFF;
+	}
+
+	public void selectPreview(String id, PreviewSetting mode) {
+		previewProvider = ToolRegistry.validId(id) ? id : "";
+		previewMode = mode.name();
+	}
+
+	public boolean isBmsBrewerEnabled() {
+		return "bmsbrewer".equals(previewProvider) && isPreviewGenerationEnabled();
+	}
+
+	public void setBmsBrewerEnabled(boolean enabled) {
+		selectPreview(enabled ? "bmsbrewer" : "", enabled ? PreviewSetting.ON : PreviewSetting.OFF);
+	}
+
+	public int getBrewerSeconds() { return brewerSeconds; }
+	public int getBrewerCacheMiB() { return brewerCacheMiB; }
+	public String getBrewerQuality() { return brewerQuality; }
+	public boolean isBrewerUpgrade() { return brewerUpgrade; }
+
+	public void setBrewerOptions(int seconds, int cacheMiB, String quality, boolean upgrade) {
+		brewerSeconds = Math.max(5, Math.min(30, seconds));
+		brewerCacheMiB = Math.max(32, Math.min(8192, cacheMiB));
+		brewerQuality = "standard".equals(quality) || "quality".equals(quality) ? quality : "fast";
+		brewerUpgrade = upgrade;
+	}
+
+	// Old configs could select a tool without allowing execution. Carry over only
+	// effective selections. New configs store only the selected IDs.
+	private void migrateTools(JsonValue values) {
+		setDownloader(downloader);
+		if (values.has("downloaderApproval")
+				&& !("tools/" + downloader).equals(values.getString("downloaderApproval", ""))) {
+			downloader = "";
+		}
+
+		if (values.has("previewApprovals")) {
+			JsonValue approvals = values.get("previewApprovals");
+			boolean allowed = false;
+			if (approvals.isArray()) {
+				for (JsonValue id : approvals) {
+					if (id.isString() && id.asString().equals(previewProvider)) allowed = true;
+				}
+			}
+			if (!allowed) previewProvider = "";
+		} else if (!values.has("previewProvider")) {
+			if (values.has("brewerApproved")) {
+				previewProvider = values.getBoolean("brewerApproved", false) ? "bmsbrewer" : "";
+			} else if (!values.has("previewMode") && values.has("bmsBrewerEnabled")) {
+				setBmsBrewerEnabled(values.getBoolean("bmsBrewerEnabled", false));
+			}
+		}
+		selectPreview(previewProvider, getPreviewMode());
+	}
+
 	/**
 	 * スキン画像のキャッシュイメージを作成するかどうか
 	 */
@@ -255,7 +330,7 @@ public class Config implements Validatable {
 
 	/** ipfs フォルダを楽曲ルートに加える（従来の IPFS ダウンロード済み楽曲の読み込み用） */
 	private boolean enableIpfs = true;
-	/** 有効にする外部楽曲ダウンローダーの id（downloader/&lt;id&gt;/）。空なら無効 */
+	/** 有効にする外部楽曲ダウンローダーの id（tools/）。空なら無効 */
 	private String downloader = "";
 
 	private int irSendCount = 5;
@@ -641,7 +716,7 @@ public class Config implements Validatable {
 	}
 
 	public void setDownloader(String downloader) {
-		this.downloader = downloader;
+		this.downloader = ToolRegistry.validId(downloader) ? downloader : "";
 	}
 
 	public String getSongpath() {
@@ -754,9 +829,9 @@ public class Config implements Validatable {
 
 		bga = MathUtils.clamp(bga, 0, 2);
 		bgaExpand = MathUtils.clamp(bgaExpand, 0, 2);
-		if (!bms.player.beatoraja.download.DownloaderManifest.isValidId(downloader)) {
-			downloader = "";
-		}
+		setDownloader(downloader);
+		selectPreview(previewProvider, getPreviewMode());
+		setBrewerOptions(brewerSeconds, brewerCacheMiB, brewerQuality, brewerUpgrade);
 
 		songpath = sanitizePath(songpath, SONGPATH_DEFAULT);
 		songinfopath = sanitizePath(songinfopath, SONGINFOPATH_DEFAULT);
@@ -836,7 +911,7 @@ public class Config implements Validatable {
 		return config;
 	}
 
-	private static Config read(Path path, java.nio.charset.Charset charset) {
+	static Config read(Path path, java.nio.charset.Charset charset) {
 		try {
 			if (!Files.isRegularFile(path) || Files.size(path) > MAX_CONFIG_FILE_SIZE) {
 				Logger.getGlobal().warning("System config is not a regular file or exceeds " + MAX_CONFIG_FILE_SIZE + " bytes: " + path);
@@ -846,6 +921,7 @@ public class Config implements Validatable {
 			json.setIgnoreUnknownFields(true);
 			JsonValue values = new JsonReader().parse(Files.readString(path, charset));
 			Config config = json.readValue(Config.class, values);
+			config.migrateTools(values);
 			if (!values.has("scanSongArchives") && values.has("zipSongArchives")) {
 				config.setScanSongArchives(values.getBoolean("zipSongArchives", false));
 			}

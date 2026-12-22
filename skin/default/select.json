@@ -21,7 +21,7 @@
 		{"id":8, "path":"constraint.png"}
 	],
 	"font": [
-		{"id":0, "path":"VL-Gothic-Regular.ttf"}
+		{"id":0, "path":"../../font/VL-Gothic-Regular.ttf"}
 	],
 	"image":[
 		{"id":"bg", "src":1, "x":0, "y":0, "w":1280, "h":720},

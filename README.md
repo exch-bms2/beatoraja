@@ -2,6 +2,8 @@
 Codename beatoraja is a Cross-platform rhythm game based on Java and libGDX.
 It works on Windows, Mac OS, and Linux.
 
+[外部ツールの導入・更新・復旧（BMSDripper / BMSBrewer）](docs/external-tools-ja.md)
+
 # Features
 - 3 types of Long Note mode : Long Notes, Charge Notes, Hell Charge Notes, and Back Spin Scratch like IIDX
 - show note timing duration (like IIDX green number), judge details (fast/slow or +-ms)

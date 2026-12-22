@@ -5,7 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,7 +70,7 @@ final class ArchiveIndexCache {
 			stamp = Stamp.of(archive);
 		} catch (IOException e) {
 			// Missing or unreadable: let the reader report it.
-			return new HashSet<>(reader.listEntries(archive));
+			return new LinkedHashSet<>(reader.listEntries(archive));
 		}
 		final Slot slot;
 		synchronized (slots) {
@@ -83,7 +83,7 @@ final class ArchiveIndexCache {
 		synchronized (slot) {
 			entries = slot.entries(stamp);
 			if (entries == null) {
-				entries = new HashSet<>(reader.listEntries(archive));
+				entries = new LinkedHashSet<>(reader.listEntries(archive));
 				// If the archive changed while it was being read, the next lookup sees
 				// another stamp and reads it again.
 				slot.index = new Index(stamp, entries);

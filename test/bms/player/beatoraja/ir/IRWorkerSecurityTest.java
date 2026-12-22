@@ -1,5 +1,7 @@
 package bms.player.beatoraja.ir;
 
+import bms.player.beatoraja.TestFiles;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -48,9 +50,7 @@ public final class IRWorkerSecurityTest {
             runHost(defaultRoot, host, null, false);
             testDiscoveryTimeout(root, plugin);
         } finally {
-            try (var paths = Files.walk(root)) {
-                for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
-            }
+            TestFiles.deleteTree(root);
         }
         System.out.println("IRWorkerSecurityTest passed (parent classpath, worker metadata/legacy APIs, strict JSON, timeout cleanup)");
     }
@@ -295,9 +295,7 @@ public final class IRWorkerSecurityTest {
             runHost(root, host, plugin, true, String.join(File.pathSeparator, jars));
             System.out.println("Packaged IR security passed (clean parent and unchanged legacy IR JAR in real ZIP runtime)");
         } finally {
-            try (var files = Files.walk(root)) {
-                for (Path file : files.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);
-            }
+            TestFiles.deleteTree(root);
         }
     }
 
@@ -312,9 +310,7 @@ public final class IRWorkerSecurityTest {
             runHost(root, host, plugin, true, fat.toString());
             System.out.println("Fat JAR IR security passed (isolated metadata, login/send, legacy classpath filtering and worker exit)");
         } finally {
-            try (var files = Files.walk(root)) {
-                for (Path file : files.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);
-            }
+            TestFiles.deleteTree(root);
         }
     }
 

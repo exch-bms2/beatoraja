@@ -210,8 +210,9 @@ public final class SkinHeader {
 						File dir = slashindex != -1 ? new File(customFile.path.substring(0, slashindex)) : new File(customFile.path);
 						if (dir.exists() && dir.isDirectory()) {
 							List<File> l = new ArrayList<File>();
+							String lowerExt = ext.toLowerCase(Locale.ROOT);
 							for (File subfile : dir.listFiles()) {
-								if (subfile.getPath().toLowerCase().endsWith(ext)) {
+								if (subfile.getPath().toLowerCase(Locale.ROOT).endsWith(lowerExt)) {
 									l.add(subfile);
 								}
 							}

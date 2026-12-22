@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.LongAdder;
+import java.util.function.BooleanSupplier;
 
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
@@ -102,6 +103,33 @@ public final class SongArchives {
 	}
 
 	/**
+	 * Extracts one archived chart and the audio files in and below its directory,
+	 * keeping their relative layout, and returns the extracted chart. Videos,
+	 * images and other charts stay in the archive. The caller owns {@code root}.
+	 */
+	public static Path extractChartWithAudio(Path chart, Path root, long maxSize, BooleanSupplier active)
+			throws IOException {
+		ArchivePath source = parse(chart);
+		if (source == null || source.directory()) {
+			throw new IOException("Not an archived chart: " + chart);
+		}
+		String entry = source.entryName();
+		String directory = entry.substring(0, entry.lastIndexOf('/') + 1);
+		archiveForRequired(source.archive()).extract(source.archive(), root,
+				name -> name.equals(entry) || name.startsWith(directory) && isAudioEntry(name), maxSize, active);
+		Path extracted = root.resolve(entry);
+		if (!Files.isRegularFile(extracted)) {
+			throw new IOException("Archive entry does not exist: " + chart);
+		}
+		return extracted;
+	}
+
+	private static boolean isAudioEntry(String entry) {
+		String name = entry.toLowerCase(Locale.ROOT);
+		return name.endsWith(".wav") || name.endsWith(".ogg") || name.endsWith(".mp3") || name.endsWith(".flac");
+	}
+
+	/**
 	 * Expands an archive beside itself and moves the source archive into the
 	 * reserved, non-scanned archive storage directory.
 	 */
@@ -170,6 +198,11 @@ public final class SongArchives {
 
 	static InputStream openEntry(Path archive, String entryName) throws IOException {
 		return archiveForRequired(archive).openEntry(archive, entryName);
+	}
+
+	/** Same order as the archive listing, without re-reading it for case fallback. */
+	static Iterable<String> cachedEntries(Path archive) throws IOException {
+		return INDEXES.entries(archive);
 	}
 
 	static boolean hasEntry(Path archive, String entryName) throws IOException {

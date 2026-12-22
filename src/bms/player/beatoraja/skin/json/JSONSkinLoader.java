@@ -506,7 +506,7 @@ public class JSONSkinLoader extends SkinLoader {
 	private static boolean isMovie(File file) {
 		final String name = file.getName().toLowerCase(Locale.ROOT);
 		for (String mov : VideoFormat.getAllExtensions()) {
-			if (name.endsWith(mov)) {
+			if (name.endsWith("." + mov)) {
 				return true;
 			}
 		}
@@ -647,8 +647,9 @@ public class JSONSkinLoader extends SkinLoader {
 		final File imagefile = resolveSourceFile(data, p);
 		if (imagefile.exists()) {
 			boolean isMovie = false;
+			 final String lowerName = imagefile.getName().toLowerCase(Locale.ROOT);
 			 for (String mov : VideoFormat.getAllExtensions()) {
-				 if (imagefile.getName().toLowerCase().endsWith(mov)) {
+				 if (lowerName.endsWith("." + mov)) {
 					 try {
 					 	SkinSourceMovie mm = new SkinSourceMovie(imagefile.getAbsolutePath());
 					 	data.data = mm;

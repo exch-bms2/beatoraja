@@ -1,6 +1,7 @@
 package bms.player.beatoraja;
 
 import java.nio.file.Path;
+import bms.player.beatoraja.tool.ToolSettings;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.logging.Logger;
@@ -39,6 +40,7 @@ import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.select.MusicSelector;
+import bms.player.beatoraja.select.PreviewMusicProcessor;
 import bms.player.beatoraja.select.bar.TableBar;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
@@ -76,6 +78,11 @@ public final class MainController {
 	private SkinAdjustmentOverlay skinAdjustment;
 	private MusicDecide decide;
 	private MusicSelector selector;
+	private final PreviewMusicProcessor.GameSession previewSession = new PreviewMusicProcessor.GameSession();
+
+	public PreviewMusicProcessor enterSongPreview() {
+		return previewSession.enter(audio, config);
+	}
 	private MusicResult result;
 	private CourseResult gresult;
 	private KeyConfiguration keyconfig;
@@ -533,13 +540,17 @@ public final class MainController {
 
 		Gdx.gl.glClearColor(0, 0, 0, 1);
 
+		if (config.getPreviewMode() == bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON
+				&& config.getSongPreview() != Config.SongPreview.NONE) {
+			ToolSettings.warnIfUnavailable(Path.of("."), config);
+		}
 		if (!config.getDownloader().isEmpty()) {
-			Optional<DownloaderManifest> manifest = DownloaderManifest.find(DownloaderManifest.DEFAULT_ROOT, config.getDownloader());
+			Optional<DownloaderManifest> manifest = ToolSettings.download(Path.of("."), config).map(DownloaderManifest::new);
 			if (manifest.isPresent()) {
 				download = new SongDownloadService(manifest.get(), config::getBmsroot, VERSION.replaceFirst("^beatoraja ", ""));
 				download.start();
 			} else {
-				Logger.getGlobal().warning("ダウンローダーが見つかりません: " + config.getDownloader());
+				Logger.getGlobal().warning("ダウンローダーが利用できません: " + config.getDownloader());
 			}
 		}
 
@@ -803,6 +814,7 @@ public final class MainController {
 
 	public void dispose() {
 		disposing = true;
+		previewSession.close();
 		if (resourceBackfill != null) {
 			resourceBackfill.shutdown();
 		}

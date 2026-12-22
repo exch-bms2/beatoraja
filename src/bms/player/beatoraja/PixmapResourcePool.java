@@ -4,13 +4,17 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Logger;
+import java.util.zip.CRC32;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -33,6 +37,9 @@ import bms.player.beatoraja.song.SongResources;
  * @author exch
  */
 public class PixmapResourcePool extends ResourcePool<String, PixmapResourcePool.PixmapResource> {
+
+	private static final byte[] PNG_SIGNATURE = { (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+	private static final int PNG_IEND = 0x49454e44;
 
 	/** Point-in-time estimate for native Pixmap memory retained by this pool. */
 	public record MemoryStatistics(int pixmapCount, long estimatedNativeBytes, int songResourceCount) {
@@ -215,27 +222,29 @@ public class PixmapResourcePool extends ResourcePool<String, PixmapResourcePool.
 			return null;
 		}
 
-		// JPEGファイルはlibGDXのネイティブデコーダー(jpgd)を使用しない。
-		// 一部のJPEGファイルでネイティブコードのassert()が発動してプロセスごとクラッシュするため。
+		// libGDXのネイティブデコーダーは、一部のJPEGでassert()が発動してプロセスごとクラッシュし、
+		// 壊れたPNGで処理が戻らないことがある。拡張子は中身と違うことがあるので、中身を見て渡すかを決める。
+		// The native decoder aborts the whole process on some JPEGs and never returns on some damaged PNGs.
+		// Decide by content: the extension may not match it.
 		String lower = path.toLowerCase(Locale.ROOT);
-		boolean isJpeg = lower.endsWith(".jpg") || lower.endsWith(".jpeg");
 		boolean isWebp = lower.endsWith(".webp");
 
-		if (!isJpeg && !isWebp) {
+		if (!isWebp) {
 			try {
 				if(lower.endsWith(".cim")) {
 					tex = PixmapIO.readCIM(Gdx.files.internal(path));
-				} else {
-					tex = new Pixmap(Gdx.files.internal(path));
+				} else if (!lower.endsWith(".jpg") && !lower.endsWith(".jpeg")) {
+					byte[] data = Files.readAllBytes(f.toPath());
+					if (isSafeForNativeDecoder(data)) {
+						tex = new Pixmap(data, 0, data.length);
+					}
 				}
 			} catch (Throwable e) {
 				Logger.getGlobal().warning("BGAファイル読み込み失敗。" + e.getMessage());
+				Logger.getGlobal().warning("BGAファイル読み込み再試行:" + path);
 			}
 		}
 		if (tex == null) {
-			if (!isWebp && !isJpeg) {
-				Logger.getGlobal().warning("BGAファイル読み込み再試行:" + path);
-			}
 			try {
 				// TODO 一部のbmsはImageIO.readで失敗する(e.g. past glow)。別の画像デコーダーが必要
 				if (isWebp) {
@@ -261,6 +270,49 @@ public class PixmapResourcePool extends ResourcePool<String, PixmapResourcePool.
 		}
 
 		return resource != null ? resource : tex != null ? new PixmapResource(tex) : null;
+	}
+
+	/** JPEGと壊れたPNGはネイティブデコーダーに渡さない / Keeps JPEGs and damaged PNGs away from the native decoder */
+	static boolean isSafeForNativeDecoder(byte[] data) {
+		return !isJpeg(data) && (!isPng(data) || isIntactPng(data));
+	}
+
+	/** ネイティブデコーダーと同じく、SOIの前に続く0xFFを読み飛ばす / Skips fill bytes before SOI, as the native decoder does */
+	private static boolean isJpeg(byte[] data) {
+		int i = 0;
+		while (i < data.length && data[i] == (byte) 0xff) {
+			i++;
+		}
+		return i > 0 && i < data.length && data[i] == (byte) 0xd8;
+	}
+
+	private static boolean isPng(byte[] data) {
+		return data.length >= PNG_SIGNATURE.length
+				&& Arrays.equals(data, 0, PNG_SIGNATURE.length, PNG_SIGNATURE, 0, PNG_SIGNATURE.length);
+	}
+
+	/** IENDまでのチャンクの長さとCRCがすべて正しいか / Whether every chunk up to IEND has a valid length and CRC */
+	private static boolean isIntactPng(byte[] data) {
+		final ByteBuffer buffer = ByteBuffer.wrap(data);
+		final CRC32 crc = new CRC32();
+		int offset = PNG_SIGNATURE.length;
+		// チャンク: 長さ(4) 種類(4) データ CRC(4) / Chunk: length, type, data, CRC
+		while (data.length - offset >= 12) {
+			final int length = buffer.getInt(offset);
+			if (length < 0 || length > data.length - offset - 12) {
+				return false;
+			}
+			crc.reset();
+			crc.update(data, offset + 4, length + 4);
+			if ((int) crc.getValue() != buffer.getInt(offset + 8 + length)) {
+				return false;
+			}
+			if (buffer.getInt(offset + 4) == PNG_IEND) {
+				return true;
+			}
+			offset += 12 + length;
+		}
+		return false;
 	}
 
 	private static boolean hasImageReader(String formatName) {

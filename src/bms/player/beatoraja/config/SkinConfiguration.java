@@ -28,6 +28,7 @@ import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.logging.Logger;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -401,7 +402,7 @@ public class SkinConfiguration extends MainState {
 				continue;
 			}
 			try (DirectoryStream<Path> paths = Files.newDirectoryStream(dirpath,
-					"{" + name.toLowerCase() + "," + name.toUpperCase() + "}")) {
+					"{" + name.toLowerCase(Locale.ROOT) + "," + name.toUpperCase(Locale.ROOT) + "}")) {
 
 				List<String> items = new ArrayList<>();
 				for (Path path : paths) {
@@ -803,7 +804,7 @@ public class SkinConfiguration extends MainState {
 		List<Path> skinPaths = new ArrayList<>();
 		scanSkins(root, skinPaths);
 		for (Path path : skinPaths) {
-			String pathString = path.toString().toLowerCase();
+			String pathString = path.toString().toLowerCase(Locale.ROOT);
 			if (pathString.endsWith(".json")) {
 				JSONSkinLoader loader = new JSONSkinLoader();
 				SkinHeader header = loader.loadHeader(path);
@@ -827,11 +828,11 @@ public class SkinConfiguration extends MainState {
 							|| header.getSkinType() == SkinType.PLAY_7KEYS_BATTLE)) {
 						header = loader.loadSkin(path, null);
 
-						if(header.getSkinType() == SkinType.PLAY_7KEYS && !header.getName().toLowerCase().contains("7key")) {
+						if(header.getSkinType() == SkinType.PLAY_7KEYS && !header.getName().toLowerCase(Locale.ROOT).contains("7key")) {
 							header.setName(header.getName() + " (7KEYS) ");
-						} else if(header.getSkinType() == SkinType.PLAY_14KEYS && !header.getName().toLowerCase().contains("14key")) {
+						} else if(header.getSkinType() == SkinType.PLAY_14KEYS && !header.getName().toLowerCase(Locale.ROOT).contains("14key")) {
 							header.setName(header.getName() + " (14KEYS) ");
-						} else if(header.getSkinType() == SkinType.PLAY_7KEYS_BATTLE && !header.getName().toLowerCase().contains("7key")) {
+						} else if(header.getSkinType() == SkinType.PLAY_7KEYS_BATTLE && !header.getName().toLowerCase(Locale.ROOT).contains("7key")) {
 							header.setName(header.getName() + " (7KEYS BATTLE) ");
 						}
 						header.setSkinType(switch (header.getSkinType()) {
@@ -861,9 +862,9 @@ public class SkinConfiguration extends MainState {
 				});
 			} catch (IOException e) {
 			}
-		} else if (path.getFileName().toString().toLowerCase().endsWith(".lr2skin")
-				|| path.getFileName().toString().toLowerCase().endsWith(".luaskin")
-				|| path.getFileName().toString().toLowerCase().endsWith(".json")) {
+		} else if (path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".lr2skin")
+				|| path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".luaskin")
+				|| path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".json")) {
 			paths.add(path);
 		}
 	}

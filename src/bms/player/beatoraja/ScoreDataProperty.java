@@ -17,6 +17,13 @@ public class ScoreDataProperty {
     private int nowbestscore;
     private float nowbestscorerate;
 
+    // 保存記録の読み込み前や未記録の値は、有効な 0 と区別する。
+    private int bestclear = Integer.MIN_VALUE;
+    private int bestminbp = Integer.MIN_VALUE;
+    private int bestmaxcombo = Integer.MIN_VALUE;
+    private int playcount = Integer.MIN_VALUE;
+    private int clearcount = Integer.MIN_VALUE;
+
     private float nowrate;
     private int nowrateInt;
     private int nowrateAfterDot;
@@ -52,6 +59,7 @@ public class ScoreDataProperty {
 
     /** Clears derived values without replacing the object held by skins. */
     public void clear() {
+        clearChartRecords();
         score = rival = null;
         nowpoint = nowscore = bestscore = nowbestscore = rivalscore = nowrivalscore = 0;
         nowrateInt = nowrateAfterDot = rateInt = rateAfterDot = bestrateInt = bestrateAfterDot = 0;
@@ -306,6 +314,40 @@ public class ScoreDataProperty {
 
     public int getBestScore() {
         return bestscore;
+    }
+
+    /** スキンの読み込み前に、前の譜面の保存記録だけを消す。 */
+    public void clearChartRecords() {
+        bestclear = bestminbp = bestmaxcombo = playcount = clearcount = Integer.MIN_VALUE;
+    }
+
+    /** 練習時の比較スコアは0になるため、保存記録は setTargetScore とは別に設定する。 */
+    public void setChartRecords(ScoreData saved) {
+        bestclear = saved == null ? ClearType.NoPlay.id : ClearType.getClearTypeByID(saved.getClear()).id;
+        bestminbp = saved == null || saved.getMinbp() == Integer.MAX_VALUE ? Integer.MIN_VALUE : saved.getMinbp();
+        bestmaxcombo = saved == null ? Integer.MIN_VALUE : saved.getCombo();
+        playcount = saved == null ? 0 : saved.getPlaycount();
+        clearcount = saved == null ? 0 : saved.getClearcount();
+    }
+
+    public int getBestClear() {
+        return bestclear;
+    }
+
+    public int getBestMinBp() {
+        return bestminbp;
+    }
+
+    public int getBestMaxCombo() {
+        return bestmaxcombo;
+    }
+
+    public int getPlayCount() {
+        return playcount;
+    }
+
+    public int getClearCount() {
+        return clearcount;
     }
 
     public float getBestScoreRate() {

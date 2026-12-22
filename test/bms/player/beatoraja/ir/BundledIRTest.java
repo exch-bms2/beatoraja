@@ -1,11 +1,12 @@
 package bms.player.beatoraja.ir;
 
+import bms.player.beatoraja.TestFiles;
+
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.jar.JarOutputStream;
 
@@ -61,7 +62,7 @@ public final class BundledIRTest {
             rejects(core, temp);
             check(!Files.exists(root.resolve("escaped.jar")), "Traversal never written");
             System.out.println("BundledIRTest passed (bounded index, names/count/size/checksum, missing/corrupt resources, private directories, separate workers and cleanup)");
-        } finally { try (var files = Files.walk(root)) { for (Path path : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(path); } }
+        } finally { TestFiles.deleteTree(root); }
     }
     private static void write(Path index, String name, long size, String hash) throws Exception {
         try (var out = new DataOutputStream(Files.newOutputStream(index))) {

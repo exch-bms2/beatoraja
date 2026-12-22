@@ -22,6 +22,8 @@ public final class LunaticRave2DpOrderTest {
         checkGaugeAutoShift();
         checkSecondaryDpOrder(Mode.BEAT_10K, 5, 7);
         checkSecondaryDpOrder(Mode.BEAT_14K, SCRATCH, RIGHT);
+        checkSinglePlay();
+        checkReplayAutoShift();
         for (boolean reverse : new boolean[]{false, true}) {
             var f = fixture(LunaticRave2, NORMAL, 100);
             holdScratch(f);
@@ -140,6 +142,61 @@ public final class LunaticRave2DpOrderTest {
         }
     }
 
+    private static void checkSinglePlay() throws Exception {
+        // Two key-1 notes 1/96 measure (20.8 ms) apart, and a key-2 note just after the first one expires.
+        String notes = "#00111:" + "01".repeat(2) + "00".repeat(94) + "\n#00112:" + "00".repeat(10) + "01" + "00".repeat(85) + "\n";
+        var backlog = single(notes, NORMAL);
+        backlog.judge.update(2_000_000 + 200_000);
+        check(backlog.judge.getJudgeCount(4) == 0, "nothing expires at the edge of the window");
+        backlog.judge.update(2_000_000 + 225_000);
+        check(backlog.judge.getJudgeCount(4) == 2, "every expired note is settled within one long frame");
+
+        // Key 1 expires at 2201 ms, in the same millisecond as the press on key 2 (2208.3 ms): lane order decides.
+        var order = single(notes, NORMAL);
+        order.input.setKeyState(1, true, 2_201_900);
+        order.judge.update(2_201_999);
+        check(order.judge.getJudgeCount(4) == 1 && order.judge.getJudgeCount(0) == 1 && order.judge.getCombo() == 1,
+                "a miss on key 1 comes before a hit on key 2 in the same millisecond");
+
+        // Two notes in one lane at 2000 and 2000.5 ms expire one millisecond apart.
+        var close = single("#00111:0101" + "00".repeat(3_998) + "\n", NORMAL);
+        close.judge.update(2_201_000);
+        check(close.judge.getJudgeCount(4) == 1, "a lane settles one note per millisecond");
+        close.judge.update(2_202_000);
+        check(close.judge.getJudgeCount(4) == 2, "the next note follows one millisecond later");
+
+        var failed = single(notes, HAZARD);
+        failed.input.setKeyState(1, true, 2_205_000);
+        failed.judge.update(2_300_000);
+        check(failed.gauge.isFailed() && failed.judge.getJudgeCount(4) == 1 && failed.judge.getJudgeCount(0) == 0
+                        && failed.judge.playEnd(2_300, 2_200) == FAILED,
+                "single play ends at the fatal millisecond, even inside a longer frame");
+    }
+
+    private static KeyboardJudgeCompatibilityTest.Fixture single(String notes, int gauge) throws Exception {
+        var source = "#PLAYER 1\n#BPM 120\n#RANK 2\n#TOTAL 300\n#WAV01 a.wav\n" + notes + "#00519:01\n";
+        var model = new BMSDecoder().decode(source.getBytes(StandardCharsets.US_ASCII), "single.bms", false, new int[0]);
+        check(model.getMode() == Mode.BEAT_7K, "single play fixture");
+        var params = BMSPlayerRule.ChartParameters.fromBms(model);
+        BMSPlayerRule.validate(model);
+        return new KeyboardJudgeCompatibilityTest.Fixture(model, true, LunaticRave2, params, gauge);
+    }
+
+    /** A replay keeps its recorded auto shift, whatever the profile says now. */
+    private static void checkReplayAutoShift() throws Exception {
+        for (boolean recorded : new boolean[]{false, true}) {
+            var f = fixture(LunaticRave2, HARD, 11);
+            var settings = new bms.player.beatoraja.PlayerConfig();
+            settings.setGaugeAutoShift(recorded ? GAUGEAUTOSHIFT_CONTINUE : GAUGEAUTOSHIFT_NONE);
+            f.playerConfig.setGaugeAutoShift(recorded ? GAUGEAUTOSHIFT_NONE : GAUGEAUTOSHIFT_CONTINUE);
+            f.resource.setScoringSettings(bms.player.beatoraja.ReplayData.ScoringSettings.capture(settings), HARD);
+            holdScratch(f);
+            f.judge.update(TICK + 999);
+            check(f.gauge.isFailed() && f.judge.playEnd(2_127, 2_126) == (recorded ? PLAYING : FAILED),
+                    "closing follows the recorded auto shift");
+        }
+    }
+
     private static void checkSongEndTransition() {
         int playing = BMSPlayer.STATE_PLAY;
         int closed = BMSPlayer.STATE_FAILED;
@@ -149,11 +206,11 @@ public final class LunaticRave2DpOrderTest {
         check(BMSPlayer.shouldFinishSong(playing, UNSYNCHRONIZED, end + 1, end),
                 "render-clock rules finish after the boundary if still playing");
         check(!BMSPlayer.shouldFinishSong(closed, UNSYNCHRONIZED, end + 1, end),
-                "beatoraja and LR2 SP cannot overwrite a same-frame closure");
+                "render-clock rules cannot overwrite a same-frame closure");
         check(!BMSPlayer.shouldFinishSong(playing, PLAYING, end + 1, end)
                         && !BMSPlayer.shouldFinishSong(playing, FAILED, end + 1, end)
                         && BMSPlayer.shouldFinishSong(playing, FINISHED, end + 1, end),
-                "LR2 DP waits for judgment and never finishes on failure");
+                "LR2 waits for judgment and never finishes on failure");
     }
 
     private static void holdScratch(KeyboardJudgeCompatibilityTest.Fixture f) {

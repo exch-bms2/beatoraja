@@ -4,6 +4,7 @@ import bms.model.BMSModel;
 import bms.model.Note;
 import bms.player.beatoraja.song.ResourceResolver;
 import bms.player.beatoraja.song.SongResource;
+import bms.player.beatoraja.song.SongResources;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -227,28 +228,25 @@ public interface AudioDriver extends Disposable {
 	 * @return 音源ファイルのパス
 	 */
 	public static Path[] getPaths(String path) {
-		final String[] exts = { ".wav", ".flac", ".ogg", ".mp3"};
-
-		List<Path> result = new ArrayList<Path>();
-		final int index = path.lastIndexOf('.');
-		final String name = path.substring(0, index < 0 ? path.length() : index);
-		final String ext = index < 0 ? "" : path.substring(index, path.length());
-		
-		Path p = Paths.get(path);
-		if (Files.exists(p)) {
-			result.add(p);
-		}
-
-		for (String _ext : exts) {
-			if (!_ext.equals(ext)) {
-				final Path p2 = p.resolve(name + _ext);
-				if(Files.exists(p2)) {
-					result.add(p2);					
+		Path requested = Paths.get(path);
+		if (requested.getFileName() == null) return new Path[0];
+		Path folder = requested.getParent() == null ? Path.of("") : requested.getParent();
+		var lookup = ResourceResolver.Lookup.of(SongResources.local(folder));
+		List<Path> result = new ArrayList<>();
+		for (String candidate : ResourceResolver.soundCandidates(requested.getFileName().toString())) {
+			try {
+				if (!result.isEmpty()) {
+					Path alternate = folder.resolve(candidate);
+					if (Files.exists(alternate)) result.add(alternate);
+					continue;
 				}
+				String match = lookup.find(candidate);
+				if (match != null) result.add(folder.resolve(match));
+			} catch (java.io.IOException ignored) {
+				// Try the remaining extensions.
 			}
 		}
-		
-		return result.toArray(new Path[result.size()]);
+		return result.toArray(Path[]::new);
 	}
 
 	/**

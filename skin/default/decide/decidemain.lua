@@ -36,7 +36,7 @@ local function main()
 		{id = 0, path = "../system.png"},
 	}
 	skin.font = {
-		{id = 0, path = "../VL-Gothic-Regular.ttf"}
+		{id = 0, path = "../../../font/VL-Gothic-Regular.ttf"}
 	}
 
 	skin.image = {

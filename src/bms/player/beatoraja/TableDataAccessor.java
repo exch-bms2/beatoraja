@@ -81,7 +81,7 @@ public class TableDataAccessor {
 	private Set<String> getLocalTableFilenames() {
 		try (Stream<Path> paths = Files.list(Paths.get(tabledir))) {
 			return paths.map(p -> p.getFileName().toString())
-					.filter(s -> s.toLowerCase().endsWith(".bmt")).collect(Collectors.toSet());
+					.filter(s -> s.toLowerCase(Locale.ROOT).endsWith(".bmt")).collect(Collectors.toSet());
 		} catch (IOException e) {
 			return Set.of();
 		}
@@ -92,7 +92,7 @@ public class TableDataAccessor {
 		try (DirectoryStream<Path> paths = Files.newDirectoryStream(Paths.get(tabledir))) {
 			for (Path p : paths) {
 				String fileName = p.getFileName().toString();
-				if (!fileName.endsWith(".bmt")) continue;
+				if (!fileName.toLowerCase(Locale.ROOT).endsWith(".bmt")) continue;
 				TableData td = TableData.read(p);
 				if (td == null) continue;
 				fileNameToTableNameMap.put(fileName, td.getName());
@@ -260,10 +260,10 @@ public class TableDataAccessor {
 	private static SongData toSongData(BMSTableElement te, Mode defaultMode) {
 		SongData song = new SongData();
 		if(te.getMD5() != null) {
-			song.setMd5(te.getMD5().toLowerCase());
+			song.setMd5(te.getMD5().toLowerCase(Locale.ROOT));
 		}
 		if(te.getSHA256() != null) {
-			song.setSha256(te.getSHA256().toLowerCase());
+			song.setSha256(te.getSHA256().toLowerCase(Locale.ROOT));
 		}
 		song.setTitle(te.getTitle());
 		song.setArtist(te.getArtist());

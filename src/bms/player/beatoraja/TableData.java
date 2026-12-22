@@ -10,6 +10,7 @@ import java.io.OutputStreamWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -100,9 +101,10 @@ public class TableData implements Validatable {
 	public static TableData read(Path p) {
 		try {
 			InputStream is = null;
-			if (p.toString().endsWith(".bmt")) {
+			String lowerPath = p.toString().toLowerCase(Locale.ROOT);
+			if (lowerPath.endsWith(".bmt")) {
 				is = new GZIPInputStream(Files.newInputStream(p));
-			} else if(p.toString().endsWith(".json")) {
+			} else if(lowerPath.endsWith(".json")) {
 				is = Files.newInputStream(p);			
 			}
 
@@ -125,13 +127,14 @@ public class TableData implements Validatable {
 		try {
 			td.shrink();
 			byte[] json = toJson(td).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-			if(p.toString().endsWith(".bmt")) {
+			String lowerPath = p.toString().toLowerCase(Locale.ROOT);
+			if(lowerPath.endsWith(".bmt")) {
 				var compressed = new java.io.ByteArrayOutputStream();
 				try (var gzip = new GZIPOutputStream(compressed)) {
 					gzip.write(json);
 				}
 				SafeFiles.write(p, compressed.toByteArray());
-			} else if(p.toString().endsWith(".json")) {
+			} else if(lowerPath.endsWith(".json")) {
 				SafeFiles.write(p, json);
 			}
 		} catch (IOException e) {

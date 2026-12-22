@@ -21,6 +21,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * JSONスキンオブジェクトローダー
@@ -642,7 +643,7 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 				if (property == null) {
 					property = StringPropertyFactory.getStringProperty(text.ref);
 				}
-				if (path.toString().toLowerCase().endsWith(".fnt")) {
+				if (path.toString().toLowerCase(Locale.ROOT).endsWith(".fnt")) {
 					if (!loader.bitmapSourceMap.containsKey(font.id)) {
 						SkinTextBitmap.SkinTextBitmapSource.FallbackFont[] fallbackFonts =
 								new SkinTextBitmap.SkinTextBitmapSource.FallbackFont[font.fallback.length];

@@ -221,7 +221,7 @@ public class SkinConfigurationView implements Initializable {
 		List<Path> skinpaths = new ArrayList<Path>();
 		scan(Paths.get(config.getSkinpath()), skinpaths);
 		for (Path path : skinpaths) {
-			String pathString = path.toString().toLowerCase();
+			String pathString = path.toString().toLowerCase(Locale.ROOT);
 			if (pathString.endsWith(".json")) {
 				JSONSkinLoader loader = new JSONSkinLoader();
 				SkinHeader header = loader.loadHeader(path);
@@ -248,11 +248,11 @@ public class SkinConfigurationView implements Initializable {
 							|| header.getSkinType() == SkinType.PLAY_7KEYS_BATTLE)) {
 						header = loader.loadSkin(path, null);
 
-						if(header.getSkinType() == SkinType.PLAY_7KEYS && !header.getName().toLowerCase().contains("7key")) {
+						if(header.getSkinType() == SkinType.PLAY_7KEYS && !header.getName().toLowerCase(Locale.ROOT).contains("7key")) {
 							header.setName(header.getName() + " (7KEYS) ");
-						} else if(header.getSkinType() == SkinType.PLAY_14KEYS && !header.getName().toLowerCase().contains("14key")) {
+						} else if(header.getSkinType() == SkinType.PLAY_14KEYS && !header.getName().toLowerCase(Locale.ROOT).contains("14key")) {
 							header.setName(header.getName() + " (14KEYS) ");
-						} else if(header.getSkinType() == SkinType.PLAY_7KEYS_BATTLE && !header.getName().toLowerCase().contains("7key")) {
+						} else if(header.getSkinType() == SkinType.PLAY_7KEYS_BATTLE && !header.getName().toLowerCase(Locale.ROOT).contains("7key")) {
 							header.setName(header.getName() + " (7KEYS BATTLE) ");
 						}
 						header.setSkinType(switch (header.getSkinType()) {
@@ -280,9 +280,9 @@ public class SkinConfigurationView implements Initializable {
 				sub.forEach(t -> scan(t, paths));
 			} catch (IOException e) {
 			}
-		} else if (p.getFileName().toString().toLowerCase().endsWith(".lr2skin")
-				|| p.getFileName().toString().toLowerCase().endsWith(".luaskin")
-				|| p.getFileName().toString().toLowerCase().endsWith(".json")) {
+		} else if (p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".lr2skin")
+				|| p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".luaskin")
+				|| p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".json")) {
 			paths.add(p);
 		}
 	}
@@ -457,7 +457,7 @@ public class SkinConfigurationView implements Initializable {
 					continue;
 				}
 				try (DirectoryStream<Path> paths = Files.newDirectoryStream(dirpath,
-						"{" + name.toLowerCase() + "," + name.toUpperCase() + "}")) {
+						"{" + name.toLowerCase(Locale.ROOT) + "," + name.toUpperCase(Locale.ROOT) + "}")) {
 					HBox hbox = new HBox();
 					ComboBox<String> combo = new ComboBox<String>();
 					for (Path p : paths) {

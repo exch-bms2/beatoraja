@@ -31,11 +31,17 @@ public enum BMSPlayerRule {
 ;
 
     /** Source values captured before the standard rule normalizes RANK and TOTAL. */
-    public record ChartParameters(int rank, double total) {
+    public record ChartParameters(int rank, double total, LunaticRave2NoteTimes noteTimes) {
+        public ChartParameters(int rank, double total) {
+            this(rank, total, LunaticRave2NoteTimes.NONE);
+        }
+
+        /** Call this before a margin is added at the start of the chart. */
         public static ChartParameters fromBms(BMSModel model) {
             Integer rank = model.getJudgeType().bmsRank();
             return new ChartParameters(rank != null ? rank : 2,
-                    model.getTotalType() == BMSModel.TotalType.BMS ? model.getTotal() : 0);
+                    model.getTotalType() == BMSModel.TotalType.BMS ? model.getTotal() : 0,
+                    LunaticRave2NoteTimes.of(model));
         }
     }
 

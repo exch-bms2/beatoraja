@@ -340,6 +340,34 @@
                                          <Label text="%LONGNOTE_MODIFYRATE" GridPane.columnIndex="3" GridPane.rowIndex="6" />
                                          <Slider fx:id="longnoterate" blockIncrement="0.1" majorTickUnit="0.1" max="1.0" minorTickCount="5" prefHeight="30.0" prefWidth="150.0" value="1.0" GridPane.columnIndex="4" GridPane.rowIndex="6" />
                                      </GridPane>
+                                     <GridPane hgap="25.0" vgap="4.0">
+                                         <columnConstraints>
+                                             <ColumnConstraints maxWidth="350.0" minWidth="0.0" prefWidth="160.0" />
+                                             <ColumnConstraints maxWidth="350.0" minWidth="0.0" prefWidth="160.0" />
+                                             <ColumnConstraints maxWidth="350.0" minWidth="0.0" prefWidth="160.0" />
+                                             <ColumnConstraints maxWidth="350.0" minWidth="0.0" prefWidth="160.0" />
+                                             <ColumnConstraints maxWidth="350.0" minWidth="0.0" prefWidth="160.0" />
+                                         </columnConstraints>
+                                         <rowConstraints>
+                                             <RowConstraints maxHeight="24.0" minHeight="24.0" prefHeight="24.0" />
+                                             <RowConstraints maxHeight="24.0" minHeight="24.0" prefHeight="24.0" />
+                                             <RowConstraints maxHeight="24.0" minHeight="24.0" prefHeight="24.0" />
+                                         </rowConstraints>
+                                         <Label text="%OPTIONS_REPLAY" GridPane.columnIndex="0" GridPane.rowIndex="0" />
+                                         <Label text="%AUTO_SAVE_REPLAY1" GridPane.columnIndex="1" GridPane.rowIndex="0" />
+                                         <ComboBox fx:id="autosavereplay1" GridPane.columnIndex="2" GridPane.rowIndex="0" />
+                                         <Label text="%AUTO_SAVE_REPLAY2" GridPane.columnIndex="3" GridPane.rowIndex="0" />
+                                         <ComboBox fx:id="autosavereplay2" GridPane.columnIndex="4" GridPane.rowIndex="0" />
+                                         <Label text="%AUTO_SAVE_REPLAY3" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                                         <ComboBox fx:id="autosavereplay3" GridPane.columnIndex="2" GridPane.rowIndex="1" />
+                                         <Label text="%AUTO_SAVE_REPLAY4" GridPane.columnIndex="3" GridPane.rowIndex="1" />
+                                         <ComboBox fx:id="autosavereplay4" GridPane.columnIndex="4" GridPane.rowIndex="1" />
+                                         <CheckBox fx:id="saveReplayLog" mnemonicParsing="false" text="%SAVE_REPLAY_LOG" GridPane.columnIndex="1" GridPane.rowIndex="2" GridPane.columnSpan="4">
+                                             <tooltip>
+                                                 <Tooltip text="%SAVE_REPLAY_LOG_TOOLTIP" wrapText="true" prefWidth="440.0" />
+                                             </tooltip>
+                                         </CheckBox>
+                                     </GridPane>
                                      <GridPane hgap="10.0" vgap="4.0">
                                          <columnConstraints>
                                              <ColumnConstraints maxWidth="450.0" minWidth="0.0" prefWidth="160.0" />
@@ -348,8 +376,6 @@
                                              <ColumnConstraints maxWidth="450.0" minWidth="0.0" prefWidth="160.0" />
                                          </columnConstraints>
                                          <rowConstraints>
-                                             <RowConstraints maxHeight="24.0" minHeight="24.0" prefHeight="24.0" />
-                                             <RowConstraints maxHeight="24.0" minHeight="24.0" prefHeight="24.0" />
                                              <RowConstraints maxHeight="24.0" minHeight="24.0" prefHeight="24.0" />
                                              <RowConstraints maxHeight="24.0" minHeight="24.0" prefHeight="24.0" />
                                          </rowConstraints>
@@ -361,24 +387,16 @@
                                          <ComboBox fx:id="gaugeautoshift" GridPane.columnIndex="1" GridPane.rowIndex="1" />
                                          <Label text="%BOTTOM_SHIFTABLE_GAUGE" GridPane.columnIndex="2" GridPane.rowIndex="1" />
                                          <ComboBox fx:id="bottomshiftablegauge" GridPane.columnIndex="3" GridPane.rowIndex="1" />
-                                         <Label text="%AUTO_SAVE_REPLAY1" GridPane.columnIndex="0" GridPane.rowIndex="2" />
-                                         <ComboBox fx:id="autosavereplay1" GridPane.columnIndex="1" GridPane.rowIndex="2" />
-                                         <Label text="%AUTO_SAVE_REPLAY2" GridPane.columnIndex="2" GridPane.rowIndex="2" />
-                                         <ComboBox fx:id="autosavereplay2" GridPane.columnIndex="3" GridPane.rowIndex="2" />
-                                         <Label text="%AUTO_SAVE_REPLAY3" GridPane.columnIndex="0" GridPane.rowIndex="3" />
-                                         <ComboBox fx:id="autosavereplay3" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-                                         <Label text="%AUTO_SAVE_REPLAY4" GridPane.columnIndex="2" GridPane.rowIndex="3" />
-                                         <ComboBox fx:id="autosavereplay4" GridPane.columnIndex="3" GridPane.rowIndex="3" />
-                                         <Label text="%KEY_MODE_CONVERT" GridPane.columnIndex="0" GridPane.rowIndex="4" />
-                                         <ComboBox fx:id="keymodeconvert" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-                                         <Label text="%DOUBLE_MIRROR_SCRATCH" GridPane.columnIndex="2" GridPane.rowIndex="4" />
-                                         <ComboBox fx:id="doublemirrorscratch" GridPane.columnIndex="3" GridPane.rowIndex="4" />
-                                         <Label text="%SEVEN_TO_NINE_PATTERN" GridPane.columnIndex="0" GridPane.rowIndex="5" />
-                                         <ComboBox fx:id="seventoninepattern" GridPane.columnIndex="1" GridPane.rowIndex="5" />
-                                         <Label text="%SEVEN_TO_NINE_TYPE" GridPane.columnIndex="2" GridPane.rowIndex="5" />
-                                         <ComboBox fx:id="seventoninetype" GridPane.columnIndex="3" GridPane.rowIndex="5" />
-                                         <Label text="%EXIT_PRESS_DURATION" GridPane.columnIndex="0" GridPane.rowIndex="6" />
-                                         <NumericSpinner fx:id="exitpressduration" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="6">
+                                         <Label text="%KEY_MODE_CONVERT" GridPane.columnIndex="0" GridPane.rowIndex="2" />
+                                         <ComboBox fx:id="keymodeconvert" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                         <Label text="%DOUBLE_MIRROR_SCRATCH" GridPane.columnIndex="2" GridPane.rowIndex="2" />
+                                         <ComboBox fx:id="doublemirrorscratch" GridPane.columnIndex="3" GridPane.rowIndex="2" />
+                                         <Label text="%SEVEN_TO_NINE_PATTERN" GridPane.columnIndex="0" GridPane.rowIndex="3" />
+                                         <ComboBox fx:id="seventoninepattern" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                                         <Label text="%SEVEN_TO_NINE_TYPE" GridPane.columnIndex="2" GridPane.rowIndex="3" />
+                                         <ComboBox fx:id="seventoninetype" GridPane.columnIndex="3" GridPane.rowIndex="3" />
+                                         <Label text="%EXIT_PRESS_DURATION" GridPane.columnIndex="0" GridPane.rowIndex="4" />
+                                         <NumericSpinner fx:id="exitpressduration" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="4">
                                              <valueFactory>
                                                  <SpinnerValueFactory.IntegerSpinnerValueFactory amountToStepBy="1" initialValue="1000">
                                                      <min><PlayerConfig fx:constant="EXIT_PRESS_DURATION_MIN" /></min>
@@ -386,7 +404,7 @@
                                                  </SpinnerValueFactory.IntegerSpinnerValueFactory>
                                              </valueFactory>
                                          </NumericSpinner>
-                                         <CheckBox fx:id="chartpreview"  GridPane.columnIndex="2" GridPane.rowIndex="6" mnemonicParsing="false" text="%CHART_PREVIEW" />
+                                         <CheckBox fx:id="chartpreview"  GridPane.columnIndex="2" GridPane.rowIndex="4" mnemonicParsing="false" text="%CHART_PREVIEW" />
                                      </GridPane>
                                  </VBox>
                            </content>
@@ -462,17 +480,8 @@
                 <Tab text="Stream">
                     <fx:include fx:id="stream" source="StreamConfigurationView.fxml" />
                 </Tab>
-                <Tab text="%SONG_DOWNLOADER">
-                    <HBox alignment="TOP_LEFT" spacing="5.0">
-                        <padding>
-                            <Insets bottom="10.0" left="10.0" right="10.0" top="10.0" />
-                        </padding>
-                        <children>
-                            <Label prefHeight="25.0" text="%SONG_DOWNLOADER" />
-                            <ComboBox fx:id="downloader" prefHeight="25.0" prefWidth="260.0" />
-                            <Button fx:id="openDownloader" disable="true" mnemonicParsing="false" onAction="#openDownloaderGui" prefHeight="25.0" text="%OPEN_DOWNLOADER" />
-                        </children>
-                    </HBox>
+                <Tab text="%TOOL_PLUGINS">
+                    <fx:include fx:id="externalTools" source="ExternalToolsView.fxml" />
                 </Tab>
             </TabPane>
         </Tab>

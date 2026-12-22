@@ -3,7 +3,6 @@ package bms.player.beatoraja.ir;
 import java.net.URLClassLoader;
 import java.nio.file.*;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Collectors;
@@ -11,6 +10,7 @@ import javax.tools.ToolProvider;
 
 import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.ScoreData;
+import bms.player.beatoraja.TestFiles;
 import com.badlogic.gdx.utils.Json;
 
 /** Score conversion, IPC defaults, course totals, and binary linkage of an old-style IR JAR. */
@@ -88,9 +88,7 @@ public final class IRScorePlaytimeTest {
                 equal(1, score.epg);
             }
         } finally {
-            try (var files = Files.walk(root)) {
-                for (Path file : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);
-            }
+            TestFiles.deleteTree(root);
         }
     }
 

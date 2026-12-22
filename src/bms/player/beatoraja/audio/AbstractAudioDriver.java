@@ -3,6 +3,7 @@ package bms.player.beatoraja.audio;
 import bms.model.*;
 import bms.player.beatoraja.ResourcePool;
 import bms.player.beatoraja.audio.TimeStretchProcessor;
+import bms.player.beatoraja.song.ResourceResolver;
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
 
@@ -353,6 +354,7 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 		noteMapSize = 0;
 		// BMS格納ディレクトリ
 		SongResource directory = resource.parent();
+		var lookup = ResourceResolver.Lookup.of(directory);
 
 		if (model.getVolwav() > 0 && model.getVolwav() < 200) {
 			volume = model.getVolwav() / 100f;
@@ -404,7 +406,8 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 				return;
 			}
 			try {
-				SongResource soundResource = wavid < wavcount ? directory.resolve(wavlist[wavid])
+				String resolved = wavid < wavcount ? ResourceResolver.resolveSound(wavlist[wavid], lookup) : null;
+				SongResource soundResource = wavid < wavcount ? directory.resolve(resolved != null ? resolved : wavlist[wavid])
 						: SongResources.local(Paths.get("defaultsound/landmine.wav").toAbsolutePath());
 				for (Note note : waventry.getValue()) {
 					// 音切りあり・なし両方のデータが必要になるケースがある
@@ -436,7 +439,7 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 						}
 					}
 				}
-			} catch (RuntimeException e) {
+			} catch (java.io.IOException | RuntimeException e) {
 				// 1 つの壊れた音源で、残りの音源の読み込みまで止めない。 / One broken file must not stop the others.
 				Logger.getGlobal().warning("音源の読み込みに失敗しました - wav : " + wavid + " : " + e);
 			}

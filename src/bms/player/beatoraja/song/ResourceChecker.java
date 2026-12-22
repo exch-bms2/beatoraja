@@ -115,7 +115,7 @@ public final class ResourceChecker {
 
 	private static void checkImage(List<Missing> missing, Type type, String name, ResourceResolver.Lookup lookup)
 			throws IOException {
-		if (name != null && !name.isEmpty() && !lookup.exists(name)) {
+		if (name != null && !name.isEmpty() && lookup.find(name) == null) {
 			add(missing, new Missing(type, -1, name, 0, caseOnly(name, lookup)));
 		}
 	}

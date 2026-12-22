@@ -23,7 +23,7 @@ public final class SkinCatalog {
         var result = new ArrayList<SkinHeader>();
         try (var files = Files.walk(root)) {
             files.filter(path -> Files.isRegularFile(path, NOFOLLOW_LINKS)).forEach(path -> {
-                String name = path.toString();
+                String name = path.toString().toLowerCase(Locale.ROOT);
                 try {
                     SkinHeader header = name.endsWith(".json") ? new JSONSkinLoader().loadHeader(path)
                             : name.endsWith(".luaskin") ? LuaSkinLoader.loadSandboxedHeader(path)
