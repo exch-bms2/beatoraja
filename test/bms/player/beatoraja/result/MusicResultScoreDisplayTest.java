@@ -158,7 +158,7 @@ public final class MusicResultScoreDisplayTest {
         Gdx.input = (Input) Proxy.newProxyInstance(Input.class.getClassLoader(), new Class<?>[]{Input.class},
                 (proxy, method, args) -> "isKeyPressed".equals(method.getName()) && states[(int) args[0]]);
         var keyboard = input.getKeyBoardInputProcesseor();
-        keyboard.setShortcutContext(new PlayerConfig(), MainState.MainStateType.RESULT, false);
+        keyboard.setShortcutContext(new PlayerConfig(), MainStateType.RESULT, false);
 
         var rank = BooleanPropertyFactory.getBooleanProperty(OPTION_RESULT_AAA_1P);
         var score = IntegerPropertyFactory.getIntegerProperty(NUMBER_SCORE);

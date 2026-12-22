@@ -5,7 +5,6 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import java.util.function.*;
 
-import bms.player.beatoraja.MainController.IRStatus;
 import bms.player.beatoraja.ir.*;
 
 /** Regression tests for synchronous parallel IR checks, login, and per-IR connection reuse. */

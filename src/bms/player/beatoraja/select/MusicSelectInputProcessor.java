@@ -5,10 +5,10 @@ import bms.player.beatoraja.SystemSoundManager.SoundType;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.select.MusicSelectKeyProperty.MusicSelectKey;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 

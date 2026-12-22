@@ -4,7 +4,7 @@ import java.net.URI;
 import java.util.ResourceBundle;
 
 import bms.player.beatoraja.Config;
-import bms.player.beatoraja.external.discord.DiscordWebhook;
+import bms.player.beatoraja.external.discord.DiscordWebhookOptions;
 import javafx.fxml.FXML;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -61,13 +61,13 @@ public final class DiscordConfigurationView {
     }
 
     @FXML private void addUrl() {
-        String endpoint = DiscordWebhook.normalizeUrl(url.getText());
+        String endpoint = DiscordWebhookOptions.normalizeUrl(url.getText());
         if (endpoint == null) {
             status.setText(resources.getString("DISCORD_WEBHOOK_INVALID_URL"));
             return;
         }
         if (!destinations.getItems().contains(endpoint)) {
-            if (destinations.getItems().size() >= DiscordWebhook.MAX_DESTINATIONS) {
+            if (destinations.getItems().size() >= DiscordWebhookOptions.MAX_DESTINATIONS) {
                 status.setText(resources.getString("DISCORD_WEBHOOK_URL_LIMIT"));
                 return;
             }

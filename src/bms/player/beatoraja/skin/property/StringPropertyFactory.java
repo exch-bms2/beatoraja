@@ -2,7 +2,7 @@ package bms.player.beatoraja.skin.property;
 
 import static bms.player.beatoraja.skin.property.SkinApiCatalog.Kind.*;
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.MainController.IRStatus;
+import bms.player.beatoraja.ir.IRStatus;
 import bms.player.beatoraja.select.RandomStageData;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.config.SkinConfiguration;

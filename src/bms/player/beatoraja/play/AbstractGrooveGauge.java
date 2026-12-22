@@ -2,8 +2,6 @@ package bms.player.beatoraja.play;
 
 import bms.model.BMSModel;
 import bms.player.beatoraja.ClearType;
-import bms.player.beatoraja.PlayerConfig;
-import bms.player.beatoraja.PlayerResource;
 import bms.player.beatoraja.play.GaugeProperty.GaugeElementProperty;
 import com.badlogic.gdx.math.MathUtils;
 
@@ -29,12 +27,12 @@ public abstract class AbstractGrooveGauge {
 		this.gauges = gauges;
 	}
 
-	static AbstractGrooveGauge create(BMSModel model, int type, PlayerResource resource, BMSPlayerRule rule) {
-		if (rule == BMSPlayerRule.Pulsus) return new PulsusGrooveGauge(model, type, resource.getChartRuleParameters(), true);
+	static AbstractGrooveGauge create(BMSModel model, int type, GaugeConditions conditions, BMSPlayerRule rule) {
+		if (rule == BMSPlayerRule.Pulsus) return new PulsusGrooveGauge(model, type, conditions.parameters(), true);
 		if (rule == BMSPlayerRule.Angolmois) return new AngolmoisGrooveGauge();
 		return rule == BMSPlayerRule.LunaticRave2
-				? new LunaticRave2GrooveGauge(model, type, resource)
-				: GrooveGauge.create(model, type, resource);
+				? new LunaticRave2GrooveGauge(model, type, conditions.parameters())
+				: GrooveGauge.create(model, type, conditions);
 	}
 
 	/**
@@ -105,12 +103,17 @@ public abstract class AbstractGrooveGauge {
 		this.type = type;
 	}
 
-	void selectAutoShiftGauge(PlayerConfig config, boolean bestClear) {
+	/**
+	 * @param gauge     プレイヤーが選んだゲージ。bestClear でなければこれより上へは移らない
+	 * @param bottom    移れる下限のゲージ
+	 * @param bestClear 選んだゲージより上へも移るか
+	 */
+	void selectAutoShiftGauge(int gauge, int bottom, boolean bestClear) {
 		final boolean course = isCourseGauge();
 		final int limit = bestClear ? (course ? EXHARDCLASS : HAZARD)
-				: (course ? Math.min(Math.max(config.getGauge(), NORMAL) + CLASS - NORMAL, EXHARDCLASS)
-						: config.getGauge());
-		int selected = course ? CLASS : Math.min(getType(), config.getBottomShiftableGauge());
+				: (course ? Math.min(Math.max(gauge, NORMAL) + CLASS - NORMAL, EXHARDCLASS)
+						: gauge);
+		int selected = course ? CLASS : Math.min(getType(), bottom);
 		for (int i = selected; i <= limit; i++) {
 			if (isAutoShiftCandidate(i)) selected = i;
 		}

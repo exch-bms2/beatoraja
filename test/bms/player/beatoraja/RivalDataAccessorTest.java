@@ -3,7 +3,7 @@ package bms.player.beatoraja;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import bms.player.beatoraja.MainController.IRStatus;
+import bms.player.beatoraja.ir.IRStatus;
 import bms.player.beatoraja.ir.IRPlayerData;
 import bms.player.beatoraja.ir.IRResponse;
 import bms.player.beatoraja.ir.IRScoreData;

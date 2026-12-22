@@ -9,8 +9,6 @@ import bms.player.beatoraja.tool.ToolRegistry.*;
 public final class ExternalToolManager {
     private ExternalToolManager() {}
 
-    public enum PreviewSetting { AUTO, ON, OFF }
-
     public static Tool preview(Path directory) throws IOException {
         try {
             Tool tool = ToolRegistry.load(directory);

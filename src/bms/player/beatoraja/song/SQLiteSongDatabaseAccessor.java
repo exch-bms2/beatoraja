@@ -2034,7 +2034,7 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 						full.add(target);
 						continue;
 					}
-					final ResourceCheck check = stored.recheck(resourceLookup(target.path(), sharedLookup));
+					final ResourceCheck check = ResourceChecker.recheck(stored, resourceLookup(target.path(), sharedLookup));
 					property.updateResource(target.pathname(), check, target.previousContent());
 				} catch (SQLException | IOException | RuntimeException e) {
 					Logger.getGlobal().warning("リソース再チェック失敗 : " + target.pathname() + " : " + e.getMessage());

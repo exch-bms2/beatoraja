@@ -13,6 +13,7 @@ import bms.player.beatoraja.TimerManager;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.RankingData;
+import bms.player.beatoraja.MainStateType;
 
 public abstract class AbstractResult extends MainState {
 

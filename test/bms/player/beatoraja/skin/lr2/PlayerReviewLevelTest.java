@@ -30,6 +30,7 @@ import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongReview;
 import bms.player.beatoraja.song.SongReviewAccessor;
 import bms.player.beatoraja.TestFiles;
+import bms.player.beatoraja.ir.IRStatus;
 import com.badlogic.gdx.utils.IntIntMap;
 import com.badlogic.gdx.utils.Json;
 
@@ -128,7 +129,7 @@ public final class PlayerReviewLevelTest {
             }
         };
         try (var sync = IRReviewSync.forPrimary(new IRConfig[]{primary},
-                new MainController.IRStatus[]{new MainController.IRStatus(primary, connection, null)})) {
+                new IRStatus[]{new IRStatus(primary, connection, null)})) {
             var main = KeyboardQueueTestSupport.allocate(MainController.class);
             var player = new PlayerConfig();
             player.setLnmode(2);

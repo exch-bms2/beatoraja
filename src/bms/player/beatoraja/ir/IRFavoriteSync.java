@@ -1,7 +1,6 @@
 package bms.player.beatoraja.ir;
 
 import bms.player.beatoraja.IRConfig;
-import bms.player.beatoraja.MainController.IRStatus;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import java.util.*;
 import java.util.concurrent.*;

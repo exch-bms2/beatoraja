@@ -8,7 +8,6 @@ import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.PlaySide;
 import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
@@ -22,6 +21,8 @@ import bms.player.beatoraja.preview.PreviewContext;
 import bms.player.beatoraja.preview.PreviewGuard;
 import bms.player.beatoraja.preview.PreviewSandbox;
 import bms.player.beatoraja.preview.PreviewStates;
+import bms.player.beatoraja.MainStateType;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
 
 import java.io.IOException;
 import java.nio.file.*;

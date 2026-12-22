@@ -4,7 +4,6 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import bms.model.*;
-import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.pattern.PatternModifier.AssistLevel;
 
 /**
@@ -135,18 +134,19 @@ public abstract class Randomizer {
 
 	/**
 	 * 対応するランダマイザ生成
+	 *
+	 * @param hranThresholdBPM 連打とみなすしきい値 BPM。負なら既定値、0 なら判定しない
 	 */
-	public static Randomizer create(Random r, Mode mode, PlayerConfig config) {
-		return create(r, 0, mode, config);
+	public static Randomizer create(Random r, Mode mode, int hranThresholdBPM) {
+		return create(r, 0, mode, hranThresholdBPM);
 	}
 
-	public static Randomizer create(Random r, int playSide, Mode mode, PlayerConfig config) {
+	public static Randomizer create(Random r, int playSide, Mode mode, int hranThresholdBPM) {
 		Randomizer randomizer = null;
-		int thresholdBPM = config.getHranThresholdBPM();
 		int thresholdMillis;
-		if (thresholdBPM > 0) {
-			thresholdMillis = (int) (Math.ceil(15000.0f / thresholdBPM));
-		} else if (thresholdBPM == 0) {
+		if (hranThresholdBPM > 0) {
+			thresholdMillis = (int) (Math.ceil(15000.0f / hranThresholdBPM));
+		} else if (hranThresholdBPM == 0) {
 			thresholdMillis = 0;
 		} else {
 			thresholdMillis = DEFAULT_HRAN_THRESHOLD;

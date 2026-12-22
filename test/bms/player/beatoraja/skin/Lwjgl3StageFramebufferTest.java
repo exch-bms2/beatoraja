@@ -50,7 +50,7 @@ public final class Lwjgl3StageFramebufferTest {
                 KeyboardQueueTestSupport.set(main, MainController.class, "config", config);
                 KeyboardQueueTestSupport.set(main, MainController.class, "input", input);
                 KeyboardQueueTestSupport.set(main, MainController.class, "timer", new TimerManager());
-                state = new MainState(main, MainState.MainStateType.MUSICSELECT) {
+                state = new MainState(main, MainStateType.MUSICSELECT) {
                     @Override public void create() { }
                     @Override public void render() { }
                 };

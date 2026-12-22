@@ -93,7 +93,8 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
         if (model != null) {
             bms.model.BMSModelUtils.setStartNoteTime(model, 1000);
             BMSPlayerRule.validate(model);
-            for (var modifier : config.getChartScoringPlan(song.getSha256()).modifiers(config)) modifier.modify(model);
+            for (var modifier : ChartScoringPlan.modifiers(
+                    config.captureChartModifiers(config.getChartScoringPlan(song.getSha256()).seed()))) modifier.modify(model);
         }
         return model;
     }
@@ -119,7 +120,7 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
 
     /** KEY MODE CONVERT and its options as a cache key component. */
     private String keyModeConvertContext() {
-        var convert = KeyModeConvert.Setting.of(config);
+        var convert = config.getKeyModeConvertSetting();
         return convert.convert() == KeyModeConvert.OFF ? "0"
                 : convert.convert().id() + "/" + convert.sevenToNinePattern() + "/" + convert.sevenToNineType() + "/" + convert.doubleMirrorScratch();
     }
@@ -138,7 +139,7 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
         if (requested == SecondaryScoringRule.BEATORAJA) return requested;
         var mode = mode(song);
         if (requested == SecondaryScoringRule.RAINDROP || requested == SecondaryScoringRule.BEMUSE
-                || mode != null && KeyModeConvert.Setting.of(config).target(mode) != null)
+                || mode != null && config.getKeyModeConvertSetting().target(mode) != null)
             return SecondaryScoringRule.BEATORAJA;
         // Ordinary LR2/Pulsus eligibility is fully described by indexed chart features. Avoid decoding every song in a folder.
         if (config.getLongnoteMode() == 0 && !song.hasRandomSequence() && (requested == SecondaryScoringRule.LR2 || requested == SecondaryScoringRule.PULSUS)) {

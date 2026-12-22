@@ -35,7 +35,7 @@ public final class DownloaderManifest {
 	}
 
 	public static boolean isValidId(String id) {
-		return ToolRegistry.validId(id);
+		return ToolId.isValid(id);
 	}
 
 	/**

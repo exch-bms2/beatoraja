@@ -23,6 +23,7 @@ import bms.player.beatoraja.skin.property.*;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.ir.IRStatus;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Input.Keys;
@@ -529,7 +530,7 @@ public final class PropertyNullSafetyLuaApiTest {
             set(main, MainController.class, "config", config);
             set(main, MainController.class, "timer", new TimerManager());
             set(main, MainController.class, "cl", Calendar.getInstance());
-            set(main, MainController.class, "ir", new MainController.IRStatus[0]);
+            set(main, MainController.class, "ir", new IRStatus[0]);
             set(main, MainController.class, "input", input(player.getPlayConfig(Mode.BEAT_7K).getKeyboardConfig()));
         }
         void initialize(MainState state) throws Exception {

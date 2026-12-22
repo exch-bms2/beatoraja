@@ -208,10 +208,10 @@ public final class DecideCoursePropertyLuaApiTest {
             check(!heldProperties.qualifyBestRank(0) && !heldProperties.qualifyRank(0), "missing result clears rank flags");
             check(result.getRankingData() == null && result.getState() == AbstractResult.STATE_OFFLINE, "missing result clears prior IR display");
             // Missing scores must not be submitted even when IR is configured.
-            set(f.main, MainController.class, "ir", new MainController.IRStatus[]{null});
+            set(f.main, MainController.class, "ir", new IRStatus[]{null});
             result.prepare();
             eq(result.getState(), AbstractResult.STATE_OFFLINE, "missing result skips IR submission");
-            set(f.main, MainController.class, "ir", new MainController.IRStatus[0]);
+            set(f.main, MainController.class, "ir", new IRStatus[0]);
             var next = score(6, 6); f.resource.setScoreData(next); f.resource.setCourseScoreData(result == music ? null : next);
             if (result == music) update.invoke(music); else course.updateScoreDatabase();
             eq(api.get("exscore").call().toint(), 6, "reused result accepts subsequent score");
@@ -413,7 +413,7 @@ public final class DecideCoursePropertyLuaApiTest {
         f.resource.setGrooveGauge(gauge); f.resource.setGauge(history);
         f.main = allocate(MainController.class);
         set(f.main, MainController.class, "resource", f.resource); set(f.main, MainController.class, "player", f.player);
-        set(f.main, MainController.class, "ir", new MainController.IRStatus[0]);
+        set(f.main, MainController.class, "ir", new IRStatus[0]);
         var database = allocate(TestScoreDatabase.class); f.database = database; database.previousCourse = score(6, 8); database.player = new PlayerData();
         var playData = allocate(PlayDataAccessor.class);
         set(playData, PlayDataAccessor.class, "scoredb", database);

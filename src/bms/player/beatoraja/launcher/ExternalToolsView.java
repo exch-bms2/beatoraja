@@ -4,10 +4,11 @@ import bms.player.beatoraja.Config;
 import bms.player.beatoraja.external.DesktopActions;
 import bms.player.beatoraja.select.BrewerCache;
 import bms.player.beatoraja.tool.ExternalToolManager;
-import bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting;
 import bms.player.beatoraja.tool.ToolRegistry;
 import bms.player.beatoraja.tool.ToolRegistry.*;
 import bms.player.beatoraja.tool.ToolSettings;
+import bms.player.beatoraja.tool.PreviewSetting;
+import bms.player.beatoraja.tool.ToolId;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -137,7 +138,7 @@ public final class ExternalToolsView {
         if (scanning) return;
         Tool download = selected(false);
         Tool preview = selected(true);
-        clearPreview.setDisable(busy || !ToolRegistry.validId(generator.getValue()));
+        clearPreview.setDisable(busy || !ToolId.isValid(generator.getValue()));
         openDownloader.setDisable(download==null || download.gui().isEmpty() || busy);
         checkDownload.setDisable(download==null || busy);
         checkPreview.setDisable(preview==null || busy || policy.getValue()==PreviewSetting.OFF);
@@ -176,7 +177,7 @@ public final class ExternalToolsView {
 
     @FXML private void clearCache() {
         String id = generator.getValue();
-        if (busy || !ToolRegistry.validId(id)) return;
+        if (busy || !ToolId.isValid(id)) return;
         Path directory = root.resolve("cache").resolve(id);
         if (new Alert(Alert.AlertType.CONFIRMATION,text("CONFIRM").formatted(id),ButtonType.OK,ButtonType.CANCEL)
                 .showAndWait().orElse(ButtonType.CANCEL)==ButtonType.OK)

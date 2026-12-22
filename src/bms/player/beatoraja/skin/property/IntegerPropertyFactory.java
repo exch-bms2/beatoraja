@@ -1382,10 +1382,10 @@ public class IntegerPropertyFactory {
 			}
 			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
 				final ReplayData option = state.resource.getChartOption();
-				return keyModeConvert(option, KeyModeConvert.Setting.of(state.resource.getPlayerConfig())).legacyDoubleOption(option.doubleoption);
+				return keyModeConvert(option, state.resource.getPlayerConfig().getKeyModeConvertSetting()).legacyDoubleOption(option.doubleoption);
 			}
 			final PlayerConfig config = state.resource.getPlayerConfig();
-			return KeyModeConvert.Setting.of(config).legacyDoubleOption(config.getDoubleoption());
+			return config.getKeyModeConvertSetting().legacyDoubleOption(config.getDoubleoption());
 		}),
 
 		hsfix(55, (state) -> {
@@ -1642,7 +1642,7 @@ public class IntegerPropertyFactory {
 				final var replay = state.resource.getReplayData();
 				return replay != null ? keyModeConvert(replay, KeyModeConvert.Setting.NONE) : null;
 			}
-			final KeyModeConvert.Setting config = KeyModeConvert.Setting.of(state.resource.getPlayerConfig());
+			final KeyModeConvert.Setting config = state.resource.getPlayerConfig().getKeyModeConvertSetting();
 			if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
 				return keyModeConvert(state.resource.getChartOption(), config);
 			}

@@ -6,7 +6,6 @@ import java.util.concurrent.atomic.*;
 import java.util.function.*;
 import java.util.logging.Logger;
 
-import bms.player.beatoraja.MainController.IRStatus;
 import bms.player.beatoraja.ir.*;
 
 /** Coordinates parallel IR checks and login with per-IR connection reuse. */

@@ -20,6 +20,7 @@ import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
+import bms.player.beatoraja.play.GaugeConditions;
 
 /**
  * プレイヤーのコンポーネント間でデータをやり取りするためのクラス
@@ -59,7 +60,7 @@ public final class PlayerResource {
 	public void setScoringJudgeAlgorithm(bms.player.beatoraja.play.JudgeAlgorithm algorithm) { scoringJudgeAlgorithm = algorithm; }
 	public PlayerConfig getScoringConfig() { return scoringConfig != null ? scoringConfig : pconfig; }
 	public void setScoringSettings(ReplayData.ScoringSettings settings, int gauge) {
-		scoringConfig = settings != null ? settings.toPlayerConfig(gauge) : null;
+		scoringConfig = settings != null ? PlayerConfig.ofScoringSettings(settings, gauge) : null;
 	}
 	private PlaySide playSide = PlaySide.P1;
 
@@ -326,6 +327,11 @@ public final class PlayerResource {
 		}
 
 		return model;
+	}
+
+	/** The state a new gauge starts from. */
+	public GaugeConditions getGaugeConditions() {
+		return new GaugeConditions(getChartRuleParameters(), getCourseBMSModels() != null ? getConstraint() : null, getGauge());
 	}
 
 	public BMSPlayerRule.ChartParameters getChartRuleParameters() {

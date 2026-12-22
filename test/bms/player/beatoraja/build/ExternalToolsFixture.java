@@ -2,7 +2,7 @@ package bms.player.beatoraja.build;
 
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.song.SongData;
-import bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting;
+import bms.player.beatoraja.tool.PreviewSetting;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.sun.net.httpserver.HttpServer;

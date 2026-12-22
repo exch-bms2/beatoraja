@@ -1,7 +1,6 @@
 package bms.player.beatoraja;
 
 import bms.player.beatoraja.tool.*;
-import bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting;
 import bms.player.beatoraja.select.BrewerCache;
 import com.badlogic.gdx.utils.Json;
 import java.nio.file.*;

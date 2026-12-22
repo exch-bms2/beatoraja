@@ -28,9 +28,10 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.PlayModeConfig.*;
 import bms.player.beatoraja.input.*;
 import bms.player.beatoraja.input.controller.BMControllerInputProcessor;
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.input.midi.MidiInputProcessor;
 import bms.player.beatoraja.play.LaneProperty;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
+import bms.player.beatoraja.input.controller.BMKeys;
 
 /**
  * キーコンフィグ画面
@@ -317,7 +318,7 @@ public class KeyConfiguration extends MainState {
 				int onlySlot = captureSlot == SLOT_CONTROLLER1 ? 0 : captureSlot == SLOT_CONTROLLER2 ? 1 : -1;
 				int slot = assignController(controllerConfigs, keysa[cursorpos], bmc.getName(), button, this::resetKeyAssign, onlySlot);
 				assignmentDevice = displayDeviceName(bmc.getName());
-				assignmentResult = "#" + button + " " + BMControllerInputProcessor.BMKeys.toString(button)
+				assignmentResult = "#" + button + " " + BMKeys.toString(button)
 						+ (slot >= 0 ? " - Assigned to Controller " + (slot + 1)
 								: onlySlot >= 0 ? " - Not Controller " + (onlySlot + 1) : " - Device not selected");
 				if (assignmentDiagnostics) Logger.getGlobal().info("KeyConfig controller assignment: device="
@@ -455,11 +456,11 @@ public class KeyConfiguration extends MainState {
 				titlefont.draw(sprite, getMouseScratchKeyString(keysa[i], getKeyboardKeyAssign(keysa[i]) != -1 ? 
 					keyboardKeyName(getKeyboardKeyAssign(keysa[i])) : "----"), 202 * scaleX, (y + 22) * scaleY);
 				titlefont.draw(sprite, getControllerKeyAssign(0, keysa[i]) != -1
-						? BMControllerInputProcessor.BMKeys.toString(getControllerKeyAssign(0, keysa[i])) : "----",
+						? BMKeys.toString(getControllerKeyAssign(0, keysa[i])) : "----",
 						352 * scaleX, (y + 22) * scaleY);
 				if (pc.getController().length > 1) {
 					titlefont.draw(sprite, getControllerKeyAssign(1, keysa[i]) != -1 ?
-							BMControllerInputProcessor.BMKeys.toString(getControllerKeyAssign(1, keysa[i])) : "----", 502 * scaleX,
+							BMKeys.toString(getControllerKeyAssign(1, keysa[i])) : "----", 502 * scaleX,
 							(y + 22) * scaleY);
 				}
 				titlefont.draw(sprite,
@@ -806,7 +807,7 @@ public class KeyConfiguration extends MainState {
 			}
 			case SLOT_CONTROLLER1, SLOT_CONTROLLER2 -> {
 				int button = getControllerKeyAssign(slot - SLOT_CONTROLLER1, index);
-				return button != -1 ? BMControllerInputProcessor.BMKeys.toString(button) : "";
+				return button != -1 ? BMKeys.toString(button) : "";
 			}
 			case SLOT_MIDI -> {
 				MidiConfig.Input midi = getMidiKeyAssign(index);
@@ -1202,9 +1203,9 @@ public class KeyConfiguration extends MainState {
 	static String formatShortcut(int binding) {
 		if (binding == KeyboardShortcut.DISABLED) return "Disabled";
 		int mods = KeyboardShortcut.modifiers(binding);
-		return ((mods & KeyBoardInputProcesseor.MASK_CTRL) != 0 ? "Ctrl+" : "")
-				+ ((mods & KeyBoardInputProcesseor.MASK_SHIFT) != 0 ? "Shift+" : "")
-				+ ((mods & KeyBoardInputProcesseor.MASK_ALT) != 0 ? "Alt+" : "")
+		return ((mods & KeyboardShortcut.MASK_CTRL) != 0 ? "Ctrl+" : "")
+				+ ((mods & KeyboardShortcut.MASK_SHIFT) != 0 ? "Shift+" : "")
+				+ ((mods & KeyboardShortcut.MASK_ALT) != 0 ? "Alt+" : "")
 				+ keyboardKeyName(KeyboardShortcut.key(binding));
 	}
 
@@ -1317,12 +1318,12 @@ public class KeyConfiguration extends MainState {
 		
 		final int controllerinput = getControllerKeyAssign(0, keyindex);
 		if(controllerinput != -1) {
-			return BMControllerInputProcessor.BMKeys.toString(controllerinput);
+			return BMKeys.toString(controllerinput);
 		}
 		if (pc.getController().length > 1) {
 			final int controllerinput2 = getControllerKeyAssign(1, keyindex);
 			if(controllerinput2 != -1) {
-				return BMControllerInputProcessor.BMKeys.toString(controllerinput2);
+				return BMKeys.toString(controllerinput2);
 			}
 		}
 		

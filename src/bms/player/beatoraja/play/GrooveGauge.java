@@ -4,7 +4,6 @@ import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.CourseData;
-import bms.player.beatoraja.PlayerResource;
 import bms.player.beatoraja.play.GaugeProperty.GaugeElementProperty;
 import com.badlogic.gdx.utils.FloatArray;
 
@@ -27,12 +26,12 @@ public final class GrooveGauge extends AbstractGrooveGauge {
 		return new StandardGauge(model, element, clearType);
 	}
 
-	public static GrooveGauge create(BMSModel model, int type, PlayerResource resource) {
+	public static GrooveGauge create(BMSModel model, int type, GaugeConditions conditions) {
 		int coursetype = 0;
 		GaugeProperty gauges = null;
-		if(resource.getCourseBMSModels() != null){
+		if(conditions.courseConstraints() != null){
 			coursetype = 1;
-			for (CourseData.CourseDataConstraint i : resource.getConstraint()) {
+			for (CourseData.CourseDataConstraint i : conditions.courseConstraints()) {
 				switch(i) {
 				case GAUGE_5KEYS:
 					gauges = GaugeProperty.FIVEKEYS;
@@ -55,7 +54,7 @@ public final class GrooveGauge extends AbstractGrooveGauge {
 			}
 		}
 		GrooveGauge gauge = create(model, type, coursetype, gauges);
-		FloatArray[] f = resource.getGauge();
+		FloatArray[] f = conditions.previous();
 		if (f != null) {
 			for(int i = 0; i < f.length; i++) {
 				if (f[i].size > 0) gauge.setValue(i, f[i].get(f[i].size - 1));

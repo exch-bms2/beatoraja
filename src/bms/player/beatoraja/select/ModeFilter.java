@@ -1,6 +1,6 @@
 package bms.player.beatoraja.select;
 
-import bms.player.beatoraja.PlayerConfig;
+import java.util.function.Predicate;
 import bms.model.Mode;
 
 /**
@@ -65,17 +65,13 @@ public enum ModeFilter {
 		return false;
 	}
 
-	public boolean isEnabled(PlayerConfig config) {
-		return config.isModeFilterEnabled(this);
-	}
-
-	public static ModeFilter nextEnabled(ModeFilter current, PlayerConfig config, int direction) {
+	public static ModeFilter nextEnabled(ModeFilter current, Predicate<ModeFilter> enabled, int direction) {
 		ModeFilter[] filters = values();
 		int index = current != null ? current.ordinal() : ALL.ordinal();
 		int step = direction >= 0 ? 1 : filters.length - 1;
 		for (int count = 1; count <= filters.length; count++) {
 			ModeFilter filter = filters[(index + step * count) % filters.length];
-			if (filter.isEnabled(config)) {
+			if (enabled.test(filter)) {
 				return filter;
 			}
 		}

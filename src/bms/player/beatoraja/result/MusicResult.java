@@ -9,7 +9,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
 
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.FloatArray;
@@ -17,8 +16,6 @@ import com.badlogic.gdx.graphics.Color;
 
 import bms.model.*;
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.MainController.IRStatus;
-import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
@@ -28,6 +25,7 @@ import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.property.EventFactory.EventType;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
 
 /**
  * リザルト

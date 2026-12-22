@@ -189,7 +189,7 @@ public final class LunaticRave2DpOrderTest {
             var settings = new bms.player.beatoraja.PlayerConfig();
             settings.setGaugeAutoShift(recorded ? GAUGEAUTOSHIFT_CONTINUE : GAUGEAUTOSHIFT_NONE);
             f.playerConfig.setGaugeAutoShift(recorded ? GAUGEAUTOSHIFT_NONE : GAUGEAUTOSHIFT_CONTINUE);
-            f.resource.setScoringSettings(bms.player.beatoraja.ReplayData.ScoringSettings.capture(settings), HARD);
+            f.resource.setScoringSettings(settings.captureScoringSettings(), HARD);
             holdScratch(f);
             f.judge.update(TICK + 999);
             check(f.gauge.isFailed() && f.judge.playEnd(2_127, 2_126) == (recorded ? PLAYING : FAILED),

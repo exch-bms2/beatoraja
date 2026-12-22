@@ -147,7 +147,7 @@ public class BMSPlayer extends MainState {
 		playinfo.randomoption2 = config.getRandom2();
 		playinfo.doubleoption = config.getDoubleoption();
 		// KEY MODE CONVERT。譜面再現・リプレイの指定があれば以下で置き換える
-		KeyModeConvert.Setting convertSetting = KeyModeConvert.Setting.of(config);
+		KeyModeConvert.Setting convertSetting = config.getKeyModeConvertSetting();
 
 		ReplayData HSReplay = null;
 
@@ -191,7 +191,7 @@ public class BMSPlayer extends MainState {
 						//保存された譜面オプション/Random Seedから譜面再現
 						Logger.getGlobal().info("リプレイ再現モード : 譜面");
 						restoreReplayChart(replay);
-						convertSetting = KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.of(config).withoutConvert());
+						convertSetting = KeyModeConvert.Setting.fromReplay(replay, config.getKeyModeConvertSetting().withoutConvert());
 						isReplayPatternPlay = true;
 					} else if(main.getInputProcessor().getKeyState(2)) {
 						//保存された譜面オプションログから譜面オプション再現
@@ -199,7 +199,7 @@ public class BMSPlayer extends MainState {
 						playinfo.randomoption = replay.randomoption;
 						playinfo.randomoption2 = replay.randomoption2;
 						playinfo.doubleoption = KeyModeConvert.normalizeDoubleOption(replay.doubleoption);
-						convertSetting = KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.of(config).withoutConvert());
+						convertSetting = KeyModeConvert.Setting.fromReplay(replay, config.getKeyModeConvertSetting().withoutConvert());
 						isReplayPatternPlay = true;
 					}
 					if(main.getInputProcessor().getKeyState(4)) {
@@ -290,7 +290,7 @@ public class BMSPlayer extends MainState {
 				playinfo.randomoption2 = rd.randomoption2;
 				playinfo.randomoption2seed = rd.randomoption2seed;
 				playinfo.doubleoption = KeyModeConvert.normalizeDoubleOption(rd.doubleoption);
-				convertSetting = KeyModeConvert.Setting.fromReplay(rd, KeyModeConvert.Setting.of(config).withoutConvert());
+				convertSetting = KeyModeConvert.Setting.fromReplay(rd, config.getKeyModeConvertSetting().withoutConvert());
 			}
 
 			// KEY MODE CONVERT。譜面オプション(RANDOM)は変換の種類に応じて変換の前か後に掛ける
@@ -313,7 +313,7 @@ public class BMSPlayer extends MainState {
 				}
 				Logger.getGlobal().info("譜面オプション(DP) :  " + playinfo.doubleoption);
 
-				PatternModifier pm = PatternModifier.create(playinfo.randomoption2, 1, randomMode, config);
+				PatternModifier pm = PatternModifier.create(playinfo.randomoption2, 1, randomMode, config.getHranThresholdBPM());
 				if(playinfo.randomoption2seed != -1) {
 					pm.setSeed(playinfo.randomoption2seed);
 				} else {
@@ -324,7 +324,7 @@ public class BMSPlayer extends MainState {
 			}
 
 			// SP譜面オプション
-			PatternModifier pm = PatternModifier.create(playinfo.randomoption, 0, randomMode, config);
+			PatternModifier pm = PatternModifier.create(playinfo.randomoption, 0, randomMode, config.getHranThresholdBPM());
 			applyRandomLuck(targetMode == null ? sourceMode : null);
 			if(playinfo.randomoptionseed != -1) {
 				pm.setSeed(playinfo.randomoptionseed);
@@ -451,7 +451,7 @@ public class BMSPlayer extends MainState {
 		resource.setScoringJudgeAlgorithm(resource.getPlayMode().mode == BMSPlayerMode.Mode.PRACTICE
 				? null : JudgeAlgorithm.valueOf(algorithm));
 		playinfo.scoringSettings = replay != null && replay.scoringSettings != null
-				? replay.scoringSettings : ReplayData.ScoringSettings.capture(config);
+				? replay.scoringSettings : config.captureScoringSettings();
 		resource.setScoringSettings(resource.getPlayMode().mode == BMSPlayerMode.Mode.PRACTICE ? null : playinfo.scoringSettings,
 				replay != null ? replay.gauge : config.getGauge());
 	}
@@ -476,7 +476,7 @@ public class BMSPlayer extends MainState {
 	private void applyChartModifiers(BMSPlayerMode mode, PlayerConfig config) {
 		if (mode.mode == BMSPlayerMode.Mode.PRACTICE) return;
 		playinfo.chartModifiers = replay != null ? replay.chartModifiers : playinfo.chartModifiers != null
-				? playinfo.chartModifiers : config.getChartScoringPlan(model.getSHA256()).snapshot(config);
+				? playinfo.chartModifiers : config.captureChartModifiers(config.getChartScoringPlan(model.getSHA256()).seed());
 		for (var modifier : ChartScoringPlan.modifiers(playinfo.chartModifiers)) {
 			modifier.modify(model);
 			if (modifier.getAssistLevel() != PatternModifier.AssistLevel.NONE)
@@ -491,8 +491,8 @@ public class BMSPlayer extends MainState {
 	 */
 	private AbstractGrooveGauge createPlayGauge(int player, int type) {
 		return isBattlePlay()
-				? AbstractGrooveGauge.create(BattleSides.gaugeModel(model, player, resource.getOriginalMode()), type, resource, playRule)
-				: AbstractGrooveGauge.create(model, type, resource, playRule);
+				? AbstractGrooveGauge.create(BattleSides.gaugeModel(model, player, resource.getOriginalMode()), type, resource.getGaugeConditions(), playRule)
+				: AbstractGrooveGauge.create(model, type, resource.getGaugeConditions(), playRule);
 	}
 
 	private FloatArray[] createGaugeLog(AbstractGrooveGauge gauge) {
@@ -766,9 +766,9 @@ public class BMSPlayer extends MainState {
 						if (property.doubleop == 1) {
 							new PlayerFlipModifier().modify(model);
 						}
-						PatternModifier.create(property.random2, 1, model.getMode(), config).modify(model);
+						PatternModifier.create(property.random2, 1, model.getMode(), config.getHranThresholdBPM()).modify(model);
 					}
-					PatternModifier.create(property.random, 0, model.getMode(), config).modify(model);
+					PatternModifier.create(property.random, 0, model.getMode(), config.getHranThresholdBPM()).modify(model);
 
 					preparePracticePlayers(property);
 					skin.pomyu.init();
@@ -1521,7 +1521,8 @@ public class BMSPlayer extends MainState {
 				break;
 			case PlayerConfig.GAUGEAUTOSHIFT_BESTCLEAR:
 			case PlayerConfig.GAUGEAUTOSHIFT_SELECT_TO_UNDER:
-				gauge.selectAutoShiftGauge(config, autoShift == PlayerConfig.GAUGEAUTOSHIFT_BESTCLEAR);
+				gauge.selectAutoShiftGauge(config.getGauge(), config.getBottomShiftableGauge(),
+						autoShift == PlayerConfig.GAUGEAUTOSHIFT_BESTCLEAR);
 				break;
 			default:
 				break;

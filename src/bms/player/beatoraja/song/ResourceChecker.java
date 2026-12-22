@@ -113,6 +113,43 @@ public final class ResourceChecker {
 		}
 	}
 
+	/**
+	 * Re-resolves only the files recorded as missing. Used for charts that were
+	 * not reparsed, so that files added later clear the warning.
+	 */
+	public static ResourceCheck recheck(ResourceCheck stored, ResourceResolver.Lookup lookup) throws IOException {
+		List<Missing> still = new ArrayList<>();
+		int soundMissing = 0;
+		int bga = 0;
+		int storedSound = 0;
+		int storedBga = 0;
+		for (Missing entry : stored.getMissing()) {
+			final boolean found = switch (entry.type()) {
+			case WAV -> ResourceResolver.resolveSound(entry.name(), lookup) != null;
+			case BMP -> ResourceResolver.resolveBga(entry.name(), lookup) != null;
+			default -> lookup.find(entry.name()) != null;
+			};
+			if (entry.type() == Type.WAV) {
+				storedSound += entry.events();
+			} else if (entry.type() == Type.BMP) {
+				storedBga++;
+			}
+			if (!found) {
+				still.add(entry);
+				if (entry.type() == Type.WAV) {
+					soundMissing += entry.events();
+				} else if (entry.type() == Type.BMP) {
+					bga++;
+				}
+			}
+		}
+		// Entries beyond MAX_ENTRIES were not stored; keep their share of the counts.
+		final int unstoredSound = Math.max(0, stored.getSoundMissingEvents() - storedSound);
+		final int unstoredBga = Math.max(0, stored.getBgaMissing() - storedBga);
+		return new ResourceCheck(stored.getSoundEvents(), soundMissing + unstoredSound, stored.getBgaRefs(),
+				bga + unstoredBga, still);
+	}
+
 	private static void checkImage(List<Missing> missing, Type type, String name, ResourceResolver.Lookup lookup)
 			throws IOException {
 		if (name != null && !name.isEmpty() && lookup.find(name) == null) {

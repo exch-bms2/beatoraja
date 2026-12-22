@@ -14,7 +14,7 @@ public final class FramePacingDiagnosticsTest {
         String interval = System.getProperty("beatoraja.frameDiagnostics.intervalMillis");
         try {
             System.clearProperty("beatoraja.frameDiagnostics");
-            check(FramePacingDiagnostics.createIfEnabled(new Config()) == null, "Disabled collector is absent");
+            check(FramePacingDiagnostics.createIfEnabled(true, 60) == null, "Disabled collector is absent");
             var listener = new ApplicationAdapter() { };
             check(FramePacingDiagnostics.wrap(listener, null, () -> { throw new AssertionError(); }) == listener,
                     "Disabled mode returns original listener; no clock or state probes");

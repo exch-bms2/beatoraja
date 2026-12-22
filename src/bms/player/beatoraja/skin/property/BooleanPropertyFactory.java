@@ -304,7 +304,7 @@ public class BooleanPropertyFactory {
 		} else if (state.resource.getSongdata() != null) {
 			mode = modeOf(state.resource.getSongdata().getMode());
 		}
-		KeyModeConvert.Setting setting = KeyModeConvert.Setting.of(state.resource.getPlayerConfig());
+		KeyModeConvert.Setting setting = state.resource.getPlayerConfig().getKeyModeConvertSetting();
 		if (state instanceof MusicDecide && state.resource.getChartOption() != null) {
 			setting = KeyModeConvert.Setting.fromReplay(state.resource.getChartOption(), setting);
 		}

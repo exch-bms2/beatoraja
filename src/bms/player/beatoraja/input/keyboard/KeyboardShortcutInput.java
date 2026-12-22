@@ -1,7 +1,7 @@
 package bms.player.beatoraja.input.keyboard;
 
-import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.PlayerConfig;
+import bms.player.beatoraja.MainStateType;
 import java.util.Arrays;
 import java.util.function.IntPredicate;
 import java.util.function.IntSupplier;

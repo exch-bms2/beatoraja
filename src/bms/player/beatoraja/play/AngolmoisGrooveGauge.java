@@ -1,7 +1,6 @@
 package bms.player.beatoraja.play;
 
 import bms.player.beatoraja.ClearType;
-import bms.player.beatoraja.PlayerConfig;
 
 /** The single Angolmois gauge occupies the NORMAL slot in play skins. */
 final class AngolmoisGrooveGauge extends AbstractGrooveGauge {
@@ -13,7 +12,7 @@ final class AngolmoisGrooveGauge extends AbstractGrooveGauge {
             gauge.failed = engine.failed;
         }
     }
-    @Override void selectAutoShiftGauge(PlayerConfig config, boolean bestClear) {}
+    @Override void selectAutoShiftGauge(int gauge, int bottom, boolean bestClear) {}
     private static final class Value extends Gauge {
         boolean failed;
         Value() { super(GaugeProperty.GaugeElementProperty.ANGOLMOIS, ClearType.Normal); }

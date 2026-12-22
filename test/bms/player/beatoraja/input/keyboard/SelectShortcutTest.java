@@ -16,12 +16,12 @@ import java.lang.reflect.Proxy;
 
 import static bms.player.beatoraja.input.keyboard.KeyboardShortcut.*;
 import static bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.*;
-import static bms.player.beatoraja.MainState.MainStateType.CONFIG;
-import static bms.player.beatoraja.MainState.MainStateType.COURSERESULT;
-import static bms.player.beatoraja.MainState.MainStateType.MUSICSELECT;
-import static bms.player.beatoraja.MainState.MainStateType.PLAY;
-import static bms.player.beatoraja.MainState.MainStateType.RESULT;
-import static bms.player.beatoraja.MainState.MainStateType.SKINCONFIG;
+import static bms.player.beatoraja.MainStateType.CONFIG;
+import static bms.player.beatoraja.MainStateType.COURSERESULT;
+import static bms.player.beatoraja.MainStateType.MUSICSELECT;
+import static bms.player.beatoraja.MainStateType.PLAY;
+import static bms.player.beatoraja.MainStateType.RESULT;
+import static bms.player.beatoraja.MainStateType.SKINCONFIG;
 
 public final class SelectShortcutTest {
     public static void main(String[] args) throws Exception {
@@ -235,19 +235,19 @@ public final class SelectShortcutTest {
         keyboard.poll(33_000);
         snapshot.set(Keys.NUM_1, 1);
         keyboard.poll(34_000);
-        check(input.isControlKeyPressed(KeyBoardInputProcesseor.ControlKeys.NUM1)
+        check(input.isControlKeyPressed(ControlKeys.NUM1)
                 && !input.getKeyState(0), "Outside live play fixed numeric controls still work without lane events");
         snapshot.set(Keys.NUM_7, 1);
         keyboard.poll(35_000);
         keyboard.suppressHeldControlKeys();
         keyboard.poll(36_000);
-        check(!input.isControlKeyPressed(KeyBoardInputProcesseor.ControlKeys.NUM7),
+        check(!input.isControlKeyPressed(ControlKeys.NUM7),
                 "Finishing assignment with 7 does not also reset the keyboard layout");
         snapshot.set(Keys.NUM_7, 0);
         keyboard.poll(37_000);
         snapshot.set(Keys.NUM_7, 1);
         keyboard.poll(38_000);
-        check(input.isControlKeyPressed(KeyBoardInputProcesseor.ControlKeys.NUM7),
+        check(input.isControlKeyPressed(ControlKeys.NUM7),
                 "Explicit reset after release is still available");
     }
 

@@ -47,6 +47,7 @@ import bms.player.beatoraja.song.SQLiteSongDatabaseAccessor;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongUtils;
+import bms.player.beatoraja.input.controller.ControllerManagers;
 import jdk.jfr.StackTrace;
 
 /**
@@ -199,7 +200,7 @@ public class MainLoader extends Application {
 				System.exit(1);
 			}
 
-			config.getControllerBackend().configure();
+			ControllerManagers.select(config.getControllerBackend());
 			player.selectControllerBackend(config.getControllerBackend());
 			main = new MainController(f, config, player, auto, songUpdated, songdb, irStartup);
 			main.continueSongUpdate(continuedSongUpdate);
@@ -209,7 +210,7 @@ public class MainLoader extends Application {
 		try {
 
 			Lwjgl3ApplicationConfiguration cfg = createApplicationConfiguration(config);
-			FramePacingDiagnostics frames = FramePacingDiagnostics.createIfEnabled(config);
+			FramePacingDiagnostics frames = FramePacingDiagnostics.createIfEnabled(config.isVsync(), config.getMaxFramePerSecond());
 			try {
 				new Lwjgl3GameApplication(FramePacingDiagnostics.wrap(new ApplicationListener() {
 

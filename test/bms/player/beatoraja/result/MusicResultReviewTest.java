@@ -22,6 +22,7 @@ import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongReview;
 import bms.player.beatoraja.song.SongReviewAccessor;
 import bms.player.beatoraja.TestFiles;
+import bms.player.beatoraja.ir.IRStatus;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -105,7 +106,7 @@ public final class MusicResultReviewTest {
         var primary = new IRConfig();
         primary.setSyncReviewLevel(true);
         try (var sync = IRReviewSync.forPrimary(new IRConfig[]{primary},
-                new MainController.IRStatus[]{new MainController.IRStatus(primary, ir, null)})) {
+                new IRStatus[]{new IRStatus(primary, ir, null)})) {
             KeyboardQueueTestSupport.set(main, MainController.class, "reviewSync", sync);
             verifyModeRouting(directory, hash, model, song, result, writer, ir, submitted, reviewsSent);
         }

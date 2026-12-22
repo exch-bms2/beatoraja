@@ -30,9 +30,9 @@ public final class FramePacingDiagnostics implements AutoCloseable {
     private volatile boolean closed;
     private Thread reporter;
 
-    public static FramePacingDiagnostics createIfEnabled(Config config) {
+    public static FramePacingDiagnostics createIfEnabled(boolean vsync, int maxFramePerSecond) {
         return Boolean.getBoolean("beatoraja.frameDiagnostics")
-                ? new FramePacingDiagnostics(config.isVsync(), config.getMaxFramePerSecond(),
+                ? new FramePacingDiagnostics(vsync, maxFramePerSecond,
                         intervalMillis(), Math.max(5, Math.min(1000,
                                 Long.getLong("beatoraja.frameDiagnostics.longFrameMillis", 50L))) * 1_000_000L) : null;
     }

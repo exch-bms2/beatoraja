@@ -1,7 +1,7 @@
 package bms.player.beatoraja;
 
 import bms.player.beatoraja.input.controller.ControllerBackend;
-import bms.player.beatoraja.external.discord.DiscordWebhook;
+import bms.player.beatoraja.external.discord.DiscordWebhookOptions;
 import bms.player.beatoraja.external.obs.ObsControlCommand;
 
 import static bms.player.beatoraja.Resolution.*;
@@ -13,12 +13,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
-import bms.player.beatoraja.tool.ToolRegistry;
+import bms.player.beatoraja.tool.PreviewSetting;
+import bms.player.beatoraja.tool.ToolId;
 import java.util.Objects;
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.math.MathUtils;
-import bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -188,7 +188,7 @@ public class Config implements Validatable {
 	}
 
 	public void selectPreview(String id, PreviewSetting mode) {
-		previewProvider = ToolRegistry.validId(id) ? id : "";
+		previewProvider = ToolId.isValid(id) ? id : "";
 		previewMode = mode.name();
 	}
 
@@ -716,7 +716,7 @@ public class Config implements Validatable {
 	}
 
 	public void setDownloader(String downloader) {
-		this.downloader = ToolRegistry.validId(downloader) ? downloader : "";
+		this.downloader = ToolId.isValid(downloader) ? downloader : "";
 	}
 
 	public String getSongpath() {
@@ -776,13 +776,13 @@ public class Config implements Validatable {
 	}
 
 	public boolean validate() {
-		if (webhookOption < DiscordWebhook.OFF || webhookOption > DiscordWebhook.SCORE_CARD) {
-			webhookOption = DiscordWebhook.OFF;
+		if (webhookOption < DiscordWebhookOptions.OFF || webhookOption > DiscordWebhookOptions.SCORE_CARD) {
+			webhookOption = DiscordWebhookOptions.OFF;
 		}
 		if (webhookName == null || webhookName.length() > 80) webhookName = "";
-		webhookAvatar = DiscordWebhook.normalizeAvatar(webhookAvatar);
+		webhookAvatar = DiscordWebhookOptions.normalizeAvatar(webhookAvatar);
 		webhookUrl = Arrays.stream(webhookUrl == null ? new String[0] : webhookUrl)
-				.limit(DiscordWebhook.MAX_DESTINATIONS).map(DiscordWebhook::normalizeUrl)
+				.limit(DiscordWebhookOptions.MAX_DESTINATIONS).map(DiscordWebhookOptions::normalizeUrl)
 				.filter(Objects::nonNull).distinct().toArray(String[]::new);
 		if (obsWsHost == null || obsWsHost.isBlank() || obsWsHost.length() > 253) obsWsHost = "localhost";
 		if (obsWsPass == null || obsWsPass.length() > 4096) obsWsPass = "";

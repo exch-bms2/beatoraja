@@ -22,7 +22,6 @@ import net.java.games.input.Event;
 import net.java.games.input.EventQueue;
 
 import bms.player.beatoraja.PlayModeConfig.ControllerConfig;
-import bms.player.beatoraja.input.controller.BMControllerInputProcessor.BMKeys;
 
 /** No windows or physical devices: exercise the real raw adapter and BMS input translation. */
 public final class JInputControllerCompatibilityTest {

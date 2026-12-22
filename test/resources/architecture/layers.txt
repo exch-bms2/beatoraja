@@ -1,0 +1,75 @@
+# Layers from bottom to top. A class may use its own layer and the layers below it.
+# 下から上の順。クラスは自分と同じ層か、下の層だけを使える。
+#
+#   layer <name>      starts a layer
+#   package <name>    all classes of a package and its subpackages (the longest match wins)
+#   class <names>     single classes, in preference to their package
+#
+# Names are relative to bms.player.beatoraja. Nested classes belong to their outer class.
+# The top package has no layer of its own, so a new class there must be listed here;
+# prefer putting it in a feature package.
+
+layer util
+class SafeFiles SQLiteDatabaseAccessor PooledSQLiteDataSource ResourcePool DisposableObject Validatable
+class GlfwWindowSupport Resolution ShaderManager Lwjgl3GameApplication CipherUtils
+class DrawDiagnostics StartupDiagnostics DistributionDiagnostics FramePacingDiagnostics
+class preview.PreviewGuard preview.PreviewSandbox
+
+layer domain
+package pattern
+class ClearType BMSPlayerMode ScoreData CourseData TableData ReplayData PlayerData PlayerInformation PlaySide
+class ScoreTrophies ScoreDataProperty
+class MainStateType PlayConfig
+class song.SongData song.FolderData song.SongInformation song.SongReview song.SongUtils
+class song.ResourceCheck
+class input.BMSPlayerInputDevice input.KeyInputLog
+class input.controller.ControllerBackend input.controller.BMKeys
+class input.keyboard.KeyboardShortcut input.keyboard.ControlKeys input.keyboard.WindowsKeyboardMapping
+class audio.EffectSettings audio.EffectTarget audio.EffectType audio.EqualizerSettings
+class tool.PreviewSetting tool.ToolId external.discord.DiscordWebhookOptions external.obs.ObsControlCommand
+class select.BarSorter select.DifficultyFilter select.ModeFilter skin.SkinType
+class play.BMSPlayerRule play.BMSPlayerRuleSet play.JudgeAlgorithm play.JudgeProperty play.LaneProperty play.NoteVisibility
+class play.SecondaryScoringRule play.ChartScoringPlan
+class play.AbstractGrooveGauge play.GrooveGauge play.GaugeProperty play.GaugeConditions
+class play.AngolmoisChart play.AngolmoisEngine play.AngolmoisGrooveGauge
+class play.LunaticRave2GrooveGauge play.LunaticRave2NoteTimes play.LunaticRave2Rules
+class play.PulsusGrooveGauge play.PulsusNoteRules
+
+layer config
+class Config PlayerConfig PlayModeConfig SkinConfig IRConfig AudioConfig
+
+layer service
+package song
+package audio
+package input
+package ir
+package video
+package download
+package tool
+class CourseDataAccessor LocalTableFile PlayDataAccessor RivalDataAccessor RuleScoreStore TableDataAccessor
+class ScoreDatabaseAccessor ScoreDataLogDatabaseAccessor ScoreLogDatabaseAccessor
+
+layer state
+class MainState MainStateListener TimerManager PlayerResource BMSResource PixmapResourcePool SystemSoundManager
+
+layer skin
+package skin
+
+layer screen
+package play
+package select
+package result
+package decide
+package config
+class skin.property.BooleanPropertyFactory skin.property.EventFactory skin.property.FloatPropertyFactory
+class skin.property.IntegerPropertyFactory skin.property.StringPropertyFactory
+class skin.property.PlayConfigPropertyResolver skin.property.ScoreDataPropertyResolver skin.property.SkinApiCatalog
+class skin.lua.MainStatePropertyLuaApiExporter skin.lua.GameStateLuaApi
+
+layer app
+package launcher
+package preview
+package external
+package stream
+class MainController MainLoader DesktopLauncher IRStartup MemoryDiagnostics MessageRenderer
+class StartupMonitor WindowModeController PackagedRuntimeProbe

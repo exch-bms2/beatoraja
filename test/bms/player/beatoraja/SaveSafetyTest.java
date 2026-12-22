@@ -15,7 +15,6 @@ import java.util.logging.Logger;
 
 import bms.model.BMSModel;
 import bms.model.Mode;
-import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.external.ScoreDataImporter;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 
