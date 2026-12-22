@@ -37,6 +37,13 @@ so does a listed one that is gone: delete its line, so that the list only shrink
 A new class directly in `bms.player.beatoraja` must be given a layer; prefer a feature package.
 Constants that javac inlines are not seen.
 
+## Skin property check
+
+`regressionSkinPropertyCompatibilityTest` (part of `build`) compares the property IDs and names that
+skins can use with `test/resources/skin/property-names.tsv`: which can be written, and on which screens
+an option is decided once at load. Existing skins depend on every line, so never change or delete one.
+After adding a property, run the class with that path as its argument and check that lines were only added.
+
 ## Separate Linux X11 IME job
 
 This independent job never changes the ordinary Linux ZIP. It installs the

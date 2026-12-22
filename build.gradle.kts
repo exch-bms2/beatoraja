@@ -256,6 +256,7 @@ val fatJar by tasks.registering(Jar::class) {
 // The existing regression tests are standalone Java programs, not JUnit tests.
 val regressionClasses = listOf(
     "bms.player.beatoraja.skin.property.SkinApiCatalogTest",
+    "bms.player.beatoraja.skin.property.SkinPropertyCompatibilityTest",
     "bms.player.beatoraja.skin.lua.SkinApiLoaderTest",
     "bms.player.beatoraja.skin.json.DefaultSkinValidationTest",
     "bms.player.beatoraja.skin.json.SkinUiTest",

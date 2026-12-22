@@ -1,0 +1,4172 @@
+kind	id	name	flags
+OPTION	1	select_folderbar	static=-
+OPTION	2	select_somgbar	static=-
+OPTION	3	select_coursebar	static=-
+OPTION	5	playablebar	static=-
+OPTION	10	playstyle_double	static=DPRXCKO
+OPTION	11	playstyle_battle	static=DPRXCKO
+OPTION	12	playstyle_double_or_battle	static=DPRXCKO
+OPTION	13	playstyle_battle_or_ghost_battle	static=DPRXCKO
+OPTION	21	select_panel1	static=-
+OPTION	22	select_panel2	static=-
+OPTION	23	select_panel3	static=-
+OPTION	24	select_panel4	static=-
+OPTION	25	select_panel5	static=-
+OPTION	26	select_panel6	static=-
+OPTION	27	select_panel7	static=-
+OPTION	32	autoplay_off	static=-
+OPTION	33	autoplay_on	static=-
+OPTION	40	bgaoff	static=DPRXCKO
+OPTION	41	bgaon	static=DPRXCKO
+OPTION	42	gauge_groove	static=-
+OPTION	43	gauge_hard	static=-
+OPTION	44	gauge_groove_2p	static=-
+OPTION	45	gauge_hard_2p	static=-
+OPTION	50	ir_offline	static=SDPRXCKO
+OPTION	51	ir_online	static=SDPRXCKO
+OPTION	60	disable_save_score	static=-
+OPTION	61	enable_save_score	static=-
+OPTION	62	no_save_clear	static=-
+OPTION	80	now_loading	static=-
+OPTION	81	loaded	static=-
+OPTION	82	replay_off	static=-
+OPTION	84	replay_playing	static=-
+OPTION	90	result_clear	static=-
+OPTION	91	result_fail	static=-
+OPTION	100	select_bar_not_played	static=-
+OPTION	101	select_bar_failed	static=-
+OPTION	102	select_bar_easy	static=-
+OPTION	103	select_bar_normal	static=-
+OPTION	104	select_bar_hard	static=-
+OPTION	105	select_bar_fullcombo	static=-
+OPTION	118	trophy_gauge_normal	static=DPRCKO
+OPTION	119	trophy_gauge_hard	static=DPRCKO
+OPTION	121	trophy_gauge_easy	static=DPRCKO
+OPTION	125	trophy_gauge_exhard	static=DPRCKO
+OPTION	126	trophy_option_normal	static=DPRCKO
+OPTION	127	trophy_option_mirror	static=DPRCKO
+OPTION	128	trophy_option_random	static=DPRCKO
+OPTION	129	trophy_option_srandom	static=DPRCKO
+OPTION	130	trophy_option_hrandom	static=DPRCKO
+OPTION	131	trophy_option_allscr	static=DPRCKO
+OPTION	150	chart_difficulty_0	static=DPRXCKO
+OPTION	151	chart_difficulty_1	static=DPRXCKO
+OPTION	152	chart_difficulty_2	static=DPRXCKO
+OPTION	153	chart_difficulty_3	static=DPRXCKO
+OPTION	154	chart_difficulty_4	static=DPRXCKO
+OPTION	155	chart_difficulty_5	static=DPRXCKO
+OPTION	160	chart_7key	static=DPRXCKO
+OPTION	161	chart_5key	static=DPRXCKO
+OPTION	162	chart_14key	static=DPRXCKO
+OPTION	163	chart_10key	static=DPRXCKO
+OPTION	164	chart_9key	static=DPRXCKO
+OPTION	170	song_no_bga	static=DPRXCKO
+OPTION	171	song_bga	static=DPRXCKO
+OPTION	172	chart_no_ln	static=DPRXCKO
+OPTION	173	chart_ln	static=DPRXCKO
+OPTION	174	song_no_text	static=DPRXCKO
+OPTION	175	song_text	static=DPRXCKO
+OPTION	176	chart_no_bpmchange	static=DPRXCKO
+OPTION	177	chart_bpmchange	static=DPRXCKO
+OPTION	178	chart_no_randomsequence	static=DPRXCKO
+OPTION	179	chart_randomsequence	static=DPRXCKO
+OPTION	180	chart_judge_veryhard	static=DPRXCKO
+OPTION	181	chart_judge_hard	static=DPRXCKO
+OPTION	182	chart_judge_normal	static=DPRXCKO
+OPTION	183	chart_judge_easy	static=DPRXCKO
+OPTION	184	chart_judge_veryeasy	static=DPRXCKO
+OPTION	190	no_stagefile	static=DPRXCKO
+OPTION	191	stagefile	static=DPRXCKO
+OPTION	192	no_banner	static=DPRXCKO
+OPTION	193	banner	static=DPRXCKO
+OPTION	194	no_backbmp	static=DPRXCKO
+OPTION	195	backbmp	static=DPRXCKO
+OPTION	196	replaydata_no_1	static=-
+OPTION	197	replaydata_exist_1	static=-
+OPTION	198	replaydata_saved_1	static=-
+OPTION	200	rank_1p_aaa	static=RC
+OPTION	201	rank_1p_aa	static=RC
+OPTION	202	rank_1p_a	static=RC
+OPTION	203	rank_1p_b	static=RC
+OPTION	204	rank_1p_c	static=RC
+OPTION	205	rank_1p_d	static=RC
+OPTION	206	rank_1p_e	static=RC
+OPTION	207	rank_1p_f	static=RC
+OPTION	210	rank_2p_aaa	static=-
+OPTION	211	rank_2p_aa	static=-
+OPTION	212	rank_2p_a	static=-
+OPTION	213	rank_2p_b	static=-
+OPTION	214	rank_2p_c	static=-
+OPTION	215	rank_2p_d	static=-
+OPTION	216	rank_2p_e	static=-
+OPTION	217	rank_2p_f	static=-
+OPTION	220	rank_aaa	static=RC
+OPTION	221	rank_aa	static=RC
+OPTION	222	rank_a	static=RC
+OPTION	223	rank_b	static=RC
+OPTION	224	rank_c	static=RC
+OPTION	225	rank_d	static=RC
+OPTION	226	rank_e	static=RC
+OPTION	227	rank_f	static=RC
+OPTION	230	gauge_1p_0_10	static=RC
+OPTION	231	gauge_1p_10_20	static=RC
+OPTION	232	gauge_1p_20_30	static=RC
+OPTION	233	gauge_1p_30_40	static=RC
+OPTION	234	gauge_1p_40_50	static=RC
+OPTION	235	gauge_1p_50_60	static=RC
+OPTION	236	gauge_1p_60_70	static=RC
+OPTION	237	gauge_1p_70_80	static=RC
+OPTION	238	gauge_1p_80_90	static=RC
+OPTION	239	gauge_1p_90_100	static=RC
+OPTION	240	gauge_1p_100	static=RC
+OPTION	241	judge_1p_perfect	static=-
+OPTION	242	judge_1p_great	static=-
+OPTION	243	judge_1p_good	static=-
+OPTION	244	judge_1p_bad	static=-
+OPTION	245	judge_1p_poor	static=-
+OPTION	246	judge_1p_miss	static=-
+OPTION	247	poorbga_1p_off	static=-
+OPTION	248	poorbga_1p_on	static=-
+OPTION	261	judge_2p_perfect	static=-
+OPTION	262	judge_2p_great	static=-
+OPTION	263	judge_2p_good	static=-
+OPTION	264	judge_2p_bad	static=-
+OPTION	265	judge_2p_poor	static=-
+OPTION	266	judge_2p_miss	static=-
+OPTION	267	poorbga_2p_off	static=-
+OPTION	268	poorbga_2p_on	static=-
+OPTION	270	lanecover1_changing	static=-
+OPTION	271	lanecover1_on	static=-
+OPTION	272	lift1_on	static=-
+OPTION	273	hidden1_on	static=-
+OPTION	280	course_stage1	static=DPRXCKO
+OPTION	281	course_stage2	static=DPRXCKO
+OPTION	282	course_stage3	static=DPRXCKO
+OPTION	283	course_stage4	static=DPRXCKO
+OPTION	289	course_stage_final	static=DPRXCKO
+OPTION	290	mode_course	static=DPRXCKO
+OPTION	300	rank_result_1p_aaa	static=RC
+OPTION	301	rank_result_1p_aa	static=RC
+OPTION	302	rank_result_1p_a	static=RC
+OPTION	303	rank_result_1p_b	static=RC
+OPTION	304	rank_result_1p_c	static=RC
+OPTION	305	rank_result_1p_d	static=RC
+OPTION	306	rank_result_1p_e	static=RC
+OPTION	307	rank_result_1p_f	static=RC
+OPTION	310	rank_result_2p_aaa	static=-
+OPTION	311	rank_result_2p_aa	static=-
+OPTION	312	rank_result_2p_a	static=-
+OPTION	313	rank_result_2p_b	static=-
+OPTION	314	rank_result_2p_c	static=-
+OPTION	315	rank_result_2p_d	static=-
+OPTION	316	rank_result_2p_e	static=-
+OPTION	317	rank_result_2p_f	static=-
+OPTION	320	rank_best_1p_aaa	static=RC
+OPTION	321	rank_best_1p_aa	static=RC
+OPTION	322	rank_best_1p_a	static=RC
+OPTION	323	rank_best_1p_b	static=RC
+OPTION	324	rank_best_1p_c	static=RC
+OPTION	325	rank_best_1p_d	static=RC
+OPTION	326	rank_best_1p_e	static=RC
+OPTION	327	rank_best_1p_f	static=RC
+OPTION	330	update_score	static=-
+OPTION	331	update_maxcombo	static=-
+OPTION	332	update_misscount	static=-
+OPTION	335	update_scorerank	static=-
+OPTION	336	update_target	static=-
+OPTION	340	rank_now_1p_aaa	static=RC
+OPTION	341	rank_now_1p_aa	static=RC
+OPTION	342	rank_now_1p_a	static=RC
+OPTION	343	rank_now_1p_b	static=RC
+OPTION	344	rank_now_1p_c	static=RC
+OPTION	345	rank_now_1p_d	static=RC
+OPTION	346	rank_now_1p_e	static=RC
+OPTION	347	rank_now_1p_f	static=RC
+OPTION	350	resultflip_disabled	static=SDPRXCKO
+OPTION	351	resultflip_enabled	static=SDPRXCKO
+OPTION	352	result_1pwin	static=-
+OPTION	353	result_2pwin	static=-
+OPTION	354	result_draw	static=-
+OPTION	361	judge_3p_perfect	static=-
+OPTION	362	judge_3p_great	static=-
+OPTION	363	judge_3p_good	static=-
+OPTION	364	judge_3p_bad	static=-
+OPTION	365	judge_3p_poor	static=-
+OPTION	366	judge_3p_miss	static=-
+OPTION	400	constant	static=-
+OPTION	401	keyconfig_page_9key	static=-
+OPTION	402	keyconfig_page_5key	static=-
+OPTION	603	ir_no_player	static=-
+OPTION	604	ir_failed	static=-
+OPTION	606	ir_waiting	static=-
+OPTION	608	ir_busy	static=-
+OPTION	624	not_compare_rival	static=-
+OPTION	625	compare_rival	static=-
+OPTION	1002	course_class	static=-
+OPTION	1003	course_mirror	static=-
+OPTION	1004	course_random	static=-
+OPTION	1005	course_nospeed	static=-
+OPTION	1006	course_nogood	static=-
+OPTION	1007	course_nogreat	static=-
+OPTION	1008	table_song	static=DPRXCKO
+OPTION	1010	course_gauge_lr2	static=-
+OPTION	1011	course_gauge_5keys	static=-
+OPTION	1012	course_gauge_7keys	static=-
+OPTION	1013	course_gauge_9keys	static=-
+OPTION	1014	course_gauge_24keys	static=-
+OPTION	1015	course_ln	static=-
+OPTION	1016	course_cn	static=-
+OPTION	1017	course_hcn	static=-
+OPTION	1030	randomselectbar	static=-
+OPTION	1031	randomcoursebar	static=-
+OPTION	1046	gauge_ex	static=-
+OPTION	1047	gauge_ex_2p	static=-
+OPTION	1080	state_practice	static=-
+OPTION	1100	select_bar_assist_easy	static=-
+OPTION	1101	select_bar_light_assist_easy	static=-
+OPTION	1102	select_bar_exhard	static=-
+OPTION	1103	select_bar_perfect	static=-
+OPTION	1104	select_bar_max	static=-
+OPTION	1128	trophy_option_rrandom	static=DPRCKO
+OPTION	1129	trophy_option_spiral	static=DPRCKO
+OPTION	1130	trophy_option_exrandom	static=DPRCKO
+OPTION	1131	trophy_option_exsrandom	static=DPRCKO
+OPTION	1160	chart_24key	static=DPRXCKO
+OPTION	1161	chart_48key	static=DPRXCKO
+OPTION	1177	chart_bpmstop	static=DPRXCKO
+OPTION	1185	chart_resource_complete	static=-
+OPTION	1186	chart_resource_missing	static=-
+OPTION	1187	chart_resource_sound_missing	static=-
+OPTION	1188	chart_resource_bga_missing	static=-
+OPTION	1196	replaydata_no_2	static=-
+OPTION	1197	replaydata_exist_2	static=-
+OPTION	1198	replaydata_saved_2	static=-
+OPTION	1199	replaydata_no_3	static=-
+OPTION	1200	replaydata_exist_3	static=-
+OPTION	1201	replaydata_saved_3	static=-
+OPTION	1202	replaydata_no_4	static=-
+OPTION	1203	replaydata_exist_4	static=-
+OPTION	1204	replaydata_saved_4	static=-
+OPTION	1205	select_replaydata_1	static=-
+OPTION	1206	select_replaydata_2	static=-
+OPTION	1207	select_replaydata_3	static=-
+OPTION	1208	select_replaydata_4	static=-
+OPTION	1240	border_or_more_1p	static=-
+OPTION	1242	judge_1p_early	static=-
+OPTION	1243	judge_1p_late	static=-
+OPTION	1244	judge_k1_early	static=-
+OPTION	1245	judge_k1_late	static=-
+OPTION	1246	judge_s1_early	static=-
+OPTION	1247	judge_s1_late	static=-
+OPTION	1262	judge_2p_early	static=-
+OPTION	1263	judge_2p_late	static=-
+OPTION	1264	judge_k2_early	static=-
+OPTION	1265	judge_k2_late	static=-
+OPTION	1266	judge_s2_early	static=-
+OPTION	1267	judge_s2_late	static=-
+OPTION	1330	draw_score	static=-
+OPTION	1331	draw_maxcombo	static=-
+OPTION	1332	draw_misscount	static=-
+OPTION	1335	draw_scorerank	static=-
+OPTION	1336	draw_target	static=-
+OPTION	1362	judge_3p_early	static=-
+OPTION	1363	judge_3p_late	static=-
+OPTION	1364	judge_k3_early	static=-
+OPTION	1365	judge_k3_late	static=-
+OPTION	1366	judge_s3_early	static=-
+OPTION	1367	judge_s3_late	static=-
+OPTION	2241	judge_perfect_exist	static=RC
+OPTION	2242	judge_great_exist	static=RC
+OPTION	2243	judge_good_exist	static=RC
+OPTION	2244	judge_bad_exist	static=RC
+OPTION	2245	judge_poor_exist	static=RC
+OPTION	2246	judge_miss_exist	static=RC
+OPTION	3000	practice_item1	static=-
+OPTION	3001	practice_item2	static=-
+OPTION	3002	practice_item3	static=-
+OPTION	3003	practice_item4	static=-
+OPTION	3004	practice_item5	static=-
+OPTION	3005	practice_item6	static=-
+OPTION	3006	practice_item7	static=-
+OPTION	3007	practice_item8	static=-
+OPTION	3008	practice_item9	static=-
+OPTION	3009	practice_item10	static=-
+OPTION	3010	practice_item11	static=-
+OPTION	3011	practice_item12	static=-
+OPTION	3012	practice_item13	static=-
+OPTION	3013	practice_item14	static=-
+OPTION	3014	practice_item15	static=-
+OPTION	3015	practice_item16	static=-
+OPTION	3020	practice_item1_selected	static=-
+OPTION	3021	practice_item2_selected	static=-
+OPTION	3022	practice_item3_selected	static=-
+OPTION	3023	practice_item4_selected	static=-
+OPTION	3024	practice_item5_selected	static=-
+OPTION	3025	practice_item6_selected	static=-
+OPTION	3026	practice_item7_selected	static=-
+OPTION	3027	practice_item8_selected	static=-
+OPTION	3028	practice_item9_selected	static=-
+OPTION	3029	practice_item10_selected	static=-
+OPTION	3030	practice_item11_selected	static=-
+OPTION	3031	practice_item12_selected	static=-
+OPTION	3032	practice_item13_selected	static=-
+OPTION	3033	practice_item14_selected	static=-
+OPTION	3034	practice_item15_selected	static=-
+OPTION	3035	practice_item16_selected	static=-
+OPTION	3040	result_level_review_editable	static=-
+OPTION	3100	keyconfig_mode_5keys	static=-
+OPTION	3101	keyconfig_mode_7keys	static=-
+OPTION	3102	keyconfig_mode_9keys	static=-
+OPTION	3103	keyconfig_mode_10keys	static=-
+OPTION	3104	keyconfig_mode_14keys	static=-
+OPTION	3105	keyconfig_mode_24keys	static=-
+OPTION	3106	keyconfig_mode_24keys_double	static=-
+OPTION	3107	keyconfig_2p_side	static=-
+OPTION	3108	keyconfig_waiting_input	static=-
+OPTION	3109	keyconfig_device_selecting	static=-
+OPTION	3110	keyconfig_controller2	static=-
+OPTION	3111	keyconfig_waiting_slot1	static=-
+OPTION	3112	keyconfig_waiting_slot2	static=-
+OPTION	3113	keyconfig_waiting_slot3	static=-
+OPTION	3114	keyconfig_waiting_slot4	static=-
+OPTION	3115	keyconfig_shortcut_editor	static=-
+OPTION	3116	keyconfig_shortcut_capturing	static=-
+OPTION	3120	keyconfig_row1	static=-
+OPTION	3121	keyconfig_row2	static=-
+OPTION	3122	keyconfig_row3	static=-
+OPTION	3123	keyconfig_row4	static=-
+OPTION	3124	keyconfig_row5	static=-
+OPTION	3125	keyconfig_row6	static=-
+OPTION	3126	keyconfig_row7	static=-
+OPTION	3127	keyconfig_row8	static=-
+OPTION	3128	keyconfig_row9	static=-
+OPTION	3129	keyconfig_row10	static=-
+OPTION	3130	keyconfig_row11	static=-
+OPTION	3131	keyconfig_row12	static=-
+OPTION	3132	keyconfig_row13	static=-
+OPTION	3133	keyconfig_row14	static=-
+OPTION	3134	keyconfig_row15	static=-
+OPTION	3135	keyconfig_row16	static=-
+OPTION	3140	keyconfig_row1_selected	static=-
+OPTION	3141	keyconfig_row2_selected	static=-
+OPTION	3142	keyconfig_row3_selected	static=-
+OPTION	3143	keyconfig_row4_selected	static=-
+OPTION	3144	keyconfig_row5_selected	static=-
+OPTION	3145	keyconfig_row6_selected	static=-
+OPTION	3146	keyconfig_row7_selected	static=-
+OPTION	3147	keyconfig_row8_selected	static=-
+OPTION	3148	keyconfig_row9_selected	static=-
+OPTION	3149	keyconfig_row10_selected	static=-
+OPTION	3150	keyconfig_row11_selected	static=-
+OPTION	3151	keyconfig_row12_selected	static=-
+OPTION	3152	keyconfig_row13_selected	static=-
+OPTION	3153	keyconfig_row14_selected	static=-
+OPTION	3154	keyconfig_row15_selected	static=-
+OPTION	3155	keyconfig_row16_selected	static=-
+OPTION	3160	keyconfig_shortcut1	static=-
+OPTION	3161	keyconfig_shortcut2	static=-
+OPTION	3162	keyconfig_shortcut3	static=-
+OPTION	3163	keyconfig_shortcut4	static=-
+OPTION	3164	keyconfig_shortcut5	static=-
+OPTION	3165	keyconfig_shortcut6	static=-
+OPTION	3166	keyconfig_shortcut7	static=-
+OPTION	3167	keyconfig_shortcut8	static=-
+OPTION	3168	keyconfig_shortcut9	static=-
+OPTION	3169	keyconfig_shortcut10	static=-
+OPTION	3170	keyconfig_shortcut1_selected	static=-
+OPTION	3171	keyconfig_shortcut2_selected	static=-
+OPTION	3172	keyconfig_shortcut3_selected	static=-
+OPTION	3173	keyconfig_shortcut4_selected	static=-
+OPTION	3174	keyconfig_shortcut5_selected	static=-
+OPTION	3175	keyconfig_shortcut6_selected	static=-
+OPTION	3176	keyconfig_shortcut7_selected	static=-
+OPTION	3177	keyconfig_shortcut8_selected	static=-
+OPTION	3178	keyconfig_shortcut9_selected	static=-
+OPTION	3179	keyconfig_shortcut10_selected	static=-
+OPTION	3300	keyconfig_key1	static=-
+OPTION	3301	keyconfig_key2	static=-
+OPTION	3302	keyconfig_key3	static=-
+OPTION	3303	keyconfig_key4	static=-
+OPTION	3304	keyconfig_key5	static=-
+OPTION	3305	keyconfig_key6	static=-
+OPTION	3306	keyconfig_key7	static=-
+OPTION	3307	keyconfig_key8	static=-
+OPTION	3308	keyconfig_key9	static=-
+OPTION	3309	keyconfig_key10	static=-
+OPTION	3310	keyconfig_key11	static=-
+OPTION	3311	keyconfig_key12	static=-
+OPTION	3312	keyconfig_key13	static=-
+OPTION	3313	keyconfig_key14	static=-
+OPTION	3314	keyconfig_key15	static=-
+OPTION	3315	keyconfig_key16	static=-
+OPTION	3316	keyconfig_key17	static=-
+OPTION	3317	keyconfig_key18	static=-
+OPTION	3318	keyconfig_key19	static=-
+OPTION	3319	keyconfig_key20	static=-
+OPTION	3320	keyconfig_key21	static=-
+OPTION	3321	keyconfig_key22	static=-
+OPTION	3322	keyconfig_key23	static=-
+OPTION	3323	keyconfig_key24	static=-
+OPTION	3324	keyconfig_key25	static=-
+OPTION	3325	keyconfig_key26	static=-
+OPTION	3326	keyconfig_key27	static=-
+OPTION	3327	keyconfig_key28	static=-
+OPTION	3328	keyconfig_key29	static=-
+OPTION	3329	keyconfig_key30	static=-
+OPTION	3330	keyconfig_key31	static=-
+OPTION	3331	keyconfig_key32	static=-
+OPTION	3332	keyconfig_key33	static=-
+OPTION	3333	keyconfig_key34	static=-
+OPTION	3334	keyconfig_key35	static=-
+OPTION	3335	keyconfig_key36	static=-
+OPTION	3336	keyconfig_key37	static=-
+OPTION	3337	keyconfig_key38	static=-
+OPTION	3338	keyconfig_key39	static=-
+OPTION	3339	keyconfig_key40	static=-
+OPTION	3340	keyconfig_key41	static=-
+OPTION	3341	keyconfig_key42	static=-
+OPTION	3342	keyconfig_key43	static=-
+OPTION	3343	keyconfig_key44	static=-
+OPTION	3344	keyconfig_key45	static=-
+OPTION	3345	keyconfig_key46	static=-
+OPTION	3346	keyconfig_key47	static=-
+OPTION	3347	keyconfig_key48	static=-
+OPTION	3348	keyconfig_key49	static=-
+OPTION	3349	keyconfig_key50	static=-
+OPTION	3350	keyconfig_key51	static=-
+OPTION	3351	keyconfig_key52	static=-
+OPTION	3352	keyconfig_key53	static=-
+OPTION	3353	keyconfig_key54	static=-
+OPTION	3354	keyconfig_key55	static=-
+OPTION	3355	keyconfig_key56	static=-
+OPTION	3356	keyconfig_key57	static=-
+OPTION	3357	keyconfig_key58	static=-
+OPTION	3358	keyconfig_key59	static=-
+OPTION	3359	keyconfig_key60	static=-
+OPTION	3360	keyconfig_key61	static=-
+OPTION	3361	keyconfig_key62	static=-
+OPTION	3362	keyconfig_key63	static=-
+OPTION	3363	keyconfig_key64	static=-
+OPTION	3400	keyconfig_key1_selected	static=-
+OPTION	3401	keyconfig_key2_selected	static=-
+OPTION	3402	keyconfig_key3_selected	static=-
+OPTION	3403	keyconfig_key4_selected	static=-
+OPTION	3404	keyconfig_key5_selected	static=-
+OPTION	3405	keyconfig_key6_selected	static=-
+OPTION	3406	keyconfig_key7_selected	static=-
+OPTION	3407	keyconfig_key8_selected	static=-
+OPTION	3408	keyconfig_key9_selected	static=-
+OPTION	3409	keyconfig_key10_selected	static=-
+OPTION	3410	keyconfig_key11_selected	static=-
+OPTION	3411	keyconfig_key12_selected	static=-
+OPTION	3412	keyconfig_key13_selected	static=-
+OPTION	3413	keyconfig_key14_selected	static=-
+OPTION	3414	keyconfig_key15_selected	static=-
+OPTION	3415	keyconfig_key16_selected	static=-
+OPTION	3416	keyconfig_key17_selected	static=-
+OPTION	3417	keyconfig_key18_selected	static=-
+OPTION	3418	keyconfig_key19_selected	static=-
+OPTION	3419	keyconfig_key20_selected	static=-
+OPTION	3420	keyconfig_key21_selected	static=-
+OPTION	3421	keyconfig_key22_selected	static=-
+OPTION	3422	keyconfig_key23_selected	static=-
+OPTION	3423	keyconfig_key24_selected	static=-
+OPTION	3424	keyconfig_key25_selected	static=-
+OPTION	3425	keyconfig_key26_selected	static=-
+OPTION	3426	keyconfig_key27_selected	static=-
+OPTION	3427	keyconfig_key28_selected	static=-
+OPTION	3428	keyconfig_key29_selected	static=-
+OPTION	3429	keyconfig_key30_selected	static=-
+OPTION	3430	keyconfig_key31_selected	static=-
+OPTION	3431	keyconfig_key32_selected	static=-
+OPTION	3432	keyconfig_key33_selected	static=-
+OPTION	3433	keyconfig_key34_selected	static=-
+OPTION	3434	keyconfig_key35_selected	static=-
+OPTION	3435	keyconfig_key36_selected	static=-
+OPTION	3436	keyconfig_key37_selected	static=-
+OPTION	3437	keyconfig_key38_selected	static=-
+OPTION	3438	keyconfig_key39_selected	static=-
+OPTION	3439	keyconfig_key40_selected	static=-
+OPTION	3440	keyconfig_key41_selected	static=-
+OPTION	3441	keyconfig_key42_selected	static=-
+OPTION	3442	keyconfig_key43_selected	static=-
+OPTION	3443	keyconfig_key44_selected	static=-
+OPTION	3444	keyconfig_key45_selected	static=-
+OPTION	3445	keyconfig_key46_selected	static=-
+OPTION	3446	keyconfig_key47_selected	static=-
+OPTION	3447	keyconfig_key48_selected	static=-
+OPTION	3448	keyconfig_key49_selected	static=-
+OPTION	3449	keyconfig_key50_selected	static=-
+OPTION	3450	keyconfig_key51_selected	static=-
+OPTION	3451	keyconfig_key52_selected	static=-
+OPTION	3452	keyconfig_key53_selected	static=-
+OPTION	3453	keyconfig_key54_selected	static=-
+OPTION	3454	keyconfig_key55_selected	static=-
+OPTION	3455	keyconfig_key56_selected	static=-
+OPTION	3456	keyconfig_key57_selected	static=-
+OPTION	3457	keyconfig_key58_selected	static=-
+OPTION	3458	keyconfig_key59_selected	static=-
+OPTION	3459	keyconfig_key60_selected	static=-
+OPTION	3460	keyconfig_key61_selected	static=-
+OPTION	3461	keyconfig_key62_selected	static=-
+OPTION	3462	keyconfig_key63_selected	static=-
+OPTION	3463	keyconfig_key64_selected	static=-
+OPTION	3500	keyconfig_key1_waiting	static=-
+OPTION	3501	keyconfig_key2_waiting	static=-
+OPTION	3502	keyconfig_key3_waiting	static=-
+OPTION	3503	keyconfig_key4_waiting	static=-
+OPTION	3504	keyconfig_key5_waiting	static=-
+OPTION	3505	keyconfig_key6_waiting	static=-
+OPTION	3506	keyconfig_key7_waiting	static=-
+OPTION	3507	keyconfig_key8_waiting	static=-
+OPTION	3508	keyconfig_key9_waiting	static=-
+OPTION	3509	keyconfig_key10_waiting	static=-
+OPTION	3510	keyconfig_key11_waiting	static=-
+OPTION	3511	keyconfig_key12_waiting	static=-
+OPTION	3512	keyconfig_key13_waiting	static=-
+OPTION	3513	keyconfig_key14_waiting	static=-
+OPTION	3514	keyconfig_key15_waiting	static=-
+OPTION	3515	keyconfig_key16_waiting	static=-
+OPTION	3516	keyconfig_key17_waiting	static=-
+OPTION	3517	keyconfig_key18_waiting	static=-
+OPTION	3518	keyconfig_key19_waiting	static=-
+OPTION	3519	keyconfig_key20_waiting	static=-
+OPTION	3520	keyconfig_key21_waiting	static=-
+OPTION	3521	keyconfig_key22_waiting	static=-
+OPTION	3522	keyconfig_key23_waiting	static=-
+OPTION	3523	keyconfig_key24_waiting	static=-
+OPTION	3524	keyconfig_key25_waiting	static=-
+OPTION	3525	keyconfig_key26_waiting	static=-
+OPTION	3526	keyconfig_key27_waiting	static=-
+OPTION	3527	keyconfig_key28_waiting	static=-
+OPTION	3528	keyconfig_key29_waiting	static=-
+OPTION	3529	keyconfig_key30_waiting	static=-
+OPTION	3530	keyconfig_key31_waiting	static=-
+OPTION	3531	keyconfig_key32_waiting	static=-
+OPTION	3532	keyconfig_key33_waiting	static=-
+OPTION	3533	keyconfig_key34_waiting	static=-
+OPTION	3534	keyconfig_key35_waiting	static=-
+OPTION	3535	keyconfig_key36_waiting	static=-
+OPTION	3536	keyconfig_key37_waiting	static=-
+OPTION	3537	keyconfig_key38_waiting	static=-
+OPTION	3538	keyconfig_key39_waiting	static=-
+OPTION	3539	keyconfig_key40_waiting	static=-
+OPTION	3540	keyconfig_key41_waiting	static=-
+OPTION	3541	keyconfig_key42_waiting	static=-
+OPTION	3542	keyconfig_key43_waiting	static=-
+OPTION	3543	keyconfig_key44_waiting	static=-
+OPTION	3544	keyconfig_key45_waiting	static=-
+OPTION	3545	keyconfig_key46_waiting	static=-
+OPTION	3546	keyconfig_key47_waiting	static=-
+OPTION	3547	keyconfig_key48_waiting	static=-
+OPTION	3548	keyconfig_key49_waiting	static=-
+OPTION	3549	keyconfig_key50_waiting	static=-
+OPTION	3550	keyconfig_key51_waiting	static=-
+OPTION	3551	keyconfig_key52_waiting	static=-
+OPTION	3552	keyconfig_key53_waiting	static=-
+OPTION	3553	keyconfig_key54_waiting	static=-
+OPTION	3554	keyconfig_key55_waiting	static=-
+OPTION	3555	keyconfig_key56_waiting	static=-
+OPTION	3556	keyconfig_key57_waiting	static=-
+OPTION	3557	keyconfig_key58_waiting	static=-
+OPTION	3558	keyconfig_key59_waiting	static=-
+OPTION	3559	keyconfig_key60_waiting	static=-
+OPTION	3560	keyconfig_key61_waiting	static=-
+OPTION	3561	keyconfig_key62_waiting	static=-
+OPTION	3562	keyconfig_key63_waiting	static=-
+OPTION	3563	keyconfig_key64_waiting	static=-
+NUMBER	10	hispeed_lr2	
+NUMBER	10	number_hispeed_lr2	alias
+NUMBER	11	hispeed_lr2_2p	
+NUMBER	11	number_hispeed_lr2_2p	alias
+NUMBER	12	notesdisplaytiming	
+NUMBER	12	number_judgetiming	alias
+NUMBER	14	lanecover1	
+NUMBER	14	number_lanecover1	alias
+NUMBER	15	lanecover_lr2_2p	
+NUMBER	15	number_lanecover_lr2_2p	alias
+NUMBER	17	number_totalplaytime_hour	alias
+NUMBER	17	playtime_total_hour	
+NUMBER	18	number_totalplaytime_minute	alias
+NUMBER	18	playtime_total_minute	
+NUMBER	19	number_totalplaytime_second	alias
+NUMBER	19	playtime_totla_saecond	
+NUMBER	20	current_fps	
+NUMBER	20	number_current_fps	alias
+NUMBER	21	currenttime_year	
+NUMBER	21	number_time_year	alias
+NUMBER	22	currenttime_month	
+NUMBER	22	number_time_month	alias
+NUMBER	23	currenttime_day	
+NUMBER	23	number_time_day	alias
+NUMBER	24	currenttime_hour	
+NUMBER	24	number_time_hour	alias
+NUMBER	25	currenttime_minute	
+NUMBER	25	number_time_minute	alias
+NUMBER	26	currenttime_saecond	
+NUMBER	26	number_time_second	alias
+NUMBER	27	boottime_hour	
+NUMBER	27	number_operating_time_hour	alias
+NUMBER	28	boottime_minute	
+NUMBER	28	number_operating_time_minute	alias
+NUMBER	29	boottime_second	
+NUMBER	29	number_operating_time_second	alias
+NUMBER	30	number_totalplaycount	alias
+NUMBER	30	player_playcount	
+NUMBER	31	number_totalclearcount	alias
+NUMBER	31	player_clearcount	
+NUMBER	32	number_totalfailcount	alias
+NUMBER	32	player_failcount	
+NUMBER	33	number_totalperfect	alias
+NUMBER	33	player_perfect	
+NUMBER	34	number_totalgreat	alias
+NUMBER	34	player_great	
+NUMBER	35	number_totalgood	alias
+NUMBER	35	player_good	
+NUMBER	36	number_totalbad	alias
+NUMBER	36	player_bad	
+NUMBER	37	number_totalpoor	alias
+NUMBER	37	player_poor	
+NUMBER	45	folder_level_beginner	
+NUMBER	45	number_folder_beginner	alias
+NUMBER	46	folder_level_normal	
+NUMBER	46	number_folder_normal	alias
+NUMBER	47	folder_level_hyper	
+NUMBER	47	number_folder_hyper	alias
+NUMBER	48	folder_level_another	
+NUMBER	48	number_folder_another	alias
+NUMBER	49	folder_level_insane	
+NUMBER	49	number_folder_insane	alias
+NUMBER	50	equalizer0	
+NUMBER	50	number_equalizer0	alias
+NUMBER	51	equalizer1	
+NUMBER	52	equalizer2	
+NUMBER	53	equalizer3	
+NUMBER	54	equalizer4	
+NUMBER	55	equalizer5	
+NUMBER	56	equalizer6	
+NUMBER	56	number_equalizer6	alias
+NUMBER	57	number_master_volume	alias
+NUMBER	57	volume_system	
+NUMBER	58	number_key_volume	alias
+NUMBER	58	volume_key	
+NUMBER	59	number_bgm_volume	alias
+NUMBER	59	volume_background	
+NUMBER	60	effect0_param0	
+NUMBER	60	number_effect0_param0	alias
+NUMBER	61	effect0_param1	
+NUMBER	62	effect1_param0	
+NUMBER	63	effect1_param1	
+NUMBER	64	effect2_param0	
+NUMBER	65	effect2_param1	
+NUMBER	65	number_effect2_param1	alias
+NUMBER	71	number_score	alias
+NUMBER	71	score	
+NUMBER	72	maxscore	
+NUMBER	72	number_maxscore	alias
+NUMBER	74	number_totalnotes	alias
+NUMBER	74	totalnotes	
+NUMBER	75	maxcombo	
+NUMBER	75	number_maxcombo	alias
+NUMBER	76	misscount	
+NUMBER	76	number_misscount	alias
+NUMBER	77	number_playcount	alias
+NUMBER	77	playcount	
+NUMBER	78	clearcount	
+NUMBER	78	number_clearcount	alias
+NUMBER	79	failcount	
+NUMBER	79	number_failcount	alias
+NUMBER	80	number_perfect2	alias
+NUMBER	81	number_great2	alias
+NUMBER	82	number_good2	alias
+NUMBER	83	number_bad2	alias
+NUMBER	84	number_poor2	alias
+NUMBER	85	number_perfect_rate	alias
+NUMBER	86	number_great_rate	alias
+NUMBER	87	number_good_rate	alias
+NUMBER	88	number_bad_rate	alias
+NUMBER	89	number_poor_rate	alias
+NUMBER	90	maxbpm	
+NUMBER	90	number_maxbpm	alias
+NUMBER	91	minbpm	
+NUMBER	91	number_minbpm	alias
+NUMBER	92	mainbpm	
+NUMBER	92	number_mainbpm	alias
+NUMBER	96	number_playlevel	alias
+NUMBER	96	playlevel	
+NUMBER	100	number_point	alias
+NUMBER	100	point	
+NUMBER	101	number_score2	alias
+NUMBER	101	score2	
+NUMBER	102	number_score_rate	alias
+NUMBER	102	score_rate	
+NUMBER	103	number_score_rate_afterdot	alias
+NUMBER	103	score_rate_afterdot	
+NUMBER	105	maxcombo2	
+NUMBER	105	number_maxcombo2	alias
+NUMBER	106	number_totalnotes2	alias
+NUMBER	106	totalnotes2	
+NUMBER	107	groovegauge	
+NUMBER	107	number_groovegauge	alias
+NUMBER	108	diff_exscore	
+NUMBER	108	number_diff_exscore	alias
+NUMBER	110	number_perfect	alias
+NUMBER	111	number_great	alias
+NUMBER	112	number_good	alias
+NUMBER	113	number_bad	alias
+NUMBER	114	number_poor	alias
+NUMBER	115	number_total_rate	alias
+NUMBER	115	total_rate	
+NUMBER	116	number_total_rate_afterdot	alias
+NUMBER	116	total_rate_afterdot	
+NUMBER	120	number_2p_point	alias
+NUMBER	120	point_2p	
+NUMBER	121	number_target_score	alias
+NUMBER	121	target_score	
+NUMBER	122	number_target_score_rate	alias
+NUMBER	122	target_score_rate	
+NUMBER	123	number_target_score_rate_afterdot	alias
+NUMBER	123	target_score_rate_afterdot	
+NUMBER	124	combo_2p	
+NUMBER	124	number_2p_combo	alias
+NUMBER	125	maxcombo_2p	
+NUMBER	125	number_2p_maxcombo	alias
+NUMBER	126	number_2p_totalnotes	alias
+NUMBER	126	totalnotes_2p	
+NUMBER	127	groovegauge_2p	
+NUMBER	127	number_2p_groovegauge	alias
+NUMBER	128	diff_exscore2	
+NUMBER	128	number_diff_exscore2	alias
+NUMBER	130	number_2p_perfect	alias
+NUMBER	130	perfect_2p	
+NUMBER	131	great_2p	
+NUMBER	131	number_2p_great	alias
+NUMBER	132	good_2p	
+NUMBER	132	number_2p_good	alias
+NUMBER	133	bad_2p	
+NUMBER	133	number_2p_bad	alias
+NUMBER	134	number_2p_poor	alias
+NUMBER	134	poor_2p	
+NUMBER	135	number_target_total_rate	alias
+NUMBER	135	target_total_rate	
+NUMBER	136	number_target_total_rate_afterdot	alias
+NUMBER	136	target_total_rate_afterdot	
+NUMBER	150	highscore	
+NUMBER	150	number_highscore	alias
+NUMBER	151	number_target_score2	alias
+NUMBER	151	target_score2	
+NUMBER	152	diff_highscore	
+NUMBER	152	number_diff_highscore	alias
+NUMBER	153	diff_targetscore	
+NUMBER	153	number_diff_targetscore	alias
+NUMBER	154	diff_nextrank	
+NUMBER	154	number_diff_nextrank	alias
+NUMBER	155	number_score_rate2	alias
+NUMBER	155	score_rate2	
+NUMBER	156	number_score_rate_afterdot2	alias
+NUMBER	156	score_rate_afterdot2	
+NUMBER	157	number_target_score_rate2	alias
+NUMBER	157	target_score_rate2	
+NUMBER	158	number_target_score_rate_afterdot2	alias
+NUMBER	158	target_score_rate_afterdot2	
+NUMBER	160	nowbpm	
+NUMBER	160	number_nowbpm	alias
+NUMBER	161	number_playtime_minute	alias
+NUMBER	161	playtime_minute	
+NUMBER	162	number_playtime_second	alias
+NUMBER	162	playtime_second	
+NUMBER	163	number_timeleft_minute	alias
+NUMBER	163	timeleft_minute	
+NUMBER	164	number_timeleft_second	alias
+NUMBER	164	timeleft_second	
+NUMBER	165	loading_progress	
+NUMBER	165	number_loading_progress	alias
+NUMBER	170	highscore2	
+NUMBER	170	number_highscore2	alias
+NUMBER	171	number_score3	alias
+NUMBER	171	score3	
+NUMBER	172	diff_highscore2	
+NUMBER	172	number_diff_highscore2	alias
+NUMBER	173	number_target_maxcombo	alias
+NUMBER	173	target_maxcombo	
+NUMBER	174	maxcombo3	
+NUMBER	174	number_maxcombo3	alias
+NUMBER	175	diff_maxcombo	
+NUMBER	175	number_diff_maxcombo	alias
+NUMBER	176	number_target_misscount	alias
+NUMBER	176	target_misscount	
+NUMBER	177	misscount2	
+NUMBER	177	number_misscount2	alias
+NUMBER	178	diff_misscount	
+NUMBER	178	number_diff_misscount	alias
+NUMBER	179	ir_rank	
+NUMBER	179	number_ir_rank	alias
+NUMBER	180	ir_totalplayer	
+NUMBER	180	number_ir_totalplayer	alias
+NUMBER	182	ir_prevrank	
+NUMBER	182	number_ir_prevrank	alias
+NUMBER	183	best_rate	
+NUMBER	183	number_best_rate	alias
+NUMBER	184	best_rate_afterdot	
+NUMBER	184	number_best_rate_afterdot	alias
+NUMBER	200	ir_totalplayer2	
+NUMBER	200	number_ir_totalplayer2	alias
+NUMBER	202	ir_player_noplay	
+NUMBER	202	number_ir_player_noplay	alias
+NUMBER	203	ir_player_noplay_rate	
+NUMBER	203	number_ir_player_noplay_rate	alias
+NUMBER	204	ir_player_assist	
+NUMBER	204	number_ir_player_assist	alias
+NUMBER	205	ir_player_assist_rate	
+NUMBER	205	number_ir_player_assist_rate	alias
+NUMBER	206	ir_player_lightassist	
+NUMBER	206	number_ir_player_lightassist	alias
+NUMBER	207	ir_player_lightassist_rate	
+NUMBER	207	number_ir_player_lightassist_rate	alias
+NUMBER	208	ir_player_exhard	
+NUMBER	208	number_ir_player_exhard	alias
+NUMBER	209	ir_player_exhard_rate	
+NUMBER	209	number_ir_player_exhard_rate	alias
+NUMBER	210	ir_player_failed	
+NUMBER	210	number_ir_player_failed	alias
+NUMBER	211	ir_player_failed_rate	
+NUMBER	211	number_ir_player_failed_rate	alias
+NUMBER	212	ir_player_easy	
+NUMBER	212	number_ir_player_easy	alias
+NUMBER	213	ir_player_easy_rate	
+NUMBER	213	number_ir_player_easy_rate	alias
+NUMBER	214	ir_player_normal	
+NUMBER	214	number_ir_player_normal	alias
+NUMBER	215	ir_player_normal_rate	
+NUMBER	215	number_ir_player_normal_rate	alias
+NUMBER	216	ir_player_hard	
+NUMBER	216	number_ir_player_hard	alias
+NUMBER	217	ir_player_hard_rate	
+NUMBER	217	number_ir_player_hard_rate	alias
+NUMBER	218	ir_player_fullcombo	
+NUMBER	218	number_ir_player_fullcombo	alias
+NUMBER	219	ir_player_fullcombo_rate	
+NUMBER	219	number_ir_player_fullcombo_rate	alias
+NUMBER	220	ir_update_waiting	
+NUMBER	220	number_ir_update_waiting_time	alias
+NUMBER	222	ir_player_perfect	
+NUMBER	222	number_ir_player_perfect	alias
+NUMBER	223	ir_player_perfect_rate	
+NUMBER	223	number_ir_player_perfect_rate	alias
+NUMBER	224	ir_player_max	
+NUMBER	224	number_ir_player_max	alias
+NUMBER	225	ir_player_max_rate	
+NUMBER	225	number_ir_player_max_rate	alias
+NUMBER	226	ir_totalclear	
+NUMBER	226	number_ir_player_total_clear	alias
+NUMBER	227	ir_totalclearrate	
+NUMBER	227	number_ir_player_total_clear_rate	alias
+NUMBER	228	ir_totalfullcombo	
+NUMBER	228	number_ir_player_total_fullcombo	alias
+NUMBER	229	ir_totalfullcomborate	
+NUMBER	229	number_ir_player_total_fullcombo_rate	alias
+NUMBER	230	ir_player_noplay_rate_afterdot	
+NUMBER	230	number_ir_player_noplay_rate_afterdot	alias
+NUMBER	231	ir_player_assist_rate_afterdot	
+NUMBER	231	number_ir_player_assist_rate_afterdot	alias
+NUMBER	232	ir_player_lightassist_rate_afterdot	
+NUMBER	232	number_ir_player_lightassist_rate_afterdot	alias
+NUMBER	233	ir_player_exhard_rate_afterdot	
+NUMBER	233	number_ir_player_exhard_rate_afterdot	alias
+NUMBER	234	ir_player_failed_rate_afterdot	
+NUMBER	234	number_ir_player_failed_rate_afterdot	alias
+NUMBER	235	ir_player_easy_rate_afterdot	
+NUMBER	235	number_ir_player_easy_rate_afterdot	alias
+NUMBER	236	ir_player_normal_rate_afterdot	
+NUMBER	236	number_ir_player_normal_rate_afterdot	alias
+NUMBER	237	ir_player_hard_rate_afterdot	
+NUMBER	237	number_ir_player_hard_rate_afterdot	alias
+NUMBER	238	ir_player_fullcombo_rate_afterdot	
+NUMBER	238	number_ir_player_fullcombo_rate_afterdot	alias
+NUMBER	239	ir_player_perfect_rate_afterdot	
+NUMBER	239	number_ir_player_perfect_rate_afterdot	alias
+NUMBER	240	ir_player_max_rate_afterdot	
+NUMBER	240	number_ir_player_max_rate_afterdot	alias
+NUMBER	241	ir_totalclearrate_afterdot	
+NUMBER	241	number_ir_player_total_clear_rate_afterdot	alias
+NUMBER	242	ir_totalfullcomborate_afterdot	
+NUMBER	242	number_ir_player_total_fullcombo_rate_afterdot	alias
+NUMBER	243	lastplay_timestamp	
+NUMBER	243	number_lastplay_timestamp	alias
+NUMBER	244	lastplay_year	
+NUMBER	244	number_lastplay_year	alias
+NUMBER	245	lastplay_month	
+NUMBER	245	number_lastplay_month	alias
+NUMBER	246	lastplay_day	
+NUMBER	246	number_lastplay_day	alias
+NUMBER	247	lastplay_hour	
+NUMBER	247	number_lastplay_hour	alias
+NUMBER	248	lastplay_minute	
+NUMBER	248	number_lastplay_minute	alias
+NUMBER	249	lastplay_second	
+NUMBER	249	number_lastplay_second	alias
+NUMBER	271	number_rival_score	alias
+NUMBER	271	rival_score	
+NUMBER	280	number_rival_perfect	alias
+NUMBER	281	number_rival_great	alias
+NUMBER	282	number_rival_good	alias
+NUMBER	283	number_rival_bad	alias
+NUMBER	284	number_rival_poor	alias
+NUMBER	285	number_rival_perfect_rate	alias
+NUMBER	286	number_rival_great_rate	alias
+NUMBER	287	number_rival_good_rate	alias
+NUMBER	288	number_rival_bad_rate	alias
+NUMBER	289	number_rival_poor_rate	alias
+NUMBER	300	folder_totalsongs	
+NUMBER	300	number_folder_totalsongs	alias
+NUMBER	310	hispeed	
+NUMBER	310	number_hispeed	alias
+NUMBER	311	hispeed_afterdot	
+NUMBER	311	number_hispeed_afterdot	alias
+NUMBER	312	duration	
+NUMBER	312	number_duration	alias
+NUMBER	313	duration_green	
+NUMBER	313	number_duration_green	alias
+NUMBER	314	lift1	
+NUMBER	314	number_lift1	alias
+NUMBER	315	hidden1	
+NUMBER	315	number_hidden1	alias
+NUMBER	316	lanecover2	
+NUMBER	316	number_lanecover2	alias
+NUMBER	317	duration2p	
+NUMBER	317	number_duration_2p	alias
+NUMBER	320	folder_noplay	
+NUMBER	320	number_folder_noplay	alias
+NUMBER	321	folder_failed	
+NUMBER	321	number_folder_failed	alias
+NUMBER	322	folder_assist	
+NUMBER	322	number_folder_assist	alias
+NUMBER	323	folder_lightassist	
+NUMBER	323	number_folder_lassist	alias
+NUMBER	324	folder_easy	
+NUMBER	324	number_folder_easy	alias
+NUMBER	325	folder_normal	
+NUMBER	325	number_folder_grooove	alias
+NUMBER	326	folder_hard	
+NUMBER	326	number_folder_hard	alias
+NUMBER	327	folder_exhard	
+NUMBER	327	number_folder_exhard	alias
+NUMBER	328	folder_fullcombo	
+NUMBER	328	number_folder_fullcombo	alias
+NUMBER	329	folder_prefect	
+NUMBER	329	number_folder_perfect	alias
+NUMBER	330	folder_max	
+NUMBER	330	number_folder_max	alias
+NUMBER	333	number_totalplaynotes	alias
+NUMBER	333	player_notes	
+NUMBER	350	chart_totalnote_n	
+NUMBER	350	number_totalnote_normal	alias
+NUMBER	351	chart_totalnote_ln	
+NUMBER	351	number_totalnote_ln	alias
+NUMBER	352	chart_totalnote_s	
+NUMBER	352	number_totalnote_scratch	alias
+NUMBER	353	chart_totalnote_ls	
+NUMBER	353	number_totalnote_bss	alias
+NUMBER	355	chart_resource_soundrate	
+NUMBER	355	number_resource_sound_rate	alias
+NUMBER	356	chart_resource_soundrate_afterdot	
+NUMBER	356	number_resource_sound_rate_afterdot	alias
+NUMBER	357	chart_resource_bgarate	
+NUMBER	357	number_resource_bga_rate	alias
+NUMBER	358	chart_resource_bgarate_afterdot	
+NUMBER	358	number_resource_bga_rate_afterdot	alias
+NUMBER	359	chart_resource_missingfiles	
+NUMBER	359	number_resource_missing_files	alias
+NUMBER	360	chart_peakdensity	
+NUMBER	360	number_density_peak	alias
+NUMBER	361	chart_peakdensity_afterdot	
+NUMBER	361	number_density_peak_afterdot	alias
+NUMBER	362	chart_enddensity	
+NUMBER	362	number_density_end	alias
+NUMBER	363	chart_enddensity_peak	
+NUMBER	363	number_density_end_afterdot	alias
+NUMBER	364	chart_averagedensity	
+NUMBER	364	number_density_average	alias
+NUMBER	365	chart_averagedensity_afterdot	
+NUMBER	365	number_density_average_afterdot	alias
+NUMBER	368	chart_totalgauge	
+NUMBER	368	number_songgauge_total	alias
+NUMBER	370	clear	
+NUMBER	370	number_clear	alias
+NUMBER	371	number_target_clear	alias
+NUMBER	371	target_clear	
+NUMBER	372	duration_average	
+NUMBER	372	number_average_duration	alias
+NUMBER	373	duration_average_afterdot	
+NUMBER	373	number_average_duration_afterdot	alias
+NUMBER	374	number_average_timing	alias
+NUMBER	374	timing_average	
+NUMBER	375	number_average_timing_afterdot	alias
+NUMBER	375	timing_average_afterdot	
+NUMBER	376	number_stddev_timing	alias
+NUMBER	376	timing_stddev	
+NUMBER	377	number_stddev_timing_afterdot	alias
+NUMBER	377	timing_atddev_afterdot	
+NUMBER	377	timing_stddev_afterdot	alias
+NUMBER	380	number_ranking1_exscore	alias
+NUMBER	380	ranking_exscore1	
+NUMBER	381	ranking_exscore2	
+NUMBER	382	ranking_exscore3	
+NUMBER	383	ranking_exscore4	
+NUMBER	384	ranking_exscore5	
+NUMBER	385	ranking_exscore6	
+NUMBER	386	ranking_exscore7	
+NUMBER	387	ranking_exscore8	
+NUMBER	388	ranking_exscore9	
+NUMBER	389	number_ranking10_exscore	alias
+NUMBER	389	ranking_exscore10	
+NUMBER	390	number_ranking1_clear	alias
+NUMBER	390	ranking_index1	
+NUMBER	391	ranking_index2	
+NUMBER	392	ranking_index3	
+NUMBER	393	ranking_index4	
+NUMBER	394	ranking_index5	
+NUMBER	395	ranking_index6	
+NUMBER	396	ranking_index7	
+NUMBER	397	ranking_index8	
+NUMBER	398	ranking_index9	
+NUMBER	399	number_ranking10_clear	alias
+NUMBER	399	ranking_index10	
+NUMBER	400	judgerank	
+NUMBER	400	number_judgerank	alias
+NUMBER	407	groovegauge_afterdot	
+NUMBER	407	number_groovegauge_afterdot	alias
+NUMBER	410	number_early_perfect	alias
+NUMBER	411	number_late_perfect	alias
+NUMBER	412	number_early_great	alias
+NUMBER	413	number_late_great	alias
+NUMBER	414	number_early_good	alias
+NUMBER	415	number_late_good	alias
+NUMBER	416	number_early_bad	alias
+NUMBER	417	number_late_bad	alias
+NUMBER	418	number_early_poor	alias
+NUMBER	419	number_late_poor	alias
+NUMBER	420	miss	
+NUMBER	420	number_miss	alias
+NUMBER	421	early_miss	
+NUMBER	421	number_early_miss	alias
+NUMBER	422	late_miss	
+NUMBER	422	number_late_miss	alias
+NUMBER	423	number_totalearly	alias
+NUMBER	423	totalearly	
+NUMBER	424	number_totallate	alias
+NUMBER	424	totallate	
+NUMBER	425	combobreak	
+NUMBER	425	number_combobreak	alias
+NUMBER	426	number_poor_plus_miss	alias
+NUMBER	426	poor_plus_miss	
+NUMBER	427	bad_plus_poor_plus_miss	
+NUMBER	427	number_bad_plus_poor_plus_miss	alias
+NUMBER	470	number_random_luck_percent	alias
+NUMBER	470	random_luck_percent	
+NUMBER	525	judge_duration1	
+NUMBER	526	judge_duration2	
+NUMBER	527	judge_duration3	
+NUMBER	528	judge_duration_k1	
+NUMBER	529	judge_duration_k2	
+NUMBER	530	judge_duration_k3	
+NUMBER	531	judge_duration_s1	
+NUMBER	532	judge_duration_s2	
+NUMBER	533	judge_duration_s3	
+NUMBER	1163	chartlength_minute	
+NUMBER	1163	number_songlength_minute	alias
+NUMBER	1164	chartlength_second	
+NUMBER	1164	number_songlength_second	alias
+NUMBER	1312	number_duration_lanecover_on	alias
+NUMBER	1313	number_duration_green_lanecover_on	alias
+NUMBER	1314	number_duration_lanecover_off	alias
+NUMBER	1315	number_duration_green_lanecover_off	alias
+NUMBER	1316	number_mainbpm_duration_lanecover_on	alias
+NUMBER	1317	number_mainbpm_duration_green_lanecover_on	alias
+NUMBER	1318	number_mainbpm_duration_lanecover_off	alias
+NUMBER	1319	number_mainbpm_duration_green_lanecover_off	alias
+NUMBER	1320	number_minbpm_duration_lanecover_on	alias
+NUMBER	1321	number_minbpm_duration_green_lanecover_on	alias
+NUMBER	1322	number_minbpm_duration_lanecover_off	alias
+NUMBER	1323	number_minbpm_duration_green_lanecover_off	alias
+NUMBER	1324	number_maxbpm_duration_lanecover_on	alias
+NUMBER	1325	number_maxbpm_duration_green_lanecover_on	alias
+NUMBER	1326	number_maxbpm_duration_lanecover_off	alias
+NUMBER	1327	number_maxbpm_duration_green_lanecover_off	alias
+FLOAT	85	perfect_rate	
+FLOAT	86	great_rate	
+FLOAT	87	good_rate	
+FLOAT	88	bad_rate	
+FLOAT	89	poor_rate	
+FLOAT	122	rival_rate	
+FLOAT	135	target_rate	
+FLOAT	155	score_rate2	
+FLOAT	157	target_rate2	
+FLOAT	165	loading_progress	
+FLOAT	183	best_rate	
+FLOAT	203	ir_player_noplay_rate	
+FLOAT	205	ir_player_assist_rate	
+FLOAT	207	ir_player_lightassist_rate	
+FLOAT	209	ir_player_exhard_rate	
+FLOAT	211	ir_player_failed_rate	
+FLOAT	213	ir_player_easy_rate	
+FLOAT	215	ir_player_normal_rate	
+FLOAT	217	ir_player_hard_rate	
+FLOAT	219	ir_player_fullcombo_rate	
+FLOAT	223	ir_player_perfect_rate	
+FLOAT	225	ir_player_max_rate	
+FLOAT	227	ir_totalclearrate	
+FLOAT	229	ir_totalfullcomborate	
+FLOAT	285	rival_perfect_rate	
+FLOAT	286	rival_great_rate	
+FLOAT	287	rival_good_rate	
+FLOAT	288	rival_bad_rate	
+FLOAT	289	rival_poor_rate	
+FLOAT	310	hispeed	
+FLOAT	360	chart_peakdensity	
+FLOAT	362	chart_enddensity	
+FLOAT	367	chart_averagedensity	
+FLOAT	368	chart_totalgauge	
+FLOAT	372	duration_average	
+FLOAT	374	timing_average	
+FLOAT	376	timign_stddev	
+FLOAT	1102	score_rate	
+FLOAT	1107	groovegauge_1p	
+FLOAT	1115	total_rate	
+RATE	1	musicselect_position	float,writer
+RATE	4	lanecover	float
+RATE	5	lanecover2	float
+RATE	6	music_progress	float
+RATE	7	skinselect_position	float,writer
+RATE	8	ranking_position	float,writer
+RATE	10	equalizer0	float,writer
+RATE	11	equalizer1	float,writer
+RATE	12	equalizer2	float,writer
+RATE	13	equalizer3	float,writer
+RATE	14	equalizer4	float,writer
+RATE	15	equalizer5	float,writer
+RATE	16	equalizer6	float,writer
+RATE	17	mastervolume	float,writer
+RATE	18	keyvolume	float,writer
+RATE	19	bgmvolume	float,writer
+RATE	20	effect0_param0	float,writer
+RATE	21	effect0_param1	float,writer
+RATE	22	effect1_param0	float,writer
+RATE	23	effect1_param1	float,writer
+RATE	24	effect2_param0	float,writer
+RATE	25	effect2_param1	float,writer
+RATE	27	practice_position	float,writer
+RATE	101	music_progress_bar	float
+RATE	102	load_progress	float
+RATE	103	level	float
+RATE	105	level_beginner	float
+RATE	106	level_normal	float
+RATE	107	level_hyper	float
+RATE	108	level_another	float
+RATE	109	level_insane	float
+RATE	110	scorerate	float
+RATE	111	scorerate_final	float
+RATE	112	bestscorerate_now	float
+RATE	113	bestscorerate	float
+RATE	114	targetscorerate_now	float
+RATE	115	targetscorerate	float
+RATE	140	rate_pgreat	float
+RATE	141	rate_great	float
+RATE	142	rate_good	float
+RATE	143	rate_bad	float
+RATE	144	rate_poor	float
+RATE	145	rate_maxcombo	float
+RATE	147	rate_exscore	float
+TEXT	1	rival	
+TEXT	2	player	
+TEXT	3	target	
+TEXT	10	title	
+TEXT	11	subtitle	
+TEXT	12	fulltitle	
+TEXT	13	genre	
+TEXT	14	artist	
+TEXT	15	subartist	
+TEXT	16	fullartist	
+TEXT	29	levelreview	writer
+TEXT	30	searchword	writer
+TEXT	40	keyconfig_slot1	
+TEXT	41	keyconfig_slot2	
+TEXT	42	keyconfig_slot3	
+TEXT	43	keyconfig_slot4	
+TEXT	44	keyconfig_slot5	
+TEXT	45	keyconfig_slot6	
+TEXT	46	keyconfig_slot7	
+TEXT	47	keyconfig_slot8	
+TEXT	50	skinname	
+TEXT	51	skinauthor	
+TEXT	60	mode	
+TEXT	61	sort	
+TEXT	62	difficulty	
+TEXT	84	note_visibility1p	
+TEXT	85	note_visibility2p	
+TEXT	86	chartreplication	
+TEXT	87	random_luck	
+TEXT	100	skincategory1	
+TEXT	101	skincategory2	
+TEXT	102	skincategory3	
+TEXT	103	skincategory4	
+TEXT	104	skincategory5	
+TEXT	105	skincategory6	
+TEXT	106	skincategory7	
+TEXT	107	skincategory8	
+TEXT	108	skincategory9	
+TEXT	109	skincategory10	
+TEXT	110	skinitem1	
+TEXT	111	skinitem2	
+TEXT	112	skinitem3	
+TEXT	113	skinitem4	
+TEXT	114	skinitem5	
+TEXT	115	skinitem6	
+TEXT	116	skinitem7	
+TEXT	117	skinitem8	
+TEXT	118	skinitem9	
+TEXT	119	skinitem10	
+TEXT	120	rankingname1	
+TEXT	121	rankingname2	
+TEXT	122	rankingname3	
+TEXT	123	rankingname4	
+TEXT	124	rankingname5	
+TEXT	125	rankingname6	
+TEXT	126	rankingname7	
+TEXT	127	rankingname8	
+TEXT	128	rankingname9	
+TEXT	129	rankingname10	
+TEXT	150	coursetitle1	
+TEXT	151	coursetitle2	
+TEXT	152	coursetitle3	
+TEXT	153	coursetitle4	
+TEXT	154	coursetitle5	
+TEXT	155	coursetitle6	
+TEXT	156	coursetitle7	
+TEXT	157	coursetitle8	
+TEXT	158	coursetitle9	
+TEXT	159	coursetitle10	
+TEXT	200	targetnamep10	
+TEXT	201	targetnamep9	
+TEXT	202	targetnamep8	
+TEXT	203	targetnamep7	
+TEXT	204	targetnamep6	
+TEXT	205	targetnamep5	
+TEXT	206	targetnamep4	
+TEXT	207	targetnamep3	
+TEXT	208	targetnamep2	
+TEXT	209	targetnamep1	
+TEXT	210	targetnamen1	
+TEXT	211	targetnamen2	
+TEXT	212	targetnamen3	
+TEXT	213	targetnamen4	
+TEXT	214	targetnamen5	
+TEXT	215	targetnamen6	
+TEXT	216	targetnamen7	
+TEXT	217	targetnamen8	
+TEXT	218	targetnamen9	
+TEXT	219	targetnamen10	
+TEXT	1000	directory	
+TEXT	1001	tablename	
+TEXT	1002	tablelevel	
+TEXT	1003	tablefull	
+TEXT	1010	version	
+TEXT	1011	primary_scoring_rule	
+TEXT	1012	display_scoring_rule	
+TEXT	1013	configured_primary_scoring_rule	
+TEXT	1014	scoring_rule	
+TEXT	1015	primary_scoring_details	
+TEXT	1020	irname	
+TEXT	1021	irUserName	
+TEXT	1030	songhashmd5	
+TEXT	1031	songhashsha256	
+TEXT	1040	practice_item1	
+TEXT	1041	practice_item2	
+TEXT	1042	practice_item3	
+TEXT	1043	practice_item4	
+TEXT	1044	practice_item5	
+TEXT	1045	practice_item6	
+TEXT	1046	practice_item7	
+TEXT	1047	practice_item8	
+TEXT	1048	practice_item9	
+TEXT	1049	practice_item10	
+TEXT	1050	practice_item11	
+TEXT	1051	practice_item12	
+TEXT	1052	practice_item13	
+TEXT	1053	practice_item14	
+TEXT	1054	practice_item15	
+TEXT	1055	practice_item16	
+TEXT	1060	practice_item1_label	
+TEXT	1060	practice_item_label1	alias
+TEXT	1061	practice_item2_label	
+TEXT	1061	practice_item_label2	alias
+TEXT	1062	practice_item3_label	
+TEXT	1062	practice_item_label3	alias
+TEXT	1063	practice_item4_label	
+TEXT	1063	practice_item_label4	alias
+TEXT	1064	practice_item5_label	
+TEXT	1064	practice_item_label5	alias
+TEXT	1065	practice_item6_label	
+TEXT	1065	practice_item_label6	alias
+TEXT	1066	practice_item7_label	
+TEXT	1066	practice_item_label7	alias
+TEXT	1067	practice_item8_label	
+TEXT	1067	practice_item_label8	alias
+TEXT	1068	practice_item9_label	
+TEXT	1068	practice_item_label9	alias
+TEXT	1069	practice_item10_label	
+TEXT	1069	practice_item_label10	alias
+TEXT	1070	practice_item11_label	
+TEXT	1070	practice_item_label11	alias
+TEXT	1071	practice_item12_label	
+TEXT	1071	practice_item_label12	alias
+TEXT	1072	practice_item13_label	
+TEXT	1072	practice_item_label13	alias
+TEXT	1073	practice_item14_label	
+TEXT	1073	practice_item_label14	alias
+TEXT	1074	practice_item15_label	
+TEXT	1074	practice_item_label15	alias
+TEXT	1075	practice_item16_label	
+TEXT	1075	practice_item_label16	alias
+TEXT	1080	practice_item1_value	
+TEXT	1080	practice_item_value1	alias
+TEXT	1081	practice_item2_value	
+TEXT	1081	practice_item_value2	alias
+TEXT	1082	practice_item3_value	
+TEXT	1082	practice_item_value3	alias
+TEXT	1083	practice_item4_value	
+TEXT	1083	practice_item_value4	alias
+TEXT	1084	practice_item5_value	
+TEXT	1084	practice_item_value5	alias
+TEXT	1085	practice_item6_value	
+TEXT	1085	practice_item_value6	alias
+TEXT	1086	practice_item7_value	
+TEXT	1086	practice_item_value7	alias
+TEXT	1087	practice_item8_value	
+TEXT	1087	practice_item_value8	alias
+TEXT	1088	practice_item9_value	
+TEXT	1088	practice_item_value9	alias
+TEXT	1089	practice_item10_value	
+TEXT	1089	practice_item_value10	alias
+TEXT	1090	practice_item11_value	
+TEXT	1090	practice_item_value11	alias
+TEXT	1091	practice_item12_value	
+TEXT	1091	practice_item_value12	alias
+TEXT	1092	practice_item13_value	
+TEXT	1092	practice_item_value13	alias
+TEXT	1093	practice_item14_value	
+TEXT	1093	practice_item_value14	alias
+TEXT	1094	practice_item15_value	
+TEXT	1094	practice_item_value15	alias
+TEXT	1095	practice_item16_value	
+TEXT	1095	practice_item_value16	alias
+TEXT	3100	keyconfig_mode	
+TEXT	3101	keyconfig_target	
+TEXT	3102	keyconfig_controller1	
+TEXT	3103	keyconfig_controller2	
+TEXT	3104	keyconfig_input_device	
+TEXT	3105	keyconfig_status	
+TEXT	3106	keyconfig_musicselect_input	
+TEXT	3107	keyconfig_position	
+TEXT	3108	keyconfig_shortcut_status	
+TEXT	3109	keyconfig_shortcut_position	
+TEXT	3110	keyconfig_row1_label	
+TEXT	3111	keyconfig_row2_label	
+TEXT	3112	keyconfig_row3_label	
+TEXT	3113	keyconfig_row4_label	
+TEXT	3114	keyconfig_row5_label	
+TEXT	3115	keyconfig_row6_label	
+TEXT	3116	keyconfig_row7_label	
+TEXT	3117	keyconfig_row8_label	
+TEXT	3118	keyconfig_row9_label	
+TEXT	3119	keyconfig_row10_label	
+TEXT	3120	keyconfig_row11_label	
+TEXT	3121	keyconfig_row12_label	
+TEXT	3122	keyconfig_row13_label	
+TEXT	3123	keyconfig_row14_label	
+TEXT	3124	keyconfig_row15_label	
+TEXT	3125	keyconfig_row16_label	
+TEXT	3130	keyconfig_row1_keyboard	
+TEXT	3131	keyconfig_row2_keyboard	
+TEXT	3132	keyconfig_row3_keyboard	
+TEXT	3133	keyconfig_row4_keyboard	
+TEXT	3134	keyconfig_row5_keyboard	
+TEXT	3135	keyconfig_row6_keyboard	
+TEXT	3136	keyconfig_row7_keyboard	
+TEXT	3137	keyconfig_row8_keyboard	
+TEXT	3138	keyconfig_row9_keyboard	
+TEXT	3139	keyconfig_row10_keyboard	
+TEXT	3140	keyconfig_row11_keyboard	
+TEXT	3141	keyconfig_row12_keyboard	
+TEXT	3142	keyconfig_row13_keyboard	
+TEXT	3143	keyconfig_row14_keyboard	
+TEXT	3144	keyconfig_row15_keyboard	
+TEXT	3145	keyconfig_row16_keyboard	
+TEXT	3150	keyconfig_row1_controller1	
+TEXT	3151	keyconfig_row2_controller1	
+TEXT	3152	keyconfig_row3_controller1	
+TEXT	3153	keyconfig_row4_controller1	
+TEXT	3154	keyconfig_row5_controller1	
+TEXT	3155	keyconfig_row6_controller1	
+TEXT	3156	keyconfig_row7_controller1	
+TEXT	3157	keyconfig_row8_controller1	
+TEXT	3158	keyconfig_row9_controller1	
+TEXT	3159	keyconfig_row10_controller1	
+TEXT	3160	keyconfig_row11_controller1	
+TEXT	3161	keyconfig_row12_controller1	
+TEXT	3162	keyconfig_row13_controller1	
+TEXT	3163	keyconfig_row14_controller1	
+TEXT	3164	keyconfig_row15_controller1	
+TEXT	3165	keyconfig_row16_controller1	
+TEXT	3170	keyconfig_row1_controller2	
+TEXT	3171	keyconfig_row2_controller2	
+TEXT	3172	keyconfig_row3_controller2	
+TEXT	3173	keyconfig_row4_controller2	
+TEXT	3174	keyconfig_row5_controller2	
+TEXT	3175	keyconfig_row6_controller2	
+TEXT	3176	keyconfig_row7_controller2	
+TEXT	3177	keyconfig_row8_controller2	
+TEXT	3178	keyconfig_row9_controller2	
+TEXT	3179	keyconfig_row10_controller2	
+TEXT	3180	keyconfig_row11_controller2	
+TEXT	3181	keyconfig_row12_controller2	
+TEXT	3182	keyconfig_row13_controller2	
+TEXT	3183	keyconfig_row14_controller2	
+TEXT	3184	keyconfig_row15_controller2	
+TEXT	3185	keyconfig_row16_controller2	
+TEXT	3190	keyconfig_row1_midi	
+TEXT	3191	keyconfig_row2_midi	
+TEXT	3192	keyconfig_row3_midi	
+TEXT	3193	keyconfig_row4_midi	
+TEXT	3194	keyconfig_row5_midi	
+TEXT	3195	keyconfig_row6_midi	
+TEXT	3196	keyconfig_row7_midi	
+TEXT	3197	keyconfig_row8_midi	
+TEXT	3198	keyconfig_row9_midi	
+TEXT	3199	keyconfig_row10_midi	
+TEXT	3200	keyconfig_row11_midi	
+TEXT	3201	keyconfig_row12_midi	
+TEXT	3202	keyconfig_row13_midi	
+TEXT	3203	keyconfig_row14_midi	
+TEXT	3204	keyconfig_row15_midi	
+TEXT	3205	keyconfig_row16_midi	
+TEXT	3210	keyconfig_shortcut1_label	
+TEXT	3211	keyconfig_shortcut2_label	
+TEXT	3212	keyconfig_shortcut3_label	
+TEXT	3213	keyconfig_shortcut4_label	
+TEXT	3214	keyconfig_shortcut5_label	
+TEXT	3215	keyconfig_shortcut6_label	
+TEXT	3216	keyconfig_shortcut7_label	
+TEXT	3217	keyconfig_shortcut8_label	
+TEXT	3218	keyconfig_shortcut9_label	
+TEXT	3219	keyconfig_shortcut10_label	
+TEXT	3220	keyconfig_shortcut1_binding	
+TEXT	3221	keyconfig_shortcut2_binding	
+TEXT	3222	keyconfig_shortcut3_binding	
+TEXT	3223	keyconfig_shortcut4_binding	
+TEXT	3224	keyconfig_shortcut5_binding	
+TEXT	3225	keyconfig_shortcut6_binding	
+TEXT	3226	keyconfig_shortcut7_binding	
+TEXT	3227	keyconfig_shortcut8_binding	
+TEXT	3228	keyconfig_shortcut9_binding	
+TEXT	3229	keyconfig_shortcut10_binding	
+TEXT	3230	keyconfig_shortcut1_scope	
+TEXT	3231	keyconfig_shortcut2_scope	
+TEXT	3232	keyconfig_shortcut3_scope	
+TEXT	3233	keyconfig_shortcut4_scope	
+TEXT	3234	keyconfig_shortcut5_scope	
+TEXT	3235	keyconfig_shortcut6_scope	
+TEXT	3236	keyconfig_shortcut7_scope	
+TEXT	3237	keyconfig_shortcut8_scope	
+TEXT	3238	keyconfig_shortcut9_scope	
+TEXT	3239	keyconfig_shortcut10_scope	
+TEXT	3300	keyconfig_key1_label	
+TEXT	3301	keyconfig_key2_label	
+TEXT	3302	keyconfig_key3_label	
+TEXT	3303	keyconfig_key4_label	
+TEXT	3304	keyconfig_key5_label	
+TEXT	3305	keyconfig_key6_label	
+TEXT	3306	keyconfig_key7_label	
+TEXT	3307	keyconfig_key8_label	
+TEXT	3308	keyconfig_key9_label	
+TEXT	3309	keyconfig_key10_label	
+TEXT	3310	keyconfig_key11_label	
+TEXT	3311	keyconfig_key12_label	
+TEXT	3312	keyconfig_key13_label	
+TEXT	3313	keyconfig_key14_label	
+TEXT	3314	keyconfig_key15_label	
+TEXT	3315	keyconfig_key16_label	
+TEXT	3316	keyconfig_key17_label	
+TEXT	3317	keyconfig_key18_label	
+TEXT	3318	keyconfig_key19_label	
+TEXT	3319	keyconfig_key20_label	
+TEXT	3320	keyconfig_key21_label	
+TEXT	3321	keyconfig_key22_label	
+TEXT	3322	keyconfig_key23_label	
+TEXT	3323	keyconfig_key24_label	
+TEXT	3324	keyconfig_key25_label	
+TEXT	3325	keyconfig_key26_label	
+TEXT	3326	keyconfig_key27_label	
+TEXT	3327	keyconfig_key28_label	
+TEXT	3328	keyconfig_key29_label	
+TEXT	3329	keyconfig_key30_label	
+TEXT	3330	keyconfig_key31_label	
+TEXT	3331	keyconfig_key32_label	
+TEXT	3332	keyconfig_key33_label	
+TEXT	3333	keyconfig_key34_label	
+TEXT	3334	keyconfig_key35_label	
+TEXT	3335	keyconfig_key36_label	
+TEXT	3336	keyconfig_key37_label	
+TEXT	3337	keyconfig_key38_label	
+TEXT	3338	keyconfig_key39_label	
+TEXT	3339	keyconfig_key40_label	
+TEXT	3340	keyconfig_key41_label	
+TEXT	3341	keyconfig_key42_label	
+TEXT	3342	keyconfig_key43_label	
+TEXT	3343	keyconfig_key44_label	
+TEXT	3344	keyconfig_key45_label	
+TEXT	3345	keyconfig_key46_label	
+TEXT	3346	keyconfig_key47_label	
+TEXT	3347	keyconfig_key48_label	
+TEXT	3348	keyconfig_key49_label	
+TEXT	3349	keyconfig_key50_label	
+TEXT	3350	keyconfig_key51_label	
+TEXT	3351	keyconfig_key52_label	
+TEXT	3352	keyconfig_key53_label	
+TEXT	3353	keyconfig_key54_label	
+TEXT	3354	keyconfig_key55_label	
+TEXT	3355	keyconfig_key56_label	
+TEXT	3356	keyconfig_key57_label	
+TEXT	3357	keyconfig_key58_label	
+TEXT	3358	keyconfig_key59_label	
+TEXT	3359	keyconfig_key60_label	
+TEXT	3360	keyconfig_key61_label	
+TEXT	3361	keyconfig_key62_label	
+TEXT	3362	keyconfig_key63_label	
+TEXT	3363	keyconfig_key64_label	
+TEXT	3400	keyconfig_key1_keyboard	
+TEXT	3401	keyconfig_key2_keyboard	
+TEXT	3402	keyconfig_key3_keyboard	
+TEXT	3403	keyconfig_key4_keyboard	
+TEXT	3404	keyconfig_key5_keyboard	
+TEXT	3405	keyconfig_key6_keyboard	
+TEXT	3406	keyconfig_key7_keyboard	
+TEXT	3407	keyconfig_key8_keyboard	
+TEXT	3408	keyconfig_key9_keyboard	
+TEXT	3409	keyconfig_key10_keyboard	
+TEXT	3410	keyconfig_key11_keyboard	
+TEXT	3411	keyconfig_key12_keyboard	
+TEXT	3412	keyconfig_key13_keyboard	
+TEXT	3413	keyconfig_key14_keyboard	
+TEXT	3414	keyconfig_key15_keyboard	
+TEXT	3415	keyconfig_key16_keyboard	
+TEXT	3416	keyconfig_key17_keyboard	
+TEXT	3417	keyconfig_key18_keyboard	
+TEXT	3418	keyconfig_key19_keyboard	
+TEXT	3419	keyconfig_key20_keyboard	
+TEXT	3420	keyconfig_key21_keyboard	
+TEXT	3421	keyconfig_key22_keyboard	
+TEXT	3422	keyconfig_key23_keyboard	
+TEXT	3423	keyconfig_key24_keyboard	
+TEXT	3424	keyconfig_key25_keyboard	
+TEXT	3425	keyconfig_key26_keyboard	
+TEXT	3426	keyconfig_key27_keyboard	
+TEXT	3427	keyconfig_key28_keyboard	
+TEXT	3428	keyconfig_key29_keyboard	
+TEXT	3429	keyconfig_key30_keyboard	
+TEXT	3430	keyconfig_key31_keyboard	
+TEXT	3431	keyconfig_key32_keyboard	
+TEXT	3432	keyconfig_key33_keyboard	
+TEXT	3433	keyconfig_key34_keyboard	
+TEXT	3434	keyconfig_key35_keyboard	
+TEXT	3435	keyconfig_key36_keyboard	
+TEXT	3436	keyconfig_key37_keyboard	
+TEXT	3437	keyconfig_key38_keyboard	
+TEXT	3438	keyconfig_key39_keyboard	
+TEXT	3439	keyconfig_key40_keyboard	
+TEXT	3440	keyconfig_key41_keyboard	
+TEXT	3441	keyconfig_key42_keyboard	
+TEXT	3442	keyconfig_key43_keyboard	
+TEXT	3443	keyconfig_key44_keyboard	
+TEXT	3444	keyconfig_key45_keyboard	
+TEXT	3445	keyconfig_key46_keyboard	
+TEXT	3446	keyconfig_key47_keyboard	
+TEXT	3447	keyconfig_key48_keyboard	
+TEXT	3448	keyconfig_key49_keyboard	
+TEXT	3449	keyconfig_key50_keyboard	
+TEXT	3450	keyconfig_key51_keyboard	
+TEXT	3451	keyconfig_key52_keyboard	
+TEXT	3452	keyconfig_key53_keyboard	
+TEXT	3453	keyconfig_key54_keyboard	
+TEXT	3454	keyconfig_key55_keyboard	
+TEXT	3455	keyconfig_key56_keyboard	
+TEXT	3456	keyconfig_key57_keyboard	
+TEXT	3457	keyconfig_key58_keyboard	
+TEXT	3458	keyconfig_key59_keyboard	
+TEXT	3459	keyconfig_key60_keyboard	
+TEXT	3460	keyconfig_key61_keyboard	
+TEXT	3461	keyconfig_key62_keyboard	
+TEXT	3462	keyconfig_key63_keyboard	
+TEXT	3463	keyconfig_key64_keyboard	
+TEXT	3500	keyconfig_key1_controller1	
+TEXT	3501	keyconfig_key2_controller1	
+TEXT	3502	keyconfig_key3_controller1	
+TEXT	3503	keyconfig_key4_controller1	
+TEXT	3504	keyconfig_key5_controller1	
+TEXT	3505	keyconfig_key6_controller1	
+TEXT	3506	keyconfig_key7_controller1	
+TEXT	3507	keyconfig_key8_controller1	
+TEXT	3508	keyconfig_key9_controller1	
+TEXT	3509	keyconfig_key10_controller1	
+TEXT	3510	keyconfig_key11_controller1	
+TEXT	3511	keyconfig_key12_controller1	
+TEXT	3512	keyconfig_key13_controller1	
+TEXT	3513	keyconfig_key14_controller1	
+TEXT	3514	keyconfig_key15_controller1	
+TEXT	3515	keyconfig_key16_controller1	
+TEXT	3516	keyconfig_key17_controller1	
+TEXT	3517	keyconfig_key18_controller1	
+TEXT	3518	keyconfig_key19_controller1	
+TEXT	3519	keyconfig_key20_controller1	
+TEXT	3520	keyconfig_key21_controller1	
+TEXT	3521	keyconfig_key22_controller1	
+TEXT	3522	keyconfig_key23_controller1	
+TEXT	3523	keyconfig_key24_controller1	
+TEXT	3524	keyconfig_key25_controller1	
+TEXT	3525	keyconfig_key26_controller1	
+TEXT	3526	keyconfig_key27_controller1	
+TEXT	3527	keyconfig_key28_controller1	
+TEXT	3528	keyconfig_key29_controller1	
+TEXT	3529	keyconfig_key30_controller1	
+TEXT	3530	keyconfig_key31_controller1	
+TEXT	3531	keyconfig_key32_controller1	
+TEXT	3532	keyconfig_key33_controller1	
+TEXT	3533	keyconfig_key34_controller1	
+TEXT	3534	keyconfig_key35_controller1	
+TEXT	3535	keyconfig_key36_controller1	
+TEXT	3536	keyconfig_key37_controller1	
+TEXT	3537	keyconfig_key38_controller1	
+TEXT	3538	keyconfig_key39_controller1	
+TEXT	3539	keyconfig_key40_controller1	
+TEXT	3540	keyconfig_key41_controller1	
+TEXT	3541	keyconfig_key42_controller1	
+TEXT	3542	keyconfig_key43_controller1	
+TEXT	3543	keyconfig_key44_controller1	
+TEXT	3544	keyconfig_key45_controller1	
+TEXT	3545	keyconfig_key46_controller1	
+TEXT	3546	keyconfig_key47_controller1	
+TEXT	3547	keyconfig_key48_controller1	
+TEXT	3548	keyconfig_key49_controller1	
+TEXT	3549	keyconfig_key50_controller1	
+TEXT	3550	keyconfig_key51_controller1	
+TEXT	3551	keyconfig_key52_controller1	
+TEXT	3552	keyconfig_key53_controller1	
+TEXT	3553	keyconfig_key54_controller1	
+TEXT	3554	keyconfig_key55_controller1	
+TEXT	3555	keyconfig_key56_controller1	
+TEXT	3556	keyconfig_key57_controller1	
+TEXT	3557	keyconfig_key58_controller1	
+TEXT	3558	keyconfig_key59_controller1	
+TEXT	3559	keyconfig_key60_controller1	
+TEXT	3560	keyconfig_key61_controller1	
+TEXT	3561	keyconfig_key62_controller1	
+TEXT	3562	keyconfig_key63_controller1	
+TEXT	3563	keyconfig_key64_controller1	
+TEXT	3600	keyconfig_key1_controller2	
+TEXT	3601	keyconfig_key2_controller2	
+TEXT	3602	keyconfig_key3_controller2	
+TEXT	3603	keyconfig_key4_controller2	
+TEXT	3604	keyconfig_key5_controller2	
+TEXT	3605	keyconfig_key6_controller2	
+TEXT	3606	keyconfig_key7_controller2	
+TEXT	3607	keyconfig_key8_controller2	
+TEXT	3608	keyconfig_key9_controller2	
+TEXT	3609	keyconfig_key10_controller2	
+TEXT	3610	keyconfig_key11_controller2	
+TEXT	3611	keyconfig_key12_controller2	
+TEXT	3612	keyconfig_key13_controller2	
+TEXT	3613	keyconfig_key14_controller2	
+TEXT	3614	keyconfig_key15_controller2	
+TEXT	3615	keyconfig_key16_controller2	
+TEXT	3616	keyconfig_key17_controller2	
+TEXT	3617	keyconfig_key18_controller2	
+TEXT	3618	keyconfig_key19_controller2	
+TEXT	3619	keyconfig_key20_controller2	
+TEXT	3620	keyconfig_key21_controller2	
+TEXT	3621	keyconfig_key22_controller2	
+TEXT	3622	keyconfig_key23_controller2	
+TEXT	3623	keyconfig_key24_controller2	
+TEXT	3624	keyconfig_key25_controller2	
+TEXT	3625	keyconfig_key26_controller2	
+TEXT	3626	keyconfig_key27_controller2	
+TEXT	3627	keyconfig_key28_controller2	
+TEXT	3628	keyconfig_key29_controller2	
+TEXT	3629	keyconfig_key30_controller2	
+TEXT	3630	keyconfig_key31_controller2	
+TEXT	3631	keyconfig_key32_controller2	
+TEXT	3632	keyconfig_key33_controller2	
+TEXT	3633	keyconfig_key34_controller2	
+TEXT	3634	keyconfig_key35_controller2	
+TEXT	3635	keyconfig_key36_controller2	
+TEXT	3636	keyconfig_key37_controller2	
+TEXT	3637	keyconfig_key38_controller2	
+TEXT	3638	keyconfig_key39_controller2	
+TEXT	3639	keyconfig_key40_controller2	
+TEXT	3640	keyconfig_key41_controller2	
+TEXT	3641	keyconfig_key42_controller2	
+TEXT	3642	keyconfig_key43_controller2	
+TEXT	3643	keyconfig_key44_controller2	
+TEXT	3644	keyconfig_key45_controller2	
+TEXT	3645	keyconfig_key46_controller2	
+TEXT	3646	keyconfig_key47_controller2	
+TEXT	3647	keyconfig_key48_controller2	
+TEXT	3648	keyconfig_key49_controller2	
+TEXT	3649	keyconfig_key50_controller2	
+TEXT	3650	keyconfig_key51_controller2	
+TEXT	3651	keyconfig_key52_controller2	
+TEXT	3652	keyconfig_key53_controller2	
+TEXT	3653	keyconfig_key54_controller2	
+TEXT	3654	keyconfig_key55_controller2	
+TEXT	3655	keyconfig_key56_controller2	
+TEXT	3656	keyconfig_key57_controller2	
+TEXT	3657	keyconfig_key58_controller2	
+TEXT	3658	keyconfig_key59_controller2	
+TEXT	3659	keyconfig_key60_controller2	
+TEXT	3660	keyconfig_key61_controller2	
+TEXT	3661	keyconfig_key62_controller2	
+TEXT	3662	keyconfig_key63_controller2	
+TEXT	3663	keyconfig_key64_controller2	
+TEXT	3700	keyconfig_key1_midi	
+TEXT	3701	keyconfig_key2_midi	
+TEXT	3702	keyconfig_key3_midi	
+TEXT	3703	keyconfig_key4_midi	
+TEXT	3704	keyconfig_key5_midi	
+TEXT	3705	keyconfig_key6_midi	
+TEXT	3706	keyconfig_key7_midi	
+TEXT	3707	keyconfig_key8_midi	
+TEXT	3708	keyconfig_key9_midi	
+TEXT	3709	keyconfig_key10_midi	
+TEXT	3710	keyconfig_key11_midi	
+TEXT	3711	keyconfig_key12_midi	
+TEXT	3712	keyconfig_key13_midi	
+TEXT	3713	keyconfig_key14_midi	
+TEXT	3714	keyconfig_key15_midi	
+TEXT	3715	keyconfig_key16_midi	
+TEXT	3716	keyconfig_key17_midi	
+TEXT	3717	keyconfig_key18_midi	
+TEXT	3718	keyconfig_key19_midi	
+TEXT	3719	keyconfig_key20_midi	
+TEXT	3720	keyconfig_key21_midi	
+TEXT	3721	keyconfig_key22_midi	
+TEXT	3722	keyconfig_key23_midi	
+TEXT	3723	keyconfig_key24_midi	
+TEXT	3724	keyconfig_key25_midi	
+TEXT	3725	keyconfig_key26_midi	
+TEXT	3726	keyconfig_key27_midi	
+TEXT	3727	keyconfig_key28_midi	
+TEXT	3728	keyconfig_key29_midi	
+TEXT	3729	keyconfig_key30_midi	
+TEXT	3730	keyconfig_key31_midi	
+TEXT	3731	keyconfig_key32_midi	
+TEXT	3732	keyconfig_key33_midi	
+TEXT	3733	keyconfig_key34_midi	
+TEXT	3734	keyconfig_key35_midi	
+TEXT	3735	keyconfig_key36_midi	
+TEXT	3736	keyconfig_key37_midi	
+TEXT	3737	keyconfig_key38_midi	
+TEXT	3738	keyconfig_key39_midi	
+TEXT	3739	keyconfig_key40_midi	
+TEXT	3740	keyconfig_key41_midi	
+TEXT	3741	keyconfig_key42_midi	
+TEXT	3742	keyconfig_key43_midi	
+TEXT	3743	keyconfig_key44_midi	
+TEXT	3744	keyconfig_key45_midi	
+TEXT	3745	keyconfig_key46_midi	
+TEXT	3746	keyconfig_key47_midi	
+TEXT	3747	keyconfig_key48_midi	
+TEXT	3748	keyconfig_key49_midi	
+TEXT	3749	keyconfig_key50_midi	
+TEXT	3750	keyconfig_key51_midi	
+TEXT	3751	keyconfig_key52_midi	
+TEXT	3752	keyconfig_key53_midi	
+TEXT	3753	keyconfig_key54_midi	
+TEXT	3754	keyconfig_key55_midi	
+TEXT	3755	keyconfig_key56_midi	
+TEXT	3756	keyconfig_key57_midi	
+TEXT	3757	keyconfig_key58_midi	
+TEXT	3758	keyconfig_key59_midi	
+TEXT	3759	keyconfig_key60_midi	
+TEXT	3760	keyconfig_key61_midi	
+TEXT	3761	keyconfig_key62_midi	
+TEXT	3762	keyconfig_key63_midi	
+TEXT	3763	keyconfig_key64_midi	
+TEXT		key1	
+TEXT		key10	
+TEXT		key11	
+TEXT		key12	
+TEXT		key13	
+TEXT		key14	
+TEXT		key15	
+TEXT		key16	
+TEXT		key17	
+TEXT		key18	
+TEXT		key19	
+TEXT		key2	
+TEXT		key20	
+TEXT		key21	
+TEXT		key22	
+TEXT		key23	
+TEXT		key24	
+TEXT		key25	
+TEXT		key26	
+TEXT		key27	
+TEXT		key28	
+TEXT		key29	
+TEXT		key3	
+TEXT		key30	
+TEXT		key31	
+TEXT		key32	
+TEXT		key33	
+TEXT		key34	
+TEXT		key35	
+TEXT		key36	
+TEXT		key37	
+TEXT		key38	
+TEXT		key39	
+TEXT		key4	
+TEXT		key40	
+TEXT		key41	
+TEXT		key42	
+TEXT		key43	
+TEXT		key44	
+TEXT		key45	
+TEXT		key46	
+TEXT		key47	
+TEXT		key48	
+TEXT		key49	
+TEXT		key5	
+TEXT		key50	
+TEXT		key51	
+TEXT		key52	
+TEXT		key53	
+TEXT		key54	
+TEXT		key6	
+TEXT		key7	
+TEXT		key8	
+TEXT		key9	
+IMAGE_INDEX	1	panel1	
+IMAGE_INDEX	2	panel2	
+IMAGE_INDEX	3	panel3	
+IMAGE_INDEX	4	panel4	
+IMAGE_INDEX	5	panel5	
+IMAGE_INDEX	6	panel6	
+IMAGE_INDEX	7	panel7	
+IMAGE_INDEX	10	difficulty	
+IMAGE_INDEX	11	mode	
+IMAGE_INDEX	12	sort	
+IMAGE_INDEX	20	effect0_type	
+IMAGE_INDEX	21	effect1_type	
+IMAGE_INDEX	22	effect2_type	
+IMAGE_INDEX	23	effect0	
+IMAGE_INDEX	24	effect1	
+IMAGE_INDEX	25	effect2	
+IMAGE_INDEX	26	effect0_target	
+IMAGE_INDEX	27	effect1_target	
+IMAGE_INDEX	28	effect2_target	
+IMAGE_INDEX	29	equalizer	
+IMAGE_INDEX	40	gaugetype_1p	
+IMAGE_INDEX	41	gaugetype_2p	
+IMAGE_INDEX	42	option_1p	
+IMAGE_INDEX	43	option_2p	
+IMAGE_INDEX	50	note_visibility1p	
+IMAGE_INDEX	51	note_visibility2p	
+IMAGE_INDEX	54	option_dp	
+IMAGE_INDEX	55	hsfix	
+IMAGE_INDEX	56	battle	
+IMAGE_INDEX	61	option_target1_1p	
+IMAGE_INDEX	62	option_target1_2p	
+IMAGE_INDEX	63	option_target1_dp	
+IMAGE_INDEX	72	bga	
+IMAGE_INDEX	75	notesdisplaytimingautoadjust	
+IMAGE_INDEX	78	gaugeautoshift	
+IMAGE_INDEX	80	screen_mode	
+IMAGE_INDEX	82	vsync	
+IMAGE_INDEX	89	favorite_song	
+IMAGE_INDEX	90	favorite_chart	
+IMAGE_INDEX	101	keyconfig_target1	alias
+IMAGE_INDEX	102	keyconfig_target2	alias
+IMAGE_INDEX	103	keyconfig_target3	alias
+IMAGE_INDEX	104	keyconfig_target4	alias
+IMAGE_INDEX	105	keyconfig_target5	alias
+IMAGE_INDEX	106	keyconfig_target6	alias
+IMAGE_INDEX	107	keyconfig_target7	alias
+IMAGE_INDEX	108	keyconfig_target8	alias
+IMAGE_INDEX	109	keyconfig_target9	alias
+IMAGE_INDEX	110	keyconfig_target10	alias
+IMAGE_INDEX	111	keyconfig_target11	alias
+IMAGE_INDEX	112	keyconfig_target12	alias
+IMAGE_INDEX	113	keyconfig_target13	alias
+IMAGE_INDEX	121	keyconfig_target14	alias
+IMAGE_INDEX	122	keyconfig_target15	alias
+IMAGE_INDEX	123	keyconfig_target16	alias
+IMAGE_INDEX	124	keyconfig_target17	alias
+IMAGE_INDEX	125	keyconfig_target18	alias
+IMAGE_INDEX	126	keyconfig_target19	alias
+IMAGE_INDEX	127	keyconfig_target20	alias
+IMAGE_INDEX	128	keyconfig_target21	alias
+IMAGE_INDEX	129	keyconfig_target22	alias
+IMAGE_INDEX	130	keyconfig_target23	alias
+IMAGE_INDEX	131	keyconfig_target24	alias
+IMAGE_INDEX	132	keyconfig_target25	alias
+IMAGE_INDEX	133	keyconfig_target26	alias
+IMAGE_INDEX	140	keyconfig_cursor_7key	alias
+IMAGE_INDEX	141	keyconfig_cursor_9key	alias
+IMAGE_INDEX	142	keyconfig_cursor_5key	alias
+IMAGE_INDEX	143	keyconfig_mode	alias
+IMAGE_INDEX	150	keyconfig_slot1	alias
+IMAGE_INDEX	151	keyconfig_slot2	alias
+IMAGE_INDEX	152	keyconfig_slot3	alias
+IMAGE_INDEX	153	keyconfig_slot4	alias
+IMAGE_INDEX	154	keyconfig_slot5	alias
+IMAGE_INDEX	155	keyconfig_slot6	alias
+IMAGE_INDEX	156	keyconfig_slot7	alias
+IMAGE_INDEX	157	keyconfig_slot8	alias
+IMAGE_INDEX	170	skinselect_7key	alias
+IMAGE_INDEX	171	skinselect_5key	alias
+IMAGE_INDEX	172	skinselect_14key	alias
+IMAGE_INDEX	173	skinselect_10key	alias
+IMAGE_INDEX	174	skinselect_9key	alias
+IMAGE_INDEX	175	skinselect_music_select	alias
+IMAGE_INDEX	176	skinselect_decide	alias
+IMAGE_INDEX	177	skinselect_result	alias
+IMAGE_INDEX	178	skinselect_key_config	alias
+IMAGE_INDEX	179	skinselect_skin_select	alias
+IMAGE_INDEX	180	skinselect_sound_set	alias
+IMAGE_INDEX	181	skinselect_theme	alias
+IMAGE_INDEX	182	skinselect_battle7	alias
+IMAGE_INDEX	183	skinselect_battle5	alias
+IMAGE_INDEX	184	skinselect_battle9	alias
+IMAGE_INDEX	185	skinselect_course_result	alias
+IMAGE_INDEX	301	customjudge	
+IMAGE_INDEX	302	assist_constant	
+IMAGE_INDEX	303	showjudgearea	
+IMAGE_INDEX	304	assist_legacy	
+IMAGE_INDEX	305	markprocessednote	
+IMAGE_INDEX	306	bpmguide	
+IMAGE_INDEX	307	assist_nomine	
+IMAGE_INDEX	308	lnmode	
+IMAGE_INDEX	321	autosave_replay1	
+IMAGE_INDEX	322	autosave_replay2	
+IMAGE_INDEX	323	autosave_replay3	
+IMAGE_INDEX	324	autosave_replay4	
+IMAGE_INDEX	330	lanecover	
+IMAGE_INDEX	331	lift	
+IMAGE_INDEX	332	hidden	
+IMAGE_INDEX	340	judgealgorithm	
+IMAGE_INDEX	341	bottomshiftablegauge	
+IMAGE_INDEX	342	hispeedautoadjust	
+IMAGE_INDEX	343	guidese	
+IMAGE_INDEX	350	extranotedepth	
+IMAGE_INDEX	351	minemode	
+IMAGE_INDEX	352	scrollmode	
+IMAGE_INDEX	353	longnotemode	
+IMAGE_INDEX	355	keymode_convert	
+IMAGE_INDEX	356	double_mirror_scratch	
+IMAGE_INDEX	357	random_luck	
+IMAGE_INDEX	360	seventonine_pattern	
+IMAGE_INDEX	361	seventonine_type	
+IMAGE_INDEX	370	cleartype	
+IMAGE_INDEX	371	cleartype_target	
+IMAGE_INDEX	380	playertype_ranking1	
+IMAGE_INDEX	381	playertype_ranking2	
+IMAGE_INDEX	382	playertype_ranking3	
+IMAGE_INDEX	383	playertype_ranking4	
+IMAGE_INDEX	384	playertype_ranking5	
+IMAGE_INDEX	385	playertype_ranking6	
+IMAGE_INDEX	386	playertype_ranking7	
+IMAGE_INDEX	386	skinselect_24key	alias
+IMAGE_INDEX	387	playertype_ranking8	
+IMAGE_INDEX	387	skinselect_24key_double	alias
+IMAGE_INDEX	388	playertype_ranking9	
+IMAGE_INDEX	388	skinselect_24key_battle	alias
+IMAGE_INDEX	389	playertype_ranking10	
+IMAGE_INDEX	390	cleartype_ranking1	
+IMAGE_INDEX	391	cleartype_ranking2	
+IMAGE_INDEX	392	cleartype_ranking3	
+IMAGE_INDEX	393	cleartype_ranking4	
+IMAGE_INDEX	394	cleartype_ranking5	
+IMAGE_INDEX	395	cleartype_ranking6	
+IMAGE_INDEX	396	cleartype_ranking7	
+IMAGE_INDEX	397	cleartype_ranking8	
+IMAGE_INDEX	398	cleartype_ranking9	
+IMAGE_INDEX	399	cleartype_ranking10	
+IMAGE_INDEX	400	constant	
+IMAGE_INDEX	450	pattern_1p_1	
+IMAGE_INDEX	451	pattern_1p_2	
+IMAGE_INDEX	452	pattern_1p_3	
+IMAGE_INDEX	453	pattern_1p_4	
+IMAGE_INDEX	454	pattern_1p_5	
+IMAGE_INDEX	455	pattern_1p_6	
+IMAGE_INDEX	456	pattern_1p_7	
+IMAGE_INDEX	457	pattern_1p_8	
+IMAGE_INDEX	458	pattern_1p_9	
+IMAGE_INDEX	459	pattern_1p_SCR	
+IMAGE_INDEX	460	pattern_2p_1	
+IMAGE_INDEX	461	pattern_2p_2	
+IMAGE_INDEX	462	pattern_2p_3	
+IMAGE_INDEX	463	pattern_2p_4	
+IMAGE_INDEX	464	pattern_2p_5	
+IMAGE_INDEX	465	pattern_2p_6	
+IMAGE_INDEX	466	pattern_2p_7	
+IMAGE_INDEX	469	pattern_2p_SCR	
+IMAGE_INDEX	500	judge_index_500	
+IMAGE_INDEX	501	judge_index_501	
+IMAGE_INDEX	502	judge_index_502	
+IMAGE_INDEX	503	judge_index_503	
+IMAGE_INDEX	504	judge_index_504	
+IMAGE_INDEX	505	judge_index_505	
+IMAGE_INDEX	506	judge_index_506	
+IMAGE_INDEX	507	judge_index_507	
+IMAGE_INDEX	508	judge_index_508	
+IMAGE_INDEX	509	judge_index_509	
+IMAGE_INDEX	510	judge_index_510	
+IMAGE_INDEX	511	judge_index_511	
+IMAGE_INDEX	512	judge_index_512	
+IMAGE_INDEX	513	judge_index_513	
+IMAGE_INDEX	514	judge_index_514	
+IMAGE_INDEX	515	judge_index_515	
+IMAGE_INDEX	516	judge_index_516	
+IMAGE_INDEX	517	judge_index_517	
+IMAGE_INDEX	518	judge_index_518	
+IMAGE_INDEX	519	judge_index_519	
+IMAGE_INDEX	1510	judge_index_1510	
+IMAGE_INDEX	1511	judge_index_1511	
+IMAGE_INDEX	1512	judge_index_1512	
+IMAGE_INDEX	1513	judge_index_1513	
+IMAGE_INDEX	1514	judge_index_1514	
+IMAGE_INDEX	1515	judge_index_1515	
+IMAGE_INDEX	1516	judge_index_1516	
+IMAGE_INDEX	1517	judge_index_1517	
+IMAGE_INDEX	1518	judge_index_1518	
+IMAGE_INDEX	1519	judge_index_1519	
+IMAGE_INDEX	1520	judge_index_1520	
+IMAGE_INDEX	1521	judge_index_1521	
+IMAGE_INDEX	1522	judge_index_1522	
+IMAGE_INDEX	1523	judge_index_1523	
+IMAGE_INDEX	1524	judge_index_1524	
+IMAGE_INDEX	1525	judge_index_1525	
+IMAGE_INDEX	1526	judge_index_1526	
+IMAGE_INDEX	1527	judge_index_1527	
+IMAGE_INDEX	1528	judge_index_1528	
+IMAGE_INDEX	1529	judge_index_1529	
+IMAGE_INDEX	1530	judge_index_1530	
+IMAGE_INDEX	1531	judge_index_1531	
+IMAGE_INDEX	1532	judge_index_1532	
+IMAGE_INDEX	1533	judge_index_1533	
+IMAGE_INDEX	1534	judge_index_1534	
+IMAGE_INDEX	1535	judge_index_1535	
+IMAGE_INDEX	1536	judge_index_1536	
+IMAGE_INDEX	1537	judge_index_1537	
+IMAGE_INDEX	1538	judge_index_1538	
+IMAGE_INDEX	1539	judge_index_1539	
+IMAGE_INDEX	1540	judge_index_1540	
+IMAGE_INDEX	1541	judge_index_1541	
+IMAGE_INDEX	1542	judge_index_1542	
+IMAGE_INDEX	1543	judge_index_1543	
+IMAGE_INDEX	1544	judge_index_1544	
+IMAGE_INDEX	1545	judge_index_1545	
+IMAGE_INDEX	1546	judge_index_1546	
+IMAGE_INDEX	1547	judge_index_1547	
+IMAGE_INDEX	1548	judge_index_1548	
+IMAGE_INDEX	1549	judge_index_1549	
+IMAGE_INDEX	1550	judge_index_1550	
+IMAGE_INDEX	1551	judge_index_1551	
+IMAGE_INDEX	1552	judge_index_1552	
+IMAGE_INDEX	1553	judge_index_1553	
+IMAGE_INDEX	1554	judge_index_1554	
+IMAGE_INDEX	1555	judge_index_1555	
+IMAGE_INDEX	1556	judge_index_1556	
+IMAGE_INDEX	1557	judge_index_1557	
+IMAGE_INDEX	1558	judge_index_1558	
+IMAGE_INDEX	1559	judge_index_1559	
+IMAGE_INDEX	1560	judge_index_1560	
+IMAGE_INDEX	1561	judge_index_1561	
+IMAGE_INDEX	1562	judge_index_1562	
+IMAGE_INDEX	1563	judge_index_1563	
+IMAGE_INDEX	1564	judge_index_1564	
+IMAGE_INDEX	1565	judge_index_1565	
+IMAGE_INDEX	1566	judge_index_1566	
+IMAGE_INDEX	1567	judge_index_1567	
+IMAGE_INDEX	1568	judge_index_1568	
+IMAGE_INDEX	1569	judge_index_1569	
+IMAGE_INDEX	1570	judge_index_1570	
+IMAGE_INDEX	1571	judge_index_1571	
+IMAGE_INDEX	1572	judge_index_1572	
+IMAGE_INDEX	1573	judge_index_1573	
+IMAGE_INDEX	1574	judge_index_1574	
+IMAGE_INDEX	1575	judge_index_1575	
+IMAGE_INDEX	1576	judge_index_1576	
+IMAGE_INDEX	1577	judge_index_1577	
+IMAGE_INDEX	1578	judge_index_1578	
+IMAGE_INDEX	1579	judge_index_1579	
+IMAGE_INDEX	1580	judge_index_1580	
+IMAGE_INDEX	1581	judge_index_1581	
+IMAGE_INDEX	1582	judge_index_1582	
+IMAGE_INDEX	1583	judge_index_1583	
+IMAGE_INDEX	1584	judge_index_1584	
+IMAGE_INDEX	1585	judge_index_1585	
+IMAGE_INDEX	1586	judge_index_1586	
+IMAGE_INDEX	1587	judge_index_1587	
+IMAGE_INDEX	1588	judge_index_1588	
+IMAGE_INDEX	1589	judge_index_1589	
+IMAGE_INDEX	1590	judge_index_1590	
+IMAGE_INDEX	1591	judge_index_1591	
+IMAGE_INDEX	1592	judge_index_1592	
+IMAGE_INDEX	1593	judge_index_1593	
+IMAGE_INDEX	1594	judge_index_1594	
+IMAGE_INDEX	1595	judge_index_1595	
+IMAGE_INDEX	1596	judge_index_1596	
+IMAGE_INDEX	1597	judge_index_1597	
+IMAGE_INDEX	1598	judge_index_1598	
+IMAGE_INDEX	1599	judge_index_1599	
+IMAGE_INDEX	1600	judge_index_1600	
+IMAGE_INDEX	1601	judge_index_1601	
+IMAGE_INDEX	1602	judge_index_1602	
+IMAGE_INDEX	1603	judge_index_1603	
+IMAGE_INDEX	1604	judge_index_1604	
+IMAGE_INDEX	1605	judge_index_1605	
+IMAGE_INDEX	1606	judge_index_1606	
+IMAGE_INDEX	1607	judge_index_1607	
+IMAGE_INDEX	1608	judge_index_1608	
+IMAGE_INDEX	1609	judge_index_1609	
+IMAGE_INDEX	1610	judge_index_1610	
+IMAGE_INDEX	1611	judge_index_1611	
+IMAGE_INDEX	1612	judge_index_1612	
+IMAGE_INDEX	1613	judge_index_1613	
+IMAGE_INDEX	1614	judge_index_1614	
+IMAGE_INDEX	1615	judge_index_1615	
+IMAGE_INDEX	1616	judge_index_1616	
+IMAGE_INDEX	1617	judge_index_1617	
+IMAGE_INDEX	1618	judge_index_1618	
+IMAGE_INDEX	1619	judge_index_1619	
+IMAGE_INDEX	1620	judge_index_1620	
+IMAGE_INDEX	1621	judge_index_1621	
+IMAGE_INDEX	1622	judge_index_1622	
+IMAGE_INDEX	1623	judge_index_1623	
+IMAGE_INDEX	1624	judge_index_1624	
+IMAGE_INDEX	1625	judge_index_1625	
+IMAGE_INDEX	1626	judge_index_1626	
+IMAGE_INDEX	1627	judge_index_1627	
+IMAGE_INDEX	1628	judge_index_1628	
+IMAGE_INDEX	1629	judge_index_1629	
+IMAGE_INDEX	1630	judge_index_1630	
+IMAGE_INDEX	1631	judge_index_1631	
+IMAGE_INDEX	1632	judge_index_1632	
+IMAGE_INDEX	1633	judge_index_1633	
+IMAGE_INDEX	1634	judge_index_1634	
+IMAGE_INDEX	1635	judge_index_1635	
+IMAGE_INDEX	1636	judge_index_1636	
+IMAGE_INDEX	1637	judge_index_1637	
+IMAGE_INDEX	1638	judge_index_1638	
+IMAGE_INDEX	1639	judge_index_1639	
+IMAGE_INDEX	1640	judge_index_1640	
+IMAGE_INDEX	1641	judge_index_1641	
+IMAGE_INDEX	1642	judge_index_1642	
+IMAGE_INDEX	1643	judge_index_1643	
+IMAGE_INDEX	1644	judge_index_1644	
+IMAGE_INDEX	1645	judge_index_1645	
+IMAGE_INDEX	1646	judge_index_1646	
+IMAGE_INDEX	1647	judge_index_1647	
+IMAGE_INDEX	1648	judge_index_1648	
+IMAGE_INDEX	1649	judge_index_1649	
+IMAGE_INDEX	1650	judge_index_1650	
+IMAGE_INDEX	1651	judge_index_1651	
+IMAGE_INDEX	1652	judge_index_1652	
+IMAGE_INDEX	1653	judge_index_1653	
+IMAGE_INDEX	1654	judge_index_1654	
+IMAGE_INDEX	1655	judge_index_1655	
+IMAGE_INDEX	1656	judge_index_1656	
+IMAGE_INDEX	1657	judge_index_1657	
+IMAGE_INDEX	1658	judge_index_1658	
+IMAGE_INDEX	1659	judge_index_1659	
+IMAGE_INDEX	1660	judge_index_1660	
+IMAGE_INDEX	1661	judge_index_1661	
+IMAGE_INDEX	1662	judge_index_1662	
+IMAGE_INDEX	1663	judge_index_1663	
+IMAGE_INDEX	1664	judge_index_1664	
+IMAGE_INDEX	1665	judge_index_1665	
+IMAGE_INDEX	1666	judge_index_1666	
+IMAGE_INDEX	1667	judge_index_1667	
+IMAGE_INDEX	1668	judge_index_1668	
+IMAGE_INDEX	1669	judge_index_1669	
+IMAGE_INDEX	1670	judge_index_1670	
+IMAGE_INDEX	1671	judge_index_1671	
+IMAGE_INDEX	1672	judge_index_1672	
+IMAGE_INDEX	1673	judge_index_1673	
+IMAGE_INDEX	1674	judge_index_1674	
+IMAGE_INDEX	1675	judge_index_1675	
+IMAGE_INDEX	1676	judge_index_1676	
+IMAGE_INDEX	1677	judge_index_1677	
+IMAGE_INDEX	1678	judge_index_1678	
+IMAGE_INDEX	1679	judge_index_1679	
+IMAGE_INDEX	1680	judge_index_1680	
+IMAGE_INDEX	1681	judge_index_1681	
+IMAGE_INDEX	1682	judge_index_1682	
+IMAGE_INDEX	1683	judge_index_1683	
+IMAGE_INDEX	1684	judge_index_1684	
+IMAGE_INDEX	1685	judge_index_1685	
+IMAGE_INDEX	1686	judge_index_1686	
+IMAGE_INDEX	1687	judge_index_1687	
+IMAGE_INDEX	1688	judge_index_1688	
+IMAGE_INDEX	1689	judge_index_1689	
+IMAGE_INDEX	1690	judge_index_1690	
+IMAGE_INDEX	1691	judge_index_1691	
+IMAGE_INDEX	1692	judge_index_1692	
+IMAGE_INDEX	1693	judge_index_1693	
+IMAGE_INDEX	1694	judge_index_1694	
+IMAGE_INDEX	1695	judge_index_1695	
+IMAGE_INDEX	1696	judge_index_1696	
+IMAGE_INDEX	1697	judge_index_1697	
+IMAGE_INDEX	1698	judge_index_1698	
+IMAGE_INDEX	1699	judge_index_1699	
+EVENT	1	panel1	
+EVENT	2	panel2	
+EVENT	3	panel3	
+EVENT	4	panel4	
+EVENT	5	panel5	
+EVENT	6	panel6	
+EVENT	7	panel7	
+EVENT	10	difficulty	
+EVENT	11	mode	
+EVENT	12	sort	
+EVENT	13	keyconfig	
+EVENT	14	skinconfig	
+EVENT	15	play	
+EVENT	16	autoplay	
+EVENT	17	open_document	
+EVENT	19	replay1	
+EVENT	20	effect0_type	
+EVENT	21	effect1_type	
+EVENT	22	effect2_type	
+EVENT	23	effect0	
+EVENT	24	effect1	
+EVENT	25	effect2	
+EVENT	26	effect0_target	
+EVENT	27	effect1_target	
+EVENT	28	effect2_target	
+EVENT	29	equalizer	
+EVENT	40	gauge1p	
+EVENT	41	gauge2p	
+EVENT	42	option1p	
+EVENT	43	option2p	
+EVENT	50	note_visibility1p	
+EVENT	51	note_visibility2p	
+EVENT	54	optiondp	
+EVENT	55	hsfix	
+EVENT	56	battle	
+EVENT	57	hispeed1p	
+EVENT	58	hispeed2p	
+EVENT	59	duration1p	
+EVENT	72	bga	
+EVENT	73	bgaexpand	
+EVENT	74	notesdisplaytiming	
+EVENT	75	notesdisplaytimingautoadjust	
+EVENT	77	target	
+EVENT	78	gaugeautoshift	
+EVENT	79	rival	
+EVENT	80	screen_mode	
+EVENT	82	vsync	
+EVENT	88	review_reactions	
+EVENT	89	favorite_song	
+EVENT	90	favorite_chart	
+EVENT	101	keyconfig_target1	
+EVENT	102	keyconfig_target2	
+EVENT	103	keyconfig_target3	
+EVENT	104	keyconfig_target4	
+EVENT	105	keyconfig_target5	
+EVENT	106	keyconfig_target6	
+EVENT	107	keyconfig_target7	
+EVENT	108	keyconfig_target8	
+EVENT	109	keyconfig_target9	
+EVENT	110	keyconfig_target10	
+EVENT	111	keyconfig_target11	
+EVENT	112	keyconfig_target12	
+EVENT	113	keyconfig_target13	
+EVENT	121	keyconfig_target14	
+EVENT	122	keyconfig_target15	
+EVENT	123	keyconfig_target16	
+EVENT	124	keyconfig_target17	
+EVENT	125	keyconfig_target18	
+EVENT	126	keyconfig_target19	
+EVENT	127	keyconfig_target20	
+EVENT	128	keyconfig_target21	
+EVENT	129	keyconfig_target22	
+EVENT	130	keyconfig_target23	
+EVENT	131	keyconfig_target24	
+EVENT	132	keyconfig_target25	
+EVENT	133	keyconfig_target26	
+EVENT	140	keyconfig_cursor_7key	
+EVENT	141	keyconfig_cursor_9key	
+EVENT	142	keyconfig_cursor_5key	
+EVENT	143	keyconfig_mode	
+EVENT	150	keyconfig_slot1	
+EVENT	151	keyconfig_slot2	
+EVENT	152	keyconfig_slot3	
+EVENT	153	keyconfig_slot4	
+EVENT	154	keyconfig_slot5	
+EVENT	155	keyconfig_slot6	
+EVENT	156	keyconfig_slot7	
+EVENT	157	keyconfig_slot8	
+EVENT	170	skinselect_7key	alias
+EVENT	171	skinselect_5key	alias
+EVENT	172	skinselect_14key	alias
+EVENT	173	skinselect_10key	alias
+EVENT	174	skinselect_9key	alias
+EVENT	175	skinselect_music_select	alias
+EVENT	176	skinselect_decide	alias
+EVENT	177	skinselect_result	alias
+EVENT	178	skinselect_key_config	alias
+EVENT	179	skinselect_skin_select	alias
+EVENT	180	skinselect_sound_set	alias
+EVENT	181	skinselect_theme	alias
+EVENT	182	skinselect_battle7	alias
+EVENT	183	skinselect_battle5	alias
+EVENT	184	skinselect_battle9	alias
+EVENT	185	skinselect_course_result	alias
+EVENT	190	change_skin	
+EVENT	191	preview_restart	
+EVENT	192	preview_pause	
+EVENT	193	preview_seek	
+EVENT	194	preview_scenario	
+EVENT	210	open_ir	
+EVENT	211	update_folder	
+EVENT	212	open_with_explorer	
+EVENT	213	open_download_site	
+EVENT	220	skin_customize1	
+EVENT	221	skin_customize2	
+EVENT	222	skin_customize3	
+EVENT	223	skin_customize4	
+EVENT	224	skin_customize5	
+EVENT	225	skin_customize6	
+EVENT	226	skin_customize7	
+EVENT	227	skin_customize8	
+EVENT	228	skin_customize9	
+EVENT	229	skin_customize10	
+EVENT	289	invisible_song	
+EVENT	290	invisible_chart	
+EVENT	308	lnmode	
+EVENT	312	songbar_sort	
+EVENT	315	practice	
+EVENT	316	replay2	
+EVENT	317	replay3	
+EVENT	318	replay4	
+EVENT	321	autosavereplay1	
+EVENT	322	autosavereplay2	
+EVENT	323	autosavereplay3	
+EVENT	324	autosavereplay4	
+EVENT	330	lanecover	
+EVENT	331	lift	
+EVENT	332	hidden	
+EVENT	340	judgealgorithm	
+EVENT	341	bottomshiftablegauge	
+EVENT	342	hispeedautoadjust	
+EVENT	343	guidese	
+EVENT	344	chartreplicationmode	
+EVENT	345	scoring_rule	
+EVENT	350	extranotedepth	
+EVENT	351	minemode	
+EVENT	352	scrollmode	
+EVENT	353	longnotemode	
+EVENT	355	keymode_convert	
+EVENT	356	double_mirror_scratch	
+EVENT	357	random_luck	
+EVENT	360	seventonine_pattern	
+EVENT	361	seventonine_type	
+EVENT	370	practice_item1	
+EVENT	371	practice_item2	
+EVENT	372	practice_item3	
+EVENT	373	practice_item4	
+EVENT	374	practice_item5	
+EVENT	375	practice_item6	
+EVENT	376	practice_item7	
+EVENT	377	practice_item8	
+EVENT	378	practice_item9	
+EVENT	379	practice_item10	
+EVENT	380	practice_item11	
+EVENT	381	practice_item12	
+EVENT	382	practice_item13	
+EVENT	383	practice_item14	
+EVENT	384	practice_item15	
+EVENT	385	practice_item16	
+EVENT	386	skinselect_24key	alias
+EVENT	387	skinselect_24key_double	alias
+EVENT	388	skinselect_24key_battle	alias
+EVENT	400	constant	
+EVENT	3100	keyconfig_cursor	
+EVENT	3101	keyconfig_assign	
+EVENT	3102	keyconfig_delete	
+EVENT	3103	keyconfig_cancel	
+EVENT	3104	keyconfig_controller1	
+EVENT	3105	keyconfig_controller2	
+EVENT	3106	keyconfig_select_controller1	
+EVENT	3107	keyconfig_select_controller2	
+EVENT	3108	keyconfig_default_keyboard	
+EVENT	3109	keyconfig_default_controller	
+EVENT	3110	keyconfig_default_midi	
+EVENT	3111	keyconfig_musicselect_input	
+EVENT	3112	keyconfig_shortcuts	
+EVENT	3113	keyconfig_back	
+EVENT	3114	keyconfig_shortcut_cursor	
+EVENT	3115	keyconfig_shortcut_assign	
+EVENT	3116	keyconfig_shortcut_disable	
+EVENT	3117	keyconfig_shortcut_default	
+EVENT	3118	keyconfig_shortcut_reset_all	
+EVENT	3119	keyconfig_shortcut_close	
+EVENT	3120	keyconfig_row1	
+EVENT	3121	keyconfig_row2	
+EVENT	3122	keyconfig_row3	
+EVENT	3123	keyconfig_row4	
+EVENT	3124	keyconfig_row5	
+EVENT	3125	keyconfig_row6	
+EVENT	3126	keyconfig_row7	
+EVENT	3127	keyconfig_row8	
+EVENT	3128	keyconfig_row9	
+EVENT	3129	keyconfig_row10	
+EVENT	3130	keyconfig_row11	
+EVENT	3131	keyconfig_row12	
+EVENT	3132	keyconfig_row13	
+EVENT	3133	keyconfig_row14	
+EVENT	3134	keyconfig_row15	
+EVENT	3135	keyconfig_row16	
+EVENT	3140	keyconfig_keyboard1	
+EVENT	3141	keyconfig_keyboard2	
+EVENT	3142	keyconfig_keyboard3	
+EVENT	3143	keyconfig_keyboard4	
+EVENT	3144	keyconfig_keyboard5	
+EVENT	3145	keyconfig_keyboard6	
+EVENT	3146	keyconfig_keyboard7	
+EVENT	3147	keyconfig_keyboard8	
+EVENT	3148	keyconfig_keyboard9	
+EVENT	3149	keyconfig_keyboard10	
+EVENT	3150	keyconfig_keyboard11	
+EVENT	3151	keyconfig_keyboard12	
+EVENT	3152	keyconfig_keyboard13	
+EVENT	3153	keyconfig_keyboard14	
+EVENT	3154	keyconfig_keyboard15	
+EVENT	3155	keyconfig_keyboard16	
+EVENT	3160	keyconfig_controller1_1	
+EVENT	3161	keyconfig_controller1_2	
+EVENT	3162	keyconfig_controller1_3	
+EVENT	3163	keyconfig_controller1_4	
+EVENT	3164	keyconfig_controller1_5	
+EVENT	3165	keyconfig_controller1_6	
+EVENT	3166	keyconfig_controller1_7	
+EVENT	3167	keyconfig_controller1_8	
+EVENT	3168	keyconfig_controller1_9	
+EVENT	3169	keyconfig_controller1_10	
+EVENT	3170	keyconfig_controller1_11	
+EVENT	3171	keyconfig_controller1_12	
+EVENT	3172	keyconfig_controller1_13	
+EVENT	3173	keyconfig_controller1_14	
+EVENT	3174	keyconfig_controller1_15	
+EVENT	3175	keyconfig_controller1_16	
+EVENT	3180	keyconfig_controller2_1	
+EVENT	3181	keyconfig_controller2_2	
+EVENT	3182	keyconfig_controller2_3	
+EVENT	3183	keyconfig_controller2_4	
+EVENT	3184	keyconfig_controller2_5	
+EVENT	3185	keyconfig_controller2_6	
+EVENT	3186	keyconfig_controller2_7	
+EVENT	3187	keyconfig_controller2_8	
+EVENT	3188	keyconfig_controller2_9	
+EVENT	3189	keyconfig_controller2_10	
+EVENT	3190	keyconfig_controller2_11	
+EVENT	3191	keyconfig_controller2_12	
+EVENT	3192	keyconfig_controller2_13	
+EVENT	3193	keyconfig_controller2_14	
+EVENT	3194	keyconfig_controller2_15	
+EVENT	3195	keyconfig_controller2_16	
+EVENT	3200	keyconfig_midi1	
+EVENT	3201	keyconfig_midi2	
+EVENT	3202	keyconfig_midi3	
+EVENT	3203	keyconfig_midi4	
+EVENT	3204	keyconfig_midi5	
+EVENT	3205	keyconfig_midi6	
+EVENT	3206	keyconfig_midi7	
+EVENT	3207	keyconfig_midi8	
+EVENT	3208	keyconfig_midi9	
+EVENT	3209	keyconfig_midi10	
+EVENT	3210	keyconfig_midi11	
+EVENT	3211	keyconfig_midi12	
+EVENT	3212	keyconfig_midi13	
+EVENT	3213	keyconfig_midi14	
+EVENT	3214	keyconfig_midi15	
+EVENT	3215	keyconfig_midi16	
+EVENT	3220	keyconfig_shortcut1	
+EVENT	3221	keyconfig_shortcut2	
+EVENT	3222	keyconfig_shortcut3	
+EVENT	3223	keyconfig_shortcut4	
+EVENT	3224	keyconfig_shortcut5	
+EVENT	3225	keyconfig_shortcut6	
+EVENT	3226	keyconfig_shortcut7	
+EVENT	3227	keyconfig_shortcut8	
+EVENT	3228	keyconfig_shortcut9	
+EVENT	3229	keyconfig_shortcut10	
+EVENT	3300	keyconfig_key1	
+EVENT	3301	keyconfig_key2	
+EVENT	3302	keyconfig_key3	
+EVENT	3303	keyconfig_key4	
+EVENT	3304	keyconfig_key5	
+EVENT	3305	keyconfig_key6	
+EVENT	3306	keyconfig_key7	
+EVENT	3307	keyconfig_key8	
+EVENT	3308	keyconfig_key9	
+EVENT	3309	keyconfig_key10	
+EVENT	3310	keyconfig_key11	
+EVENT	3311	keyconfig_key12	
+EVENT	3312	keyconfig_key13	
+EVENT	3313	keyconfig_key14	
+EVENT	3314	keyconfig_key15	
+EVENT	3315	keyconfig_key16	
+EVENT	3316	keyconfig_key17	
+EVENT	3317	keyconfig_key18	
+EVENT	3318	keyconfig_key19	
+EVENT	3319	keyconfig_key20	
+EVENT	3320	keyconfig_key21	
+EVENT	3321	keyconfig_key22	
+EVENT	3322	keyconfig_key23	
+EVENT	3323	keyconfig_key24	
+EVENT	3324	keyconfig_key25	
+EVENT	3325	keyconfig_key26	
+EVENT	3326	keyconfig_key27	
+EVENT	3327	keyconfig_key28	
+EVENT	3328	keyconfig_key29	
+EVENT	3329	keyconfig_key30	
+EVENT	3330	keyconfig_key31	
+EVENT	3331	keyconfig_key32	
+EVENT	3332	keyconfig_key33	
+EVENT	3333	keyconfig_key34	
+EVENT	3334	keyconfig_key35	
+EVENT	3335	keyconfig_key36	
+EVENT	3336	keyconfig_key37	
+EVENT	3337	keyconfig_key38	
+EVENT	3338	keyconfig_key39	
+EVENT	3339	keyconfig_key40	
+EVENT	3340	keyconfig_key41	
+EVENT	3341	keyconfig_key42	
+EVENT	3342	keyconfig_key43	
+EVENT	3343	keyconfig_key44	
+EVENT	3344	keyconfig_key45	
+EVENT	3345	keyconfig_key46	
+EVENT	3346	keyconfig_key47	
+EVENT	3347	keyconfig_key48	
+EVENT	3348	keyconfig_key49	
+EVENT	3349	keyconfig_key50	
+EVENT	3350	keyconfig_key51	
+EVENT	3351	keyconfig_key52	
+EVENT	3352	keyconfig_key53	
+EVENT	3353	keyconfig_key54	
+EVENT	3354	keyconfig_key55	
+EVENT	3355	keyconfig_key56	
+EVENT	3356	keyconfig_key57	
+EVENT	3357	keyconfig_key58	
+EVENT	3358	keyconfig_key59	
+EVENT	3359	keyconfig_key60	
+EVENT	3360	keyconfig_key61	
+EVENT	3361	keyconfig_key62	
+EVENT	3362	keyconfig_key63	
+EVENT	3363	keyconfig_key64	
+EVENT	3400	keyconfig_key1_keyboard	
+EVENT	3401	keyconfig_key2_keyboard	
+EVENT	3402	keyconfig_key3_keyboard	
+EVENT	3403	keyconfig_key4_keyboard	
+EVENT	3404	keyconfig_key5_keyboard	
+EVENT	3405	keyconfig_key6_keyboard	
+EVENT	3406	keyconfig_key7_keyboard	
+EVENT	3407	keyconfig_key8_keyboard	
+EVENT	3408	keyconfig_key9_keyboard	
+EVENT	3409	keyconfig_key10_keyboard	
+EVENT	3410	keyconfig_key11_keyboard	
+EVENT	3411	keyconfig_key12_keyboard	
+EVENT	3412	keyconfig_key13_keyboard	
+EVENT	3413	keyconfig_key14_keyboard	
+EVENT	3414	keyconfig_key15_keyboard	
+EVENT	3415	keyconfig_key16_keyboard	
+EVENT	3416	keyconfig_key17_keyboard	
+EVENT	3417	keyconfig_key18_keyboard	
+EVENT	3418	keyconfig_key19_keyboard	
+EVENT	3419	keyconfig_key20_keyboard	
+EVENT	3420	keyconfig_key21_keyboard	
+EVENT	3421	keyconfig_key22_keyboard	
+EVENT	3422	keyconfig_key23_keyboard	
+EVENT	3423	keyconfig_key24_keyboard	
+EVENT	3424	keyconfig_key25_keyboard	
+EVENT	3425	keyconfig_key26_keyboard	
+EVENT	3426	keyconfig_key27_keyboard	
+EVENT	3427	keyconfig_key28_keyboard	
+EVENT	3428	keyconfig_key29_keyboard	
+EVENT	3429	keyconfig_key30_keyboard	
+EVENT	3430	keyconfig_key31_keyboard	
+EVENT	3431	keyconfig_key32_keyboard	
+EVENT	3432	keyconfig_key33_keyboard	
+EVENT	3433	keyconfig_key34_keyboard	
+EVENT	3434	keyconfig_key35_keyboard	
+EVENT	3435	keyconfig_key36_keyboard	
+EVENT	3436	keyconfig_key37_keyboard	
+EVENT	3437	keyconfig_key38_keyboard	
+EVENT	3438	keyconfig_key39_keyboard	
+EVENT	3439	keyconfig_key40_keyboard	
+EVENT	3440	keyconfig_key41_keyboard	
+EVENT	3441	keyconfig_key42_keyboard	
+EVENT	3442	keyconfig_key43_keyboard	
+EVENT	3443	keyconfig_key44_keyboard	
+EVENT	3444	keyconfig_key45_keyboard	
+EVENT	3445	keyconfig_key46_keyboard	
+EVENT	3446	keyconfig_key47_keyboard	
+EVENT	3447	keyconfig_key48_keyboard	
+EVENT	3448	keyconfig_key49_keyboard	
+EVENT	3449	keyconfig_key50_keyboard	
+EVENT	3450	keyconfig_key51_keyboard	
+EVENT	3451	keyconfig_key52_keyboard	
+EVENT	3452	keyconfig_key53_keyboard	
+EVENT	3453	keyconfig_key54_keyboard	
+EVENT	3454	keyconfig_key55_keyboard	
+EVENT	3455	keyconfig_key56_keyboard	
+EVENT	3456	keyconfig_key57_keyboard	
+EVENT	3457	keyconfig_key58_keyboard	
+EVENT	3458	keyconfig_key59_keyboard	
+EVENT	3459	keyconfig_key60_keyboard	
+EVENT	3460	keyconfig_key61_keyboard	
+EVENT	3461	keyconfig_key62_keyboard	
+EVENT	3462	keyconfig_key63_keyboard	
+EVENT	3463	keyconfig_key64_keyboard	
+EVENT	3500	keyconfig_key1_controller1	
+EVENT	3501	keyconfig_key2_controller1	
+EVENT	3502	keyconfig_key3_controller1	
+EVENT	3503	keyconfig_key4_controller1	
+EVENT	3504	keyconfig_key5_controller1	
+EVENT	3505	keyconfig_key6_controller1	
+EVENT	3506	keyconfig_key7_controller1	
+EVENT	3507	keyconfig_key8_controller1	
+EVENT	3508	keyconfig_key9_controller1	
+EVENT	3509	keyconfig_key10_controller1	
+EVENT	3510	keyconfig_key11_controller1	
+EVENT	3511	keyconfig_key12_controller1	
+EVENT	3512	keyconfig_key13_controller1	
+EVENT	3513	keyconfig_key14_controller1	
+EVENT	3514	keyconfig_key15_controller1	
+EVENT	3515	keyconfig_key16_controller1	
+EVENT	3516	keyconfig_key17_controller1	
+EVENT	3517	keyconfig_key18_controller1	
+EVENT	3518	keyconfig_key19_controller1	
+EVENT	3519	keyconfig_key20_controller1	
+EVENT	3520	keyconfig_key21_controller1	
+EVENT	3521	keyconfig_key22_controller1	
+EVENT	3522	keyconfig_key23_controller1	
+EVENT	3523	keyconfig_key24_controller1	
+EVENT	3524	keyconfig_key25_controller1	
+EVENT	3525	keyconfig_key26_controller1	
+EVENT	3526	keyconfig_key27_controller1	
+EVENT	3527	keyconfig_key28_controller1	
+EVENT	3528	keyconfig_key29_controller1	
+EVENT	3529	keyconfig_key30_controller1	
+EVENT	3530	keyconfig_key31_controller1	
+EVENT	3531	keyconfig_key32_controller1	
+EVENT	3532	keyconfig_key33_controller1	
+EVENT	3533	keyconfig_key34_controller1	
+EVENT	3534	keyconfig_key35_controller1	
+EVENT	3535	keyconfig_key36_controller1	
+EVENT	3536	keyconfig_key37_controller1	
+EVENT	3537	keyconfig_key38_controller1	
+EVENT	3538	keyconfig_key39_controller1	
+EVENT	3539	keyconfig_key40_controller1	
+EVENT	3540	keyconfig_key41_controller1	
+EVENT	3541	keyconfig_key42_controller1	
+EVENT	3542	keyconfig_key43_controller1	
+EVENT	3543	keyconfig_key44_controller1	
+EVENT	3544	keyconfig_key45_controller1	
+EVENT	3545	keyconfig_key46_controller1	
+EVENT	3546	keyconfig_key47_controller1	
+EVENT	3547	keyconfig_key48_controller1	
+EVENT	3548	keyconfig_key49_controller1	
+EVENT	3549	keyconfig_key50_controller1	
+EVENT	3550	keyconfig_key51_controller1	
+EVENT	3551	keyconfig_key52_controller1	
+EVENT	3552	keyconfig_key53_controller1	
+EVENT	3553	keyconfig_key54_controller1	
+EVENT	3554	keyconfig_key55_controller1	
+EVENT	3555	keyconfig_key56_controller1	
+EVENT	3556	keyconfig_key57_controller1	
+EVENT	3557	keyconfig_key58_controller1	
+EVENT	3558	keyconfig_key59_controller1	
+EVENT	3559	keyconfig_key60_controller1	
+EVENT	3560	keyconfig_key61_controller1	
+EVENT	3561	keyconfig_key62_controller1	
+EVENT	3562	keyconfig_key63_controller1	
+EVENT	3563	keyconfig_key64_controller1	
+EVENT	3600	keyconfig_key1_controller2	
+EVENT	3601	keyconfig_key2_controller2	
+EVENT	3602	keyconfig_key3_controller2	
+EVENT	3603	keyconfig_key4_controller2	
+EVENT	3604	keyconfig_key5_controller2	
+EVENT	3605	keyconfig_key6_controller2	
+EVENT	3606	keyconfig_key7_controller2	
+EVENT	3607	keyconfig_key8_controller2	
+EVENT	3608	keyconfig_key9_controller2	
+EVENT	3609	keyconfig_key10_controller2	
+EVENT	3610	keyconfig_key11_controller2	
+EVENT	3611	keyconfig_key12_controller2	
+EVENT	3612	keyconfig_key13_controller2	
+EVENT	3613	keyconfig_key14_controller2	
+EVENT	3614	keyconfig_key15_controller2	
+EVENT	3615	keyconfig_key16_controller2	
+EVENT	3616	keyconfig_key17_controller2	
+EVENT	3617	keyconfig_key18_controller2	
+EVENT	3618	keyconfig_key19_controller2	
+EVENT	3619	keyconfig_key20_controller2	
+EVENT	3620	keyconfig_key21_controller2	
+EVENT	3621	keyconfig_key22_controller2	
+EVENT	3622	keyconfig_key23_controller2	
+EVENT	3623	keyconfig_key24_controller2	
+EVENT	3624	keyconfig_key25_controller2	
+EVENT	3625	keyconfig_key26_controller2	
+EVENT	3626	keyconfig_key27_controller2	
+EVENT	3627	keyconfig_key28_controller2	
+EVENT	3628	keyconfig_key29_controller2	
+EVENT	3629	keyconfig_key30_controller2	
+EVENT	3630	keyconfig_key31_controller2	
+EVENT	3631	keyconfig_key32_controller2	
+EVENT	3632	keyconfig_key33_controller2	
+EVENT	3633	keyconfig_key34_controller2	
+EVENT	3634	keyconfig_key35_controller2	
+EVENT	3635	keyconfig_key36_controller2	
+EVENT	3636	keyconfig_key37_controller2	
+EVENT	3637	keyconfig_key38_controller2	
+EVENT	3638	keyconfig_key39_controller2	
+EVENT	3639	keyconfig_key40_controller2	
+EVENT	3640	keyconfig_key41_controller2	
+EVENT	3641	keyconfig_key42_controller2	
+EVENT	3642	keyconfig_key43_controller2	
+EVENT	3643	keyconfig_key44_controller2	
+EVENT	3644	keyconfig_key45_controller2	
+EVENT	3645	keyconfig_key46_controller2	
+EVENT	3646	keyconfig_key47_controller2	
+EVENT	3647	keyconfig_key48_controller2	
+EVENT	3648	keyconfig_key49_controller2	
+EVENT	3649	keyconfig_key50_controller2	
+EVENT	3650	keyconfig_key51_controller2	
+EVENT	3651	keyconfig_key52_controller2	
+EVENT	3652	keyconfig_key53_controller2	
+EVENT	3653	keyconfig_key54_controller2	
+EVENT	3654	keyconfig_key55_controller2	
+EVENT	3655	keyconfig_key56_controller2	
+EVENT	3656	keyconfig_key57_controller2	
+EVENT	3657	keyconfig_key58_controller2	
+EVENT	3658	keyconfig_key59_controller2	
+EVENT	3659	keyconfig_key60_controller2	
+EVENT	3660	keyconfig_key61_controller2	
+EVENT	3661	keyconfig_key62_controller2	
+EVENT	3662	keyconfig_key63_controller2	
+EVENT	3663	keyconfig_key64_controller2	
+EVENT	3700	keyconfig_key1_midi	
+EVENT	3701	keyconfig_key2_midi	
+EVENT	3702	keyconfig_key3_midi	
+EVENT	3703	keyconfig_key4_midi	
+EVENT	3704	keyconfig_key5_midi	
+EVENT	3705	keyconfig_key6_midi	
+EVENT	3706	keyconfig_key7_midi	
+EVENT	3707	keyconfig_key8_midi	
+EVENT	3708	keyconfig_key9_midi	
+EVENT	3709	keyconfig_key10_midi	
+EVENT	3710	keyconfig_key11_midi	
+EVENT	3711	keyconfig_key12_midi	
+EVENT	3712	keyconfig_key13_midi	
+EVENT	3713	keyconfig_key14_midi	
+EVENT	3714	keyconfig_key15_midi	
+EVENT	3715	keyconfig_key16_midi	
+EVENT	3716	keyconfig_key17_midi	
+EVENT	3717	keyconfig_key18_midi	
+EVENT	3718	keyconfig_key19_midi	
+EVENT	3719	keyconfig_key20_midi	
+EVENT	3720	keyconfig_key21_midi	
+EVENT	3721	keyconfig_key22_midi	
+EVENT	3722	keyconfig_key23_midi	
+EVENT	3723	keyconfig_key24_midi	
+EVENT	3724	keyconfig_key25_midi	
+EVENT	3725	keyconfig_key26_midi	
+EVENT	3726	keyconfig_key27_midi	
+EVENT	3727	keyconfig_key28_midi	
+EVENT	3728	keyconfig_key29_midi	
+EVENT	3729	keyconfig_key30_midi	
+EVENT	3730	keyconfig_key31_midi	
+EVENT	3731	keyconfig_key32_midi	
+EVENT	3732	keyconfig_key33_midi	
+EVENT	3733	keyconfig_key34_midi	
+EVENT	3734	keyconfig_key35_midi	
+EVENT	3735	keyconfig_key36_midi	
+EVENT	3736	keyconfig_key37_midi	
+EVENT	3737	keyconfig_key38_midi	
+EVENT	3738	keyconfig_key39_midi	
+EVENT	3739	keyconfig_key40_midi	
+EVENT	3740	keyconfig_key41_midi	
+EVENT	3741	keyconfig_key42_midi	
+EVENT	3742	keyconfig_key43_midi	
+EVENT	3743	keyconfig_key44_midi	
+EVENT	3744	keyconfig_key45_midi	
+EVENT	3745	keyconfig_key46_midi	
+EVENT	3746	keyconfig_key47_midi	
+EVENT	3747	keyconfig_key48_midi	
+EVENT	3748	keyconfig_key49_midi	
+EVENT	3749	keyconfig_key50_midi	
+EVENT	3750	keyconfig_key51_midi	
+EVENT	3751	keyconfig_key52_midi	
+EVENT	3752	keyconfig_key53_midi	
+EVENT	3753	keyconfig_key54_midi	
+EVENT	3754	keyconfig_key55_midi	
+EVENT	3755	keyconfig_key56_midi	
+EVENT	3756	keyconfig_key57_midi	
+EVENT	3757	keyconfig_key58_midi	
+EVENT	3758	keyconfig_key59_midi	
+EVENT	3759	keyconfig_key60_midi	
+EVENT	3760	keyconfig_key61_midi	
+EVENT	3761	keyconfig_key62_midi	
+EVENT	3762	keyconfig_key63_midi	
+EVENT	3763	keyconfig_key64_midi	
+EVENT		keyassign1	
+EVENT		keyassign10	
+EVENT		keyassign11	
+EVENT		keyassign12	
+EVENT		keyassign13	
+EVENT		keyassign14	
+EVENT		keyassign15	
+EVENT		keyassign16	
+EVENT		keyassign17	
+EVENT		keyassign18	
+EVENT		keyassign19	
+EVENT		keyassign2	
+EVENT		keyassign20	
+EVENT		keyassign21	
+EVENT		keyassign22	
+EVENT		keyassign23	
+EVENT		keyassign24	
+EVENT		keyassign25	
+EVENT		keyassign26	
+EVENT		keyassign27	
+EVENT		keyassign28	
+EVENT		keyassign29	
+EVENT		keyassign3	
+EVENT		keyassign30	
+EVENT		keyassign31	
+EVENT		keyassign32	
+EVENT		keyassign33	
+EVENT		keyassign34	
+EVENT		keyassign35	
+EVENT		keyassign36	
+EVENT		keyassign37	
+EVENT		keyassign38	
+EVENT		keyassign39	
+EVENT		keyassign4	
+EVENT		keyassign40	
+EVENT		keyassign41	
+EVENT		keyassign42	
+EVENT		keyassign43	
+EVENT		keyassign44	
+EVENT		keyassign45	
+EVENT		keyassign46	
+EVENT		keyassign47	
+EVENT		keyassign48	
+EVENT		keyassign49	
+EVENT		keyassign5	
+EVENT		keyassign50	
+EVENT		keyassign51	
+EVENT		keyassign52	
+EVENT		keyassign53	
+EVENT		keyassign54	
+EVENT		keyassign6	
+EVENT		keyassign7	
+EVENT		keyassign8	
+EVENT		keyassign9	
+TIMER	1	timer_startinput	alias
+TIMER	2	timer_fadeout	alias
+TIMER	3	timer_failed	alias
+TIMER	10	timer_songbar_move	alias
+TIMER	11	timer_songbar_change	alias
+TIMER	12	timer_songbar_move_up	alias
+TIMER	13	timer_songbar_move_down	alias
+TIMER	14	timer_songbar_stop	alias
+TIMER	15	timer_readme_begin	alias
+TIMER	16	timer_readme_end	alias
+TIMER	21	timer_panel1_on	alias
+TIMER	22	timer_panel2_on	alias
+TIMER	23	timer_panel3_on	alias
+TIMER	24	timer_panel4_on	alias
+TIMER	25	timer_panel5_on	alias
+TIMER	26	timer_panel6_on	alias
+TIMER	27	timer_panel7_on	alias
+TIMER	31	timer_panel1_off	alias
+TIMER	32	timer_panel2_off	alias
+TIMER	33	timer_panel3_off	alias
+TIMER	34	timer_panel4_off	alias
+TIMER	35	timer_panel5_off	alias
+TIMER	36	timer_panel6_off	alias
+TIMER	37	timer_panel7_off	alias
+TIMER	40	timer_ready	alias
+TIMER	41	timer_play	alias
+TIMER	42	timer_gauge_inclease_1p	alias
+TIMER	43	timer_gauge_inclease_2p	alias
+TIMER	44	timer_gauge_max_1p	alias
+TIMER	45	timer_gauge_max_2p	alias
+TIMER	46	timer_judge_1p	alias
+TIMER	47	timer_judge_2p	alias
+TIMER	48	timer_fullcombo_1p	alias
+TIMER	49	timer_fullcombo_2p	alias
+TIMER	50	timer_bomb_1p_scratch	
+TIMER	51	timer_bomb_1p_key1	
+TIMER	52	timer_bomb_1p_key2	
+TIMER	53	timer_bomb_1p_key3	
+TIMER	54	timer_bomb_1p_key4	
+TIMER	55	timer_bomb_1p_key5	
+TIMER	56	timer_bomb_1p_key6	
+TIMER	57	timer_bomb_1p_key7	
+TIMER	58	timer_bomb_1p_key8	
+TIMER	59	timer_bomb_1p_key9	
+TIMER	60	timer_bomb_2p_scratch	
+TIMER	61	timer_bomb_2p_key1	
+TIMER	62	timer_bomb_2p_key2	
+TIMER	63	timer_bomb_2p_key3	
+TIMER	64	timer_bomb_2p_key4	
+TIMER	65	timer_bomb_2p_key5	
+TIMER	66	timer_bomb_2p_key6	
+TIMER	67	timer_bomb_2p_key7	
+TIMER	68	timer_bomb_2p_key8	
+TIMER	69	timer_bomb_2p_key9	
+TIMER	70	timer_hold_1p_scratch	
+TIMER	71	timer_hold_1p_key1	
+TIMER	72	timer_hold_1p_key2	
+TIMER	73	timer_hold_1p_key3	
+TIMER	74	timer_hold_1p_key4	
+TIMER	75	timer_hold_1p_key5	
+TIMER	76	timer_hold_1p_key6	
+TIMER	77	timer_hold_1p_key7	
+TIMER	78	timer_hold_1p_key8	
+TIMER	79	timer_hold_1p_key9	
+TIMER	80	timer_hold_2p_scratch	
+TIMER	81	timer_hold_2p_key1	
+TIMER	82	timer_hold_2p_key2	
+TIMER	83	timer_hold_2p_key3	
+TIMER	84	timer_hold_2p_key4	
+TIMER	85	timer_hold_2p_key5	
+TIMER	86	timer_hold_2p_key6	
+TIMER	87	timer_hold_2p_key7	
+TIMER	88	timer_hold_2p_key8	
+TIMER	89	timer_hold_2p_key9	
+TIMER	100	timer_keyon_1p_scratch	
+TIMER	101	timer_keyon_1p_key1	
+TIMER	102	timer_keyon_1p_key2	
+TIMER	103	timer_keyon_1p_key3	
+TIMER	104	timer_keyon_1p_key4	
+TIMER	105	timer_keyon_1p_key5	
+TIMER	106	timer_keyon_1p_key6	
+TIMER	107	timer_keyon_1p_key7	
+TIMER	108	timer_keyon_1p_key8	
+TIMER	109	timer_keyon_1p_key9	
+TIMER	110	timer_keyon_2p_scratch	
+TIMER	111	timer_keyon_2p_key1	
+TIMER	112	timer_keyon_2p_key2	
+TIMER	113	timer_keyon_2p_key3	
+TIMER	114	timer_keyon_2p_key4	
+TIMER	115	timer_keyon_2p_key5	
+TIMER	116	timer_keyon_2p_key6	
+TIMER	117	timer_keyon_2p_key7	
+TIMER	118	timer_keyon_2p_key8	
+TIMER	119	timer_keyon_2p_key9	
+TIMER	120	timer_keyoff_1p_scratch	
+TIMER	121	timer_keyoff_1p_key1	
+TIMER	122	timer_keyoff_1p_key2	
+TIMER	123	timer_keyoff_1p_key3	
+TIMER	124	timer_keyoff_1p_key4	
+TIMER	125	timer_keyoff_1p_key5	
+TIMER	126	timer_keyoff_1p_key6	
+TIMER	127	timer_keyoff_1p_key7	
+TIMER	128	timer_keyoff_1p_key8	
+TIMER	129	timer_keyoff_1p_key9	
+TIMER	130	timer_keyoff_2p_scratch	
+TIMER	131	timer_keyoff_2p_key1	
+TIMER	132	timer_keyoff_2p_key2	
+TIMER	133	timer_keyoff_2p_key3	
+TIMER	134	timer_keyoff_2p_key4	
+TIMER	135	timer_keyoff_2p_key5	
+TIMER	136	timer_keyoff_2p_key6	
+TIMER	137	timer_keyoff_2p_key7	
+TIMER	138	timer_keyoff_2p_key8	
+TIMER	139	timer_keyoff_2p_key9	
+TIMER	140	timer_rhythm	alias
+TIMER	143	timer_endofnote_1p	alias
+TIMER	144	timer_endofnote_2p	alias
+TIMER	150	timer_resultgraph_begin	alias
+TIMER	151	timer_resultgraph_end	alias
+TIMER	152	timer_result_updatescore	alias
+TIMER	172	timer_ir_connect_begin	alias
+TIMER	173	timer_ir_connect_success	alias
+TIMER	174	timer_ir_connect_fail	alias
+TIMER	240	timer_judge_1p_keys	alias
+TIMER	241	timer_judge_2p_keys	alias
+TIMER	242	timer_judge_3p_keys	alias
+TIMER	243	timer_judge_1p_scratch	alias
+TIMER	244	timer_judge_2p_scratch	alias
+TIMER	245	timer_judge_3p_scratch	alias
+TIMER	247	timer_judge_3p	alias
+TIMER	250	timer_hcn_active_1p_scratch	
+TIMER	251	timer_hcn_active_1p_key1	
+TIMER	252	timer_hcn_active_1p_key2	
+TIMER	253	timer_hcn_active_1p_key3	
+TIMER	254	timer_hcn_active_1p_key4	
+TIMER	255	timer_hcn_active_1p_key5	
+TIMER	256	timer_hcn_active_1p_key6	
+TIMER	257	timer_hcn_active_1p_key7	
+TIMER	258	timer_hcn_active_1p_key8	
+TIMER	259	timer_hcn_active_1p_key9	
+TIMER	260	timer_hcn_active_2p_scratch	
+TIMER	261	timer_hcn_active_2p_key1	
+TIMER	262	timer_hcn_active_2p_key2	
+TIMER	263	timer_hcn_active_2p_key3	
+TIMER	264	timer_hcn_active_2p_key4	
+TIMER	265	timer_hcn_active_2p_key5	
+TIMER	266	timer_hcn_active_2p_key6	
+TIMER	267	timer_hcn_active_2p_key7	
+TIMER	268	timer_hcn_active_2p_key8	
+TIMER	269	timer_hcn_active_2p_key9	
+TIMER	270	timer_hcn_damage_1p_scratch	
+TIMER	271	timer_hcn_damage_1p_key1	
+TIMER	272	timer_hcn_damage_1p_key2	
+TIMER	273	timer_hcn_damage_1p_key3	
+TIMER	274	timer_hcn_damage_1p_key4	
+TIMER	275	timer_hcn_damage_1p_key5	
+TIMER	276	timer_hcn_damage_1p_key6	
+TIMER	277	timer_hcn_damage_1p_key7	
+TIMER	278	timer_hcn_damage_1p_key8	
+TIMER	279	timer_hcn_damage_1p_key9	
+TIMER	280	timer_hcn_damage_2p_scratch	
+TIMER	281	timer_hcn_damage_2p_key1	
+TIMER	282	timer_hcn_damage_2p_key2	
+TIMER	283	timer_hcn_damage_2p_key3	
+TIMER	284	timer_hcn_damage_2p_key4	
+TIMER	285	timer_hcn_damage_2p_key5	
+TIMER	286	timer_hcn_damage_2p_key6	
+TIMER	287	timer_hcn_damage_2p_key7	
+TIMER	288	timer_hcn_damage_2p_key8	
+TIMER	289	timer_hcn_damage_2p_key9	
+TIMER	348	timer_score_a	alias
+TIMER	349	timer_score_aa	alias
+TIMER	350	timer_score_aaa	alias
+TIMER	351	timer_score_best	alias
+TIMER	352	timer_score_target	alias
+TIMER	446	timer_combo_1p	alias
+TIMER	447	timer_combo_2p	alias
+TIMER	448	timer_combo_3p	alias
+TIMER	900	timer_pm_chara_1p_neutral	alias
+TIMER	901	timer_pm_chara_1p_fever	alias
+TIMER	902	timer_pm_chara_1p_great	alias
+TIMER	903	timer_pm_chara_1p_good	alias
+TIMER	904	timer_pm_chara_1p_bad	alias
+TIMER	905	timer_pm_chara_2p_neutral	alias
+TIMER	906	timer_pm_chara_2p_great	alias
+TIMER	907	timer_pm_chara_2p_bad	alias
+TIMER	908	timer_music_end	alias
+TIMER	909	timer_pm_chara_dance	alias
+TIMER	1010	timer_bomb_1p_key10	
+TIMER	1011	timer_bomb_1p_key11	
+TIMER	1012	timer_bomb_1p_key12	
+TIMER	1013	timer_bomb_1p_key13	
+TIMER	1014	timer_bomb_1p_key14	
+TIMER	1015	timer_bomb_1p_key15	
+TIMER	1016	timer_bomb_1p_key16	
+TIMER	1017	timer_bomb_1p_key17	
+TIMER	1018	timer_bomb_1p_key18	
+TIMER	1019	timer_bomb_1p_key19	
+TIMER	1020	timer_bomb_1p_key20	
+TIMER	1021	timer_bomb_1p_key21	
+TIMER	1022	timer_bomb_1p_key22	
+TIMER	1023	timer_bomb_1p_key23	
+TIMER	1024	timer_bomb_1p_key24	
+TIMER	1025	timer_bomb_1p_key25	
+TIMER	1026	timer_bomb_1p_key26	
+TIMER	1027	timer_bomb_1p_key27	
+TIMER	1028	timer_bomb_1p_key28	
+TIMER	1029	timer_bomb_1p_key29	
+TIMER	1030	timer_bomb_1p_key30	
+TIMER	1031	timer_bomb_1p_key31	
+TIMER	1032	timer_bomb_1p_key32	
+TIMER	1033	timer_bomb_1p_key33	
+TIMER	1034	timer_bomb_1p_key34	
+TIMER	1035	timer_bomb_1p_key35	
+TIMER	1036	timer_bomb_1p_key36	
+TIMER	1037	timer_bomb_1p_key37	
+TIMER	1038	timer_bomb_1p_key38	
+TIMER	1039	timer_bomb_1p_key39	
+TIMER	1040	timer_bomb_1p_key40	
+TIMER	1041	timer_bomb_1p_key41	
+TIMER	1042	timer_bomb_1p_key42	
+TIMER	1043	timer_bomb_1p_key43	
+TIMER	1044	timer_bomb_1p_key44	
+TIMER	1045	timer_bomb_1p_key45	
+TIMER	1046	timer_bomb_1p_key46	
+TIMER	1047	timer_bomb_1p_key47	
+TIMER	1048	timer_bomb_1p_key48	
+TIMER	1049	timer_bomb_1p_key49	
+TIMER	1050	timer_bomb_1p_key50	
+TIMER	1051	timer_bomb_1p_key51	
+TIMER	1052	timer_bomb_1p_key52	
+TIMER	1053	timer_bomb_1p_key53	
+TIMER	1054	timer_bomb_1p_key54	
+TIMER	1055	timer_bomb_1p_key55	
+TIMER	1056	timer_bomb_1p_key56	
+TIMER	1057	timer_bomb_1p_key57	
+TIMER	1058	timer_bomb_1p_key58	
+TIMER	1059	timer_bomb_1p_key59	
+TIMER	1060	timer_bomb_1p_key60	
+TIMER	1061	timer_bomb_1p_key61	
+TIMER	1062	timer_bomb_1p_key62	
+TIMER	1063	timer_bomb_1p_key63	
+TIMER	1064	timer_bomb_1p_key64	
+TIMER	1065	timer_bomb_1p_key65	
+TIMER	1066	timer_bomb_1p_key66	
+TIMER	1067	timer_bomb_1p_key67	
+TIMER	1068	timer_bomb_1p_key68	
+TIMER	1069	timer_bomb_1p_key69	
+TIMER	1070	timer_bomb_1p_key70	
+TIMER	1071	timer_bomb_1p_key71	
+TIMER	1072	timer_bomb_1p_key72	
+TIMER	1073	timer_bomb_1p_key73	
+TIMER	1074	timer_bomb_1p_key74	
+TIMER	1075	timer_bomb_1p_key75	
+TIMER	1076	timer_bomb_1p_key76	
+TIMER	1077	timer_bomb_1p_key77	
+TIMER	1078	timer_bomb_1p_key78	
+TIMER	1079	timer_bomb_1p_key79	
+TIMER	1080	timer_bomb_1p_key80	
+TIMER	1081	timer_bomb_1p_key81	
+TIMER	1082	timer_bomb_1p_key82	
+TIMER	1083	timer_bomb_1p_key83	
+TIMER	1084	timer_bomb_1p_key84	
+TIMER	1085	timer_bomb_1p_key85	
+TIMER	1086	timer_bomb_1p_key86	
+TIMER	1087	timer_bomb_1p_key87	
+TIMER	1088	timer_bomb_1p_key88	
+TIMER	1089	timer_bomb_1p_key89	
+TIMER	1090	timer_bomb_1p_key90	
+TIMER	1091	timer_bomb_1p_key91	
+TIMER	1092	timer_bomb_1p_key92	
+TIMER	1093	timer_bomb_1p_key93	
+TIMER	1094	timer_bomb_1p_key94	
+TIMER	1095	timer_bomb_1p_key95	
+TIMER	1096	timer_bomb_1p_key96	
+TIMER	1097	timer_bomb_1p_key97	
+TIMER	1098	timer_bomb_1p_key98	
+TIMER	1099	timer_bomb_1p_key99	
+TIMER	1110	timer_bomb_2p_key10	
+TIMER	1111	timer_bomb_2p_key11	
+TIMER	1112	timer_bomb_2p_key12	
+TIMER	1113	timer_bomb_2p_key13	
+TIMER	1114	timer_bomb_2p_key14	
+TIMER	1115	timer_bomb_2p_key15	
+TIMER	1116	timer_bomb_2p_key16	
+TIMER	1117	timer_bomb_2p_key17	
+TIMER	1118	timer_bomb_2p_key18	
+TIMER	1119	timer_bomb_2p_key19	
+TIMER	1120	timer_bomb_2p_key20	
+TIMER	1121	timer_bomb_2p_key21	
+TIMER	1122	timer_bomb_2p_key22	
+TIMER	1123	timer_bomb_2p_key23	
+TIMER	1124	timer_bomb_2p_key24	
+TIMER	1125	timer_bomb_2p_key25	
+TIMER	1126	timer_bomb_2p_key26	
+TIMER	1127	timer_bomb_2p_key27	
+TIMER	1128	timer_bomb_2p_key28	
+TIMER	1129	timer_bomb_2p_key29	
+TIMER	1130	timer_bomb_2p_key30	
+TIMER	1131	timer_bomb_2p_key31	
+TIMER	1132	timer_bomb_2p_key32	
+TIMER	1133	timer_bomb_2p_key33	
+TIMER	1134	timer_bomb_2p_key34	
+TIMER	1135	timer_bomb_2p_key35	
+TIMER	1136	timer_bomb_2p_key36	
+TIMER	1137	timer_bomb_2p_key37	
+TIMER	1138	timer_bomb_2p_key38	
+TIMER	1139	timer_bomb_2p_key39	
+TIMER	1140	timer_bomb_2p_key40	
+TIMER	1141	timer_bomb_2p_key41	
+TIMER	1142	timer_bomb_2p_key42	
+TIMER	1143	timer_bomb_2p_key43	
+TIMER	1144	timer_bomb_2p_key44	
+TIMER	1145	timer_bomb_2p_key45	
+TIMER	1146	timer_bomb_2p_key46	
+TIMER	1147	timer_bomb_2p_key47	
+TIMER	1148	timer_bomb_2p_key48	
+TIMER	1149	timer_bomb_2p_key49	
+TIMER	1150	timer_bomb_2p_key50	
+TIMER	1151	timer_bomb_2p_key51	
+TIMER	1152	timer_bomb_2p_key52	
+TIMER	1153	timer_bomb_2p_key53	
+TIMER	1154	timer_bomb_2p_key54	
+TIMER	1155	timer_bomb_2p_key55	
+TIMER	1156	timer_bomb_2p_key56	
+TIMER	1157	timer_bomb_2p_key57	
+TIMER	1158	timer_bomb_2p_key58	
+TIMER	1159	timer_bomb_2p_key59	
+TIMER	1160	timer_bomb_2p_key60	
+TIMER	1161	timer_bomb_2p_key61	
+TIMER	1162	timer_bomb_2p_key62	
+TIMER	1163	timer_bomb_2p_key63	
+TIMER	1164	timer_bomb_2p_key64	
+TIMER	1165	timer_bomb_2p_key65	
+TIMER	1166	timer_bomb_2p_key66	
+TIMER	1167	timer_bomb_2p_key67	
+TIMER	1168	timer_bomb_2p_key68	
+TIMER	1169	timer_bomb_2p_key69	
+TIMER	1170	timer_bomb_2p_key70	
+TIMER	1171	timer_bomb_2p_key71	
+TIMER	1172	timer_bomb_2p_key72	
+TIMER	1173	timer_bomb_2p_key73	
+TIMER	1174	timer_bomb_2p_key74	
+TIMER	1175	timer_bomb_2p_key75	
+TIMER	1176	timer_bomb_2p_key76	
+TIMER	1177	timer_bomb_2p_key77	
+TIMER	1178	timer_bomb_2p_key78	
+TIMER	1179	timer_bomb_2p_key79	
+TIMER	1180	timer_bomb_2p_key80	
+TIMER	1181	timer_bomb_2p_key81	
+TIMER	1182	timer_bomb_2p_key82	
+TIMER	1183	timer_bomb_2p_key83	
+TIMER	1184	timer_bomb_2p_key84	
+TIMER	1185	timer_bomb_2p_key85	
+TIMER	1186	timer_bomb_2p_key86	
+TIMER	1187	timer_bomb_2p_key87	
+TIMER	1188	timer_bomb_2p_key88	
+TIMER	1189	timer_bomb_2p_key89	
+TIMER	1190	timer_bomb_2p_key90	
+TIMER	1191	timer_bomb_2p_key91	
+TIMER	1192	timer_bomb_2p_key92	
+TIMER	1193	timer_bomb_2p_key93	
+TIMER	1194	timer_bomb_2p_key94	
+TIMER	1195	timer_bomb_2p_key95	
+TIMER	1196	timer_bomb_2p_key96	
+TIMER	1197	timer_bomb_2p_key97	
+TIMER	1198	timer_bomb_2p_key98	
+TIMER	1199	timer_bomb_2p_key99	
+TIMER	1210	timer_hold_1p_key10	
+TIMER	1211	timer_hold_1p_key11	
+TIMER	1212	timer_hold_1p_key12	
+TIMER	1213	timer_hold_1p_key13	
+TIMER	1214	timer_hold_1p_key14	
+TIMER	1215	timer_hold_1p_key15	
+TIMER	1216	timer_hold_1p_key16	
+TIMER	1217	timer_hold_1p_key17	
+TIMER	1218	timer_hold_1p_key18	
+TIMER	1219	timer_hold_1p_key19	
+TIMER	1220	timer_hold_1p_key20	
+TIMER	1221	timer_hold_1p_key21	
+TIMER	1222	timer_hold_1p_key22	
+TIMER	1223	timer_hold_1p_key23	
+TIMER	1224	timer_hold_1p_key24	
+TIMER	1225	timer_hold_1p_key25	
+TIMER	1226	timer_hold_1p_key26	
+TIMER	1227	timer_hold_1p_key27	
+TIMER	1228	timer_hold_1p_key28	
+TIMER	1229	timer_hold_1p_key29	
+TIMER	1230	timer_hold_1p_key30	
+TIMER	1231	timer_hold_1p_key31	
+TIMER	1232	timer_hold_1p_key32	
+TIMER	1233	timer_hold_1p_key33	
+TIMER	1234	timer_hold_1p_key34	
+TIMER	1235	timer_hold_1p_key35	
+TIMER	1236	timer_hold_1p_key36	
+TIMER	1237	timer_hold_1p_key37	
+TIMER	1238	timer_hold_1p_key38	
+TIMER	1239	timer_hold_1p_key39	
+TIMER	1240	timer_hold_1p_key40	
+TIMER	1241	timer_hold_1p_key41	
+TIMER	1242	timer_hold_1p_key42	
+TIMER	1243	timer_hold_1p_key43	
+TIMER	1244	timer_hold_1p_key44	
+TIMER	1245	timer_hold_1p_key45	
+TIMER	1246	timer_hold_1p_key46	
+TIMER	1247	timer_hold_1p_key47	
+TIMER	1248	timer_hold_1p_key48	
+TIMER	1249	timer_hold_1p_key49	
+TIMER	1250	timer_hold_1p_key50	
+TIMER	1251	timer_hold_1p_key51	
+TIMER	1252	timer_hold_1p_key52	
+TIMER	1253	timer_hold_1p_key53	
+TIMER	1254	timer_hold_1p_key54	
+TIMER	1255	timer_hold_1p_key55	
+TIMER	1256	timer_hold_1p_key56	
+TIMER	1257	timer_hold_1p_key57	
+TIMER	1258	timer_hold_1p_key58	
+TIMER	1259	timer_hold_1p_key59	
+TIMER	1260	timer_hold_1p_key60	
+TIMER	1261	timer_hold_1p_key61	
+TIMER	1262	timer_hold_1p_key62	
+TIMER	1263	timer_hold_1p_key63	
+TIMER	1264	timer_hold_1p_key64	
+TIMER	1265	timer_hold_1p_key65	
+TIMER	1266	timer_hold_1p_key66	
+TIMER	1267	timer_hold_1p_key67	
+TIMER	1268	timer_hold_1p_key68	
+TIMER	1269	timer_hold_1p_key69	
+TIMER	1270	timer_hold_1p_key70	
+TIMER	1271	timer_hold_1p_key71	
+TIMER	1272	timer_hold_1p_key72	
+TIMER	1273	timer_hold_1p_key73	
+TIMER	1274	timer_hold_1p_key74	
+TIMER	1275	timer_hold_1p_key75	
+TIMER	1276	timer_hold_1p_key76	
+TIMER	1277	timer_hold_1p_key77	
+TIMER	1278	timer_hold_1p_key78	
+TIMER	1279	timer_hold_1p_key79	
+TIMER	1280	timer_hold_1p_key80	
+TIMER	1281	timer_hold_1p_key81	
+TIMER	1282	timer_hold_1p_key82	
+TIMER	1283	timer_hold_1p_key83	
+TIMER	1284	timer_hold_1p_key84	
+TIMER	1285	timer_hold_1p_key85	
+TIMER	1286	timer_hold_1p_key86	
+TIMER	1287	timer_hold_1p_key87	
+TIMER	1288	timer_hold_1p_key88	
+TIMER	1289	timer_hold_1p_key89	
+TIMER	1290	timer_hold_1p_key90	
+TIMER	1291	timer_hold_1p_key91	
+TIMER	1292	timer_hold_1p_key92	
+TIMER	1293	timer_hold_1p_key93	
+TIMER	1294	timer_hold_1p_key94	
+TIMER	1295	timer_hold_1p_key95	
+TIMER	1296	timer_hold_1p_key96	
+TIMER	1297	timer_hold_1p_key97	
+TIMER	1298	timer_hold_1p_key98	
+TIMER	1299	timer_hold_1p_key99	
+TIMER	1310	timer_hold_2p_key10	
+TIMER	1311	timer_hold_2p_key11	
+TIMER	1312	timer_hold_2p_key12	
+TIMER	1313	timer_hold_2p_key13	
+TIMER	1314	timer_hold_2p_key14	
+TIMER	1315	timer_hold_2p_key15	
+TIMER	1316	timer_hold_2p_key16	
+TIMER	1317	timer_hold_2p_key17	
+TIMER	1318	timer_hold_2p_key18	
+TIMER	1319	timer_hold_2p_key19	
+TIMER	1320	timer_hold_2p_key20	
+TIMER	1321	timer_hold_2p_key21	
+TIMER	1322	timer_hold_2p_key22	
+TIMER	1323	timer_hold_2p_key23	
+TIMER	1324	timer_hold_2p_key24	
+TIMER	1325	timer_hold_2p_key25	
+TIMER	1326	timer_hold_2p_key26	
+TIMER	1327	timer_hold_2p_key27	
+TIMER	1328	timer_hold_2p_key28	
+TIMER	1329	timer_hold_2p_key29	
+TIMER	1330	timer_hold_2p_key30	
+TIMER	1331	timer_hold_2p_key31	
+TIMER	1332	timer_hold_2p_key32	
+TIMER	1333	timer_hold_2p_key33	
+TIMER	1334	timer_hold_2p_key34	
+TIMER	1335	timer_hold_2p_key35	
+TIMER	1336	timer_hold_2p_key36	
+TIMER	1337	timer_hold_2p_key37	
+TIMER	1338	timer_hold_2p_key38	
+TIMER	1339	timer_hold_2p_key39	
+TIMER	1340	timer_hold_2p_key40	
+TIMER	1341	timer_hold_2p_key41	
+TIMER	1342	timer_hold_2p_key42	
+TIMER	1343	timer_hold_2p_key43	
+TIMER	1344	timer_hold_2p_key44	
+TIMER	1345	timer_hold_2p_key45	
+TIMER	1346	timer_hold_2p_key46	
+TIMER	1347	timer_hold_2p_key47	
+TIMER	1348	timer_hold_2p_key48	
+TIMER	1349	timer_hold_2p_key49	
+TIMER	1350	timer_hold_2p_key50	
+TIMER	1351	timer_hold_2p_key51	
+TIMER	1352	timer_hold_2p_key52	
+TIMER	1353	timer_hold_2p_key53	
+TIMER	1354	timer_hold_2p_key54	
+TIMER	1355	timer_hold_2p_key55	
+TIMER	1356	timer_hold_2p_key56	
+TIMER	1357	timer_hold_2p_key57	
+TIMER	1358	timer_hold_2p_key58	
+TIMER	1359	timer_hold_2p_key59	
+TIMER	1360	timer_hold_2p_key60	
+TIMER	1361	timer_hold_2p_key61	
+TIMER	1362	timer_hold_2p_key62	
+TIMER	1363	timer_hold_2p_key63	
+TIMER	1364	timer_hold_2p_key64	
+TIMER	1365	timer_hold_2p_key65	
+TIMER	1366	timer_hold_2p_key66	
+TIMER	1367	timer_hold_2p_key67	
+TIMER	1368	timer_hold_2p_key68	
+TIMER	1369	timer_hold_2p_key69	
+TIMER	1370	timer_hold_2p_key70	
+TIMER	1371	timer_hold_2p_key71	
+TIMER	1372	timer_hold_2p_key72	
+TIMER	1373	timer_hold_2p_key73	
+TIMER	1374	timer_hold_2p_key74	
+TIMER	1375	timer_hold_2p_key75	
+TIMER	1376	timer_hold_2p_key76	
+TIMER	1377	timer_hold_2p_key77	
+TIMER	1378	timer_hold_2p_key78	
+TIMER	1379	timer_hold_2p_key79	
+TIMER	1380	timer_hold_2p_key80	
+TIMER	1381	timer_hold_2p_key81	
+TIMER	1382	timer_hold_2p_key82	
+TIMER	1383	timer_hold_2p_key83	
+TIMER	1384	timer_hold_2p_key84	
+TIMER	1385	timer_hold_2p_key85	
+TIMER	1386	timer_hold_2p_key86	
+TIMER	1387	timer_hold_2p_key87	
+TIMER	1388	timer_hold_2p_key88	
+TIMER	1389	timer_hold_2p_key89	
+TIMER	1390	timer_hold_2p_key90	
+TIMER	1391	timer_hold_2p_key91	
+TIMER	1392	timer_hold_2p_key92	
+TIMER	1393	timer_hold_2p_key93	
+TIMER	1394	timer_hold_2p_key94	
+TIMER	1395	timer_hold_2p_key95	
+TIMER	1396	timer_hold_2p_key96	
+TIMER	1397	timer_hold_2p_key97	
+TIMER	1398	timer_hold_2p_key98	
+TIMER	1399	timer_hold_2p_key99	
+TIMER	1410	timer_keyon_1p_key10	
+TIMER	1411	timer_keyon_1p_key11	
+TIMER	1412	timer_keyon_1p_key12	
+TIMER	1413	timer_keyon_1p_key13	
+TIMER	1414	timer_keyon_1p_key14	
+TIMER	1415	timer_keyon_1p_key15	
+TIMER	1416	timer_keyon_1p_key16	
+TIMER	1417	timer_keyon_1p_key17	
+TIMER	1418	timer_keyon_1p_key18	
+TIMER	1419	timer_keyon_1p_key19	
+TIMER	1420	timer_keyon_1p_key20	
+TIMER	1421	timer_keyon_1p_key21	
+TIMER	1422	timer_keyon_1p_key22	
+TIMER	1423	timer_keyon_1p_key23	
+TIMER	1424	timer_keyon_1p_key24	
+TIMER	1425	timer_keyon_1p_key25	
+TIMER	1426	timer_keyon_1p_key26	
+TIMER	1427	timer_keyon_1p_key27	
+TIMER	1428	timer_keyon_1p_key28	
+TIMER	1429	timer_keyon_1p_key29	
+TIMER	1430	timer_keyon_1p_key30	
+TIMER	1431	timer_keyon_1p_key31	
+TIMER	1432	timer_keyon_1p_key32	
+TIMER	1433	timer_keyon_1p_key33	
+TIMER	1434	timer_keyon_1p_key34	
+TIMER	1435	timer_keyon_1p_key35	
+TIMER	1436	timer_keyon_1p_key36	
+TIMER	1437	timer_keyon_1p_key37	
+TIMER	1438	timer_keyon_1p_key38	
+TIMER	1439	timer_keyon_1p_key39	
+TIMER	1440	timer_keyon_1p_key40	
+TIMER	1441	timer_keyon_1p_key41	
+TIMER	1442	timer_keyon_1p_key42	
+TIMER	1443	timer_keyon_1p_key43	
+TIMER	1444	timer_keyon_1p_key44	
+TIMER	1445	timer_keyon_1p_key45	
+TIMER	1446	timer_keyon_1p_key46	
+TIMER	1447	timer_keyon_1p_key47	
+TIMER	1448	timer_keyon_1p_key48	
+TIMER	1449	timer_keyon_1p_key49	
+TIMER	1450	timer_keyon_1p_key50	
+TIMER	1451	timer_keyon_1p_key51	
+TIMER	1452	timer_keyon_1p_key52	
+TIMER	1453	timer_keyon_1p_key53	
+TIMER	1454	timer_keyon_1p_key54	
+TIMER	1455	timer_keyon_1p_key55	
+TIMER	1456	timer_keyon_1p_key56	
+TIMER	1457	timer_keyon_1p_key57	
+TIMER	1458	timer_keyon_1p_key58	
+TIMER	1459	timer_keyon_1p_key59	
+TIMER	1460	timer_keyon_1p_key60	
+TIMER	1461	timer_keyon_1p_key61	
+TIMER	1462	timer_keyon_1p_key62	
+TIMER	1463	timer_keyon_1p_key63	
+TIMER	1464	timer_keyon_1p_key64	
+TIMER	1465	timer_keyon_1p_key65	
+TIMER	1466	timer_keyon_1p_key66	
+TIMER	1467	timer_keyon_1p_key67	
+TIMER	1468	timer_keyon_1p_key68	
+TIMER	1469	timer_keyon_1p_key69	
+TIMER	1470	timer_keyon_1p_key70	
+TIMER	1471	timer_keyon_1p_key71	
+TIMER	1472	timer_keyon_1p_key72	
+TIMER	1473	timer_keyon_1p_key73	
+TIMER	1474	timer_keyon_1p_key74	
+TIMER	1475	timer_keyon_1p_key75	
+TIMER	1476	timer_keyon_1p_key76	
+TIMER	1477	timer_keyon_1p_key77	
+TIMER	1478	timer_keyon_1p_key78	
+TIMER	1479	timer_keyon_1p_key79	
+TIMER	1480	timer_keyon_1p_key80	
+TIMER	1481	timer_keyon_1p_key81	
+TIMER	1482	timer_keyon_1p_key82	
+TIMER	1483	timer_keyon_1p_key83	
+TIMER	1484	timer_keyon_1p_key84	
+TIMER	1485	timer_keyon_1p_key85	
+TIMER	1486	timer_keyon_1p_key86	
+TIMER	1487	timer_keyon_1p_key87	
+TIMER	1488	timer_keyon_1p_key88	
+TIMER	1489	timer_keyon_1p_key89	
+TIMER	1490	timer_keyon_1p_key90	
+TIMER	1491	timer_keyon_1p_key91	
+TIMER	1492	timer_keyon_1p_key92	
+TIMER	1493	timer_keyon_1p_key93	
+TIMER	1494	timer_keyon_1p_key94	
+TIMER	1495	timer_keyon_1p_key95	
+TIMER	1496	timer_keyon_1p_key96	
+TIMER	1497	timer_keyon_1p_key97	
+TIMER	1498	timer_keyon_1p_key98	
+TIMER	1499	timer_keyon_1p_key99	
+TIMER	1510	timer_keyon_2p_key10	
+TIMER	1511	timer_keyon_2p_key11	
+TIMER	1512	timer_keyon_2p_key12	
+TIMER	1513	timer_keyon_2p_key13	
+TIMER	1514	timer_keyon_2p_key14	
+TIMER	1515	timer_keyon_2p_key15	
+TIMER	1516	timer_keyon_2p_key16	
+TIMER	1517	timer_keyon_2p_key17	
+TIMER	1518	timer_keyon_2p_key18	
+TIMER	1519	timer_keyon_2p_key19	
+TIMER	1520	timer_keyon_2p_key20	
+TIMER	1521	timer_keyon_2p_key21	
+TIMER	1522	timer_keyon_2p_key22	
+TIMER	1523	timer_keyon_2p_key23	
+TIMER	1524	timer_keyon_2p_key24	
+TIMER	1525	timer_keyon_2p_key25	
+TIMER	1526	timer_keyon_2p_key26	
+TIMER	1527	timer_keyon_2p_key27	
+TIMER	1528	timer_keyon_2p_key28	
+TIMER	1529	timer_keyon_2p_key29	
+TIMER	1530	timer_keyon_2p_key30	
+TIMER	1531	timer_keyon_2p_key31	
+TIMER	1532	timer_keyon_2p_key32	
+TIMER	1533	timer_keyon_2p_key33	
+TIMER	1534	timer_keyon_2p_key34	
+TIMER	1535	timer_keyon_2p_key35	
+TIMER	1536	timer_keyon_2p_key36	
+TIMER	1537	timer_keyon_2p_key37	
+TIMER	1538	timer_keyon_2p_key38	
+TIMER	1539	timer_keyon_2p_key39	
+TIMER	1540	timer_keyon_2p_key40	
+TIMER	1541	timer_keyon_2p_key41	
+TIMER	1542	timer_keyon_2p_key42	
+TIMER	1543	timer_keyon_2p_key43	
+TIMER	1544	timer_keyon_2p_key44	
+TIMER	1545	timer_keyon_2p_key45	
+TIMER	1546	timer_keyon_2p_key46	
+TIMER	1547	timer_keyon_2p_key47	
+TIMER	1548	timer_keyon_2p_key48	
+TIMER	1549	timer_keyon_2p_key49	
+TIMER	1550	timer_keyon_2p_key50	
+TIMER	1551	timer_keyon_2p_key51	
+TIMER	1552	timer_keyon_2p_key52	
+TIMER	1553	timer_keyon_2p_key53	
+TIMER	1554	timer_keyon_2p_key54	
+TIMER	1555	timer_keyon_2p_key55	
+TIMER	1556	timer_keyon_2p_key56	
+TIMER	1557	timer_keyon_2p_key57	
+TIMER	1558	timer_keyon_2p_key58	
+TIMER	1559	timer_keyon_2p_key59	
+TIMER	1560	timer_keyon_2p_key60	
+TIMER	1561	timer_keyon_2p_key61	
+TIMER	1562	timer_keyon_2p_key62	
+TIMER	1563	timer_keyon_2p_key63	
+TIMER	1564	timer_keyon_2p_key64	
+TIMER	1565	timer_keyon_2p_key65	
+TIMER	1566	timer_keyon_2p_key66	
+TIMER	1567	timer_keyon_2p_key67	
+TIMER	1568	timer_keyon_2p_key68	
+TIMER	1569	timer_keyon_2p_key69	
+TIMER	1570	timer_keyon_2p_key70	
+TIMER	1571	timer_keyon_2p_key71	
+TIMER	1572	timer_keyon_2p_key72	
+TIMER	1573	timer_keyon_2p_key73	
+TIMER	1574	timer_keyon_2p_key74	
+TIMER	1575	timer_keyon_2p_key75	
+TIMER	1576	timer_keyon_2p_key76	
+TIMER	1577	timer_keyon_2p_key77	
+TIMER	1578	timer_keyon_2p_key78	
+TIMER	1579	timer_keyon_2p_key79	
+TIMER	1580	timer_keyon_2p_key80	
+TIMER	1581	timer_keyon_2p_key81	
+TIMER	1582	timer_keyon_2p_key82	
+TIMER	1583	timer_keyon_2p_key83	
+TIMER	1584	timer_keyon_2p_key84	
+TIMER	1585	timer_keyon_2p_key85	
+TIMER	1586	timer_keyon_2p_key86	
+TIMER	1587	timer_keyon_2p_key87	
+TIMER	1588	timer_keyon_2p_key88	
+TIMER	1589	timer_keyon_2p_key89	
+TIMER	1590	timer_keyon_2p_key90	
+TIMER	1591	timer_keyon_2p_key91	
+TIMER	1592	timer_keyon_2p_key92	
+TIMER	1593	timer_keyon_2p_key93	
+TIMER	1594	timer_keyon_2p_key94	
+TIMER	1595	timer_keyon_2p_key95	
+TIMER	1596	timer_keyon_2p_key96	
+TIMER	1597	timer_keyon_2p_key97	
+TIMER	1598	timer_keyon_2p_key98	
+TIMER	1599	timer_keyon_2p_key99	
+TIMER	1610	timer_keyoff_1p_key10	
+TIMER	1611	timer_keyoff_1p_key11	
+TIMER	1612	timer_keyoff_1p_key12	
+TIMER	1613	timer_keyoff_1p_key13	
+TIMER	1614	timer_keyoff_1p_key14	
+TIMER	1615	timer_keyoff_1p_key15	
+TIMER	1616	timer_keyoff_1p_key16	
+TIMER	1617	timer_keyoff_1p_key17	
+TIMER	1618	timer_keyoff_1p_key18	
+TIMER	1619	timer_keyoff_1p_key19	
+TIMER	1620	timer_keyoff_1p_key20	
+TIMER	1621	timer_keyoff_1p_key21	
+TIMER	1622	timer_keyoff_1p_key22	
+TIMER	1623	timer_keyoff_1p_key23	
+TIMER	1624	timer_keyoff_1p_key24	
+TIMER	1625	timer_keyoff_1p_key25	
+TIMER	1626	timer_keyoff_1p_key26	
+TIMER	1627	timer_keyoff_1p_key27	
+TIMER	1628	timer_keyoff_1p_key28	
+TIMER	1629	timer_keyoff_1p_key29	
+TIMER	1630	timer_keyoff_1p_key30	
+TIMER	1631	timer_keyoff_1p_key31	
+TIMER	1632	timer_keyoff_1p_key32	
+TIMER	1633	timer_keyoff_1p_key33	
+TIMER	1634	timer_keyoff_1p_key34	
+TIMER	1635	timer_keyoff_1p_key35	
+TIMER	1636	timer_keyoff_1p_key36	
+TIMER	1637	timer_keyoff_1p_key37	
+TIMER	1638	timer_keyoff_1p_key38	
+TIMER	1639	timer_keyoff_1p_key39	
+TIMER	1640	timer_keyoff_1p_key40	
+TIMER	1641	timer_keyoff_1p_key41	
+TIMER	1642	timer_keyoff_1p_key42	
+TIMER	1643	timer_keyoff_1p_key43	
+TIMER	1644	timer_keyoff_1p_key44	
+TIMER	1645	timer_keyoff_1p_key45	
+TIMER	1646	timer_keyoff_1p_key46	
+TIMER	1647	timer_keyoff_1p_key47	
+TIMER	1648	timer_keyoff_1p_key48	
+TIMER	1649	timer_keyoff_1p_key49	
+TIMER	1650	timer_keyoff_1p_key50	
+TIMER	1651	timer_keyoff_1p_key51	
+TIMER	1652	timer_keyoff_1p_key52	
+TIMER	1653	timer_keyoff_1p_key53	
+TIMER	1654	timer_keyoff_1p_key54	
+TIMER	1655	timer_keyoff_1p_key55	
+TIMER	1656	timer_keyoff_1p_key56	
+TIMER	1657	timer_keyoff_1p_key57	
+TIMER	1658	timer_keyoff_1p_key58	
+TIMER	1659	timer_keyoff_1p_key59	
+TIMER	1660	timer_keyoff_1p_key60	
+TIMER	1661	timer_keyoff_1p_key61	
+TIMER	1662	timer_keyoff_1p_key62	
+TIMER	1663	timer_keyoff_1p_key63	
+TIMER	1664	timer_keyoff_1p_key64	
+TIMER	1665	timer_keyoff_1p_key65	
+TIMER	1666	timer_keyoff_1p_key66	
+TIMER	1667	timer_keyoff_1p_key67	
+TIMER	1668	timer_keyoff_1p_key68	
+TIMER	1669	timer_keyoff_1p_key69	
+TIMER	1670	timer_keyoff_1p_key70	
+TIMER	1671	timer_keyoff_1p_key71	
+TIMER	1672	timer_keyoff_1p_key72	
+TIMER	1673	timer_keyoff_1p_key73	
+TIMER	1674	timer_keyoff_1p_key74	
+TIMER	1675	timer_keyoff_1p_key75	
+TIMER	1676	timer_keyoff_1p_key76	
+TIMER	1677	timer_keyoff_1p_key77	
+TIMER	1678	timer_keyoff_1p_key78	
+TIMER	1679	timer_keyoff_1p_key79	
+TIMER	1680	timer_keyoff_1p_key80	
+TIMER	1681	timer_keyoff_1p_key81	
+TIMER	1682	timer_keyoff_1p_key82	
+TIMER	1683	timer_keyoff_1p_key83	
+TIMER	1684	timer_keyoff_1p_key84	
+TIMER	1685	timer_keyoff_1p_key85	
+TIMER	1686	timer_keyoff_1p_key86	
+TIMER	1687	timer_keyoff_1p_key87	
+TIMER	1688	timer_keyoff_1p_key88	
+TIMER	1689	timer_keyoff_1p_key89	
+TIMER	1690	timer_keyoff_1p_key90	
+TIMER	1691	timer_keyoff_1p_key91	
+TIMER	1692	timer_keyoff_1p_key92	
+TIMER	1693	timer_keyoff_1p_key93	
+TIMER	1694	timer_keyoff_1p_key94	
+TIMER	1695	timer_keyoff_1p_key95	
+TIMER	1696	timer_keyoff_1p_key96	
+TIMER	1697	timer_keyoff_1p_key97	
+TIMER	1698	timer_keyoff_1p_key98	
+TIMER	1699	timer_keyoff_1p_key99	
+TIMER	1710	timer_keyoff_2p_key10	
+TIMER	1711	timer_keyoff_2p_key11	
+TIMER	1712	timer_keyoff_2p_key12	
+TIMER	1713	timer_keyoff_2p_key13	
+TIMER	1714	timer_keyoff_2p_key14	
+TIMER	1715	timer_keyoff_2p_key15	
+TIMER	1716	timer_keyoff_2p_key16	
+TIMER	1717	timer_keyoff_2p_key17	
+TIMER	1718	timer_keyoff_2p_key18	
+TIMER	1719	timer_keyoff_2p_key19	
+TIMER	1720	timer_keyoff_2p_key20	
+TIMER	1721	timer_keyoff_2p_key21	
+TIMER	1722	timer_keyoff_2p_key22	
+TIMER	1723	timer_keyoff_2p_key23	
+TIMER	1724	timer_keyoff_2p_key24	
+TIMER	1725	timer_keyoff_2p_key25	
+TIMER	1726	timer_keyoff_2p_key26	
+TIMER	1727	timer_keyoff_2p_key27	
+TIMER	1728	timer_keyoff_2p_key28	
+TIMER	1729	timer_keyoff_2p_key29	
+TIMER	1730	timer_keyoff_2p_key30	
+TIMER	1731	timer_keyoff_2p_key31	
+TIMER	1732	timer_keyoff_2p_key32	
+TIMER	1733	timer_keyoff_2p_key33	
+TIMER	1734	timer_keyoff_2p_key34	
+TIMER	1735	timer_keyoff_2p_key35	
+TIMER	1736	timer_keyoff_2p_key36	
+TIMER	1737	timer_keyoff_2p_key37	
+TIMER	1738	timer_keyoff_2p_key38	
+TIMER	1739	timer_keyoff_2p_key39	
+TIMER	1740	timer_keyoff_2p_key40	
+TIMER	1741	timer_keyoff_2p_key41	
+TIMER	1742	timer_keyoff_2p_key42	
+TIMER	1743	timer_keyoff_2p_key43	
+TIMER	1744	timer_keyoff_2p_key44	
+TIMER	1745	timer_keyoff_2p_key45	
+TIMER	1746	timer_keyoff_2p_key46	
+TIMER	1747	timer_keyoff_2p_key47	
+TIMER	1748	timer_keyoff_2p_key48	
+TIMER	1749	timer_keyoff_2p_key49	
+TIMER	1750	timer_keyoff_2p_key50	
+TIMER	1751	timer_keyoff_2p_key51	
+TIMER	1752	timer_keyoff_2p_key52	
+TIMER	1753	timer_keyoff_2p_key53	
+TIMER	1754	timer_keyoff_2p_key54	
+TIMER	1755	timer_keyoff_2p_key55	
+TIMER	1756	timer_keyoff_2p_key56	
+TIMER	1757	timer_keyoff_2p_key57	
+TIMER	1758	timer_keyoff_2p_key58	
+TIMER	1759	timer_keyoff_2p_key59	
+TIMER	1760	timer_keyoff_2p_key60	
+TIMER	1761	timer_keyoff_2p_key61	
+TIMER	1762	timer_keyoff_2p_key62	
+TIMER	1763	timer_keyoff_2p_key63	
+TIMER	1764	timer_keyoff_2p_key64	
+TIMER	1765	timer_keyoff_2p_key65	
+TIMER	1766	timer_keyoff_2p_key66	
+TIMER	1767	timer_keyoff_2p_key67	
+TIMER	1768	timer_keyoff_2p_key68	
+TIMER	1769	timer_keyoff_2p_key69	
+TIMER	1770	timer_keyoff_2p_key70	
+TIMER	1771	timer_keyoff_2p_key71	
+TIMER	1772	timer_keyoff_2p_key72	
+TIMER	1773	timer_keyoff_2p_key73	
+TIMER	1774	timer_keyoff_2p_key74	
+TIMER	1775	timer_keyoff_2p_key75	
+TIMER	1776	timer_keyoff_2p_key76	
+TIMER	1777	timer_keyoff_2p_key77	
+TIMER	1778	timer_keyoff_2p_key78	
+TIMER	1779	timer_keyoff_2p_key79	
+TIMER	1780	timer_keyoff_2p_key80	
+TIMER	1781	timer_keyoff_2p_key81	
+TIMER	1782	timer_keyoff_2p_key82	
+TIMER	1783	timer_keyoff_2p_key83	
+TIMER	1784	timer_keyoff_2p_key84	
+TIMER	1785	timer_keyoff_2p_key85	
+TIMER	1786	timer_keyoff_2p_key86	
+TIMER	1787	timer_keyoff_2p_key87	
+TIMER	1788	timer_keyoff_2p_key88	
+TIMER	1789	timer_keyoff_2p_key89	
+TIMER	1790	timer_keyoff_2p_key90	
+TIMER	1791	timer_keyoff_2p_key91	
+TIMER	1792	timer_keyoff_2p_key92	
+TIMER	1793	timer_keyoff_2p_key93	
+TIMER	1794	timer_keyoff_2p_key94	
+TIMER	1795	timer_keyoff_2p_key95	
+TIMER	1796	timer_keyoff_2p_key96	
+TIMER	1797	timer_keyoff_2p_key97	
+TIMER	1798	timer_keyoff_2p_key98	
+TIMER	1799	timer_keyoff_2p_key99	
+TIMER	1810	timer_hcn_active_1p_key10	
+TIMER	1811	timer_hcn_active_1p_key11	
+TIMER	1812	timer_hcn_active_1p_key12	
+TIMER	1813	timer_hcn_active_1p_key13	
+TIMER	1814	timer_hcn_active_1p_key14	
+TIMER	1815	timer_hcn_active_1p_key15	
+TIMER	1816	timer_hcn_active_1p_key16	
+TIMER	1817	timer_hcn_active_1p_key17	
+TIMER	1818	timer_hcn_active_1p_key18	
+TIMER	1819	timer_hcn_active_1p_key19	
+TIMER	1820	timer_hcn_active_1p_key20	
+TIMER	1821	timer_hcn_active_1p_key21	
+TIMER	1822	timer_hcn_active_1p_key22	
+TIMER	1823	timer_hcn_active_1p_key23	
+TIMER	1824	timer_hcn_active_1p_key24	
+TIMER	1825	timer_hcn_active_1p_key25	
+TIMER	1826	timer_hcn_active_1p_key26	
+TIMER	1827	timer_hcn_active_1p_key27	
+TIMER	1828	timer_hcn_active_1p_key28	
+TIMER	1829	timer_hcn_active_1p_key29	
+TIMER	1830	timer_hcn_active_1p_key30	
+TIMER	1831	timer_hcn_active_1p_key31	
+TIMER	1832	timer_hcn_active_1p_key32	
+TIMER	1833	timer_hcn_active_1p_key33	
+TIMER	1834	timer_hcn_active_1p_key34	
+TIMER	1835	timer_hcn_active_1p_key35	
+TIMER	1836	timer_hcn_active_1p_key36	
+TIMER	1837	timer_hcn_active_1p_key37	
+TIMER	1838	timer_hcn_active_1p_key38	
+TIMER	1839	timer_hcn_active_1p_key39	
+TIMER	1840	timer_hcn_active_1p_key40	
+TIMER	1841	timer_hcn_active_1p_key41	
+TIMER	1842	timer_hcn_active_1p_key42	
+TIMER	1843	timer_hcn_active_1p_key43	
+TIMER	1844	timer_hcn_active_1p_key44	
+TIMER	1845	timer_hcn_active_1p_key45	
+TIMER	1846	timer_hcn_active_1p_key46	
+TIMER	1847	timer_hcn_active_1p_key47	
+TIMER	1848	timer_hcn_active_1p_key48	
+TIMER	1849	timer_hcn_active_1p_key49	
+TIMER	1850	timer_hcn_active_1p_key50	
+TIMER	1851	timer_hcn_active_1p_key51	
+TIMER	1852	timer_hcn_active_1p_key52	
+TIMER	1853	timer_hcn_active_1p_key53	
+TIMER	1854	timer_hcn_active_1p_key54	
+TIMER	1855	timer_hcn_active_1p_key55	
+TIMER	1856	timer_hcn_active_1p_key56	
+TIMER	1857	timer_hcn_active_1p_key57	
+TIMER	1858	timer_hcn_active_1p_key58	
+TIMER	1859	timer_hcn_active_1p_key59	
+TIMER	1860	timer_hcn_active_1p_key60	
+TIMER	1861	timer_hcn_active_1p_key61	
+TIMER	1862	timer_hcn_active_1p_key62	
+TIMER	1863	timer_hcn_active_1p_key63	
+TIMER	1864	timer_hcn_active_1p_key64	
+TIMER	1865	timer_hcn_active_1p_key65	
+TIMER	1866	timer_hcn_active_1p_key66	
+TIMER	1867	timer_hcn_active_1p_key67	
+TIMER	1868	timer_hcn_active_1p_key68	
+TIMER	1869	timer_hcn_active_1p_key69	
+TIMER	1870	timer_hcn_active_1p_key70	
+TIMER	1871	timer_hcn_active_1p_key71	
+TIMER	1872	timer_hcn_active_1p_key72	
+TIMER	1873	timer_hcn_active_1p_key73	
+TIMER	1874	timer_hcn_active_1p_key74	
+TIMER	1875	timer_hcn_active_1p_key75	
+TIMER	1876	timer_hcn_active_1p_key76	
+TIMER	1877	timer_hcn_active_1p_key77	
+TIMER	1878	timer_hcn_active_1p_key78	
+TIMER	1879	timer_hcn_active_1p_key79	
+TIMER	1880	timer_hcn_active_1p_key80	
+TIMER	1881	timer_hcn_active_1p_key81	
+TIMER	1882	timer_hcn_active_1p_key82	
+TIMER	1883	timer_hcn_active_1p_key83	
+TIMER	1884	timer_hcn_active_1p_key84	
+TIMER	1885	timer_hcn_active_1p_key85	
+TIMER	1886	timer_hcn_active_1p_key86	
+TIMER	1887	timer_hcn_active_1p_key87	
+TIMER	1888	timer_hcn_active_1p_key88	
+TIMER	1889	timer_hcn_active_1p_key89	
+TIMER	1890	timer_hcn_active_1p_key90	
+TIMER	1891	timer_hcn_active_1p_key91	
+TIMER	1892	timer_hcn_active_1p_key92	
+TIMER	1893	timer_hcn_active_1p_key93	
+TIMER	1894	timer_hcn_active_1p_key94	
+TIMER	1895	timer_hcn_active_1p_key95	
+TIMER	1896	timer_hcn_active_1p_key96	
+TIMER	1897	timer_hcn_active_1p_key97	
+TIMER	1898	timer_hcn_active_1p_key98	
+TIMER	1899	timer_hcn_active_1p_key99	
+TIMER	1910	timer_hcn_active_2p_key10	
+TIMER	1911	timer_hcn_active_2p_key11	
+TIMER	1912	timer_hcn_active_2p_key12	
+TIMER	1913	timer_hcn_active_2p_key13	
+TIMER	1914	timer_hcn_active_2p_key14	
+TIMER	1915	timer_hcn_active_2p_key15	
+TIMER	1916	timer_hcn_active_2p_key16	
+TIMER	1917	timer_hcn_active_2p_key17	
+TIMER	1918	timer_hcn_active_2p_key18	
+TIMER	1919	timer_hcn_active_2p_key19	
+TIMER	1920	timer_hcn_active_2p_key20	
+TIMER	1921	timer_hcn_active_2p_key21	
+TIMER	1922	timer_hcn_active_2p_key22	
+TIMER	1923	timer_hcn_active_2p_key23	
+TIMER	1924	timer_hcn_active_2p_key24	
+TIMER	1925	timer_hcn_active_2p_key25	
+TIMER	1926	timer_hcn_active_2p_key26	
+TIMER	1927	timer_hcn_active_2p_key27	
+TIMER	1928	timer_hcn_active_2p_key28	
+TIMER	1929	timer_hcn_active_2p_key29	
+TIMER	1930	timer_hcn_active_2p_key30	
+TIMER	1931	timer_hcn_active_2p_key31	
+TIMER	1932	timer_hcn_active_2p_key32	
+TIMER	1933	timer_hcn_active_2p_key33	
+TIMER	1934	timer_hcn_active_2p_key34	
+TIMER	1935	timer_hcn_active_2p_key35	
+TIMER	1936	timer_hcn_active_2p_key36	
+TIMER	1937	timer_hcn_active_2p_key37	
+TIMER	1938	timer_hcn_active_2p_key38	
+TIMER	1939	timer_hcn_active_2p_key39	
+TIMER	1940	timer_hcn_active_2p_key40	
+TIMER	1941	timer_hcn_active_2p_key41	
+TIMER	1942	timer_hcn_active_2p_key42	
+TIMER	1943	timer_hcn_active_2p_key43	
+TIMER	1944	timer_hcn_active_2p_key44	
+TIMER	1945	timer_hcn_active_2p_key45	
+TIMER	1946	timer_hcn_active_2p_key46	
+TIMER	1947	timer_hcn_active_2p_key47	
+TIMER	1948	timer_hcn_active_2p_key48	
+TIMER	1949	timer_hcn_active_2p_key49	
+TIMER	1950	timer_hcn_active_2p_key50	
+TIMER	1951	timer_hcn_active_2p_key51	
+TIMER	1952	timer_hcn_active_2p_key52	
+TIMER	1953	timer_hcn_active_2p_key53	
+TIMER	1954	timer_hcn_active_2p_key54	
+TIMER	1955	timer_hcn_active_2p_key55	
+TIMER	1956	timer_hcn_active_2p_key56	
+TIMER	1957	timer_hcn_active_2p_key57	
+TIMER	1958	timer_hcn_active_2p_key58	
+TIMER	1959	timer_hcn_active_2p_key59	
+TIMER	1960	timer_hcn_active_2p_key60	
+TIMER	1961	timer_hcn_active_2p_key61	
+TIMER	1962	timer_hcn_active_2p_key62	
+TIMER	1963	timer_hcn_active_2p_key63	
+TIMER	1964	timer_hcn_active_2p_key64	
+TIMER	1965	timer_hcn_active_2p_key65	
+TIMER	1966	timer_hcn_active_2p_key66	
+TIMER	1967	timer_hcn_active_2p_key67	
+TIMER	1968	timer_hcn_active_2p_key68	
+TIMER	1969	timer_hcn_active_2p_key69	
+TIMER	1970	timer_hcn_active_2p_key70	
+TIMER	1971	timer_hcn_active_2p_key71	
+TIMER	1972	timer_hcn_active_2p_key72	
+TIMER	1973	timer_hcn_active_2p_key73	
+TIMER	1974	timer_hcn_active_2p_key74	
+TIMER	1975	timer_hcn_active_2p_key75	
+TIMER	1976	timer_hcn_active_2p_key76	
+TIMER	1977	timer_hcn_active_2p_key77	
+TIMER	1978	timer_hcn_active_2p_key78	
+TIMER	1979	timer_hcn_active_2p_key79	
+TIMER	1980	timer_hcn_active_2p_key80	
+TIMER	1981	timer_hcn_active_2p_key81	
+TIMER	1982	timer_hcn_active_2p_key82	
+TIMER	1983	timer_hcn_active_2p_key83	
+TIMER	1984	timer_hcn_active_2p_key84	
+TIMER	1985	timer_hcn_active_2p_key85	
+TIMER	1986	timer_hcn_active_2p_key86	
+TIMER	1987	timer_hcn_active_2p_key87	
+TIMER	1988	timer_hcn_active_2p_key88	
+TIMER	1989	timer_hcn_active_2p_key89	
+TIMER	1990	timer_hcn_active_2p_key90	
+TIMER	1991	timer_hcn_active_2p_key91	
+TIMER	1992	timer_hcn_active_2p_key92	
+TIMER	1993	timer_hcn_active_2p_key93	
+TIMER	1994	timer_hcn_active_2p_key94	
+TIMER	1995	timer_hcn_active_2p_key95	
+TIMER	1996	timer_hcn_active_2p_key96	
+TIMER	1997	timer_hcn_active_2p_key97	
+TIMER	1998	timer_hcn_active_2p_key98	
+TIMER	1999	timer_hcn_active_2p_key99	
+TIMER	2010	timer_hcn_damage_1p_key10	
+TIMER	2011	timer_hcn_damage_1p_key11	
+TIMER	2012	timer_hcn_damage_1p_key12	
+TIMER	2013	timer_hcn_damage_1p_key13	
+TIMER	2014	timer_hcn_damage_1p_key14	
+TIMER	2015	timer_hcn_damage_1p_key15	
+TIMER	2016	timer_hcn_damage_1p_key16	
+TIMER	2017	timer_hcn_damage_1p_key17	
+TIMER	2018	timer_hcn_damage_1p_key18	
+TIMER	2019	timer_hcn_damage_1p_key19	
+TIMER	2020	timer_hcn_damage_1p_key20	
+TIMER	2021	timer_hcn_damage_1p_key21	
+TIMER	2022	timer_hcn_damage_1p_key22	
+TIMER	2023	timer_hcn_damage_1p_key23	
+TIMER	2024	timer_hcn_damage_1p_key24	
+TIMER	2025	timer_hcn_damage_1p_key25	
+TIMER	2026	timer_hcn_damage_1p_key26	
+TIMER	2027	timer_hcn_damage_1p_key27	
+TIMER	2028	timer_hcn_damage_1p_key28	
+TIMER	2029	timer_hcn_damage_1p_key29	
+TIMER	2030	timer_hcn_damage_1p_key30	
+TIMER	2031	timer_hcn_damage_1p_key31	
+TIMER	2032	timer_hcn_damage_1p_key32	
+TIMER	2033	timer_hcn_damage_1p_key33	
+TIMER	2034	timer_hcn_damage_1p_key34	
+TIMER	2035	timer_hcn_damage_1p_key35	
+TIMER	2036	timer_hcn_damage_1p_key36	
+TIMER	2037	timer_hcn_damage_1p_key37	
+TIMER	2038	timer_hcn_damage_1p_key38	
+TIMER	2039	timer_hcn_damage_1p_key39	
+TIMER	2040	timer_hcn_damage_1p_key40	
+TIMER	2041	timer_hcn_damage_1p_key41	
+TIMER	2042	timer_hcn_damage_1p_key42	
+TIMER	2043	timer_hcn_damage_1p_key43	
+TIMER	2044	timer_hcn_damage_1p_key44	
+TIMER	2045	timer_hcn_damage_1p_key45	
+TIMER	2046	timer_hcn_damage_1p_key46	
+TIMER	2047	timer_hcn_damage_1p_key47	
+TIMER	2048	timer_hcn_damage_1p_key48	
+TIMER	2049	timer_hcn_damage_1p_key49	
+TIMER	2050	timer_hcn_damage_1p_key50	
+TIMER	2051	timer_hcn_damage_1p_key51	
+TIMER	2052	timer_hcn_damage_1p_key52	
+TIMER	2053	timer_hcn_damage_1p_key53	
+TIMER	2054	timer_hcn_damage_1p_key54	
+TIMER	2055	timer_hcn_damage_1p_key55	
+TIMER	2056	timer_hcn_damage_1p_key56	
+TIMER	2057	timer_hcn_damage_1p_key57	
+TIMER	2058	timer_hcn_damage_1p_key58	
+TIMER	2059	timer_hcn_damage_1p_key59	
+TIMER	2060	timer_hcn_damage_1p_key60	
+TIMER	2061	timer_hcn_damage_1p_key61	
+TIMER	2062	timer_hcn_damage_1p_key62	
+TIMER	2063	timer_hcn_damage_1p_key63	
+TIMER	2064	timer_hcn_damage_1p_key64	
+TIMER	2065	timer_hcn_damage_1p_key65	
+TIMER	2066	timer_hcn_damage_1p_key66	
+TIMER	2067	timer_hcn_damage_1p_key67	
+TIMER	2068	timer_hcn_damage_1p_key68	
+TIMER	2069	timer_hcn_damage_1p_key69	
+TIMER	2070	timer_hcn_damage_1p_key70	
+TIMER	2071	timer_hcn_damage_1p_key71	
+TIMER	2072	timer_hcn_damage_1p_key72	
+TIMER	2073	timer_hcn_damage_1p_key73	
+TIMER	2074	timer_hcn_damage_1p_key74	
+TIMER	2075	timer_hcn_damage_1p_key75	
+TIMER	2076	timer_hcn_damage_1p_key76	
+TIMER	2077	timer_hcn_damage_1p_key77	
+TIMER	2078	timer_hcn_damage_1p_key78	
+TIMER	2079	timer_hcn_damage_1p_key79	
+TIMER	2080	timer_hcn_damage_1p_key80	
+TIMER	2081	timer_hcn_damage_1p_key81	
+TIMER	2082	timer_hcn_damage_1p_key82	
+TIMER	2083	timer_hcn_damage_1p_key83	
+TIMER	2084	timer_hcn_damage_1p_key84	
+TIMER	2085	timer_hcn_damage_1p_key85	
+TIMER	2086	timer_hcn_damage_1p_key86	
+TIMER	2087	timer_hcn_damage_1p_key87	
+TIMER	2088	timer_hcn_damage_1p_key88	
+TIMER	2089	timer_hcn_damage_1p_key89	
+TIMER	2090	timer_hcn_damage_1p_key90	
+TIMER	2091	timer_hcn_damage_1p_key91	
+TIMER	2092	timer_hcn_damage_1p_key92	
+TIMER	2093	timer_hcn_damage_1p_key93	
+TIMER	2094	timer_hcn_damage_1p_key94	
+TIMER	2095	timer_hcn_damage_1p_key95	
+TIMER	2096	timer_hcn_damage_1p_key96	
+TIMER	2097	timer_hcn_damage_1p_key97	
+TIMER	2098	timer_hcn_damage_1p_key98	
+TIMER	2099	timer_hcn_damage_1p_key99	
+TIMER	2110	timer_hcn_damage_2p_key10	
+TIMER	2111	timer_hcn_damage_2p_key11	
+TIMER	2112	timer_hcn_damage_2p_key12	
+TIMER	2113	timer_hcn_damage_2p_key13	
+TIMER	2114	timer_hcn_damage_2p_key14	
+TIMER	2115	timer_hcn_damage_2p_key15	
+TIMER	2116	timer_hcn_damage_2p_key16	
+TIMER	2117	timer_hcn_damage_2p_key17	
+TIMER	2118	timer_hcn_damage_2p_key18	
+TIMER	2119	timer_hcn_damage_2p_key19	
+TIMER	2120	timer_hcn_damage_2p_key20	
+TIMER	2121	timer_hcn_damage_2p_key21	
+TIMER	2122	timer_hcn_damage_2p_key22	
+TIMER	2123	timer_hcn_damage_2p_key23	
+TIMER	2124	timer_hcn_damage_2p_key24	
+TIMER	2125	timer_hcn_damage_2p_key25	
+TIMER	2126	timer_hcn_damage_2p_key26	
+TIMER	2127	timer_hcn_damage_2p_key27	
+TIMER	2128	timer_hcn_damage_2p_key28	
+TIMER	2129	timer_hcn_damage_2p_key29	
+TIMER	2130	timer_hcn_damage_2p_key30	
+TIMER	2131	timer_hcn_damage_2p_key31	
+TIMER	2132	timer_hcn_damage_2p_key32	
+TIMER	2133	timer_hcn_damage_2p_key33	
+TIMER	2134	timer_hcn_damage_2p_key34	
+TIMER	2135	timer_hcn_damage_2p_key35	
+TIMER	2136	timer_hcn_damage_2p_key36	
+TIMER	2137	timer_hcn_damage_2p_key37	
+TIMER	2138	timer_hcn_damage_2p_key38	
+TIMER	2139	timer_hcn_damage_2p_key39	
+TIMER	2140	timer_hcn_damage_2p_key40	
+TIMER	2141	timer_hcn_damage_2p_key41	
+TIMER	2142	timer_hcn_damage_2p_key42	
+TIMER	2143	timer_hcn_damage_2p_key43	
+TIMER	2144	timer_hcn_damage_2p_key44	
+TIMER	2145	timer_hcn_damage_2p_key45	
+TIMER	2146	timer_hcn_damage_2p_key46	
+TIMER	2147	timer_hcn_damage_2p_key47	
+TIMER	2148	timer_hcn_damage_2p_key48	
+TIMER	2149	timer_hcn_damage_2p_key49	
+TIMER	2150	timer_hcn_damage_2p_key50	
+TIMER	2151	timer_hcn_damage_2p_key51	
+TIMER	2152	timer_hcn_damage_2p_key52	
+TIMER	2153	timer_hcn_damage_2p_key53	
+TIMER	2154	timer_hcn_damage_2p_key54	
+TIMER	2155	timer_hcn_damage_2p_key55	
+TIMER	2156	timer_hcn_damage_2p_key56	
+TIMER	2157	timer_hcn_damage_2p_key57	
+TIMER	2158	timer_hcn_damage_2p_key58	
+TIMER	2159	timer_hcn_damage_2p_key59	
+TIMER	2160	timer_hcn_damage_2p_key60	
+TIMER	2161	timer_hcn_damage_2p_key61	
+TIMER	2162	timer_hcn_damage_2p_key62	
+TIMER	2163	timer_hcn_damage_2p_key63	
+TIMER	2164	timer_hcn_damage_2p_key64	
+TIMER	2165	timer_hcn_damage_2p_key65	
+TIMER	2166	timer_hcn_damage_2p_key66	
+TIMER	2167	timer_hcn_damage_2p_key67	
+TIMER	2168	timer_hcn_damage_2p_key68	
+TIMER	2169	timer_hcn_damage_2p_key69	
+TIMER	2170	timer_hcn_damage_2p_key70	
+TIMER	2171	timer_hcn_damage_2p_key71	
+TIMER	2172	timer_hcn_damage_2p_key72	
+TIMER	2173	timer_hcn_damage_2p_key73	
+TIMER	2174	timer_hcn_damage_2p_key74	
+TIMER	2175	timer_hcn_damage_2p_key75	
+TIMER	2176	timer_hcn_damage_2p_key76	
+TIMER	2177	timer_hcn_damage_2p_key77	
+TIMER	2178	timer_hcn_damage_2p_key78	
+TIMER	2179	timer_hcn_damage_2p_key79	
+TIMER	2180	timer_hcn_damage_2p_key80	
+TIMER	2181	timer_hcn_damage_2p_key81	
+TIMER	2182	timer_hcn_damage_2p_key82	
+TIMER	2183	timer_hcn_damage_2p_key83	
+TIMER	2184	timer_hcn_damage_2p_key84	
+TIMER	2185	timer_hcn_damage_2p_key85	
+TIMER	2186	timer_hcn_damage_2p_key86	
+TIMER	2187	timer_hcn_damage_2p_key87	
+TIMER	2188	timer_hcn_damage_2p_key88	
+TIMER	2189	timer_hcn_damage_2p_key89	
+TIMER	2190	timer_hcn_damage_2p_key90	
+TIMER	2191	timer_hcn_damage_2p_key91	
+TIMER	2192	timer_hcn_damage_2p_key92	
+TIMER	2193	timer_hcn_damage_2p_key93	
+TIMER	2194	timer_hcn_damage_2p_key94	
+TIMER	2195	timer_hcn_damage_2p_key95	
+TIMER	2196	timer_hcn_damage_2p_key96	
+TIMER	2197	timer_hcn_damage_2p_key97	
+TIMER	2198	timer_hcn_damage_2p_key98	
+TIMER	2199	timer_hcn_damage_2p_key99	
+OFFSET	1	offset_scratchangle_1p	alias
+OFFSET	2	offset_scratchangle_2p	alias
+OFFSET	3	offset_lift	alias
+OFFSET	4	offset_lanecover	alias
+OFFSET	5	offset_hidden_cover	alias
+OFFSET	6	offset_lanecover_2p	alias
+OFFSET	10	offset_all	alias
+OFFSET	30	offset_notes_1p	alias
+OFFSET	32	offset_judge_1p	alias
+OFFSET	32	offset_judge_2p	alias
+OFFSET	32	offset_judge_3p	alias
+OFFSET	33	offset_judgedetail_1p	alias
+OFFSET	33	offset_judgedetail_2p	alias
+OFFSET	33	offset_judgedetail_3p	alias
+OFFSET	50	offset_lift_obsolete	alias
+OFFSET	51	offset_lanecover_obsolete	alias
