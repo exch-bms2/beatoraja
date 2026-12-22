@@ -331,11 +331,6 @@ public final class SkinTextImage extends SkinText {
 	 * 分割されたラン（画像文字、空白、フォールバック）を順次描画します（V01/V02/F-01）。
 	 * Sequentially renders segmented runs (image glyphs, whitespace, and fallback) preserving original regions.
 	 */
-	@Override float naturalWidth() {
-		if (Float.compare(preparedRunHeight, region.height) != 0) prepareText(getText());
-		return textwidth + (source != null ? source.getMargin() : 0) * Math.max(0, currentRuns.size - 1);
-	}
-
 	private void drawTextImageRuns(SkinObjectRenderer sprite, Array<TextRun> runs, float totalBaseWidth,
 			float offsetX, float offsetY) {
 		if (runs == null || runs.size == 0 || source == null) {

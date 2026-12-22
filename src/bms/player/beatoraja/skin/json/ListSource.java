@@ -236,7 +236,12 @@ abstract class ListSource {
 
 		private static int first(MainState state, RankingData data, JsonSkin.SkinList list) {
 			if (!list.scroll) return 0;
-			int offset = state instanceof MusicSelector s ? s.getRankingOffset() : ((AbstractResult)state).getRankingOffset();
+			int offset;
+			if (state instanceof AbstractResult r) {
+				// The wheel also scrolls outside the list there, and has to stop where the list does.
+				r.setRankingRows(list.visibleRows);
+				offset = r.getRankingOffset();
+			} else offset = ((MusicSelector)state).getRankingOffset();
 			return Math.max(0, Math.min(offset, data.getTotalPlayer() - list.visibleRows));
 		}
 

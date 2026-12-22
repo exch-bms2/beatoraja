@@ -113,4 +113,4 @@ skin.destination = {
 | 数値 | rank、exscore、clear、player_type（0 は一般、1 は自分、2 はライバル）、notes、max_combo、min_bp |
 | when | you、rival、even、odd |
 
-一覧の上でホイールを回すとスクロールします。位置は従来のランキング表示（ranking_exscore1 など）やスライダーと共有します。`scroll = false` では常に 1 位から表示します。
+選曲では一覧の上で、リザルトでは画面のどこでも、ホイールを回すとスクロールします。位置は従来のランキング表示（ranking_exscore1 など）やスライダーと共有します。`scroll = false` では常に 1 位から表示します。

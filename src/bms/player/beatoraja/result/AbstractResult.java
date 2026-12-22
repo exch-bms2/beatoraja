@@ -40,6 +40,10 @@ public abstract class AbstractResult extends MainState {
 	 */
 	protected int rankingOffset = 0;
 	/**
+	 * スキンの一覧に一度に表示する行数。ホイールでは最後の行が一番下に来る位置で止める
+	 */
+	private int rankingRows = 1;
+	/**
 	 * 全ノーツの平均ズレ(us)
 	 */
 	protected long avgduration;
@@ -113,6 +117,7 @@ public abstract class AbstractResult extends MainState {
 		state = STATE_OFFLINE;
 		ranking = null;
 		rankingOffset = 0;
+		rankingRows = 1;
 	}
 
 	public ReplayStatus getReplayStatus(int index) {
@@ -316,8 +321,8 @@ public abstract class AbstractResult extends MainState {
 		int mov = -input.getScroll();
 		input.resetScroll();
 		if (mov != 0 && ranking != null) {
-			final int rankingMax = Math.max(1, ranking.getTotalPlayer());
-			rankingOffset = MathUtils.clamp(rankingOffset + mov, 0, rankingMax - 1);
+			final int last = Math.max(0, ranking.getTotalPlayer() - rankingRows);
+			rankingOffset = MathUtils.clamp(Math.min(rankingOffset, last) + mov, 0, last);
 		}
 	}
 	
@@ -327,6 +332,10 @@ public abstract class AbstractResult extends MainState {
 	
 	public void setRankingOffset(int offset) {
 		rankingOffset = Math.max(0, offset);
+	}
+
+	public void setRankingRows(int rows) {
+		rankingRows = Math.max(1, rows);
 	}
 
 	public float getRankingPosition() {

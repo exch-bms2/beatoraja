@@ -1,6 +1,7 @@
 package bms.player.beatoraja.skin.json;
 
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.result.*;
 import bms.player.beatoraja.select.*;
@@ -199,6 +200,35 @@ public final class ListRowsTest {
 			ListRows.expand(you, type);
 			equal(rows(you, state), "-,-,P2");
 		}
+		wheelOutside(data);
+	}
+
+	/** Scrolling elsewhere on the result screen moves the list at once, even from past its last page. */
+	private static void wheelOutside(RankingData data) throws Exception {
+		var input = allocate(BMSPlayerInputProcessor.class);
+		var main = allocate(MainController.class);
+		set(main, MainController.class, "input", input);
+		var result = allocate(Result.class);
+		set(result, MainState.class, "main", main);
+		set(result, AbstractResult.class, "ranking", data);
+		var skin = definition("ranking", "visibleRows:2", "name", null);
+		ListRows.expand(skin, SkinType.RESULT);
+		result.setRankingOffset(3);
+		equal(rows(skin, result), "P2,P3");
+		set(input, BMSPlayerInputProcessor.class, "scrollY", -1f);
+		result.input();
+		equal(rows(skin, result), "P1,P2");
+		set(input, BMSPlayerInputProcessor.class, "scrollY", 9f);
+		result.input();
+		equal(rows(skin, result), "P2,P3");
+		if (result.getRankingOffset() != 2) throw new AssertionError("offset " + result.getRankingOffset());
+	}
+
+	private static final class Result extends AbstractResult {
+		private Result() { super(null, null); }
+		@Override public void create() {}
+		@Override public void render() {}
+		@Override public ScoreData getNewScore() { return null; }
 	}
 
 	private static void invalid() {
