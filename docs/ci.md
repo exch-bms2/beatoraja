@@ -80,6 +80,7 @@ are failures, not successful skips. No GL version/extension override hides error
 | lwjgl3BgaSkinIntegrationTest (3 lifetimes) | Raw/narrow compressed video pixels, forward seek/restart/loop, two BGA areas, fonts, Scissor, queued-upload disposal and GL/native ownership |
 | lwjgl3StageFramebufferTest | Scene2D field pixels/edge hitboxes, nonuniform resize, nested preview FBO/Viewport/Scissor and restoration after injected failure |
 | lwjgl3TextInputTest | Unicode callbacks, property commits, field focus, isolated clipboard and fake IME boundaries |
+| lwjgl3FontPageSizeTest | Bilinear text from bitmap fonts whose pages differ in size, pixel-compared with equal pages |
 | lwjgl3WindowInputLifecycleTest | Synthetic GLFW focus/iconify callbacks, stale FIFO removal, release/resume and replay compatibility |
 | lwjgl3StateEnduranceTest (6 cycles) | Synthetic SELECT/PLAY/RESULT, visible pixels, resource baselines, MemoryDiagnostics/timing CSVs |
 | lwjgl3StateEnduranceFailureTest | Expected missing-frame failure detection, image output and cleanup |

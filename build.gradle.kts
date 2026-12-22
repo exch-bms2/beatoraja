@@ -862,7 +862,7 @@ tasks.register<JavaExec>("lwjgl3GameCleanupTest") {
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
 val glIntegrationTasks = listOf("lwjgl3BgaSkinIntegrationTest", "lwjgl3StageFramebufferTest", "lwjgl3GameCleanupTest",
-    "lwjgl3TextInputTest", "lwjgl3WindowInputLifecycleTest", "lwjgl3StateEnduranceTest",
+    "lwjgl3TextInputTest", "lwjgl3FontPageSizeTest", "lwjgl3WindowInputLifecycleTest", "lwjgl3StateEnduranceTest",
     "lwjgl3StateEnduranceFailureTest", "glDiagnosticFailureTest", "packagedGameIntegrationTest")
 tasks.withType<JavaExec>().configureEach {
     if (name in glIntegrationTasks) {
@@ -975,6 +975,16 @@ tasks.register<JavaExec>("lwjgl3StageFramebufferTest") {
     mainClass.set("bms.player.beatoraja.skin.Lwjgl3StageFramebufferTest")
     timeout.set(Duration.ofMinutes(3))
     systemProperty("beatoraja.viewportTest.fullscreen", providers.gradleProperty("viewportFullscreen").getOrElse("false"))
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}
+
+tasks.register<JavaExec>("lwjgl3FontPageSizeTest") {
+    group = "verification"
+    description = "Verify bilinear text drawing for bitmap fonts whose pages differ in size, with real GL."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.skin.Lwjgl3FontPageSizeTest")
+    timeout.set(Duration.ofMinutes(2))
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
 

@@ -770,9 +770,15 @@ public class Skin {
 				setFilter(region);
 			}
 			try {
-				preDraw();
 				font.setColor(c);
-				font.draw(sprite, s, x, y);
+				if (type == TYPE_BILINEAR) {
+					var cache = font.getCache();
+					cache.clear();
+					drawFontPages(font, cache, cache.addText(s, x, y), null);
+				} else {
+					preDraw();
+					font.draw(sprite, s, x, y);
+				}
 			} catch (RuntimeException | Error failure) {
 				restoreAfterFailure(failure);
 				throw failure;
@@ -789,13 +795,53 @@ public class Skin {
 				setFilter(region);
 			}
 			try {
-				preDraw(shaderVariableSetter);
-				font.draw(sprite, layout, x, y);
+				if (type == TYPE_BILINEAR) {
+					var cache = font.getCache();
+					cache.clear();
+					cache.addText(layout, x, y);
+					drawFontPages(font, cache, layout, shaderVariableSetter);
+				} else {
+					preDraw(shaderVariableSetter);
+					font.draw(sprite, layout, x, y);
+				}
 			} catch (RuntimeException | Error failure) {
 				restoreAfterFailure(failure);
 				throw failure;
 			}
 			postDraw();
+		}
+
+		/**
+		 * bilinear で文字を描く。ページ画像の寸法は揃っているとは限らない(追加文字だけの小さなページなど)ので、
+		 * 描くページごとにその寸法をシェーダーへ渡す。寸法が同じページの間ではバッチを切らない。
+		 * Draws text with the bilinear shader. Font pages may differ in size (such as a small page of added characters),
+		 * so each drawn page gives the shader its own size; pages of the same size do not flush the batch.
+		 */
+		private void drawFontPages(BitmapFont font, com.badlogic.gdx.graphics.g2d.BitmapFontCache cache, GlyphLayout layout,
+				Consumer<ShaderProgram> shaderVariableSetter) {
+			// 空のレイアウトではキャッシュのページ数が更新されないので、ページを見ない。
+			// An empty layout leaves the cache's page count stale, so its pages are not read.
+			if (layout.runs.size == 0) {
+				preDraw(shaderVariableSetter);
+				return;
+			}
+			Array<TextureRegion> pages = font.getRegions();
+			boolean prepared = false;
+			for (int page = 0; page < pages.size; page++) {
+				int count = cache.getVertexCount(page);
+				if (count == 0) continue;
+				Texture texture = pages.get(page).getTexture();
+				textureWidth = texture.getWidth();
+				textureHeight = texture.getHeight();
+				if (prepared) {
+					updateBilinearTextureSize();
+				} else {
+					preDraw(shaderVariableSetter);
+					prepared = true;
+				}
+				sprite.draw(texture, cache.getVertices(page), 0, count);
+			}
+			if (!prepared) preDraw(shaderVariableSetter);
 		}
 
 		public void draw(Texture image, float x, float y, float w, float h) {
@@ -860,17 +906,7 @@ public class Skin {
 				current = type;
 			}
 
-			if (type == TYPE_BILINEAR && shaders[type] != null && (shaders[type] != bilinearProgram
-					|| textureWidth != bilinearWidth || textureHeight != bilinearHeight)) {
-				// GLSL 1.20 has no textureSize(); flush before changing per-texture uniforms.
-				// 寸法が変わるときだけ切る。以前は毎回切っていて、WMII のリザルトで 1 フレーム約 160 回の描画命令になっていた。
-				// Only when the size changes; flushing on every draw cost ~160 draw calls per frame on the WMII result screen.
-				sprite.flush();
-				shaders[type].setUniformf("u_textureSize", textureWidth, textureHeight);
-				bilinearProgram = shaders[type];
-				bilinearWidth = textureWidth;
-				bilinearHeight = textureHeight;
-			}
+			updateBilinearTextureSize();
 
 			if (shaders[type] != null && shaderVariableSetter != null) {
 				// シェーダの変数を変更する場合はバッチを切る
@@ -900,6 +936,20 @@ public class Skin {
 			}
 		}
 		
+		private void updateBilinearTextureSize() {
+			if (type == TYPE_BILINEAR && shaders[type] != null && (shaders[type] != bilinearProgram
+					|| textureWidth != bilinearWidth || textureHeight != bilinearHeight)) {
+				// GLSL 1.20 has no textureSize(); flush before changing per-texture uniforms.
+				// 寸法が変わるときだけ切る。以前は毎回切っていて、WMII のリザルトで 1 フレーム約 160 回の描画命令になっていた。
+				// Only when the size changes; flushing on every draw cost ~160 draw calls per frame on the WMII result screen.
+				sprite.flush();
+				shaders[type].setUniformf("u_textureSize", textureWidth, textureHeight);
+				bilinearProgram = shaders[type];
+				bilinearWidth = textureWidth;
+				bilinearHeight = textureHeight;
+			}
+		}
+
 		private void restoreAfterFailure(Throwable failure) {
 			try {
 				postDraw();
