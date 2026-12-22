@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 
 import com.badlogic.gdx.utils.Array;
 
-import bms.player.beatoraja.MainController.IRStatus;
+import bms.player.beatoraja.ir.IRStatus;
 import bms.player.beatoraja.ScoreDatabaseAccessor.ScoreDataCollector;
 import bms.player.beatoraja.external.ScoreDataImporter;
 import bms.player.beatoraja.ir.IRConnection;

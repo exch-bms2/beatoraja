@@ -17,7 +17,6 @@ import com.badlogic.gdx.graphics.Color;
 
 import bms.model.*;
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.MainController.IRStatus;
 import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.*;

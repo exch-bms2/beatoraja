@@ -1272,21 +1272,4 @@ public final class MainController {
 			}
 		}
 	}
-
-	public static class IRStatus {
-
-		public final IRConfig config;
-		public final IRConnection connection;
-		public final IRPlayerData player;
-
-		public IRStatus(IRConfig config, IRConnection connection, IRPlayerData player) {
-			this.config = config;
-			this.connection = connection;
-			this.player = player;
-		}
-
-		void close() {
-			IRConnectionManager.close(connection);
-		}
-	}
 }
