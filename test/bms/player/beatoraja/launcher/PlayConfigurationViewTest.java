@@ -5,6 +5,7 @@ import bms.player.beatoraja.IRConfig;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.input.controller.ControllerBackend;
 import bms.player.beatoraja.song.SongUpdateTask;
+import bms.player.beatoraja.tool.PreviewSetting;
 import java.net.URL;
 import java.util.List;
 import java.util.Locale;
@@ -329,11 +330,11 @@ public final class PlayConfigurationViewTest {
             generator.setValue("bmsbrewer");
             if (check.isDisable() || editor.isDisable()) throw new AssertionError("Reselected generator");
             view.commit(config);
-            config.selectPreview("bmsbrewer",bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.OFF);
+            config.selectPreview("bmsbrewer",PreviewSetting.OFF);
             view.update(config,root);
             if (!check.isDisable() || !editor.isDisable()) throw new AssertionError("OFF blocks diagnostics");
             java.nio.file.Files.delete(brewer.resolve("tool.json"));
-            config.selectPreview("bmsbrewer",bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON);
+            config.selectPreview("bmsbrewer",PreviewSetting.ON);
             view.update(config,root);
             if (!check.isDisable() || !((Label) fields.get("previewStatus")).getText()
                     .contains(resources.getString("TOOL_WARNING"))) throw new AssertionError("Unavailable ON");

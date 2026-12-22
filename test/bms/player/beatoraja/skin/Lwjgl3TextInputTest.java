@@ -1,6 +1,5 @@
 package bms.player.beatoraja.skin;
 
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -16,6 +15,7 @@ import bms.player.beatoraja.input.text.ime.X11ImeTestSupport;
 import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.result.MusicResultSkin;
 import bms.player.beatoraja.result.ResultKeyProperty;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.backends.lwjgl3.*;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
@@ -54,7 +54,7 @@ public final class Lwjgl3TextInputTest {
         KeyboardQueueTestSupport.set(main, MainController.class, "config", config);
         KeyboardQueueTestSupport.set(main, MainController.class, "input", input);
         KeyboardQueueTestSupport.set(main, MainController.class, "timer", new TimerManager());
-        var state = new MainState(main, MainState.MainStateType.MUSICSELECT) {
+        var state = new MainState(main, MainStateType.MUSICSELECT) {
             @Override public void create() { }
             @Override public void render() { }
         };
@@ -85,7 +85,7 @@ public final class Lwjgl3TextInputTest {
             editor.focus(state, a);
             key(handle, GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_PRESS); source.update();
             input.getKeyBoardInputProcesseor().poll(100000);
-            check(!input.isControlKeyPressed(KeyBoardInputProcesseor.ControlKeys.ESCAPE) && editor.isFocused(a),
+            check(!input.isControlKeyPressed(ControlKeys.ESCAPE) && editor.isFocused(a),
                     "Escape without committed text cannot navigate game or submit editor");
             key(handle, GLFW.GLFW_KEY_ESCAPE, GLFW.GLFW_RELEASE); source.update();
 
@@ -137,7 +137,7 @@ public final class Lwjgl3TextInputTest {
             check(!editor.isFocused(failed) && !field.isVisible() && state.getStage().getKeyboardFocus() == null,
                     "Writer failure cannot leave a stuck editor");
             key(handle, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_PRESS); source.update(); input.getKeyBoardInputProcesseor().poll(200000);
-            check(input.getControlKeyState(KeyBoardInputProcesseor.ControlKeys.DOWN), "Gameplay controls restored after failure");
+            check(input.getControlKeyState(ControlKeys.DOWN), "Gameplay controls restored after failure");
             key(handle, GLFW.GLFW_KEY_DOWN, GLFW.GLFW_RELEASE); source.update();
             skinFont(state, editor, field);
             mockIme(state, source, handle);
@@ -245,7 +245,7 @@ public final class Lwjgl3TextInputTest {
             check(field.getText().equals("base\u304b\ud842\udfb7") && first.get()==null,"X11 preedit displayed without property write");
             check(old.geometry[4]==Gdx.graphics.getWidth() && old.geometry[5]==Gdx.graphics.getHeight(),"X11 caret uses logical client units");
             key(handle,GLFW.GLFW_KEY_ESCAPE,GLFW.GLFW_PRESS); source.update(); input.getKeyBoardInputProcesseor().poll(250000);
-            check(!input.isControlKeyPressed(KeyBoardInputProcesseor.ControlKeys.ESCAPE),"X11 editing reserves game Escape");
+            check(!input.isControlKeyPressed(ControlKeys.ESCAPE),"X11 editing reserves game Escape");
             key(handle,GLFW.GLFW_KEY_ESCAPE,GLFW.GLFW_RELEASE); source.update();
             characters(handle,"duplicate"); source.update();
             check(field.getText().equals("base\u304b\ud842\udfb7"),"Native mode ignores duplicate GLFW character stream");
@@ -472,7 +472,7 @@ public final class Lwjgl3TextInputTest {
             key(handle, GLFW.GLFW_KEY_ENTER, GLFW.GLFW_RELEASE); source.update();
             key(handle, GLFW.GLFW_KEY_F6, GLFW.GLFW_PRESS); source.update();
             state.main.getInputProcessor().getKeyBoardInputProcesseor().poll(300000);
-            check(!state.main.getInputProcessor().isControlKeyPressed(KeyBoardInputProcesseor.ControlKeys.F6), "IME function key cannot trigger game control");
+            check(!state.main.getInputProcessor().isControlKeyPressed(ControlKeys.F6), "IME function key cannot trigger game control");
             bridge.preedit("cancel-me"); state.getStage().act(0);
             bridge.sink.cancelled(bridge.id); state.getStage().act(0);
             check(field.getText().equals("base\u4eee") && editor.isFocused(a), "Composition cancel keeps editor and committed text");
@@ -495,12 +495,12 @@ public final class Lwjgl3TextInputTest {
             check(second.get().equals("focus-out final") && !field.isVisible(), "Disposal saves committed draft only without waiting");
             bridge.commit("after dispose");
             state.main.getInputProcessor().getKeyBoardInputProcesseor().poll(400000);
-            check(!state.main.getInputProcessor().isControlKeyPressed(KeyBoardInputProcesseor.ControlKeys.F6), "Held IME key suppressed after exit");
+            check(!state.main.getInputProcessor().isControlKeyPressed(ControlKeys.F6), "Held IME key suppressed after exit");
             key(handle, GLFW.GLFW_KEY_F6, GLFW.GLFW_RELEASE); source.update();
             state.main.getInputProcessor().getKeyBoardInputProcesseor().poll(500000);
             key(handle, GLFW.GLFW_KEY_F6, GLFW.GLFW_PRESS); source.update();
             state.main.getInputProcessor().getKeyBoardInputProcesseor().poll(600000);
-            check(state.main.getInputProcessor().isControlKeyPressed(KeyBoardInputProcesseor.ControlKeys.F6), "IME key restored after release/new press");
+            check(state.main.getInputProcessor().isControlKeyPressed(ControlKeys.F6), "IME key restored after release/new press");
             key(handle, GLFW.GLFW_KEY_F6, GLFW.GLFW_RELEASE); source.update();
         } finally { editor.dispose(); }
         var failedBridge = new MockImeBridge(); failedBridge.failFinish = true;

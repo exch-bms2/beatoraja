@@ -12,6 +12,7 @@ import bms.player.beatoraja.PlaySide;
 import bms.player.beatoraja.PlayModeConfig.ControllerConfig;
 import bms.player.beatoraja.select.MusicSelectKeyProperty;
 import bms.player.beatoraja.select.MusicSelectKeyProperty.MusicSelectKey;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 
@@ -122,7 +123,7 @@ public final class WindowInputLifecycleTest {
                     && f.consume().size == 0, "Overlay suppresses game input even after focus returns");
             f.input.setOverlayInput(false);
             f.input.poll();
-            check(!f.input.isControlKeyPressed(bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys.ESCAPE)
+            check(!f.input.isControlKeyPressed(ControlKeys.ESCAPE)
                     && !f.input.getKeyState(1), "Closing overlay does not forward held controls");
             keys[Input.Keys.ESCAPE] = false;
             f.fake.buttons[0] = false;

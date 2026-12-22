@@ -110,7 +110,7 @@ public final class KeyModeConvertTest {
         var config = config(new Json(), "{}");
         for (Mode source : new Mode[] {Mode.BEAT_5K, Mode.BEAT_7K, Mode.KEYBOARD_24K}) {
             var model = model(source);
-            var modifier = new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 0), config);
+            var modifier = new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 0), config.getHranThresholdBPM());
             modifier.modify(model);
             var target = KeyModeConvert.DOUBLE_MIRROR.target(source);
             check(model.getMode() == target && modifier.getAssistLevel() == AssistLevel.LIGHT_ASSIST, source + ": mode and assist");
@@ -127,7 +127,7 @@ public final class KeyModeConvertTest {
             }
 
             var auto = model(source);
-            var autoModifier = new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 1), config);
+            var autoModifier = new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 1), config.getHranThresholdBPM());
             autoModifier.modify(auto);
             check(autoModifier.getAssistLevel() == AssistLevel.ASSIST, source + ": AUTO is ASSIST");
             for (TimeLine tl : auto.getAllTimeLines()) {
@@ -137,7 +137,7 @@ public final class KeyModeConvertTest {
             }
         }
         var dp = model(Mode.BEAT_14K);
-        new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 0), config).modify(dp);
+        new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 0), config.getHranThresholdBPM()).modify(dp);
         check(dp.getMode() == Mode.BEAT_14K, "DP charts are not converted");
     }
 
@@ -155,8 +155,11 @@ public final class KeyModeConvertTest {
 
         var config = config(new Json(), "{}");
         config.setKeyModeConvert(KeyModeConvert.BATTLE.id());
-        check(config.getKeyModeConvert() == 3 && Setting.of(config).convert() == KeyModeConvert.BATTLE, "BATTLE in config");
-        check(Setting.of(config).legacyDoubleOption(1) == 1, "BATTLE keeps the DP option (skin ID 54)");
+        check(config.getKeyModeConvert() == 3 && config.getKeyModeConvertSetting().convert() == KeyModeConvert.BATTLE, "BATTLE in config");
+        check(config.getKeyModeConvertSetting().legacyDoubleOption(1) == 1, "BATTLE keeps the DP option (skin ID 54)");
+        var oldConfig = config(new Json(), "{sevenToNinePattern:4,sevenToNineType:1}");
+        check(oldConfig.getKeyModeConvertSetting().equals(new Setting(KeyModeConvert.SEVEN_TO_NINE, 4, 1, 0)),
+                "A config without KEY MODE CONVERT uses its 7to9 pattern");
         config.setGauge(3);
         check(config.getGauge2P() == 3, "2P gauge follows 1P until set");
         config.setGauge2P(1);
@@ -174,9 +177,9 @@ public final class KeyModeConvertTest {
 
         for (Mode source : new Mode[] {Mode.BEAT_5K, Mode.BEAT_7K, Mode.KEYBOARD_24K}) {
             var mirror = model(source);
-            new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 0), config).modify(mirror);
+            new ModeModifier(new Setting(KeyModeConvert.DOUBLE_MIRROR, 3, 0, 0), config.getHranThresholdBPM()).modify(mirror);
             var battle = model(source);
-            new ModeModifier(new Setting(KeyModeConvert.BATTLE, 3, 0, 0), config).modify(battle);
+            new ModeModifier(new Setting(KeyModeConvert.BATTLE, 3, 0, 0), config.getHranThresholdBPM()).modify(battle);
             check(battle.getMode() == mirror.getMode(), source + ": BATTLE mode");
             var a = mirror.getAllTimeLines();
             var b = battle.getAllTimeLines();
@@ -191,14 +194,14 @@ public final class KeyModeConvertTest {
     private static void sevenToNine() {
         var config = config(new Json(), "{}");
         var model = model(Mode.BEAT_7K);
-        new ModeModifier(new Setting(KeyModeConvert.SEVEN_TO_NINE, 1, 0, 0), config).modify(model);
+        new ModeModifier(new Setting(KeyModeConvert.SEVEN_TO_NINE, 1, 0, 0), config.getHranThresholdBPM()).modify(model);
         check(model.getMode() == Mode.POPN_9K, "7to9 converts 7K");
         // SC1KEY2~8: 鍵盤 1〜7 はレーン 2〜8 (index 1〜7)、皿はレーン 1 (index 0)
         var first = model.getAllTimeLines()[0];
         check(first.getNote(0) != null && first.getNote(1) != null && first.getNote(8) == null, "SC1KEY2~8 layout");
 
         var five = model(Mode.BEAT_5K);
-        new ModeModifier(new Setting(KeyModeConvert.SEVEN_TO_NINE, 1, 0, 0), config).modify(five);
+        new ModeModifier(new Setting(KeyModeConvert.SEVEN_TO_NINE, 1, 0, 0), config.getHranThresholdBPM()).modify(five);
         check(five.getMode() == Mode.BEAT_5K, "7to9 leaves 5K charts");
     }
 

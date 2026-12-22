@@ -1,7 +1,6 @@
 package bms.player.beatoraja.ir;
 
 import bms.player.beatoraja.IRConfig;
-import bms.player.beatoraja.MainController.IRStatus;
 import com.badlogic.gdx.utils.Json;
 
 import java.util.concurrent.CountDownLatch;

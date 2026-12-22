@@ -6,7 +6,6 @@ import java.lang.reflect.Proxy;
 import com.badlogic.gdx.*;
 import bms.model.Mode;
 import bms.player.beatoraja.PlayModeConfig.KeyboardConfig;
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 
 public final class TextEditingControlTest {
     public static void main(String[] args) throws Exception {

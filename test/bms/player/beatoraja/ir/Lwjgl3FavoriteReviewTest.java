@@ -33,7 +33,7 @@ public final class Lwjgl3FavoriteReviewTest {
             private void setup() throws Exception {
                 var main = KeyboardQueueTestSupport.allocate(MainController.class);
                 KeyboardQueueTestSupport.set(main, MainController.class, "timer", new TimerManager());
-                var owner = new MainState(main, MainState.MainStateType.MUSICSELECT) {
+                var owner = new MainState(main, MainStateType.MUSICSELECT) {
                     @Override public void create() { }
                     @Override public void render() { }
                 };

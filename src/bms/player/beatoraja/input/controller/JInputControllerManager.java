@@ -227,8 +227,8 @@ public final class JInputControllerManager implements ControllerManager, Control
             -1, -1, -1, -1,
             -1, -1, -1, -1, -1, -1,
             -1, -1, -1, -1, -1, -1,
-            BMControllerInputProcessor.BMKeys.HAT1_TOP, BMControllerInputProcessor.BMKeys.HAT1_BOTTOM,
-            BMControllerInputProcessor.BMKeys.HAT1_LEFT, BMControllerInputProcessor.BMKeys.HAT1_RIGHT) { };
+            BMKeys.HAT1_TOP, BMKeys.HAT1_BOTTOM,
+            BMKeys.HAT1_LEFT, BMKeys.HAT1_RIGHT) { };
 
     final class RawController implements QueuedController {
         final ControllerInputDiagnostics diagnostics;
@@ -331,13 +331,13 @@ public final class JInputControllerManager implements ControllerManager, Control
 
         private boolean buttonPressed(int i) {
             return (i < rawButtonCount && rawButtons[i]) || switch (i) {
-                case BMControllerInputProcessor.BMKeys.HAT1_LEFT -> povValue == Component.POV.LEFT
+                case BMKeys.HAT1_LEFT -> povValue == Component.POV.LEFT
                         || povValue == Component.POV.UP_LEFT || povValue == Component.POV.DOWN_LEFT;
-                case BMControllerInputProcessor.BMKeys.HAT1_TOP -> povValue == Component.POV.UP
+                case BMKeys.HAT1_TOP -> povValue == Component.POV.UP
                         || povValue == Component.POV.UP_LEFT || povValue == Component.POV.UP_RIGHT;
-                case BMControllerInputProcessor.BMKeys.HAT1_RIGHT -> povValue == Component.POV.RIGHT
+                case BMKeys.HAT1_RIGHT -> povValue == Component.POV.RIGHT
                         || povValue == Component.POV.UP_RIGHT || povValue == Component.POV.DOWN_RIGHT;
-                case BMControllerInputProcessor.BMKeys.HAT1_BOTTOM -> povValue == Component.POV.DOWN
+                case BMKeys.HAT1_BOTTOM -> povValue == Component.POV.DOWN
                         || povValue == Component.POV.DOWN_LEFT || povValue == Component.POV.DOWN_RIGHT;
                 default -> false;
             };

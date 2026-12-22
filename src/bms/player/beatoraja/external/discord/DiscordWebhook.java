@@ -15,14 +15,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonValue.ValueType;
@@ -38,14 +36,7 @@ import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
 
 public final class DiscordWebhook {
-    public static final int OFF = 0;
-    public static final int IMAGE = 1;
-    public static final int SCORE_CARD = 2;
-    public static final int MAX_DESTINATIONS = 128;
     private static final String ATTACHMENT = "screenshot.png";
-    private static final Set<String> HOSTS = Set.of("discord.com", "discordapp.com", "ptb.discord.com", "canary.discord.com");
-    private static final Pattern PATH = Pattern.compile("/api/(?:v[0-9]{1,2}/)?webhooks/[0-9]{1,20}/[A-Za-z0-9_-]{1,256}");
-    private static final Pattern THREAD = Pattern.compile("thread_id=[0-9]{1,20}");
     private static final Logger LOGGER = Logger.getLogger(DiscordWebhook.class.getName());
     private static final ThreadPoolExecutor UPLOADS = new ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(4), task -> {
@@ -56,46 +47,17 @@ public final class DiscordWebhook {
 
     private DiscordWebhook() {}
 
-    public static String normalizeUrl(String value) {
-        URI uri = httpsUri(value);
-        if (uri == null || !HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT))
-                || (uri.getPort() != -1 && uri.getPort() != 443) || uri.getRawFragment() != null
-                || !PATH.matcher(uri.getRawPath()).matches()) {
-            return null;
-        }
-        String thread = uri.getRawQuery();
-        if (thread != null && !THREAD.matcher(thread).matches()) return null;
-        String path = uri.getRawPath().substring(uri.getRawPath().indexOf("/webhooks/"));
-        return "https://discord.com/api" + path + (thread == null ? "" : "?" + thread);
-    }
-
-    public static String normalizeAvatar(String value) {
-        URI uri = httpsUri(value);
-        return uri == null ? "" : uri.toASCIIString();
-    }
-
-    private static URI httpsUri(String value) {
-        if (value == null || value.length() > 4096) return null;
-        try {
-            URI uri = URI.create(value.strip());
-            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
-                    && uri.getRawUserInfo() == null ? uri : null;
-        } catch (IllegalArgumentException invalid) {
-            return null;
-        }
-    }
-
     /** Capture result data on the game thread before another song or IR update can change it. */
     public static Post capture(MainState state) {
         Config config = state.resource.getConfig();
         int mode = config.getWebhookOption();
-        if (mode != IMAGE && mode != SCORE_CARD) return null;
+        if (mode != DiscordWebhookOptions.IMAGE && mode != DiscordWebhookOptions.SCORE_CARD) return null;
         List<URI> destinations = Arrays.stream(config.getWebhookUrl())
-                .limit(MAX_DESTINATIONS).map(DiscordWebhook::normalizeUrl).filter(Objects::nonNull)
+                .limit(DiscordWebhookOptions.MAX_DESTINATIONS).map(DiscordWebhookOptions::normalizeUrl).filter(Objects::nonNull)
                 .distinct().map(URI::create).toList();
         if (destinations.isEmpty()) return null;
 
-        JsonValue card = mode == SCORE_CARD && state instanceof AbstractResult result ? scoreCard(result) : null;
+        JsonValue card = mode == DiscordWebhookOptions.SCORE_CARD && state instanceof AbstractResult result ? scoreCard(result) : null;
         return new Post(destinations, payload(config, card));
     }
 
@@ -155,7 +117,7 @@ public final class DiscordWebhook {
         JsonValue payload = new JsonValue(ValueType.object);
         String name = config.getWebhookName();
         if (name != null && !name.isBlank() && name.length() <= 80) payload.addChild("username", new JsonValue(name.strip()));
-        String avatar = normalizeAvatar(config.getWebhookAvatar());
+        String avatar = DiscordWebhookOptions.normalizeAvatar(config.getWebhookAvatar());
         if (!avatar.isEmpty()) payload.addChild("avatar_url", new JsonValue(avatar));
         JsonValue mentions = new JsonValue(ValueType.object);
         mentions.addChild("parse", new JsonValue(ValueType.array));

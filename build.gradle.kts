@@ -305,6 +305,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.config.BrokenSkinHeaderTest",
     "bms.player.beatoraja.external.BMSSearchAccessorTest",
     "bms.player.beatoraja.skin.OverlongChartTest",
+    "bms.player.beatoraja.build.LayerDependencyTest",
     "bms.player.beatoraja.build.CommonsCompatibilityTest",
     "bms.player.beatoraja.build.DatabaseRuntimeCompatibilityTest",
     "bms.player.beatoraja.build.LwjglRuntimeCompatibilityTest",

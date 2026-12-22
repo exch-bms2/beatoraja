@@ -28,6 +28,15 @@ manual runs use read-only caches. No secrets, self-hosted runners, push-back,
 release publication or dependency graph submission are used. `pipefail` preserves
 Gradle failures through tee; no continue-on-error hides failures.
 
+## Layer check
+
+`regressionLayerDependencyTest` (part of `build`) stops a class from using a layer above
+its own. The layers are in `test/resources/architecture/layers.txt`. Uses that existed
+when the check was added are in `reverse-dependencies.txt` beside it. A new one fails, and
+so does a listed one that is gone: delete its line, so that the list only shrinks.
+A new class directly in `bms.player.beatoraja` must be given a layer; prefer a feature package.
+Constants that javac inlines are not seen.
+
 ## Separate Linux X11 IME job
 
 This independent job never changes the ordinary Linux ZIP. It installs the

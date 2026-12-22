@@ -118,7 +118,7 @@ public final class ResourceCheckTest {
 
 		Files.createDirectory(dir.resolve("wav"));
 		Files.writeString(dir.resolve("wav/b.flac"), "x");
-		ResourceCheck rechecked = check.recheck(new FolderLookup(dir));
+		ResourceCheck rechecked = ResourceChecker.recheck(check, new FolderLookup(dir));
 		check(!rechecked.hasMissingSound(), "recheck clears added sound");
 		check(rechecked.getSoundMissingEvents() == 0, "recheck missing events");
 		check(rechecked.hasMissingBga(), "recheck keeps missing bga");

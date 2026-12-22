@@ -7,7 +7,7 @@ import java.util.Arrays;
 import bms.player.beatoraja.PlayConfig;
 import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
 
 /**
  * BMSPlayerの制御系の入力処理を行うクラス

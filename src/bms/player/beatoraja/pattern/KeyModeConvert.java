@@ -1,7 +1,6 @@
 package bms.player.beatoraja.pattern;
 
 import bms.model.Mode;
-import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.ReplayData;
 import bms.player.beatoraja.pattern.PatternModifier.AssistLevel;
 
@@ -103,14 +102,6 @@ public enum KeyModeConvert {
 					: DEFAULT_SEVEN_TO_NINE_PATTERN;
 			sevenToNineType = Math.max(0, Math.min(2, sevenToNineType));
 			doubleMirrorScratch = Math.max(0, Math.min(1, doubleMirrorScratch));
-		}
-
-		/**
-		 * プレイヤー設定から変換設定を作る
-		 */
-		public static Setting of(PlayerConfig config) {
-			return new Setting(get(config.getKeyModeConvert()), config.getSevenToNinePattern(),
-					config.getSevenToNineType(), config.getDoubleMirrorScratch());
 		}
 
 		/**

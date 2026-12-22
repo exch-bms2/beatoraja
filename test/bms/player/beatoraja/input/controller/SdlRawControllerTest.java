@@ -35,8 +35,8 @@ public final class SdlRawControllerTest {
                 == ControllerBackend.SDL_RAW_ASYNC, "Async Config enum persistence");
         String manager = Controllers.preferredManager;
         try {
-            ControllerBackend.SDL_RAW.configure(); check(Controllers.preferredManager.equals(SdlRawControllerManager.class.getName()), "Raw backend factory");
-            ControllerBackend.SDL_RAW_ASYNC.configure(); check(Controllers.preferredManager.equals(SdlRawAsyncControllerManager.class.getName()), "Async raw backend factory");
+            ControllerManagers.select(ControllerBackend.SDL_RAW); check(Controllers.preferredManager.equals(SdlRawControllerManager.class.getName()), "Raw backend factory");
+            ControllerManagers.select(ControllerBackend.SDL_RAW_ASYNC); check(Controllers.preferredManager.equals(SdlRawAsyncControllerManager.class.getName()), "Async raw backend factory");
         }
         finally { Controllers.preferredManager = manager; }
         var play = new PlayModeConfig(Mode.BEAT_7K);

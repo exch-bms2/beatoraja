@@ -10,10 +10,10 @@ import bms.player.beatoraja.play.GaugeProperty.GaugeElementProperty;
 final class PulsusGrooveGauge extends AbstractGrooveGauge {
 	private final boolean primaryOnly;
 	@Override
-	void selectAutoShiftGauge(bms.player.beatoraja.PlayerConfig config, boolean bestClear) {
-		if (!primaryOnly) { super.selectAutoShiftGauge(config, bestClear); return; }
-		int limit = bestClear ? HARD : config.getGauge();
-		int bottom = Math.min(getType(), Math.max(EASY, config.getBottomShiftableGauge()));
+	void selectAutoShiftGauge(int gauge, int bottomGauge, boolean bestClear) {
+		if (!primaryOnly) { super.selectAutoShiftGauge(gauge, bottomGauge, bestClear); return; }
+		int limit = bestClear ? HARD : gauge;
+		int bottom = Math.min(getType(), Math.max(EASY, bottomGauge));
 		for (int candidate : new int[]{HARD, NORMAL, EASY}) {
 			if (candidate <= limit && candidate >= bottom && isAutoShiftCandidate(candidate)) {
 				setType(candidate);

@@ -8,11 +8,11 @@ import com.badlogic.gdx.graphics.Color;
 
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.song.ResourceCheck;
 import bms.player.beatoraja.song.ResourceCheckTask;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
 
 import static bms.player.beatoraja.skin.SkinProperty.*;
 import static bms.player.beatoraja.SystemSoundManager.SoundType.*;

@@ -7,8 +7,8 @@ import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.PlaySide;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor;
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
 import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.utils.Json;
 
@@ -74,7 +74,7 @@ public final class KeyConfigurationControllerAssignmentTest {
         check(KeyConfiguration.keyboardAssignmentRejection(player, layout, -1, Keys.A).contains("shortcut"),
                 "New shortcut binding is checked, not only default function keys");
         check(player.setShortcutBinding(KeyboardShortcut.SHOW_FPS,
-                KeyboardShortcut.chord(Keys.A, KeyBoardInputProcesseor.MASK_CTRL)), "Modified shortcut");
+                KeyboardShortcut.chord(Keys.A, KeyboardShortcut.MASK_CTRL)), "Modified shortcut");
         check(KeyConfiguration.keyboardAssignmentRejection(player, layout, -2, Keys.A) != null,
                 "A modifier chord also conflicts with the underlying gameplay key");
         check(!player.setShortcutBinding(KeyboardShortcut.SHOW_FPS, Keys.NUM_2),

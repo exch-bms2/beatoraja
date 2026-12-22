@@ -5,7 +5,6 @@ import static bms.player.beatoraja.SystemSoundManager.SoundType.*;
 import java.util.stream.*;
 
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
-import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.ControlKeys;
 import bms.player.beatoraja.select.MusicSelectKeyProperty.MusicSelectKey;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.*;
@@ -17,6 +16,7 @@ import com.badlogic.gdx.utils.IntSet.IntSetIterator;
 
 import bms.player.beatoraja.CourseData.TrophyData;
 import bms.player.beatoraja.song.*;
+import bms.player.beatoraja.input.keyboard.ControlKeys;
 
 /**
  * 楽曲バー描画用クラス

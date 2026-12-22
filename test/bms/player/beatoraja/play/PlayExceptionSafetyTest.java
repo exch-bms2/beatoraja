@@ -20,7 +20,6 @@ import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.MainController;
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.PlayerResource;
 import bms.player.beatoraja.ReplayData;
@@ -37,6 +36,7 @@ import bms.player.beatoraja.pattern.PatternModifier;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.TestFiles;
+import bms.player.beatoraja.MainStateType;
 
 /** Unusual charts, options, audio files and skins must not end the game or silently stop judging during play. */
 public final class PlayExceptionSafetyTest {
@@ -62,7 +62,7 @@ public final class PlayExceptionSafetyTest {
 			int notes = notes(model);
 			var config = new PlayerConfig();
 			config.setHranThresholdBPM(120);
-			PatternModifier.create(9, 0, Mode.POPN_9K, config).modify(model);
+			PatternModifier.create(9, 0, Mode.POPN_9K, config.getHranThresholdBPM()).modify(model);
 			check(notes(model) == notes, "Keeps every note");
 		}
 	}
@@ -76,8 +76,8 @@ public final class PlayExceptionSafetyTest {
 				var config = new PlayerConfig();
 				var setting = new KeyModeConvert.Setting(KeyModeConvert.DOUBLE_MIRROR, 1, 0, 0);
 				if (setting.target(mode) == null) continue;
-				PatternModifier.create(2, 0, mode, config).modify(model);
-				new ModeModifier(setting, config).modify(model);
+				PatternModifier.create(2, 0, mode, config.getHranThresholdBPM()).modify(model);
+				new ModeModifier(setting, config.getHranThresholdBPM()).modify(model);
 				verifyPairs(model);
 			}
 		}

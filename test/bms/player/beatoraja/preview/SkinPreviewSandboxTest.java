@@ -133,7 +133,7 @@ public final class SkinPreviewSandboxTest {
 
 		// 画面遷移
 		final MainController main = allocate(MainController.class);
-		PreviewGuard.run(sandbox, () -> main.changeState(MainState.MainStateType.PLAY));
+		PreviewGuard.run(sandbox, () -> main.changeState(MainStateType.PLAY));
 		eq(sandbox.blockedCount("state change"), 1, "state change blocked");
 	}
 

@@ -1,13 +1,13 @@
 package bms.player.beatoraja.input.keyboard;
 
-import bms.player.beatoraja.MainState.MainStateType;
+import bms.player.beatoraja.MainStateType;
+
 import com.badlogic.gdx.Input.Keys;
 
 import java.util.EnumSet;
 import java.util.Arrays;
 
-import static bms.player.beatoraja.MainState.MainStateType.*;
-import static bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor.*;
+import static bms.player.beatoraja.MainStateType.*;
 
 /** Action names and unmodified key codes are compatible with existing player profiles. */
 public enum KeyboardShortcut {
@@ -23,10 +23,10 @@ public enum KeyboardShortcut {
     OPEN_DOCUMENT(Keys.NUM_9, "Open song document", MUSICSELECT),
     UPDATE_FOLDER(Keys.F2, "Update folder / local table", MUSICSELECT),
     OPEN_EXPLORER(Keys.F3, "Open song folder", MUSICSELECT),
-    COPY_SONG_MD5_HASH(chord(Keys.F3, MASK_CTRL), "Copy MD5", MUSICSELECT),
-    COPY_SONG_SHA256_HASH(chord(Keys.F3, MASK_CTRL | MASK_SHIFT), "Copy SHA-256", MUSICSELECT),
+    COPY_SONG_MD5_HASH(chord(Keys.F3, KeyboardShortcut.MASK_CTRL), "Copy MD5", MUSICSELECT),
+    COPY_SONG_SHA256_HASH(chord(Keys.F3, KeyboardShortcut.MASK_CTRL | KeyboardShortcut.MASK_SHIFT), "Copy SHA-256", MUSICSELECT),
     SWITCH_PLAY_SIDE(Keys.F5, "Switch play side", MUSICSELECT),
-    OPEN_REVIEW_REACTIONS(chord(Keys.F8, MASK_CTRL), "Open chart reactions", MUSICSELECT, RESULT),
+    OPEN_REVIEW_REACTIONS(chord(Keys.F8, KeyboardShortcut.MASK_CTRL), "Open chart reactions", MUSICSELECT, RESULT),
     ADD_FAVORITE_SONG(Keys.F8, "Toggle favorite song", MUSICSELECT),
     ADD_FAVORITE_CHART(Keys.F9, "Toggle favorite chart", MUSICSELECT),
     AUTOPLAY_FOLDER(Keys.F10, "Autoplay folder", MUSICSELECT),
@@ -44,6 +44,9 @@ public enum KeyboardShortcut {
     SWITCH_SCREEN_MODE(Keys.F4, "Toggle fullscreen"),
     SAVE_SCREENSHOT(Keys.F6, "Save screenshot");
 
+    public static final int MASK_SHIFT = 1 << 0;
+    public static final int MASK_CTRL = 1 << 1;
+    public static final int MASK_ALT = 1 << 2;
     public static final int DISABLED = -1;
     static final int CHORD_COUNT = 256 * 8;
     private final int defaultBinding;

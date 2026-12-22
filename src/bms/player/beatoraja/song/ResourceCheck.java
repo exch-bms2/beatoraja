@@ -1,6 +1,5 @@
 package bms.player.beatoraja.song;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -141,39 +140,6 @@ public final class ResourceCheck {
 			content |= SongData.CONTENT_MISSING_IMAGE;
 		}
 		return content;
-	}
-
-	/**
-	 * Re-resolves only the files recorded as missing. Used for charts that were
-	 * not reparsed, so that files added later clear the warning.
-	 */
-	public ResourceCheck recheck(ResourceResolver.Lookup lookup) throws IOException {
-		List<Missing> still = new ArrayList<>();
-		int soundMissing = 0;
-		int bga = 0;
-		for (Missing entry : missing) {
-			final boolean found = switch (entry.type()) {
-			case WAV -> ResourceResolver.resolveSound(entry.name(), lookup) != null;
-			case BMP -> ResourceResolver.resolveBga(entry.name(), lookup) != null;
-			default -> lookup.find(entry.name()) != null;
-			};
-			if (!found) {
-				still.add(entry);
-				if (entry.type() == Type.WAV) {
-					soundMissing += entry.events();
-				} else if (entry.type() == Type.BMP) {
-					bga++;
-				}
-			}
-		}
-		// Entries beyond MAX_ENTRIES were not stored; keep their share of the counts.
-		final int unstoredSound = Math.max(0, soundMissingEvents - storedSoundEvents());
-		final int unstoredBga = Math.max(0, bgaMissing - (int) missing.stream().filter(m -> m.type() == Type.BMP).count());
-		return new ResourceCheck(soundEvents, soundMissing + unstoredSound, bgaRefs, bga + unstoredBga, still);
-	}
-
-	private int storedSoundEvents() {
-		return missing.stream().filter(m -> m.type() == Type.WAV).mapToInt(Missing::events).sum();
 	}
 
 	/** JSON for the files column. */

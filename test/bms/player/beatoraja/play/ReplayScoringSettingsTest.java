@@ -97,7 +97,7 @@ public final class ReplayScoringSettingsTest {
         current.setGaugeAutoShift(shift == PlayerConfig.GAUGEAUTOSHIFT_NONE ? PlayerConfig.GAUGEAUTOSHIFT_BESTCLEAR : PlayerConfig.GAUGEAUTOSHIFT_NONE);
         current.setBottomShiftableGauge(AbstractGrooveGauge.HAZARD); current.setGauge(AbstractGrooveGauge.HAZARD);
         prepare(replayed, restored);
-        check(json.toJson(ReplayData.ScoringSettings.capture(replayed.resource.getScoringConfig())).equals(settings),
+        check(json.toJson(replayed.resource.getScoringConfig().captureScoringSettings()).equals(settings),
                 "Every recorded scoring setting is restored independently of current profile values");
         check(replayed.resource.getScoringConfig().getGauge() == gauge, "Auto-shift uses the replay's starting gauge as its selection limit");
         replayed.judge.init(replayed.model, replayed.resource);
