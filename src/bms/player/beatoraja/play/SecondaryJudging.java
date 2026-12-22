@@ -74,7 +74,7 @@ final class SecondaryJudging implements SecondaryJudgingGroup.Run {
 		this.endUs = endUs;
 		var chart = copyChart(model);
 		if (rule == BMSPlayerRule.LunaticRave2) {
-			gauge = new LunaticRave2GrooveGauge(chart, startGauge, resource);
+			gauge = new LunaticRave2GrooveGauge(chart, startGauge, resource.getChartRuleParameters());
 			judge = new LunaticRave2JudgeManager(player, gauge);
 		} else {
 			var pulsusRules = rule == BMSPlayerRule.Pulsus && model.getMode() == Mode.BEAT_7K

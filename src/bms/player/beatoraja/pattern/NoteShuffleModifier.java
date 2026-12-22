@@ -6,7 +6,6 @@ import java.util.List;
 import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.model.TimeLine;
-import bms.player.beatoraja.PlayerConfig;
 
 /**
  * タイムライン単位でノーツを入れ替えるためのクラス．
@@ -18,14 +17,14 @@ public class NoteShuffleModifier extends PatternModifier {
 	private Randomizer randomizer;
 	private boolean isScratchLaneModify;
 
-	public NoteShuffleModifier(Random r, Mode mode, PlayerConfig config) {
-		this(r, 0, mode, config);
+	public NoteShuffleModifier(Random r, Mode mode, int hranThresholdBPM) {
+		this(r, 0, mode, hranThresholdBPM);
 	}
 
-	public NoteShuffleModifier(Random r, int player, Mode mode, PlayerConfig config) {
+	public NoteShuffleModifier(Random r, int player, Mode mode, int hranThresholdBPM) {
 		super(player);
 		this.isScratchLaneModify = r.isScratchLaneModify;
-		this.randomizer = Randomizer.create(r, player, mode, config);
+		this.randomizer = Randomizer.create(r, player, mode, hranThresholdBPM);
 	}
 
 	@Override

@@ -22,7 +22,7 @@ public final class DiscordWebhookTest {
         var json = new Json();
         var config = json.fromJson(Config.class, "{}");
         config.validate();
-        check(config.getWebhookOption() == DiscordWebhook.OFF && config.getWebhookUrl().length == 0, "Old config is opt-in");
+        check(config.getWebhookOption() == DiscordWebhookOptions.OFF && config.getWebhookUrl().length == 0, "Old config is opt-in");
         config = json.fromJson(Config.class, """
                 {"webhookOption":2,"webhookName":"リザルト","webhookAvatar":"https://example.com/icon.png",
                  "webhookUrl":["https://discordapp.com/api/v10/webhooks/123/token",
@@ -31,12 +31,12 @@ public final class DiscordWebhookTest {
                                "https://discord.com.evil.test/api/webhooks/123/token",null]}
                 """);
         config.validate();
-        check(config.getWebhookOption() == DiscordWebhook.SCORE_CARD && config.getWebhookUrl().length == 2,
+        check(config.getWebhookOption() == DiscordWebhookOptions.SCORE_CARD && config.getWebhookUrl().length == 2,
                 "Imported config should deduplicate URLs and keep separate threads");
-        check(DiscordWebhook.normalizeUrl("http://discord.com/api/webhooks/123/token") == null
-                && DiscordWebhook.normalizeUrl("https://user@discord.com/api/webhooks/123/token") == null
-                && DiscordWebhook.normalizeUrl("https://discord.com:8443/api/webhooks/123/token") == null
-                && DiscordWebhook.normalizeUrl("https://discord.com/api/webhooks/123/token/extra") == null,
+        check(DiscordWebhookOptions.normalizeUrl("http://discord.com/api/webhooks/123/token") == null
+                && DiscordWebhookOptions.normalizeUrl("https://user@discord.com/api/webhooks/123/token") == null
+                && DiscordWebhookOptions.normalizeUrl("https://discord.com:8443/api/webhooks/123/token") == null
+                && DiscordWebhookOptions.normalizeUrl("https://discord.com/api/webhooks/123/token/extra") == null,
                 "Only Discord HTTPS incoming webhook destinations are accepted");
 
         var score = new ScoreData();

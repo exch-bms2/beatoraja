@@ -6,7 +6,6 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.external.DesktopActions;
-import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.JudgeAlgorithm;
@@ -306,7 +305,7 @@ public class EventFactory {
 		mode(11, (state, arg1) -> {
 			if(state instanceof MusicSelector selector) {
 				PlayerConfig config = selector.resource.getPlayerConfig();
-				config.setModeFilter(ModeFilter.nextEnabled(config.getModeFilter(), config, arg1));
+				config.setModeFilter(ModeFilter.nextEnabled(config.getModeFilter(), config::isModeFilterEnabled, arg1));
 				selector.getBarManager().updateBar();
 				selector.play(OPTION_CHANGE);
 			}
@@ -543,7 +542,7 @@ public class EventFactory {
 			if(state instanceof MusicSelector) {
 	            // 旧 DP オプション互換: 0:OFF 1:FLIP 2:DOUBLE MIRROR 3:DOUBLE MIRROR(皿AUTO) を循環
 	            PlayerConfig config = state.resource.getPlayerConfig();
-	            final int current = KeyModeConvert.Setting.of(config).legacyDoubleOption(config.getDoubleoption());
+	            final int current = config.getKeyModeConvertSetting().legacyDoubleOption(config.getDoubleoption());
 	            final int next = (current + (arg1 >= 0 ? 1 : 3)) % 4;
 	            if (next >= 2) {
 	                config.setDoubleoption(next);
@@ -1121,7 +1120,7 @@ public class EventFactory {
 			if(state instanceof MusicSelector) {
 				final int patternlength = 7;
 				PlayerConfig config = state.resource.getPlayerConfig();
-				final int current = KeyModeConvert.Setting.of(config).legacySevenToNinePattern();
+				final int current = config.getKeyModeConvertSetting().legacySevenToNinePattern();
 				final int next = (current + (arg1 >= 0 ? 1 : patternlength - 1)) % patternlength;
 				if (next == 0) {
 					if (config.getKeyModeConvert() == KeyModeConvert.SEVEN_TO_NINE.id()) {

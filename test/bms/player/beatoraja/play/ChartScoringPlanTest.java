@@ -37,7 +37,7 @@ public final class ChartScoringPlanTest {
             int[] branch = null;
             for (int repeat = 0; repeat < 4; repeat++) {
                 var actual = (BMSModel) load.invoke(resource, new ChartInformation(file, 0, null), true);
-                for (var modifier : plan.modifiers(config)) modifier.modify(actual);
+                for (var modifier : ChartScoringPlan.modifiers(config.captureChartModifiers(plan.seed()))) modifier.modify(actual);
                 if (branch == null) branch = actual.getRandom().clone();
                 check(Arrays.equals(branch, actual.getRandom()), "Preview and play share selected BMS branches");
                 var selection = PrimaryScoringSelection.resolve(SecondaryScoringRule.LR2, actual, resource, AbstractGrooveGauge.NORMAL);

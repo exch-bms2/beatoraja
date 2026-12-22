@@ -16,17 +16,17 @@ public final class ModeFilterTest {
 
 	private static void testDefaultAndNavigation() {
 		PlayerConfig config = new PlayerConfig();
-		assertFalse(ModeFilter.BEAT_5K_7K.isEnabled(config));
-		assertFalse(ModeFilter.BEAT_10K_14K.isEnabled(config));
-		assertEquals(ModeFilter.ALL, ModeFilter.nextEnabled(ModeFilter.KEYBOARD_24K_DOUBLE, config, 1));
+		assertFalse(config.isModeFilterEnabled(ModeFilter.BEAT_5K_7K));
+		assertFalse(config.isModeFilterEnabled(ModeFilter.BEAT_10K_14K));
+		assertEquals(ModeFilter.ALL, ModeFilter.nextEnabled(ModeFilter.KEYBOARD_24K_DOUBLE, config::isModeFilterEnabled, 1));
 
 		config.setEnabledModeFilters(new ModeFilter[] { ModeFilter.BEAT_5K_7K });
 		assertEquals(ModeFilter.BEAT_5K_7K,
-				ModeFilter.nextEnabled(ModeFilter.BEAT_5K_7K, config, 1));
+				ModeFilter.nextEnabled(ModeFilter.BEAT_5K_7K, config::isModeFilterEnabled, 1));
 
 		config.setEnabledModeFilters(new ModeFilter[] { ModeFilter.BEAT_5K_7K, ModeFilter.BEAT_10K_14K });
 		assertEquals(ModeFilter.BEAT_10K_14K,
-				ModeFilter.nextEnabled(ModeFilter.BEAT_5K_7K, config, 1));
+				ModeFilter.nextEnabled(ModeFilter.BEAT_5K_7K, config::isModeFilterEnabled, 1));
 	}
 
 	private static void testPlayerConfigSerialization() {

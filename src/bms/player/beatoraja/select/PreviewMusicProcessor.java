@@ -17,6 +17,7 @@ import bms.player.beatoraja.song.ResourceResolver;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
+import bms.player.beatoraja.tool.PreviewSetting;
 
 /**
  * プレビュー再生管理用クラス
@@ -236,7 +237,7 @@ public class PreviewMusicProcessor {
         final int seconds = config.getBrewerSeconds();
         final int limit = config.getBrewerCacheMiB();
         final boolean upgradeEnabled = config.isBrewerUpgrade();
-        final bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting setting = config.getPreviewMode();
+        final PreviewSetting setting = config.getPreviewMode();
         BrewerClient client;
         BrewerCache cache;
         Path source;
@@ -277,7 +278,7 @@ public class PreviewMusicProcessor {
                         if (!active()) return;
                         timing.failed(e);
                         commands.add(new PreviewCommand(null,token,null));
-                        if (setting == bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON)
+                        if (setting == PreviewSetting.ON)
                             Logger.getGlobal().warning(provider + ": " + e.getMessage());
                     }
                 }, delay, TimeUnit.NANOSECONDS);

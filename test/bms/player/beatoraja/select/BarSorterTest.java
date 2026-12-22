@@ -25,7 +25,7 @@ public final class BarSorterTest {
         missingZ.setScore(null);
         missingZ.setRivalScore(null);
         Bar[] bars = { missingZ, second, missingA, first };
-        Arrays.sort(bars, sorter.sorter);
+        Arrays.sort(bars, BarComparators.of(sorter));
         boolean titleOrder = sorter == BarSorter.TITLE;
         check(bars[0] == (titleOrder ? second : first)
                 && bars[1] == (titleOrder ? first : second),
@@ -37,15 +37,15 @@ public final class BarSorterTest {
             @Override public String getTitle() { return "Other bar"; }
             @Override public int getLamp(boolean isPlayer) { return 0; }
         };
-        check(sorter.sorter.compare(nonSong, missingA) < 0
-                && sorter.sorter.compare(missingA, nonSong) > 0,
+        check(BarComparators.of(sorter).compare(nonSong, missingA) < 0
+                && BarComparators.of(sorter).compare(missingA, nonSong) > 0,
                 sorter + " must put missing charts after non-song bars too");
 
         SongBar subtitleA = song("Same title", false, 2);
         subtitleA.getSongData().setSubtitle("[A]");
         SongBar subtitleZ = song("Same title", false, 1);
         subtitleZ.getSongData().setSubtitle("[Z]");
-        check(sorter.sorter.compare(subtitleA, subtitleZ) < 0,
+        check(BarComparators.of(sorter).compare(subtitleA, subtitleZ) < 0,
                 sorter + " must include the subtitle when sorting missing charts");
     }
 

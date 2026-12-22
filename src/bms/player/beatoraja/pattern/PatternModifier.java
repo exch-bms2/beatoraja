@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import bms.model.*;
-import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.pattern.LaneShuffleModifier.*;
 
 /**
@@ -96,9 +95,10 @@ public abstract class PatternModifier {
      * @param id 譜面オプションID
      * @param side 譜面オプションサイド(1P or 2P)
      * @param mode 譜面のモード
+     * @param hranThresholdBPM 連打とみなすしきい値 BPM
      * @return
      */
-    public static PatternModifier create(int id, int player, Mode mode, PlayerConfig config) {
+    public static PatternModifier create(int id, int player, Mode mode, int hranThresholdBPM) {
 		final Random chartOprion = Random.getRandom(id, mode);
 		PatternModifier pm = switch (chartOprion) {
 			case IDENTITY -> new PatternModifier() {
@@ -120,7 +120,7 @@ public abstract class PatternModifier {
 			case BATTLE -> new PlayerBattleModifier();
 
 			default -> switch (chartOprion.unit) {
-				case NOTE -> new NoteShuffleModifier(chartOprion, player, mode, config);
+				case NOTE -> new NoteShuffleModifier(chartOprion, player, mode, hranThresholdBPM);
 				default -> throw new IllegalArgumentException("Unexpected value: " + chartOprion.unit);
 			};
 		};

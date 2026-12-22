@@ -1355,6 +1355,50 @@ public final class PlayerConfig {
 		maxRequestCount = MathUtils.clamp(maxRequestCount, MAX_REQUEST_COUNT_MIN, MAX_REQUEST_COUNT_MAX);
 	}
 
+	/** KEY MODE CONVERT の設定 */
+	public KeyModeConvert.Setting getKeyModeConvertSetting() {
+		return new KeyModeConvert.Setting(KeyModeConvert.get(getKeyModeConvert()), getSevenToNinePattern(),
+				getSevenToNineType(), getDoubleMirrorScratch());
+	}
+
+	/** The options that change how a play is scored, as a replay records them. */
+	public ReplayData.ScoringSettings captureScoringSettings() {
+		var settings = new ReplayData.ScoringSettings();
+		settings.customJudge = isCustomJudge();
+		settings.keyPerfectGreat = getKeyJudgeWindowRatePerfectGreat();
+		settings.keyGreat = getKeyJudgeWindowRateGreat(); settings.keyGood = getKeyJudgeWindowRateGood();
+		settings.scratchPerfectGreat = getScratchJudgeWindowRatePerfectGreat();
+		settings.scratchGreat = getScratchJudgeWindowRateGreat(); settings.scratchGood = getScratchJudgeWindowRateGood();
+		settings.longnoteMargin = getLongnoteMarginRate();
+		settings.gaugeAutoShift = getGaugeAutoShift(); settings.bottomShiftableGauge = getBottomShiftableGauge();
+		return settings;
+	}
+
+	/** The options that change the chart itself, as a replay records them. The seed is that of the chart's plan. */
+	public ReplayData.ChartModifiers captureChartModifiers(long seed) {
+		var settings = new ReplayData.ChartModifiers();
+		settings.seed = seed;
+		settings.scrollMode = getScrollMode(); settings.scrollSection = getScrollSection();
+		settings.scrollRate = getScrollRate(); settings.longnoteMode = getLongnoteMode();
+		settings.longnoteRate = getLongnoteRate(); settings.mineMode = getMineMode();
+		settings.extranoteType = getExtranoteType(); settings.extranoteDepth = getExtranoteDepth();
+		settings.extranoteScratch = isExtranoteScratch();
+		return settings;
+	}
+
+	/** A separate config limits restoration to scoring options and leaves the user profile intact. */
+	public static PlayerConfig ofScoringSettings(ReplayData.ScoringSettings settings, int gauge) {
+		var config = new PlayerConfig(); config.setGauge(gauge);
+		config.setCustomJudge(settings.customJudge);
+		config.setKeyJudgeWindowRatePerfectGreat(settings.keyPerfectGreat);
+		config.setKeyJudgeWindowRateGreat(settings.keyGreat); config.setKeyJudgeWindowRateGood(settings.keyGood);
+		config.setScratchJudgeWindowRatePerfectGreat(settings.scratchPerfectGreat);
+		config.setScratchJudgeWindowRateGreat(settings.scratchGreat); config.setScratchJudgeWindowRateGood(settings.scratchGood);
+		config.setLongnoteMarginRate(settings.longnoteMargin);
+		config.setGaugeAutoShift(settings.gaugeAutoShift); config.setBottomShiftableGauge(settings.bottomShiftableGauge);
+		return config;
+	}
+
 	private static BarSorter[] sanitizeBarSorters(BarSorter[] sorters) {
 		if (sorters == null || sorters.length == 0) {
 			return BarSorter.defaultSorter.clone();

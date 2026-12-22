@@ -251,14 +251,4 @@ public abstract class MainState {
 	public void stop(SystemSoundManager.SoundType sound) {
 		main.getSoundManager().stop(sound);
 	}
-	
-	public enum MainStateType {
-		MUSICSELECT,
-		DECIDE,
-		PLAY,
-		RESULT,
-		COURSERESULT,
-		CONFIG,
-		SKINCONFIG;
-	}
 }

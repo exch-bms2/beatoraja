@@ -1,6 +1,7 @@
 package bms.player.beatoraja.external.obs;
 
-import bms.player.beatoraja.MainState.MainStateType;
+import bms.player.beatoraja.MainStateType;
+
 import java.util.List;
 
 /** A state transition and one OBS action. Field names also accept rian's command configuration. */

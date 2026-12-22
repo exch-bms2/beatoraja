@@ -421,7 +421,7 @@ public final class BarManager {
 				}
 				for(int modeTrialCount = 0, trialModeIndex = modeIndex; modeTrialCount < MusicSelector.MODE.length; modeTrialCount++, trialModeIndex++) {
 					final ModeFilter mode = MusicSelector.MODE[trialModeIndex % MusicSelector.MODE.length];
-					if (!mode.isEnabled(config)) {
+					if (!config.isModeFilterEnabled(mode)) {
 						continue;
 					}
 					Array<Bar> remove = new Array<Bar>();
@@ -554,7 +554,7 @@ public final class BarManager {
 	}
 
 	static void sort(Bar[] bars, BarSorter sorter) {
-		sort(bars, sorter.sorter);
+		sort(bars, BarComparators.of(sorter));
 	}
 
 	/**

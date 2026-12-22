@@ -21,11 +21,11 @@ public final class ControllerBackendTest {
         check(config.getControllerBackend() == ControllerBackend.SDL && json.toJson(config).contains("SDL"), "Config persistence");
         String previous = Controllers.preferredManager;
         try {
-            ControllerBackend.SDL.configure(); check(Controllers.preferredManager.equals(SdlControllerManager.class.getName()), "SDL startup selection");
-            ControllerBackend.SDL_ASYNC.configure(); check(Controllers.preferredManager.equals(SdlAsyncControllerManager.class.getName()), "SDL3 mapped async selection");
-            ControllerBackend.JINPUT.configure(); check(Controllers.preferredManager.equals(JInputControllerManager.class.getName()), "JInput startup selection");
+            ControllerManagers.select(ControllerBackend.SDL); check(Controllers.preferredManager.equals(SdlControllerManager.class.getName()), "SDL startup selection");
+            ControllerManagers.select(ControllerBackend.SDL_ASYNC); check(Controllers.preferredManager.equals(SdlAsyncControllerManager.class.getName()), "SDL3 mapped async selection");
+            ControllerManagers.select(ControllerBackend.JINPUT); check(Controllers.preferredManager.equals(JInputControllerManager.class.getName()), "JInput startup selection");
             for (var backend : ControllerBackend.values()) {
-                backend.configure();
+                ControllerManagers.select(backend);
                 Class.forName(Controllers.preferredManager, false, ControllerBackendTest.class.getClassLoader())
                         .asSubclass(ControllerManager.class).getConstructor();
             }

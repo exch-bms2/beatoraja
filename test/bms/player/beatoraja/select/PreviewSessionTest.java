@@ -1,6 +1,7 @@
 package bms.player.beatoraja.select;
 
 import bms.player.beatoraja.tool.ToolRegistry;
+import bms.player.beatoraja.tool.PreviewSetting;
 import java.io.*;
 import java.nio.file.*;
 import java.util.Set;
@@ -95,7 +96,7 @@ public final class PreviewSessionTest {
         Files.deleteIfExists(dir.resolve("hang"));
         var config = new bms.player.beatoraja.Config();
         config.setAudioConfig(new bms.player.beatoraja.AudioConfig());
-        config.selectPreview("session-test",bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON);
+        config.selectPreview("session-test",PreviewSetting.ON);
         config.setBrewerOptions(30,512,"fast",true);
         var cache = root.resolve("transition-cache");
         var store = new BrewerCache(cache.resolve("session-test"));

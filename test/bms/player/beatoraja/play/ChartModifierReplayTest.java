@@ -85,8 +85,8 @@ public final class ChartModifierReplayTest {
             var chart = decode(file, new int[]{1});
             var player = KeyboardQueueTestSupport.allocate(BMSPlayer.class); var info = new ReplayData();
             set(player, BMSPlayer.class, "model", chart); set(player, BMSPlayer.class, "playinfo", info);
-            var convert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, KeyModeConvert.Setting.of(config), config, null);
-            bms.player.beatoraja.pattern.PatternModifier.create(1, 0, chart.getMode(), config).modify(chart);
+            var convert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, config.getKeyModeConvertSetting(), config, null);
+            bms.player.beatoraja.pattern.PatternModifier.create(1, 0, chart.getMode(), config.getHranThresholdBPM()).modify(chart);
             if (convert != null) convert.modify(chart);
             var saved = new Json().fromJson(ReplayData.class, new Json().toJson(info));
             check(saved.sevenToNinePattern == pattern && saved.sevenToNineType == type && saved.sevenToNineHranThresholdBPM == 180,
@@ -95,7 +95,7 @@ public final class ChartModifierReplayTest {
             var reproduced = decode(file, new int[]{1});
             set(player, BMSPlayer.class, "model", reproduced); set(player, BMSPlayer.class, "playinfo", new ReplayData());
             var replayConvert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, replaySetting(config, saved), config, saved);
-            bms.player.beatoraja.pattern.PatternModifier.create(1, 0, reproduced.getMode(), config).modify(reproduced);
+            bms.player.beatoraja.pattern.PatternModifier.create(1, 0, reproduced.getMode(), config.getHranThresholdBPM()).modify(reproduced);
             if (replayConvert != null) replayConvert.modify(reproduced);
             check(chart.getMode() == reproduced.getMode() && fingerprint(chart).equals(fingerprint(reproduced)),
                     "Replay uses saved conversion after the original-mode lane shuffle");
@@ -127,7 +127,7 @@ public final class ChartModifierReplayTest {
 
     /** Same resolution as BMSPlayer: a replay without a recorded conversion plays unconverted. */
     private static KeyModeConvert.Setting replaySetting(PlayerConfig config, ReplayData saved) {
-        return KeyModeConvert.Setting.fromReplay(saved, KeyModeConvert.Setting.of(config).withoutConvert());
+        return KeyModeConvert.Setting.fromReplay(saved, config.getKeyModeConvertSetting().withoutConvert());
     }
 
     private static ReplayData apply(BMSModel model, PlayerConfig config, ReplayData replay, BMSPlayerMode mode) throws Exception {

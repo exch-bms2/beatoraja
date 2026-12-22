@@ -19,7 +19,6 @@ import com.badlogic.gdx.utils.*;
 
 import bms.model.BMSModel;
 import bms.player.beatoraja.AudioConfig.DriverType;
-import bms.player.beatoraja.MainState.MainStateType;
 import bms.player.beatoraja.MessageRenderer.Message;
 import bms.player.beatoraja.audio.*;
 import bms.player.beatoraja.config.KeyConfiguration;
@@ -54,6 +53,7 @@ import bms.player.beatoraja.stream.StreamController;
 import bms.player.beatoraja.download.DownloadRequest;
 import bms.player.beatoraja.download.DownloaderManifest;
 import bms.player.beatoraja.download.SongDownloadService;
+import bms.player.beatoraja.tool.PreviewSetting;
 
 /**
  * アプリケーションのルートクラス
@@ -540,7 +540,7 @@ public final class MainController {
 
 		Gdx.gl.glClearColor(0, 0, 0, 1);
 
-		if (config.getPreviewMode() == bms.player.beatoraja.tool.ExternalToolManager.PreviewSetting.ON
+		if (config.getPreviewMode() == PreviewSetting.ON
 				&& config.getSongPreview() != Config.SongPreview.NONE) {
 			ToolSettings.warnIfUnavailable(Path.of("."), config);
 		}

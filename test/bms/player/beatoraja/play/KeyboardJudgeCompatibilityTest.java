@@ -373,7 +373,7 @@ public final class KeyboardJudgeCompatibilityTest {
             set(player, MainState.class, "resource", resource);
             set(player, MainState.class, "skin", KeyboardQueueTestSupport.allocate(PlaySkin.class));
             player.lanes = lanes;
-            player.gauge = gauge = AbstractGrooveGauge.create(model, gaugeType, resource, rule);
+            player.gauge = gauge = AbstractGrooveGauge.create(model, gaugeType, resource.getGaugeConditions(), rule);
             player.input = KeyboardQueueTestSupport.allocate(TestKeyInput.class);
             judge = player.judge = AbstractJudgeManager.create(player, rule);
             judge.init(model, resource);

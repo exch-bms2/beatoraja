@@ -12,21 +12,6 @@ public final class ChartScoringPlan {
     public ChartScoringPlan(long seed) { this.seed = seed; }
     public long seed() { return seed; }
 
-    public java.util.List<bms.player.beatoraja.pattern.PatternModifier> modifiers(bms.player.beatoraja.PlayerConfig config) {
-        return modifiers(snapshot(config));
-    }
-
-    public bms.player.beatoraja.ReplayData.ChartModifiers snapshot(bms.player.beatoraja.PlayerConfig config) {
-        var settings = new bms.player.beatoraja.ReplayData.ChartModifiers();
-        settings.seed = seed;
-        settings.scrollMode = config.getScrollMode(); settings.scrollSection = config.getScrollSection();
-        settings.scrollRate = config.getScrollRate(); settings.longnoteMode = config.getLongnoteMode();
-        settings.longnoteRate = config.getLongnoteRate(); settings.mineMode = config.getMineMode();
-        settings.extranoteType = config.getExtranoteType(); settings.extranoteDepth = config.getExtranoteDepth();
-        settings.extranoteScratch = config.isExtranoteScratch();
-        return settings;
-    }
-
     public static java.util.List<bms.player.beatoraja.pattern.PatternModifier> modifiers(bms.player.beatoraja.ReplayData.ChartModifiers settings) {
         var mods = new java.util.ArrayList<bms.player.beatoraja.pattern.PatternModifier>();
         if (settings == null) return mods;

@@ -7,7 +7,6 @@ import bms.model.LongNote;
 import bms.model.Mode;
 import bms.model.Note;
 import bms.model.TimeLine;
-import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.pattern.LaneShuffleModifier.PlayerBattleModifier;
 /**
  * KEY MODE CONVERT: 譜面のキーモードを変換するクラス。
@@ -22,10 +21,6 @@ public class ModeModifier extends PatternModifier {
 	 * 連打しきい値(ms)(7to9 連打回避用)
 	 */
 	private final int hranThreshold;
-
-	public ModeModifier(KeyModeConvert.Setting setting, PlayerConfig config) {
-		this(setting, config.getHranThresholdBPM());
-	}
 
 	/**
 	 * @param hranThresholdBPM 7to9 連打回避のしきい値 BPM。0 以下で連打回避の判定をしない

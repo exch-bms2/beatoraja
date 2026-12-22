@@ -5,11 +5,9 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.logging.Logger;
-import java.util.regex.Pattern;
 
 /** Reads metadata only. Discovery never launches commands or grants approval. */
 public final class ToolRegistry {
-    private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9._-]{0,63}");
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
@@ -30,10 +28,6 @@ public final class ToolRegistry {
     }
 
     public record Entry(String id, Tool tool, String error) {}
-
-    public static boolean validId(String id) {
-        return id != null && ID.matcher(id).matches();
-    }
 
     public static String currentOs() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
@@ -122,7 +116,7 @@ public final class ToolRegistry {
         if (Files.isSymbolicLink(dir) || Files.isSymbolicLink(dir.getParent()))
             throw new IOException("Linked tool directory: "+dir);
         String id = dir.getFileName().toString();
-        if (!validId(id)) throw new IllegalArgumentException("Invalid tool id: "+id);
+        if (!ToolId.isValid(id)) throw new IllegalArgumentException("Invalid tool id: "+id);
         Path file = dir.resolve(MANIFEST);
         int limit = 1<<20;
         if (!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS) || Files.size(file)>limit)
@@ -173,7 +167,7 @@ public final class ToolRegistry {
         try (DirectoryStream<Path> dirs = Files.newDirectoryStream(base)) {
             for (Path dir : dirs) {
                 String id = dir.getFileName().toString();
-                if (!validId(id) || !Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)
+                if (!ToolId.isValid(id) || !Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)
                         || !Files.exists(dir.resolve(MANIFEST), LinkOption.NOFOLLOW_LINKS)) continue;
                 try {
                     entries.add(new Entry(id, load(dir,true), null));
