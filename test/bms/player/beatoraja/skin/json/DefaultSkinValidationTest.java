@@ -7,6 +7,9 @@ import java.nio.file.Path;
 import java.util.*;
 
 public final class DefaultSkinValidationTest {
+    /** Bundled music select skins besides the default one. */
+    private static final String[] SAMPLES = {"skin/default/select/select.luaskin"};
+
     private static void checkInvalid() {
         var skin = new JsonSkin.Skin();
         skin.type = 8;
@@ -33,32 +36,35 @@ public final class DefaultSkinValidationTest {
         System.setProperty("beatoraja.skin.validate", "true");
         checkInvalid();
         List<String> errors = new ArrayList<>();
-        for (var entry : SkinConfig.Default.values()) {
-            Path path = Path.of(entry.path);
-            List<String> issues = new ArrayList<>();
-            boolean[] parsed = {false};
-            JSONSkinLoader loader = entry.path.endsWith(".luaskin")
-                ? new LuaSkinLoader(path.toAbsolutePath().getParent()) {
-                    @Override protected Skin loadJsonSkin(SkinHeader header, JsonSkin.Skin sk, SkinType type,
-                            SkinConfig.Property property, Path p) {
-                        issues.addAll(SkinValidator.validate(sk, type));
-                        parsed[0] = true;
-                        return null;
-                    }
-                }
-                : new JSONSkinLoader(new SkinLuaAccessor(false)) {
-                    @Override protected Skin loadJsonSkin(SkinHeader header, JsonSkin.Skin sk, SkinType type,
-                            SkinConfig.Property property, Path p) {
-                        issues.addAll(SkinValidator.validate(sk, type));
-                        parsed[0] = true;
-                        return null;
-                    }
-                };
-            loader.loadSkin(path, entry.type, new SkinConfig.Property());
-            if (!parsed[0]) issues.add("definition could not be read");
-            for (String issue : issues) errors.add(path + ": " + issue);
-        }
+        for (var entry : SkinConfig.Default.values()) check(entry.path, entry.type, errors);
+        for (String path : SAMPLES) check(path, SkinType.MUSIC_SELECT, errors);
         if (!errors.isEmpty()) throw new AssertionError(String.join("\n", errors));
-        System.out.println("DefaultSkinValidationTest passed: " + SkinConfig.Default.values().length);
+        System.out.println("DefaultSkinValidationTest passed: " + (SkinConfig.Default.values().length + SAMPLES.length));
+    }
+
+    private static void check(String file, SkinType type, List<String> errors) {
+        Path path = Path.of(file);
+        List<String> issues = new ArrayList<>();
+        boolean[] parsed = {false};
+        JSONSkinLoader loader = file.endsWith(".luaskin")
+            ? new LuaSkinLoader(path.toAbsolutePath().getParent()) {
+                @Override protected Skin loadJsonSkin(SkinHeader header, JsonSkin.Skin sk, SkinType type,
+                        SkinConfig.Property property, Path p) {
+                    issues.addAll(SkinValidator.validate(sk, type));
+                    parsed[0] = true;
+                    return null;
+                }
+            }
+            : new JSONSkinLoader(new SkinLuaAccessor(false)) {
+                @Override protected Skin loadJsonSkin(SkinHeader header, JsonSkin.Skin sk, SkinType type,
+                        SkinConfig.Property property, Path p) {
+                    issues.addAll(SkinValidator.validate(sk, type));
+                    parsed[0] = true;
+                    return null;
+                }
+            };
+        loader.loadSkin(path, type, new SkinConfig.Property());
+        if (!parsed[0]) issues.add("definition could not be read");
+        for (String issue : issues) errors.add(path + ": " + issue);
     }
 }

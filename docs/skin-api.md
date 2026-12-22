@@ -53,6 +53,23 @@ local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_m
 
 詳細は [描画とマウス操作](skin-ui.md) と [ゲーム情報の取得](skin-game-state.md) を参照してください。
 
+## サンプルスキン
+
+[選曲画面のサンプル](../skin/default/select/selectmain.lua) は、これらの機能を組み合わせた実例です。スキン設定で選曲の
+「beatoraja sample select (lua)」を選ぶと使えます。別のスキンを作るときは、`skin/default/select` の
+select.luaskin、selectmain.lua、panel.png を `skin` の下の新しいフォルダに写し、name と、フォントと lamp.png のパスを変えてください。
+
+| 見たい使い方 | selectmain.lua の部品 |
+|---|---|
+| カーソル行を固定した選曲バーと行送りの補間 | right、bars、cursor |
+| 上のカードの伸び縮みに合わせて下のカードが動く並び | left、song、score、ranking |
+| 文字の長さに合わせて伸びる角丸のボタン | chip、rounded |
+| IR ランキングの一覧 | ranking、players |
+| 画面比率に追従する配置 | left、right、tools の anchor |
+| ジャケットの角丸 | cover の mask |
+| クリックで開くオプション画面 | panel、dim |
+| 色と動きの時間をスキン設定で変える | header の setting と number |
+
 ## 名前と ID の一覧
 
 JDK 17 で `./gradlew skinApiCatalog` を実行すると、登録の検証後に
@@ -109,7 +126,7 @@ JDK 17 で次のコマンドを実行します。
 ./gradlew validateSkins
 ```
 
-`SkinConfig.Default` に登録された 13 種を既定の設定で読み込みます。実際の JSON と Lua のローダーを使い、
+`SkinConfig.Default` に登録された 13 種と選曲画面のサンプルを既定の設定で読み込みます。実際の JSON と Lua のローダーを使い、
 条件分岐やファイルの展開後、描画リソースを作る前の定義を検証します。問題があると、対象ファイルと
 `destination[12] (keys).id: unknown object` のような配列位置（0 始まり）・ID・理由を表示します。
 
