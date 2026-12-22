@@ -178,6 +178,9 @@ public final class MemoryDiagnostics {
 	private static void collectPools(MainController main, Map<String, Category> categories) {
 		if (SkinLoader.getResource() != null) addPixmapPool(categories, "skin-pixmaps", SkinLoader.getResource().getMemoryStatistics());
 
+		var idleTextures = bms.player.beatoraja.skin.SkinTextureCache.getStatistics();
+		categories.put("skin-textures-idle", new Category(idleTextures.idleCount(), idleTextures.idleBytes(), ""));
+
 		MusicSelector selector = main == null ? null : main.getMusicSelector();
 		if (selector != null) {
 			addPixmapPool(categories, "select-banners", selector.getBannerResource().getMemoryStatistics());

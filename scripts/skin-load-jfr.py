@@ -14,7 +14,7 @@ For every beatoraja.SkinLoad event, it prints:
 import argparse, collections, datetime, json, os, re, shutil, subprocess, sys
 
 TOP_LEVEL = ["header", "lua-exec", "lua-convert", "json-parse", "prefetch-start", "prefetch-wait", "pixmap-load",
-             "texture-upload", "prefetch-wait-all", "dispose-old"]
+             "texture-upload", "texture-reuse", "prefetch-wait-all", "dispose-old"]
 IMAGE_SUB = ["pixmap-pool-hit", "cim-read", "image-decode", "cim-write"]
 
 
