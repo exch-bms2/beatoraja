@@ -58,7 +58,7 @@ public final class SkinSettingsTest {
 			saved.putSetting("accent","not a color");
 			check(settings.read(saved,"accent").equals("#112233"),"invalid color fallback");
 			var def = loader.sk;
-			KeyList.expand(def,SkinType.KEY_CONFIG);
+			ListRows.expand(def,SkinType.KEY_CONFIG);
 			check(def.destination.length == 20 && def.destination[19].dst[0].y == 48,"row geometry");
 			check(def.destination[19].getOptionIds()[0] == 920,"list condition");
 			var main = allocate(MainController.class);

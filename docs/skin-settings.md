@@ -50,3 +50,67 @@ skin.destination = {{id="keys", op={900}}}
 - text.ref は `$item.name`、`$item.keyboard`、`$item.controller1`、`$item.controller2`、`$item.midi` に対応します。
 - 行内の destination に指定する action は `select` またはデバイス名（keyboard、controller1、controller2、midi）です。デバイス名を指定するとその入力を待ちます。
 - 行内の when は `selected`、`waiting`、`even`、`odd` です。偶奇は先頭を 1 とする対象の通し番号で判定します。
+
+## 選曲バーとランキングの一覧
+
+同じ `list` と `rowTemplate` で、選曲バーと IR ランキングも表示できます。`requires` に `list.select` または `list.ranking` を追加し、`source` でデータを選びます。次の例は、選択中の曲を中央の行に固定した選曲バーです。フォント 0、画像 lamp0〜lamp10、数字画像 num は定義済みとします。
+
+~~~lua
+skin.text = {{id="title", font=0, size=20, ref="$item.title"}}
+skin.value = {{id="level", src="num", x=0, y=0, w=240, h=24, divx=10, digit=2, ref="$item.level"}}
+skin.imageset = {{id="lamp", ref="$item.clear", images={
+    "lamp0","lamp1","lamp2","lamp3","lamp4","lamp5","lamp6","lamp7","lamp8","lamp9","lamp10"}}}
+skin.shape = {
+    {id="row", type="rect", color="#26222B"},
+    {id="cursor", type="rect", color="#E9B98F40"}
+}
+skin.rowTemplate = {{id="bar", destination={
+    {id="row", action="open", dst={{w=500, h=30}}},
+    {id="lamp", dst={{x=4, y=4, w=8, h=22}}},
+    {id="level", when="song", dst={{x=20, y=4, w=16, h=22}}},
+    {id="title", dst={{x=64, y=5, w=420, h=20}}},
+    {id="cursor", when="selected", dst={{w=500, h=30}}}
+}}}
+skin.list = {{id="bars", source="select.bars", template="bar",
+              x=0, y=320, rowHeight=32, visibleRows=11, cursorRow=6, wrap=true}}
+skin.group = {{id="panel", clip=true, children={"bars"}}}
+skin.destination = {
+    {id="bars"},
+    {id="panel", dst={{x=700, y=180, w=500, h=352}}}
+}
+~~~
+
+| source | 使える画面 | 内容 |
+|---|---|---|
+| keyconfig.keys | キーコンフィグ | 上の「キーコンフィグの一覧」を参照 |
+| select.bars | 選曲 | 今開いているフォルダのバー |
+| ranking | 選曲、リザルト、コースリザルト | 表示中の曲・コースの IR ランキング |
+
+- **値の指定**: text、value、imageset の `ref` に `$item.項目名` を書きます。数値の項目は text にも使えます。値がない行では、文字は空、数字と imageset は非表示になります。`index` は 1 から始まる通し番号で、どの source でも使えます。
+- **グループ**: 一覧の ID を `group.children` に入れると、すべての行がグループの移動や変形、切り抜きに従います。座標はグループの左下が基準です。
+- **カーソル行の固定**: `cursorRow` は選択中の項目を置く行で、一番上が 1 です。省略すると、選択が範囲外に出る分だけスクロールします。`wrap = true` で一覧の端と端をつなげます。項目が行数より少ないときは同じ項目を繰り返して表示し、`when = "selected"` はカーソルの行だけに反応します。どちらも select.bars 専用で、wrap には cursorRow が必要です。
+- 行の切り替わりは即時です。移動中の補間は行いません。移動アニメーションが必要な場合は従来の songlist を使用してください。
+
+### select.bars
+
+| 種類 | 名前 |
+|---|---|
+| 文字 | title、artist、genre |
+| 数値 | kind、level、difficulty、mode、notes、min_bpm、max_bpm、clear、exscore、max_combo、min_bp、rival_clear、rival_exscore |
+| when | selected、song、folder、course、missing（未所持）、played（スコアあり）、even、odd |
+| action | select、open、back |
+
+- kind は従来の songlist と同じ番号です。0 は曲、1 はフォルダ、2 は難易度表など、3 はコース、4 は未所持、5 はコマンド、6 は検索です。
+- clear と rival_clear はクリアランプの番号です。フォルダでは中の曲のうち最も低いランプになります。
+- action の `select` はカーソルを移動し、選択中の行では開きます。`open` は移動と同時に開きます。曲とコースではプレイを開始します。`back` は一つ上の階層に戻ります。
+- ホイールは画面全体で選択を動かす従来の動作のままです。
+
+### ranking
+
+| 種類 | 名前 |
+|---|---|
+| 文字 | name |
+| 数値 | rank、exscore、clear、player_type（0 は一般、1 は自分、2 はライバル）、notes、max_combo、min_bp |
+| when | you、rival、even、odd |
+
+一覧の上でホイールを回すとスクロールします。位置は従来のランキング表示（ranking_exscore1 など）やスライダーと共有します。`scroll = false` では常に 1 位から表示します。

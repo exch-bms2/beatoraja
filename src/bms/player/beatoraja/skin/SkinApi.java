@@ -11,7 +11,7 @@ public final class SkinApi {
             "named_ref", "named_event", "property_probe", "keyconfig.per_key",
             "shape", "color", "group", "pointer", "ninepatch", "easing",
             "group.nested", "group.transform", "group.clip",
-            "setting_id", "setting_color", "setting_string", "visible_when", "preset", "keyconfig.list",
+            "setting_id", "setting_color", "setting_string", "visible_when", "preset", "keyconfig.list", "list.select", "list.ranking",
             "play_context", "lane", "judge_history", "gauge_info", "select_context", "select_bar", "result_context",
             "mask", "shader", "composite", "anchor");
 

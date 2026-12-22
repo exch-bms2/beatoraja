@@ -40,7 +40,7 @@ public final class SkinValidator {
         List<String> issues = new ArrayList<>();
         if (skin.destination != null) {
             try {
-                KeyList.expand(skin,type);
+                ListRows.expand(skin,type);
                 new SkinUi(skin);
             } catch (IllegalArgumentException e) {
                 issues.add(e.getMessage());

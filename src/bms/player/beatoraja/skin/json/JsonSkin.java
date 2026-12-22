@@ -78,6 +78,12 @@ public class JsonSkin {
 		public String id, source, template;
 		public int x, y, visibleRows, rowHeight;
 		public boolean scroll = true;
+		/** Keep the selection on this visible line (from 1); zero scrolls only as far as needed. */
+		public int cursorRow;
+		/** Continue with the other end of the list around the cursor row. */
+		public boolean wrap;
+		/** First visible item, kept between frames. */
+		transient int first;
 	}
 
 	public static class RowTemplate {
@@ -213,6 +219,7 @@ public class JsonSkin {
 	}
 
 	public static class ImageSet {
+		transient String item;
 		public String id;
 		public int ref;
 		public IntegerProperty value;
@@ -222,6 +229,7 @@ public class JsonSkin {
 	}
 
 	public static class Value {
+		transient String item;
 		public String id;
 		public String src;
 		public int x;
@@ -551,6 +559,9 @@ public class JsonSkin {
 			return mask != null || maskSource != null || shader != null || composite != null || invertMask;
 		}
 		transient StringProperty rowValue;
+		transient IntegerProperty rowNumber;
+		/** Group of a generated list row. */
+		transient String group;
 		transient Event rowEvent;
 		Destination copy() {
 			try { return (Destination)clone(); }

@@ -9,6 +9,7 @@ import bms.player.beatoraja.skin.SkinObject.SkinOffset;
 import bms.player.beatoraja.skin.json.JSONSkinLoader.SourceData;
 import bms.player.beatoraja.skin.property.BooleanProperty;
 import bms.player.beatoraja.skin.property.StringProperty;
+import bms.player.beatoraja.skin.property.IntegerProperty;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
 import bms.player.beatoraja.skin.property.StringWriter;
 import com.badlogic.gdx.graphics.Color;
@@ -92,7 +93,8 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 					}
 				}
 
-				obj = imgs.value != null ? new SkinImage(sources, imgs.value) : new SkinImage(sources, imgs.ref);
+				IntegerProperty selected = dst.rowNumber != null ? dst.rowNumber : imgs.value;
+				obj = selected != null ? new SkinImage(sources, selected) : new SkinImage(sources, imgs.ref);
 				if (imgs.act != null) {
 					obj.setClickevent(imgs.act);
 					obj.setClickeventType(imgs.click);
@@ -102,6 +104,7 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 		}
 		for (JsonSkin.Value value : sk.value) {
 			if (dst.id.equals(value.id)) {
+				IntegerProperty number = dst.rowNumber != null ? dst.rowNumber : value.value;
 				Texture tex = getTexture(value.src, p);
 				TextureRegion[] images = getSourceImage(tex, value.x, value.y, value.w, value.h, value.divx,
 						value.divy);
@@ -120,9 +123,9 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 					}
 
 					SkinNumber num = null;
-					if(value.value != null) {
+					if(number != null) {
 						num = new SkinNumber(pn, mn, value.timer, value.cycle, value.digit, value.zeropadding, value.space,
-								value.value, value.align);
+								number, value.align);
 					} else {
 						num = new SkinNumber(pn, mn, value.timer, value.cycle, value.digit, value.zeropadding, value.space,
 								value.ref, value.align);
@@ -151,9 +154,9 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 					}
 
 					SkinNumber num = null;
-					if(value.value != null) {
+					if(number != null) {
 						num = new SkinNumber(nimages, value.timer, value.cycle, value.digit,
-								d > 10 ? 2 : value.padding, value.space, value.value, value.align);
+								d > 10 ? 2 : value.padding, value.space, number, value.align);
 					} else {
 						num = new SkinNumber(nimages, value.timer, value.cycle, value.digit,
 								d > 10 ? 2 : value.padding, value.space, value.ref, value.align);

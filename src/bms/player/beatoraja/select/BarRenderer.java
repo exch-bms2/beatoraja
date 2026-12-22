@@ -30,6 +30,18 @@ public final class BarRenderer {
 		return preferred != null ? preferred : rivalSelected ? skin.getLamp(clear) : skin.getPlayerLamp(clear);
 	}
 
+	/** Image index of a bar: 0 song, 1 folder, 2 table, 3 course, 4 missing charts, 5 command, 6 search; -1 otherwise. */
+	public static int kind(Bar bar) {
+		if (bar instanceof TableBar || bar instanceof HashBar || bar instanceof ExecutableBar) return 2;
+		if (bar instanceof GradeBar grade) return grade.existsAllSongs() ? 3 : 4;
+		if (bar instanceof RandomCourseBar course) return course.existsAllSongs() ? 2 : 4;
+		if (bar instanceof FolderBar) return 1;
+		if (bar instanceof SongBar song) return song.existsSong() ? 0 : 4;
+		if (bar instanceof SearchWordBar) return 6;
+		if (bar instanceof CommandBar || bar instanceof ContainerBar) return 5;
+		return -1;
+	}
+
 	private final MusicSelector select;
 
 	private final BarManager manager;
@@ -154,23 +166,7 @@ public final class BarRenderer {
 				Bar sd = manager.currentsongs[index];
 				ba.sd = sd;
 
-				if (sd instanceof TableBar || sd instanceof HashBar || sd instanceof ExecutableBar) {
-					ba.value = 2;
-				} else if (sd instanceof GradeBar) {
-					ba.value = ((GradeBar) sd).existsAllSongs() ? 3 : 4;
-				} else if (sd instanceof RandomCourseBar) {
-					ba.value = ((RandomCourseBar) sd).existsAllSongs() ? 2 : 4;
-				} else if (sd instanceof FolderBar) {
-					ba.value = 1;
-				} else if (sd instanceof SongBar) {
-					ba.value = ((SongBar) sd).existsSong() ? 0 : 4;
-				} else if (sd instanceof SearchWordBar) {
-					ba.value = 6;
-				} else if (sd instanceof CommandBar || sd instanceof ContainerBar) {
-					ba.value = 5;
-				} else {
-					ba.value = -1;
-				}
+				ba.value = kind(sd);
 			} else {
 				ba.value = -1;
 			}

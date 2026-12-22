@@ -654,6 +654,13 @@ public final class BarManager {
 		return currentsongs != null && currentsongs.length > 0 ? ((float) selectedindex) / currentsongs.length : 0;
 	}
 
+	/** Move the cursor to an item of the current list; the caller reports the change. */
+	public void setSelectedIndex(int index) {
+		if (getBarAt(index) == null) return;
+		selectedindex = index;
+		select.getScoreDataProperty().update(currentsongs[index].getScore(), currentsongs[index].getRivalScore());
+	}
+
 	public void setSelectedPosition(float value) {
 		if (value >= 0 && value < 1) {
 			selectedindex = (int) (currentsongs.length * value);

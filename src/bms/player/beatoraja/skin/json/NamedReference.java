@@ -21,8 +21,12 @@ public final class NamedReference {
         } catch (NumberFormatException ignored) {
             // A symbolic reference.
         }
-        if (object instanceof JsonSkin.Text text && name.startsWith("$item.")) {
-            text.item = name.substring(6);
+        if (name.startsWith("$item.")) {
+            String item = name.substring(6);
+            if (object instanceof JsonSkin.Text text) text.item = item;
+            else if (object instanceof JsonSkin.Value value) value.item = item;
+            else if (object instanceof JsonSkin.ImageSet set) set.item = item;
+            else throw new SerializationException("List items need a text, value or imageset: " + name);
             return 0;
         }
         Kind kind;

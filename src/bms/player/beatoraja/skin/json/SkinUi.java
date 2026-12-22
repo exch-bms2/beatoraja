@@ -61,7 +61,7 @@ final class SkinUi {
 			checkPointer(d, d.id);
 			if (d.anchor != null) {
 				SkinAnchor.validate(d.anchor);
-				if (parents.containsKey(d.id)) throw new IllegalArgumentException("Anchor the group instead of " + d.id);
+				if (parent(d) != null) throw new IllegalArgumentException("Anchor the group instead of " + d.id);
 			} else if (d.margin != null) throw new IllegalArgumentException("Missing anchor for " + d.id);
 			if (d.hasEffect()) {
 				var image = images.get(d.id);
@@ -103,6 +103,8 @@ final class SkinUi {
 	/** Parents first, so that they are prepared before their children. */
 	List<JsonSkin.Destination> groupDestinations() { return groupDestinations; }
 
+	private String parent(JsonSkin.Destination d) { return d.group != null ? d.group : parents.get(d.id); }
+
 	private int depth(String id) {
 		int depth = 0;
 		for (String p = parents.get(id); p != null; p = parents.get(p))
@@ -112,7 +114,12 @@ final class SkinUi {
 
 	private void checkGroupFrames(JsonSkin.Skin skin) {
 		Set<String> tilted = new HashSet<>(), clipped = new HashSet<>();
-		for (var g : skin.group) if (g.clip) clipped.add(g.id);
+		// Clipped object and the innermost group whose rotation the clip has to follow; list rows repeat their IDs.
+		List<Map.Entry<String,String>> clipGroups = new ArrayList<>();
+		for (var g : skin.group) if (g.clip) {
+			clipped.add(g.id);
+			clipGroups.add(Map.entry(g.id, g.id));
+		}
 		for (var d : skin.destination) {
 			if (d.dst == null) continue;
 			boolean group = groups.containsKey(d.id), clip = false;
@@ -134,12 +141,14 @@ final class SkinUi {
 			}
 			if (!clip) continue;
 			if (clipped.contains(d.id)) throw new IllegalArgumentException("Use either clip or clip_x/y/w/h: " + d.id);
-			clipped.add(d.id);
+			String inner = group ? d.id : parent(d);
+			if (inner != null) clipGroups.add(Map.entry(d.id, inner));
 		}
 		// Clips are axis-aligned scissor rectangles, which cannot follow a tilted parent.
-		for (String id : clipped)
-			for (String p = groups.containsKey(id) ? id : parents.get(id); p != null; p = parents.get(p))
-				if (tilted.contains(p)) throw new IllegalArgumentException("Cannot clip " + id + " in rotated group " + p);
+		for (var clip : clipGroups)
+			for (String p = clip.getValue(); p != null; p = parents.get(p))
+				if (tilted.contains(p))
+					throw new IllegalArgumentException("Cannot clip " + clip.getKey() + " in rotated group " + p);
 	}
 
 	void bindGroup(Skin skin, SkinGroup group, JsonSkin.Destination d) {
@@ -163,7 +172,7 @@ final class SkinUi {
 
 	void bind(Skin skin, SkinObject obj, JsonSkin.Destination d) {
 		anchor(skin, obj, d);
-		obj.setGroup(groups.get(parents.get(d.id)));
+		obj.setGroup(groups.get(parent(d)));
 		var image = images.get(d.id);
 		if (image != null && image.ninepatch != null && obj instanceof SkinImage si)
 			si.setNinePatch(image.ninepatch, (float)skin.getScaleX(), (float)skin.getScaleY());

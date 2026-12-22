@@ -461,6 +461,14 @@ public class MusicSelector extends MainState {
 		}
 	}
 
+	/** Move the cursor straight to an item of the current list. */
+	public void moveSelection(int index) {
+		if (index == manager.getSelectedIndex() || manager.getBarAt(index) == null) return;
+		manager.setSelectedIndex(index);
+		play(SCRATCH);
+		selectedBarMoved();
+	}
+
 	public int getSelectedReplay() {
 		return  selectedreplay;
 	}
@@ -922,6 +930,10 @@ public class MusicSelector extends MainState {
 		return rankingOffset;
 	}
 	
+	public void setRankingOffset(int offset) {
+		rankingOffset = Math.max(0, offset);
+	}
+
 	public float getRankingPosition() {
 		final int rankingMax = currentir != null ? Math.max(1, currentir.getTotalPlayer()) : 1;
 		return (float)rankingOffset / rankingMax;		

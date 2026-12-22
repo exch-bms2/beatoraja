@@ -305,7 +305,7 @@ public class JSONSkinLoader extends SkinLoader {
 
 	protected Skin loadJsonSkin(SkinHeader header, JsonSkin.Skin sk, SkinType type, SkinConfig.Property property, Path p){
 		if (!compatible(sk, p)) return null;
-		KeyList.expand(sk,type);
+		ListRows.expand(sk,type);
 		for (var color : sk.color) if (color.setting != null)
 			color.value = header.settings().read(property,color.setting);
 		for (var text : sk.text) if (text.setting != null)

@@ -325,6 +325,10 @@ public abstract class AbstractResult extends MainState {
 		return rankingOffset;
 	}
 	
+	public void setRankingOffset(int offset) {
+		rankingOffset = Math.max(0, offset);
+	}
+
 	public float getRankingPosition() {
 		final int rankingMax = ranking != null ? Math.max(1, ranking.getTotalPlayer()) : 1;
 		return (float)rankingOffset / rankingMax;		
