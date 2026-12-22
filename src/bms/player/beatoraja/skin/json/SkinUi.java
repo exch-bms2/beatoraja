@@ -64,9 +64,11 @@ final class SkinUi {
 				if (parent(d) != null) throw new IllegalArgumentException("Anchor the group instead of " + d.id);
 			} else if (d.margin != null) throw new IllegalArgumentException("Missing anchor for " + d.id);
 			if (d.hasEffect()) {
-				var image = images.get(d.id);
-				if (!shapes.containsKey(d.id) && (image == null || image.ninepatch != null))
-					throw new IllegalArgumentException("Effects require a shape or plain image: " + d.id);
+				if (!shapes.containsKey(d.id) && !images.containsKey(d.id) && !groups.containsKey(d.id)
+						&& Arrays.stream(skin.text).noneMatch(t -> d.id.equals(t.id))
+						&& Arrays.stream(skin.imageset).noneMatch(s -> d.id.equals(s.id)))
+					throw new IllegalArgumentException("Effects require a shape, image, imageset, text or group: " + d.id);
+				if (groups.containsKey(d.id)) checkLayer(skin, d);
 				if (d.maskSource != null && Arrays.stream(skin.source).noneMatch(s -> d.maskSource.equals(s.id)))
 					throw new IllegalArgumentException("Unknown mask source " + d.maskSource);
 				new SkinEffect(d, null);
@@ -102,6 +104,23 @@ final class SkinUi {
 
 	/** Parents first, so that they are prepared before their children. */
 	List<JsonSkin.Destination> groupDestinations() { return groupDestinations; }
+
+	/** Children are drawn as one image, so nothing else may be drawn between them. */
+	private void checkLayer(JsonSkin.Skin skin, JsonSkin.Destination group) {
+		if (group.dst == null || Arrays.stream(group.dst).noneMatch(f -> f.w > 0)
+				|| Arrays.stream(group.dst).noneMatch(f -> f.h > 0))
+			throw new IllegalArgumentException("Effects require the size of group " + group.id);
+		boolean started = false, ended = false;
+		for (var d : skin.destination) {
+			if (groups.containsKey(d.id)) continue;
+			boolean member = false;
+			for (String p = parent(d); p != null; p = parents.get(p)) member |= p.equals(group.id);
+			if (member && ended)
+				throw new IllegalArgumentException("Draw the children of group " + group.id + " in succession: " + d.id);
+			started |= member;
+			ended |= started && !member;
+		}
+	}
 
 	private String parent(JsonSkin.Destination d) { return d.group != null ? d.group : parents.get(d.id); }
 

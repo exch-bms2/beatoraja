@@ -31,6 +31,27 @@ public final class SkinGroup extends SkinObject {
 
 	Affine2 world() { return world; }
 
+	/** The innermost group with an effect, starting from this one. Its children are drawn as one image. */
+	SkinGroup layer() {
+		for (SkinGroup g = this; g != null; g = g.getGroup()) if (g.getEffect() != null) return g;
+		return null;
+	}
+
+	SkinGroup outerLayer() { return getGroup() == null ? null : getGroup().layer(); }
+
+	/** The opacity of a group with an effect applies once to the finished image. */
+	float childAlpha() { return getEffect() == null ? color.a : 1; }
+
+	/** Whether the effects of this group and its parents leave a point of the skin visible. */
+	boolean showsPoint(Vector2 point) {
+		for (SkinGroup g = layer(); g != null; g = g.outerLayer()) {
+			Vector2 local = new Vector2(point);
+			g.toLocal(local);
+			if (!g.region.contains(local) || !g.insideMask(local.x, local.y)) return false;
+		}
+		return true;
+	}
+
 	@Override SkinGroup space() { return this; }
 
 	/** Map a point of the skin into the children's coordinates. */

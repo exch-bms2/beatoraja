@@ -121,7 +121,7 @@ public final class Lwjgl3BgaSkinIntegrationTest {
             renderer = new SkinObjectRenderer(batch, camera);
             check(ShaderManager.getShader("bilinear") != null, "Bilinear shader compiles on the real GL backend");
             verifyEffects();
-            try { verifyGroups(); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            try { verifyGroups(); verifyLayers(); verifyLayersInTarget(); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
             var transparent = new Pixmap(16, 16, Pixmap.Format.RGBA8888);
             Path stillImage = output.resolve("generated-transparent.png");
             try {
@@ -312,6 +312,117 @@ public final class Lwjgl3BgaSkinIntegrationTest {
                 for (var object : objects) object.dispose();
                 if (red.getTextureObjectHandle() != 0) red.dispose();
             }
+        }
+        /** Effects on text, nine-slice images and groups, which are drawn through an offscreen image. */
+        private void verifyLayers() throws ReflectiveOperationException {
+            var pixels = new Pixmap(8, 4, Pixmap.Format.RGBA8888);
+            pixels.setColor(Color.RED);
+            pixels.fillRectangle(0, 0, 4, 4);
+            var half = new Texture(pixels);
+            pixels.setColor(Color.BLUE);
+            pixels.fill();
+            var blue = new Texture(pixels);
+            pixels.dispose();
+            var red = new TextureRegion(half, 0, 0, 4, 4);
+            var header = new SkinHeader();
+            header.setSourceResolution(Resolution.SD);
+            header.setDestinationResolution(Resolution.SD);
+            var skin = new Skin(header);
+            set(skin, "renderer", renderer);
+            var drawObject = Skin.class.getDeclaredMethod("drawObject", SkinObject.class);
+            var closeLayers = Skin.class.getDeclaredMethod("closeLayers", SkinGroup.class);
+            drawObject.setAccessible(true);
+            closeLayers.setAccessible(true);
+            var objects = new ArrayList<SkinObject>();
+            var faded = layer(objects, null, 0, 0, 100, 100, 128, 0, "circle", null, "none");
+            part(objects, new SkinImage(red), faded, 0, 0, 100, 100);
+            part(objects, new SkinImage(new TextureRegion(blue)), faded, 40, 0, 100, 100);
+            var turned = layer(objects, null, 100, 0, 100, 100, 255, 90, "alpha", half, "none");
+            part(objects, new SkinImage(new TextureRegion(blue)), turned, 0, 0, 100, 100);
+            var sliced = part(objects, new SkinImage(new TextureRegion(blue)), null, 200, 0, 100, 100);
+            ((SkinImage)sliced).setNinePatch(new int[] {2, 1, 2, 1}, 1, 1);
+            sliced.setEffect(effect("roundrect", null, "invert"));
+            var outer = layer(objects, null, 300, 0, 100, 100, 255, 0, null, null, "grayscale");
+            var inner = layer(objects, outer, 0, 0, 50, 100, 255, 0, null, null, "invert");
+            part(objects, new SkinImage(red), inner, 0, 0, 100, 100);
+            var clipped = part(objects, new SkinImage(red), outer, 50, 0, 50, 100);
+            clipped.setDestinationClip(0, new Rectangle(50, 0, 50, 50));
+            var text = new SkinText((bms.player.beatoraja.skin.property.StringProperty) state -> "x") {
+                @Override public void prepareFont(String text) {}
+                @Override protected void prepareText(String text) {}
+                @Override public void draw(Skin.SkinObjectRenderer sprite, float x, float y) {
+                    draw(sprite, red, region.x - region.width, region.y - 20, region.width, 40);
+                }
+                @Override public void dispose() {}
+            };
+            text.setAlign(2);
+            part(objects, text, null, 500, 40, 50, 20);
+            text.setEffect(effect(null, null, "invert"));
+            part(objects, new SkinImage(red), null, 550, 0, 50, 100);
+            try {
+                Gdx.gl.glClearColor(0, 0, 0, 1);
+                Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+                batch.begin();
+                for (var object : objects) object.prepare(0, null);
+                for (var object : objects) if (!(object instanceof SkinGroup))
+                    invoke(drawObject, skin, new Object[] {object});
+                invoke(closeLayers, skin, new Object[] {null});
+                batch.end();
+                int[] over = pixel(60, 50), left = pixel(20, 50);
+                check(over[0] < 5 && over[2] > 120 && over[2] < 136, "Group opacity applies once to overlapping children");
+                check(left[0] > 120 && left[0] < 136 && pixel(4, 4)[0] < 5 && pixel(96, 96)[2] < 5, "Group mask");
+                check(hasColor(150, 25, 2) && pixel(150, 75)[2] < 5, "Mask turns with its group");
+                int[] slice = pixel(250, 50);
+                check(slice[0] > 245 && slice[1] > 245 && slice[2] < 5 && pixel(201, 1)[0] < 5, "Nine-slice effect");
+                int[] nested = pixel(325, 50), plain = pixel(375, 25);
+                check(nested[0] > 170 && nested[0] < 188 && nested[0] == nested[2], "Nested layers " + Arrays.toString(nested));
+                check(plain[0] > 70 && plain[0] < 85 && pixel(375, 75)[0] < 5, "Clip inside a layer");
+                int[] letters = pixel(475, 25);
+                check(letters[0] < 5 && letters[1] > 245 && letters[2] > 245, "Text effect reaches outside its destination");
+                check(hasColor(575, 50, 0), "Following object uses the screen again");
+            } finally {
+                if (batch.isDrawing()) batch.end();
+                for (var object : objects) object.dispose();
+                int live = ledger.liveCount();
+                skin.dispose();
+                check(ledger.liveCount() < live, "Offscreen images are released with the skin");
+                if (half.getTextureObjectHandle() != 0) half.dispose();
+                if (blue.getTextureObjectHandle() != 0) blue.dispose();
+            }
+        }
+        /** The settings window previews skins inside a frame buffer. */
+        private void verifyLayersInTarget() throws ReflectiveOperationException {
+            var target = new SkinRenderTarget();
+            var buffer = new com.badlogic.gdx.graphics.glutils.FrameBuffer(Pixmap.Format.RGBA8888,
+                    Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight(), false);
+            try (var ignored = target.begin()) {
+                target.bind(buffer);
+                verifyLayers();
+            } finally {
+                buffer.dispose();
+            }
+        }
+        private static SkinEffect effect(String mask, Texture alpha, String shader) {
+            var d = new bms.player.beatoraja.skin.json.JsonSkin.Destination();
+            d.mask = mask;
+            d.maskSource = alpha == null ? null : "test";
+            d.shader = shader;
+            return new SkinEffect(d, alpha);
+        }
+        private static SkinGroup layer(List<SkinObject> objects, SkinGroup parent, int x, int y, int w, int h, int a, int angle,
+                String mask, Texture alpha, String shader) {
+            var group = new SkinGroup(false);
+            group.setDestination(0, x, y, w, h, 0, a, 255, 255, 255, 0, 0, angle, 0, 0, 0, new int[0]);
+            group.setGroup(parent);
+            group.setEffect(effect(mask, alpha, shader));
+            objects.add(group);
+            return group;
+        }
+        private static SkinObject part(List<SkinObject> objects, SkinObject object, SkinGroup group, int x, int y, int w, int h) {
+            object.setDestination(0, x, y, w, h, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, new int[0]);
+            object.setGroup(group);
+            objects.add(object);
+            return object;
         }
         private void verifySkinPixels() {
             check(pixel(15, 290)[0] < 10, "Outside destination clip stays black");

@@ -211,16 +211,31 @@ public abstract class SkinText extends SkinObject {
         return value != null ? value : "";
     }
 
+    @Override boolean needsLayer() { return true; }
+
+    @Override Rectangle effectBounds() { return localBounds(); }
+
+    /** Outlines, shadows and overflowing or wrapped lines reach outside the destination. */
+    @Override Rectangle effectArea(float skinWidth, float skinHeight) {
+        Rectangle r = localBounds();
+        float below = isWrapping() ? skinHeight : r.height;
+        return new Rectangle(r.x - skinWidth, r.y - below, r.width + skinWidth * 2, r.height * 2 + below);
+    }
+
     public final Rectangle getInputBounds() {
+        localBounds();
+        // The input field and its hit test work in the skin's coordinates.
+        if (getGroup() != null) getGroup().toSkin(inputBounds);
+        return inputBounds;
+    }
+
+    private Rectangle localBounds() {
         float x = switch (getAlign()) {
             case ALIGN_RIGHT -> region.x - region.width;
             case ALIGN_CENTER -> region.x - region.width / 2;
             default -> region.x;
         };
-        inputBounds.set(x, region.y, region.width, region.height);
-        // The input field and its hit test work in the skin's coordinates.
-        if (getGroup() != null) getGroup().toSkin(inputBounds);
-        return inputBounds;
+        return inputBounds.set(x, region.y, region.width, region.height);
     }
 
     public final boolean isWrapping() {

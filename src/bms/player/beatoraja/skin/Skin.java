@@ -19,6 +19,8 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Texture.TextureFilter;
 import com.badlogic.gdx.graphics.g2d.*;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Affine2;
 import com.badlogic.gdx.math.Matrix4;
@@ -289,6 +291,7 @@ public class Skin {
 		try {
 			drawAllObjectsInBatch(state);
 		} finally {
+			closeLayers(null);
 			renderer.setGroupTransform(null);
 			renderer.restoreNormalBlend();
 		}
@@ -396,6 +399,7 @@ public class Skin {
 		try {
 			drawAllObjectsSafelyInBatch(state);
 		} finally {
+			closeLayers(null);
 			renderer.setGroupTransform(null);
 			renderer.restoreNormalBlend();
 		}
@@ -431,10 +435,63 @@ public class Skin {
 		// A group draws nothing; its clip and transform are already part of its children's.
 		if (obj instanceof SkinGroup) return;
 		var group = obj.getGroup();
-		var groupTransform = group == null ? null : group.world();
+		var layer = group == null ? null : group.layer();
+		closeLayers(layer);
+		if (!openLayers(layer)) return;
+		drawClipped(obj, group == null ? null : group.world(), () -> {
+			if (obj.getEffect() == null || !obj.needsLayer()) {
+				obj.draw(renderer);
+				return;
+			}
+			Texture image;
+			renderer.beginLayer();
+			try {
+				obj.draw(renderer);
+			} finally {
+				image = renderer.endLayer();
+			}
+			drawLayer(obj, image, Color.WHITE);
+		});
+	}
+
+	/** Groups with an effect whose children are being drawn, outermost first. */
+	private final Array<SkinGroup> layers = new Array<>();
+
+	/** Finish the layers that the next object, inside the given layer, is not part of. */
+	private void closeLayers(SkinGroup next) {
+		while (layers.size > 0) {
+			SkinGroup top = layers.peek();
+			for (SkinGroup g = next; g != null; g = g.outerLayer()) if (g == top) return;
+			layers.pop();
+			Texture image = renderer.endLayer();
+			try {
+				drawClipped(top, top.world(), () -> drawLayer(top, image, top.color));
+			} catch (RuntimeException | StackOverflowError e) {
+				logObjectFailure(top, e);
+			}
+		}
+	}
+
+	/** Returns false when the finished layer would be invisible. */
+	private boolean openLayers(SkinGroup layer) {
+		if (layer == null || layers.contains(layer, true)) return true;
+		if (!openLayers(layer.outerLayer()) || layer.color.a <= 0
+				|| layer.region.width <= 0 || layer.region.height <= 0) return false;
+		renderer.beginLayer();
+		layers.add(layer);
+		return true;
+	}
+
+	private void drawLayer(SkinObject obj, Texture image, Color tint) {
+		var effect = obj.getEffect();
+		effect.drawLayer(renderer.getSpriteBatch(), image,
+				effect.hasMask() ? obj.effectBounds() : obj.effectArea(width, height), obj.effectBounds(), tint);
+	}
+
+	private void drawClipped(SkinObject obj, Affine2 groupTransform, Runnable draw) {
 		if (!obj.hasClip()) {
 			renderer.setGroupTransform(groupTransform);
-			obj.draw(renderer);
+			draw.run();
 			return;
 		}
 
@@ -444,7 +501,7 @@ public class Skin {
 		if (renderer.pushClip(clip.x, clip.y, clip.width, clip.height)) {
 			try {
 				renderer.setGroupTransform(groupTransform);
-				obj.draw(renderer);
+				draw.run();
 			} finally {
 				renderer.popClip();
 			}
@@ -554,6 +611,7 @@ public class Skin {
 				disposeResource(obj);
 			}
 		}
+		if (renderer != null) disposeResource(renderer::disposeLayers);
 		for (Disposable resource : resources) {
 			disposeResource(resource);
 		}
@@ -677,6 +735,18 @@ public class Skin {
 		private final Rectangle clipBounds = new Rectangle();
 		private final Array<Rectangle> scissors = new Array<>(false, 2);
 		private int clipDepth;
+		/** Clips below this depth belong to the target around the current layer. */
+		private int clipBase;
+
+		/** Offscreen images by nesting depth, reused every frame and created on first use. */
+		private final Array<Layer> layers = new Array<>();
+		private int layerDepth;
+
+		private static final class Layer {
+			final SkinRenderTarget target = new SkinRenderTarget();
+			FrameBuffer buffer;
+			int outerClipBase;
+		}
 
 		private Affine2 groupTransform;
 		/** The batch transform outside groups; assigned only while a group transform is active. */
@@ -711,6 +781,55 @@ public class Skin {
 					: combinedTransform.set(transform).mulLeft(baseTransform));
 		}
 
+		/** Redirect drawing to a transparent image that covers the same area at the same resolution. */
+		void beginLayer() {
+			sprite.flush();
+			if (layers.size == layerDepth) layers.add(new Layer());
+			Layer layer = layers.get(layerDepth);
+			layer.target.begin();
+			try {
+				int width = Math.max(1, layer.target.outerWidth()), height = Math.max(1, layer.target.outerHeight());
+				if (layer.buffer != null && (layer.buffer.getWidth() != width || layer.buffer.getHeight() != height)) {
+					layer.buffer.dispose();
+					layer.buffer = null;
+				}
+				if (layer.buffer == null) layer.buffer = new FrameBuffer(Pixmap.Format.RGBA8888, width, height, false);
+				layer.target.bind(layer.buffer);
+				Gdx.gl.glClearColor(0, 0, 0, 0);
+				Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+			} catch (RuntimeException | Error e) {
+				layer.target.close();
+				throw e;
+			}
+			layer.outerClipBase = clipBase;
+			clipBase = clipDepth;
+			layerDepth++;
+		}
+
+		/** Return to the previous target. The image has premultiplied alpha and is valid until the next layer. */
+		Texture endLayer() {
+			Layer layer = layers.get(--layerDepth);
+			try {
+				sprite.flush();
+			} finally {
+				layer.target.close();
+				clipBase = layer.outerClipBase;
+			}
+			return layer.buffer.getColorBufferTexture();
+		}
+
+		void disposeLayers() {
+			for (Layer layer : layers) if (layer.buffer != null) layer.buffer.dispose();
+			layers.clear();
+		}
+
+		/** Layers also need a correct alpha. Only normal blending covers what is behind it. */
+		private void setBlendFunction(int source, int destination, boolean covers) {
+			if (layerDepth == 0) sprite.setBlendFunction(source, destination);
+			else sprite.setBlendFunctionSeparate(source, destination, covers ? GL20.GL_ONE : GL20.GL_ZERO,
+					covers ? GL20.GL_ONE_MINUS_SRC_ALPHA : GL20.GL_ONE);
+		}
+
 		public boolean pushClip(float x, float y, float width, float height) {
 			if (width <= 0 || height <= 0) {
 				return false;
@@ -733,7 +852,7 @@ public class Skin {
 				float left = Math.max(0, Math.round(next.x)), bottom = Math.max(0, Math.round(next.y));
 				float right = Math.min(target.width(), Math.round(next.x) + Math.round(next.width));
 				float top = Math.min(target.height(), Math.round(next.y) + Math.round(next.height));
-				if (clipDepth > 0) {
+				if (clipDepth > clipBase) {
 					Rectangle parent = scissors.get(clipDepth - 1);
 					left = Math.max(left, parent.x); bottom = Math.max(bottom, parent.y);
 					right = Math.min(right, parent.x + parent.width); top = Math.min(top, parent.y + parent.height);
@@ -754,7 +873,7 @@ public class Skin {
 		public void popClip() {
 			sprite.flush();
 			if (SkinRenderTarget.current() != null) {
-				if (--clipDepth == 0) Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
+				if (--clipDepth == clipBase) Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
 				else {
 					Rectangle clip = scissors.get(clipDepth - 1);
 					Gdx.gl.glScissor((int)clip.x, (int)clip.y, (int)clip.width, (int)clip.height);
@@ -916,19 +1035,19 @@ public class Skin {
 			}
 
 			switch (blend) {
-			case 2 -> sprite.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+			case 2 -> setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE, false);
 			case 3 -> {
 				// TODO 減算描画は難しいか？
 					Gdx.gl.glBlendEquation(GL20.GL_FUNC_SUBTRACT);
-					sprite.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+					setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE, false);
 					Gdx.gl.glBlendEquation(GL20.GL_FUNC_ADD);
 			}
-			case 4 -> sprite.setBlendFunction(GL20.GL_ZERO, GL20.GL_SRC_COLOR);
-			case 9 -> sprite.setBlendFunction(GL20.GL_ONE_MINUS_DST_COLOR, GL20.GL_ZERO);
+			case 4 -> setBlendFunction(GL20.GL_ZERO, GL20.GL_SRC_COLOR, false);
+			case 9 -> setBlendFunction(GL20.GL_ONE_MINUS_DST_COLOR, GL20.GL_ZERO, false);
 			// 通常の合成も毎回指定する(同じ値なら SpriteBatch は何もしない)。描画後に戻さないので、ここで決める。
 			// Normal blending is requested explicitly too (SpriteBatch ignores an unchanged value); it is no longer
 			// restored after each draw, so it is decided here.
-			default -> sprite.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+			default -> setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, true);
 			}
 
 			if(color != null) {

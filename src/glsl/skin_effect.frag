@@ -5,20 +5,22 @@ varying vec4 v_color;
 varying vec2 v_texCoords;
 uniform sampler2D u_texture;
 uniform sampler2D u_maskTexture;
-uniform int u_filter, u_mask, u_invert;
+uniform int u_filter, u_mask, u_invert, u_premultiplied;
 uniform vec4 u_params, u_uv;
 uniform vec2 u_pixel;
+// Affine map from texture coordinates to the masked rectangle, 0 to 1 from its top left corner.
+uniform vec3 u_maskX, u_maskY;
 
 // Premultiply before averaging so transparent atlas texels do not create dark fringes.
 vec4 sampleAt(vec2 uv) {
     vec2 lo = min(u_uv.xy, u_uv.zw) + 0.5*u_pixel;
     vec2 hi = max(u_uv.xy, u_uv.zw) - 0.5*u_pixel;
     vec4 c = texture2D(u_texture, clamp(uv, lo, max(lo,hi)));
-    return vec4(c.rgb*c.a, c.a);
+    return u_premultiplied == 1 ? c : vec4(c.rgb*c.a, c.a);
 }
 
 void main() {
-    vec2 uv = (v_texCoords-u_uv.xy)/(u_uv.zw-u_uv.xy);
+    vec2 uv = vec2(dot(u_maskX,vec3(v_texCoords,1.0)), dot(u_maskY,vec3(v_texCoords,1.0)));
     vec2 size = u_params.zw;
     vec2 p = abs(uv-0.5)*size;
     float small = min(size.x,size.y);

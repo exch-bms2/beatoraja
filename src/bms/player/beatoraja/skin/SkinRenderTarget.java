@@ -35,6 +35,10 @@ public final class SkinRenderTarget implements AutoCloseable {
         buffer.begin();
     }
 
+    /** Size in pixels of the viewport that was active before this target. */
+    int outerWidth() { return viewport[2]; }
+    int outerHeight() { return viewport[3]; }
+
     static SkinRenderTarget current() { return CURRENT.get(); }
     int width() { return width; }
     int height() { return height; }

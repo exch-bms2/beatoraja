@@ -22,6 +22,7 @@ public final class SkinUiTest extends JSONSkinLoader {
 		try (var gl = new MockTextureEnvironment()) {
 			new SkinUiTest().verify();
 			new SkinUiTest().effects();
+			new SkinUiTest().layers();
 			new SkinUiTest().groups();
 			SkinAnchorTest.verify();
 		}
@@ -171,6 +172,45 @@ public final class SkinUiTest extends JSONSkinLoader {
 		d.mask = "alpha";
 		d.maskSource = "missing";
 		reject(def);
+	}
+
+	/** A group effect masks its children's pixels and hit areas, and keeps their drawing order together. */
+	private void layers() throws Exception {
+		Path file = java.nio.file.Files.createTempFile("skin-layer-", ".luaskin");
+		try {
+			java.nio.file.Files.writeString(file, """
+				return {type=8, name="Layers", apiVersion=2, requires={"effect.layer"},
+				  shape={{id="tile", type="rect", onWheel="keyconfig_cursor"}},
+				  group={{id="panel", children={"tile"}}},
+				  destination={
+				    {id="panel", mask="circle", shader="blur", dst={{x=100,y=100,w=100,h=100,a=128}}},
+				    {id="tile", dst={{w=300,h=100}}}}}
+				""");
+			var skin = bms.player.beatoraja.skin.lua.LuaSkinLoader.sandboxed(file)
+					.load(file, SkinType.KEY_CONFIG, new SkinConfig.Property());
+			check(skin != null, "Layer skin loads");
+			try {
+				var main = allocate(MainController.class);
+				set(main, MainController.class, "config", new Config());
+				var state = new KeyConfiguration(main);
+				skin.prepare(state);
+				var tile = skin.getAllSkinObjects()[1];
+				for (var object : skin.getAllSkinObjects()) object.prepare(0, state);
+				near(tile.color.a, 1);
+				check(skin.pointerMoved(state,150,150,1), "group mask includes its center");
+				check(!skin.pointerMoved(state,102,102,1), "group mask excludes corners");
+				check(!skin.pointerMoved(state,250,150,1), "nothing is shown outside the group");
+			} finally { skin.dispose(); }
+		} finally { java.nio.file.Files.deleteIfExists(file); }
+		var json = new Json();
+		String parts = """
+				{"shape":[{"id":"a"},{"id":"b"},{"id":"c"}],"group":[{"id":"g","children":["a","b"]}],
+				 "destination":[{"id":"g","shader":"blur","dst":[{%s}]},{"id":"%s"},{"id":"%s"},{"id":"%s"}]}
+				""";
+		String size = "\"w\":9,\"h\":9";
+		new SkinUi(json.fromJson(JsonSkin.Skin.class, parts.formatted(size, "a", "b", "c")));
+		reject(json.fromJson(JsonSkin.Skin.class, parts.formatted(size, "a", "c", "b")));
+		reject(json.fromJson(JsonSkin.Skin.class, parts.formatted("\"w\":9", "a", "b", "c")));
 	}
 
 	/** Nested groups: transforms, clips and hit tests, with the innermost group listed first. */

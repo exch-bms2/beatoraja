@@ -379,6 +379,7 @@ public class JSONSkinLoader extends SkinLoader {
 			for (var dst : ui.groupDestinations()) {
 				var group = ui.group(dst.id);
 				ui.bindGroup(skin, group, dst);
+				setEffect(group, dst, p);
 				skin.add(group);
 				setDestination(skin, group, dst);
 			}
@@ -405,14 +406,7 @@ public class JSONSkinLoader extends SkinLoader {
 				if (obj != null) {
 					if (dst.rowEvent != null) obj.setClickevent(dst.rowEvent);
 					ui.bind(skin, obj, dst);
-					if (dst.hasEffect()) {
-						if (obj.getImageType() == Skin.SkinObjectRenderer.TYPE_FFMPEG)
-							throw new IllegalArgumentException("Movie effect unsupported: " + dst.id);
-						Object mask = dst.maskSource == null ? null : getSource(dst.maskSource, p);
-						if (dst.maskSource != null && !(mask instanceof Texture))
-							throw new IllegalArgumentException("Expected a mask texture: " + dst.maskSource);
-						obj.setEffect(new SkinEffect(dst, (Texture)mask));
-					}
+					setEffect(obj, dst, p);
 					skin.add(obj);
 					setDestination(skin, obj, dst);
 				}
@@ -553,6 +547,16 @@ public class JSONSkinLoader extends SkinLoader {
 			return notesOffsetCenter;
 		}
 		return dst.offsetcenter;
+	}
+
+	private void setEffect(SkinObject obj, JsonSkin.Destination dst, Path p) {
+		if (!dst.hasEffect()) return;
+		if (obj.getImageType() == Skin.SkinObjectRenderer.TYPE_FFMPEG)
+			throw new IllegalArgumentException("Movie effect unsupported: " + dst.id);
+		Object mask = dst.maskSource == null ? null : getSource(dst.maskSource, p);
+		if (dst.maskSource != null && !(mask instanceof Texture))
+			throw new IllegalArgumentException("Expected a mask texture: " + dst.maskSource);
+		obj.setEffect(new SkinEffect(dst, (Texture)mask));
 	}
 
 	private void setDestination(Skin skin, SkinObject obj, JsonSkin.Destination dst) {

@@ -13,7 +13,7 @@ public final class SkinApi {
             "group.nested", "group.transform", "group.clip",
             "setting_id", "setting_color", "setting_string", "visible_when", "preset", "keyconfig.list", "list.select", "list.ranking",
             "play_context", "lane", "judge_history", "gauge_info", "select_context", "select_bar", "result_context",
-            "mask", "shader", "composite", "anchor");
+            "mask", "shader", "composite", "effect.layer", "anchor");
 
     public static boolean supports(String name) {
         return name != null && FEATURES.contains(name);

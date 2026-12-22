@@ -70,7 +70,14 @@ public abstract class SkinObject extends DisposableObject {
 	final float layoutX() { return layout() == null ? 1 : layout().scaleX(); }
 	final float layoutY() { return layout() == null ? 1 : layout().scaleY(); }
 	final float layoutAspect() { return layout() == null ? 1 : layout().aspect(); }
-	final boolean insideMask(float x, float y) { return effect == null || effect.contains(region, x, y); }
+	final boolean insideMask(float x, float y) { return effect == null || effect.contains(effectBounds(), x, y); }
+	final SkinEffect getEffect() { return effect; }
+	/** Whether the effect needs everything this object draws as a single image. */
+	boolean needsLayer() { return false; }
+	/** The rectangle an effect covers and its mask is fitted to. */
+	Rectangle effectBounds() { return region; }
+	/** The rectangle that may hold pixels when there is no mask. */
+	Rectangle effectArea(float skinWidth, float skinHeight) { return effectBounds(); }
 	PointerBinding pointer;
 
 	public final void setGroup(SkinGroup group) { parent = group; }
@@ -85,6 +92,7 @@ public abstract class SkinObject extends DisposableObject {
 		Vector2 point = new Vector2(x, y);
 		if (parent == null) return point;
 		if (parent.hasClip() && !parent.getClip().contains(point)) return null;
+		if (!parent.showsPoint(point)) return null;
 		parent.toLocal(point);
 		return point;
 	}
@@ -728,7 +736,7 @@ public abstract class SkinObject extends DisposableObject {
 
 		prepareColor();
 		if (easing != null) color.clamp();
-		if (parent != null) color.a *= parent.color.a;
+		if (parent != null) color.a *= parent.childAlpha();
 		prepareAngle();
 	}
 
@@ -766,7 +774,7 @@ public abstract class SkinObject extends DisposableObject {
 		if(stretch != null) {
 			stretch.stretchRect(tmpRect, tmpImage, image);
 		}
-		if (effect != null) {
+		if (effect != null && !needsLayer()) {
 			effect.draw(sprite.getSpriteBatch(), tmpImage, tmpRect, color, centerx, centery, angle);
 			return;
 		}

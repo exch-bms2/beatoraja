@@ -127,6 +127,8 @@ public final class SkinImage extends SkinObject {
 		this.ref = ref;
 	}
 
+	@Override boolean needsLayer() { return patch != null && angle == 0; }
+
 	public TextureRegion getImage(long time, MainState state) {
 		return getImage(0 ,time, state);
 	}
