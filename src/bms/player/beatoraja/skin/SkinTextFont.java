@@ -48,6 +48,7 @@ public final class SkinTextFont extends SkinText {
     private String layoutText;
     private float layoutWidth = Float.NaN;
     private float layoutScaleY = Float.NaN;
+    private float layoutAspect = Float.NaN;
     private float layoutScaleX;
     private int layoutAlign;
     private int layoutOverflow;
@@ -228,7 +229,7 @@ public final class SkinTextFont extends SkinText {
         float scaleY = (region.height > 0 && parameter.size > 0) ? region.height / parameter.size : 1.0f;
         boolean hasShadow = !getShadowOffset().isZero();
         String remappedText = remapMissingGlyphs(text);
-        float scaleX = scaleY;
+        float scaleX = scaleY * glyphAspect();
         GlyphLayout cachedLayout = new GlyphLayout();
         font.getData().setScale(scaleX, scaleY);
         setLayout(cachedLayout, font, remappedText, region.width);
@@ -253,7 +254,7 @@ public final class SkinTextFont extends SkinText {
             return false;
         }
         float scaleY = (region.height > 0 && parameter.size > 0) ? region.height / parameter.size : 1.0f;
-        return cached.width == region.width && cached.scaleY == scaleY
+        return cached.width == region.width && cached.scaleY == scaleY && cached.aspect == glyphAspect()
                 && cached.glyphRevision == missingGlyphs.revision() && cached.align == getAlign()
                 && cached.overflow == getOverflow() && cached.wrapping == isWrapping()
                 && (cached.shadowLayout != null) == !getShadowOffset().isZero();
@@ -294,7 +295,8 @@ public final class SkinTextFont extends SkinText {
         if (font == null || layout == null || session == null || !session.isLive()) return 0;
         try (FontScaleSnapshot ignored = new FontScaleSnapshot(font.getData())) {
             String remapped = remapMissingGlyphs(getText());
-            font.getData().setScale(region.height > 0 && parameter.size > 0 ? region.height / parameter.size : 1);
+            float scaleY = region.height > 0 && parameter.size > 0 ? region.height / parameter.size : 1;
+            font.getData().setScale(scaleY * glyphAspect(), scaleY);
             return new GlyphLayout(font, remapped).width;
         }
     }
@@ -313,14 +315,14 @@ public final class SkinTextFont extends SkinText {
         String text = getText();
         float scaleY = (r.height > 0 && parameter.size > 0) ? r.height / parameter.size : 1.0f;
         boolean hasShadow = !getShadowOffset().isZero();
-        if (layoutValid && text.equals(layoutText) && layoutWidth == r.width && layoutScaleY == scaleY
+        if (layoutValid && text.equals(layoutText) && layoutWidth == r.width && layoutScaleY == scaleY && layoutAspect == glyphAspect()
                 && layoutAlign == getAlign() && layoutOverflow == getOverflow() && layoutWrapping == isWrapping()
                 && layoutHasShadow == hasShadow && layoutGlyphRevision == missingGlyphs.revision()) {
             return;
         }
 
         String remappedText = remapMissingGlyphs(text);
-        float scaleX = scaleY;
+        float scaleX = scaleY * glyphAspect();
         font.getData().setScale(scaleX, scaleY);
         setLayout(layout, font, remappedText, r.width);
         if (!isWrapping() && getOverflow() == OVERFLOW_SHRINK && layout.width > r.width) {
@@ -338,6 +340,7 @@ public final class SkinTextFont extends SkinText {
         layoutWidth = r.width;
         layoutScaleX = scaleX;
         layoutScaleY = scaleY;
+        layoutAspect = glyphAspect();
         layoutAlign = getAlign();
         layoutOverflow = getOverflow();
         layoutWrapping = isWrapping();
@@ -519,7 +522,7 @@ public final class SkinTextFont extends SkinText {
         String remapped = remapMissingGlyphs(text);
         GlyphLayout gl = new GlyphLayout();
         float scaleY = (region.height > 0 && parameter.size > 0) ? region.height / parameter.size : 1.0f;
-        font.getData().setScale(scaleY, scaleY);
+        font.getData().setScale(scaleY * glyphAspect(), scaleY);
         gl.setText(font, remapped);
         return gl.width;
     }
@@ -540,6 +543,7 @@ public final class SkinTextFont extends SkinText {
         private final float width;
         private final float scaleX;
         private final float scaleY;
+        private final float aspect;
         private final long glyphRevision;
         private final int align;
         private final int overflow;
@@ -554,6 +558,7 @@ public final class SkinTextFont extends SkinText {
             this.width = width;
             this.scaleX = scaleX;
             this.scaleY = scaleY;
+            this.aspect = owner.glyphAspect();
             this.glyphRevision = glyphRevision;
             this.align = align;
             this.overflow = overflow;

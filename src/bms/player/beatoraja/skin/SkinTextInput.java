@@ -330,8 +330,9 @@ class SkinTextInput {
 		}
 		// 確定後の表示と同じく、文字欄の高さに合わせて拡大縮小する / scaled to the box height, as the committed text is
 		final float scale = fontSource != null ? target.region.height / fontSize : 1f;
-		if (scale > 0 && font.getData().scaleY != scale) {
-			font.getData().setScale(scale);
+		final float scaleX = scale * target.glyphAspect();
+		if (scale > 0 && (font.getData().scaleY != scale || font.getData().scaleX != scaleX)) {
+			font.getData().setScale(scaleX, scale);
 		}
 		if (style == null) {
 			style = new TextField.TextFieldStyle();

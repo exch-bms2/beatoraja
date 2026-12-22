@@ -69,6 +69,8 @@ public abstract class SkinObject extends DisposableObject {
 	final SkinAnchor layout() { return parent == null ? anchor : parent.layout(); }
 	final float layoutX() { return layout() == null ? 1 : layout().scaleX(); }
 	final float layoutY() { return layout() == null ? 1 : layout().scaleY(); }
+	/** Width over height that a glyph needs to keep its shape on screen. */
+	final float glyphAspect() { return layoutX() / layoutY(); }
 	final float layoutAspect() { return layout() == null ? 1 : layout().aspect(); }
 	final boolean insideMask(float x, float y) { return effect == null || effect.contains(effectBounds(), x, y); }
 	final SkinEffect getEffect() { return effect; }

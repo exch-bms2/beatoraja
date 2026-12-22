@@ -524,6 +524,7 @@ public final class BitmapFontLoaderTest {
         SkinTextBitmap t1 = new SkinTextBitmap(source, 24f);
         SkinTextBitmap t2 = new SkinTextBitmap(source, 48f);
         try {
+            SkinAnchorTest.verifyShape(t1);
             BitmapFontCache.CacheableBitmapFont cached = BitmapFontCache.Get(sharedFont, 0);
             check(cached != null && source.getFontData() != null && source.getFontData() != cached.fontData,
                     "SkinTextBitmapSource uses an isolated BitmapFontData view from cache");

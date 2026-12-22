@@ -170,7 +170,7 @@ public abstract class SkinText extends SkinObject {
     long measureRevision() { return 0; }
 
     private String measuredText;
-    private float measuredHeight, measuredWidth;
+    private float measuredHeight, measuredWidth, measuredAspect;
     private long measuredRevision;
 
     @Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
@@ -178,10 +178,12 @@ public abstract class SkinText extends SkinObject {
         if (currentText.isEmpty() && !(editable && writer != null)) return false;
         updateText();
         if (autoWidth) {
-            if (!getText().equals(measuredText) || measuredHeight != region.height || measuredRevision != measureRevision()) {
+            if (!getText().equals(measuredText) || measuredHeight != region.height
+                    || measuredAspect != glyphAspect() || measuredRevision != measureRevision()) {
                 measuredWidth = naturalWidth();
                 measuredText = getText();
                 measuredHeight = region.height;
+                measuredAspect = glyphAspect();
                 measuredRevision = measureRevision();
             }
             // A little slack keeps rounding from wrapping or cutting the last character.

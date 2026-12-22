@@ -23,6 +23,11 @@ public final class SkinValidator {
         Logger.getGlobal().warning("Unknown skin field: " + owner.getSimpleName() + "." + name + hint);
     }
 
+    /** Negative IDs name images of the current song or skin, such as -100 for the stage file. */
+    private static boolean builtIn(String id) {
+        return id != null && id.matches("-[0-9]+");
+    }
+
     private static void pointer(JsonSkin.Pointer p, String field, Set<Integer> custom, List<String> issues) {
         for (var event : new Event[]{p.onClick, p.onRightClick, p.onPress, p.onRelease, p.onDoubleClick,
                 p.onMouseEnter, p.onMouseLeave, p.onDrag, p.onWheel, p.onFocus, p.onBlur})
@@ -136,7 +141,7 @@ public final class SkinValidator {
             if (Arrays.stream(skin.destination).filter(d -> Objects.equals(d.id, group.id)).count() != 1)
                 issues.add("group " + group.id + ": expected one destination");
             for (String child : group.children)
-                if (!objects.contains(child)) issues.add("group " + group.id + ": unknown child " + child);
+                if (!objects.contains(child) && !builtIn(child)) issues.add("group " + group.id + ": unknown child " + child);
         }
         for (var shape : skin.shape) {
             action(shape.act, "shape " + shape.id, events, issues);
@@ -148,7 +153,7 @@ public final class SkinValidator {
             String field = "destination[" + i + "] (" + d.id + ")";
             pointer(d, field, events, issues);
             if (d.id == null || d.id.isBlank()) issues.add(field + ".id: missing");
-            else if (!objects.contains(d.id) && !d.id.matches("-[0-9]+")) issues.add(field + ".id: unknown object");
+            else if (!objects.contains(d.id) && !builtIn(d.id)) issues.add(field + ".id: unknown object");
             for (int op : d.getOptionIds())
                 if (!options.contains(Math.abs(op)) && BooleanPropertyFactory.getBooleanProperty(op) == null)
                     issues.add(field + ".op: unknown option " + op);

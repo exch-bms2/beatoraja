@@ -211,7 +211,7 @@ public final class SkinTextBitmap extends SkinText {
 		BitmapFont.BitmapFontData data = fallback.measurementFont.getData();
 		BitmapTextRuns.copyMetrics(fontData, data);
 		try {
-			data.setScale(size / getOriginalSize());
+			data.setScale(size / getOriginalSize() * layoutX(), size / getOriginalSize() * layoutY());
 			GlyphLayout measured = new GlyphLayout();
 			if (oneLine) measured.setText(fallback.measurementFont, remapped);
 			else setLayout(measured, fallback.measurementFont, remapped, region.width);
@@ -271,11 +271,11 @@ public final class SkinTextBitmap extends SkinText {
 
 	private BitmapTextLayout buildLayout(String text) {
 		String remapped = remapMissingGlyphs(text);
-		float scale = size / getOriginalSize();
+		float scale = size / getOriginalSize() * layoutY();
 		BitmapFont.BitmapFontData data = fallback.measurementFont.getData();
 		BitmapTextRuns.copyMetrics(fontData, data);
 		GlyphLayout measured = new GlyphLayout();
-		float scaleX = scale;
+		float scaleX = scale * glyphAspect();
 		try {
 			if (!isWrapping() && getOverflow() == OVERFLOW_SHRINK && region.width <= 0) {
 				return new BitmapTextLayout(this, text, new BitmapTextRuns(measured, fallback.fallbackRunSelector),
@@ -303,8 +303,8 @@ public final class SkinTextBitmap extends SkinText {
 	public boolean isCachedTextLayoutValid(CachedTextLayout layout) {
 		updateFallbackFontParameters();
 		if (!(layout instanceof BitmapTextLayout cached) || font == null || isDisposed() || cached.owner != this) return false;
-		float scale = size / getOriginalSize();
-		return cached.width == region.width && cached.scaleY == scale && cached.dependenciesValid()
+		float scale = size / getOriginalSize() * layoutY();
+		return cached.width == region.width && cached.scaleY == scale && cached.aspect == glyphAspect() && cached.dependenciesValid()
 				&& cached.align == getAlign() && cached.overflow == getOverflow() && cached.wrapping == isWrapping()
 				&& cached.hasShadow == !getShadowOffset().isZero();
 	}
@@ -399,9 +399,9 @@ public final class SkinTextBitmap extends SkinText {
 	private BitmapTextLayout updateLayout(Rectangle r) {
 		updateFallbackFontParameters();
 		String text = getText() != null ? getText() : "";
-		float scale = size / getOriginalSize();
+		float scale = size / getOriginalSize() * layoutY();
 		BitmapTextLayout current = drawLayout;
-		if (current != null && current.text.equals(text) && current.width == r.width && current.scaleY == scale
+		if (current != null && current.text.equals(text) && current.width == r.width && current.scaleY == scale && current.aspect == glyphAspect()
 				&& current.glyphRevision == getGlyphRevision() && current.align == getAlign() && current.overflow == getOverflow()
 				&& current.wrapping == isWrapping() && current.hasShadow == !getShadowOffset().isZero()) {
 			return current;
@@ -446,7 +446,7 @@ public final class SkinTextBitmap extends SkinText {
 		private final SkinTextBitmap owner;
 		private final String text;
 		private final BitmapTextRuns runs;
-		private final float width, scaleX, scaleY;
+		private final float width, scaleX, scaleY, aspect;
 		private final long glyphRevision;
 		private final int align, overflow;
 		private final boolean wrapping, hasShadow;
@@ -466,6 +466,7 @@ public final class SkinTextBitmap extends SkinText {
 			this.width = width;
 			this.scaleX = scaleX;
 			this.scaleY = scaleY;
+			this.aspect = owner.glyphAspect();
 			this.glyphRevision = glyphRevision;
 			this.align = align;
 			this.overflow = overflow;
