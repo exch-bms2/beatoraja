@@ -93,6 +93,10 @@ public class MusicSelector extends MainState {
 	 * ランキング表示位置
 	 */
 	protected int rankingOffset = 0;
+	/**
+	 * スキンの一覧に一度に表示するランキングの行数。一覧がなければ0
+	 */
+	private int rankingRows;
 
 	private PlayerInformation rival;
 	
@@ -268,6 +272,7 @@ public class MusicSelector extends MainState {
 		}
 
 		try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.SELECT_SKIN_LOAD, initial)) {
+			rankingRows = 0;
 			loadSkin(SkinType.MUSIC_SELECT);
 			timing.outcome(getSkin() != null ? StartupDiagnostics.Outcome.OK : StartupDiagnostics.Outcome.FAILED);
 		}
@@ -934,15 +939,18 @@ public class MusicSelector extends MainState {
 		rankingOffset = Math.max(0, offset);
 	}
 
+	public void setRankingRows(int rows) {
+		rankingRows = Math.max(1, rows);
+	}
+
 	public float getRankingPosition() {
-		final int rankingMax = currentir != null ? Math.max(1, currentir.getTotalPlayer()) : 1;
-		return (float)rankingOffset / rankingMax;		
+		return currentir != null ? currentir.getPosition(rankingOffset, rankingRows) : rankingOffset;
 	}
 	
 	public void setRankingPosition(float value) {
-		if (value >= 0 && value < 1) {
-			final int rankingMax = currentir != null ? Math.max(1, currentir.getTotalPlayer()) : 1;
-			rankingOffset = (int) (rankingMax * value);
+		// 一覧がないときの1は、最後の行より後を指す
+		if (value >= 0 && (rankingRows > 0 ? value <= 1 : value < 1)) {
+			rankingOffset = currentir != null ? currentir.getOffset(value, rankingRows) : 0;
 		}
 	}
 

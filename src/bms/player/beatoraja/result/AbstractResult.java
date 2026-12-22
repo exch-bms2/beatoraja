@@ -40,9 +40,9 @@ public abstract class AbstractResult extends MainState {
 	 */
 	protected int rankingOffset = 0;
 	/**
-	 * スキンの一覧に一度に表示する行数。ホイールでは最後の行が一番下に来る位置で止める
+	 * スキンの一覧に一度に表示する行数。ホイールとスライダーでは最後の行が一番下に来る位置で止める。一覧がなければ0
 	 */
-	private int rankingRows = 1;
+	private int rankingRows;
 	/**
 	 * 全ノーツの平均ズレ(us)
 	 */
@@ -117,7 +117,7 @@ public abstract class AbstractResult extends MainState {
 		state = STATE_OFFLINE;
 		ranking = null;
 		rankingOffset = 0;
-		rankingRows = 1;
+		rankingRows = 0;
 	}
 
 	public ReplayStatus getReplayStatus(int index) {
@@ -321,7 +321,7 @@ public abstract class AbstractResult extends MainState {
 		int mov = -input.getScroll();
 		input.resetScroll();
 		if (mov != 0 && ranking != null) {
-			final int last = Math.max(0, ranking.getTotalPlayer() - rankingRows);
+			final int last = Math.max(0, ranking.getTotalPlayer() - Math.max(1, rankingRows));
 			rankingOffset = MathUtils.clamp(Math.min(rankingOffset, last) + mov, 0, last);
 		}
 	}
@@ -339,14 +339,13 @@ public abstract class AbstractResult extends MainState {
 	}
 
 	public float getRankingPosition() {
-		final int rankingMax = ranking != null ? Math.max(1, ranking.getTotalPlayer()) : 1;
-		return (float)rankingOffset / rankingMax;		
+		return ranking != null ? ranking.getPosition(rankingOffset, rankingRows) : rankingOffset;
 	}
 	
 	public void setRankingPosition(float value) {
-		if (value >= 0 && value < 1) {
-			final int rankingMax = ranking != null ? Math.max(1, ranking.getTotalPlayer()) : 1;
-			rankingOffset = (int) (rankingMax * value);
+		// 一覧がないときの1は、最後の行より後を指す
+		if (value >= 0 && (rankingRows > 0 ? value <= 1 : value < 1)) {
+			rankingOffset = ranking != null ? ranking.getOffset(value, rankingRows) : 0;
 		}
 	}
 

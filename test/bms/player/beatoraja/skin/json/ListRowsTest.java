@@ -8,6 +8,7 @@ import bms.player.beatoraja.select.*;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.lua.LuaSkinLoader;
+import bms.player.beatoraja.skin.property.FloatPropertyFactory;
 import bms.player.beatoraja.song.SongData;
 import com.badlogic.gdx.utils.GdxNativesLoader;
 import java.awt.image.BufferedImage;
@@ -179,7 +180,8 @@ public final class ListRowsTest {
 		set(data, RankingData.class, "scorerankings", new int[]{1, 1, 3, 4});
 		set(data, RankingData.class, "playertypes", new int[]{0, 2, 1, 0});
 		set(data, RankingData.class, "irtotal", 4);
-		var result = allocate(MusicResult.class);
+		var result = allocate(Result.class);
+		set(result, AbstractResult.class, "oldscore", score(20));
 		var selector = selector(1);
 		set(selector, MusicSelector.class, "currentir", data);
 		for (MainState state : new MainState[]{result, selector}) {
@@ -201,8 +203,58 @@ public final class ListRowsTest {
 			var you = definition("ranking", "visibleRows:3", "name", "you");
 			ListRows.expand(you, type);
 			equal(rows(you, state), "-,-,P2");
+			var other = definition("ranking", "visibleRows:5", "name", "other");
+			ListRows.expand(other, type);
+			equal(rows(other, state), "P0,P1,-,P3,-");
+			var diff = definition("ranking", "visibleRows:5", "diff_exscore", null);
+			ListRows.expand(diff, type);
+			equal(rows(diff, state), state == result ? "60,60,0,20,-" : ",,,,-");
+			if (state == result) {
+				// The result on screen counts even when the record has not been updated yet.
+				((Result)state).now = score(30);
+				equal(rows(diff, state), "40,40,-20,0,-");
+			} else {
+				set(selector.getBarManager().getSelected(), Bar.class, "score", score(25));
+				equal(rows(diff, state), "50,50,-10,10,-");
+			}
 		}
+		slider(data);
 		wheelOutside(data);
+	}
+
+	private static ScoreData score(int epg) {
+		var score = new ScoreData();
+		score.setEpg(epg);
+		return score;
+	}
+
+	/** With a list, both ends of a slider are the first and the last page; without one it covers all players as before. */
+	private static void slider(RankingData data) throws Exception {
+		var result = allocate(Result.class);
+		set(result, AbstractResult.class, "ranking", data);
+		var selector = selector(1);
+		set(selector, MusicSelector.class, "currentir", data);
+		for (MainState state : new MainState[]{result, selector}) {
+			var value = FloatPropertyFactory.getRateProperty("ranking_position");
+			var writer = FloatPropertyFactory.getRateWriter("ranking_position");
+			writer.set(state, .8f);
+			check(value.get(state) == .75f, "all players " + value.get(state));
+			writer.set(state, 1);
+			check(value.get(state) == .75f, "the end is behind the last player");
+			var skin = definition("ranking", "visibleRows:2", "name", null);
+			ListRows.expand(skin, state == result ? SkinType.RESULT : SkinType.MUSIC_SELECT);
+			equal(rows(skin, state), "P2,P3");
+			check(value.get(state) == 1, "last page " + value.get(state));
+			writer.set(state, .5f);
+			equal(rows(skin, state), "P1,P2");
+			check(value.get(state) == .5f, "middle");
+			writer.set(state, 1);
+			equal(rows(skin, state), "P2,P3");
+			var all = definition("ranking", "visibleRows:9", "name", "you");
+			ListRows.expand(all, state == result ? SkinType.RESULT : SkinType.MUSIC_SELECT);
+			rows(all, state);
+			check(value.get(state) == 0, "nothing to scroll");
+		}
 	}
 
 	/** Scrolling elsewhere on the result screen moves the list at once, even from past its last page. */
@@ -227,10 +279,11 @@ public final class ListRowsTest {
 	}
 
 	private static final class Result extends AbstractResult {
+		ScoreData now;
 		private Result() { super(null, null); }
 		@Override public void create() {}
 		@Override public void render() {}
-		@Override public ScoreData getNewScore() { return null; }
+		@Override public ScoreData getNewScore() { return now; }
 	}
 
 	private static void time(MainState s, long ms) throws Exception { set(s.timer, TimerManager.class, "nowmicrotime", ms * 1000); }

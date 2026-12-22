@@ -114,7 +114,9 @@ skin.destination = {
 | 種類 | 名前 |
 |---|---|
 | 文字 | name |
-| 数値 | rank、exscore、clear、player_type（0 は一般、1 は自分、2 はライバル）、notes、max_combo、min_bp |
-| when | you、rival、even、odd |
+| 数値 | rank、exscore、diff_exscore（自己ベストとの EXSCORE の差）、clear、player_type（0 は一般、1 は自分、2 はライバル）、notes、max_combo、min_bp |
+| when | you、rival、other（ライバルを含む自分以外）、even、odd |
 
-選曲では一覧の上で、リザルトでは画面のどこでも、ホイールを回すとスクロールします。位置は従来のランキング表示（ranking_exscore1 など）やスライダーと共有します。`scroll = false` では常に 1 位から表示します。
+- diff_exscore は、その行のスコアが自己ベストより高いと正、低いと負です。リザルトでは今回のスコアも自己ベストに含めます。自分のスコアがなければ値なしです。
+
+選曲では一覧の上で、リザルトでは画面のどこでも、ホイールを回すとスクロールします。位置は従来のランキング表示（ranking_exscore1 など）やスライダー（ranking_position）と共有します。スライダーは、最後の行が一番下に来た位置で終端に着きます。`scroll = false` では常に 1 位から表示します。

@@ -227,6 +227,26 @@ public class RankingData {
 		return Integer.MIN_VALUE;
 	}
 	
+	/**
+	 * スクロール位置(0-1)を返す
+	 *
+	 * @param offset 先頭に表示しているindex
+	 * @param rows スキンの一覧が一度に表示する行数。1に達すると最後の行が一番下に来る。一覧がなければ0で、全人数に対する割合になる
+	 */
+	public float getPosition(int offset, int rows) {
+		if (rows <= 0) return (float) offset / Math.max(1, irtotal);
+		final int last = irtotal - rows;
+		return last <= 0 ? 0 : (float) Math.min(offset, last) / last;
+	}
+
+	/**
+	 * スクロール位置(0-1)に対応する、先頭に表示するindexを返す。{@link #getPosition}の逆
+	 */
+	public int getOffset(float position, int rows) {
+		return rows <= 0 ? (int) (Math.max(1, irtotal) * position)
+				: Math.round(Math.max(0, irtotal - rows) * position);
+	}
+
 	public int getClearCount(int clearType) {
 		return lamps[clearType];
 	}

@@ -241,8 +241,8 @@ abstract class ListSource {
 
 	private static final ListSource RANKING = new ListSource(
 			Set.of(SkinType.MUSIC_SELECT, SkinType.RESULT, SkinType.COURSE_RESULT), Set.of("name"),
-			Set.of("rank", "exscore", "clear", "player_type", "notes", "max_combo", "min_bp"),
-			Set.of("you", "rival"), Set.of()) {
+			Set.of("rank", "exscore", "diff_exscore", "clear", "player_type", "notes", "max_combo", "min_bp"),
+			Set.of("you", "rival", "other"), Set.of()) {
 		private static RankingData data(MainState state) {
 			return state instanceof MusicSelector s ? s.getCurrentRankingData()
 					: state instanceof AbstractResult r ? r.getRankingData() : null;
@@ -252,11 +252,15 @@ abstract class ListSource {
 			var data = data(state);
 			if (data == null || !list.scroll) return 0;
 			int offset;
+			// Sliders, and the wheel outside the list on the result screens, have to stop where the list does.
 			if (state instanceof AbstractResult r) {
-				// The wheel also scrolls outside the list there, and has to stop where the list does.
 				r.setRankingRows(list.visibleRows);
 				offset = r.getRankingOffset();
-			} else offset = ((MusicSelector)state).getRankingOffset();
+			} else {
+				var s = (MusicSelector)state;
+				s.setRankingRows(list.visibleRows);
+				offset = s.getRankingOffset();
+			}
 			return Math.max(0, Math.min(offset, data.getTotalPlayer() - list.visibleRows));
 		}
 
@@ -283,6 +287,10 @@ abstract class ListSource {
 			return switch (field) {
 				case "rank" -> data.getScoreRanking(index);
 				case "exscore" -> score.getExscore();
+				case "diff_exscore" -> {
+					int best = best(state);
+					yield best < 0 ? Integer.MIN_VALUE : score.getExscore() - best;
+				}
 				case "clear" -> score.clear.id;
 				case "player_type" -> data.getPlayerType(index);
 				case "notes" -> score.notes;
@@ -293,9 +301,22 @@ abstract class ListSource {
 
 		@Override boolean condition(MainState state, int index, String name) {
 			var data = data(state);
-			return data != null && data.getPlayerType(index)
-					== (name.equals("you") ? RankingData.PLAYER_YOU : RankingData.PLAYER_RIVAL);
+			if (data == null) return false;
+			int type = data.getPlayerType(index);
+			return switch (name) {
+				case "you" -> type == RankingData.PLAYER_YOU;
+				case "rival" -> type == RankingData.PLAYER_RIVAL;
+				default -> type != RankingData.PLAYER_YOU;
+			};
 		}
+
+		/** Own best EX score including the result on screen, or -1 without a record. */
+		private static int best(MainState state) {
+			if (state instanceof AbstractResult r) return Math.max(exscore(r.getDisplayScore()), exscore(r.getDisplayOldScore()));
+			return exscore(state.getScoreDataProperty().getScoreData());
+		}
+
+		private static int exscore(ScoreData score) { return score == null ? -1 : score.getExscore(); }
 
 		@Override boolean hasWheel() { return true; }
 		@Override void wheel(MainState state, JsonSkin.SkinList list, int delta) {
