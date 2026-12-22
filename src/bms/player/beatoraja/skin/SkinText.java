@@ -217,7 +217,10 @@ public abstract class SkinText extends SkinObject {
             case ALIGN_CENTER -> region.x - region.width / 2;
             default -> region.x;
         };
-        return inputBounds.set(x, region.y, region.width, region.height);
+        inputBounds.set(x, region.y, region.width, region.height);
+        // The input field and its hit test work in the skin's coordinates.
+        if (getGroup() != null) getGroup().toSkin(inputBounds);
+        return inputBounds;
     }
 
     public final boolean isWrapping() {

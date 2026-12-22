@@ -37,7 +37,7 @@ public final class SkinEffect {
 			throw new IllegalArgumentException("Invalid effect parameters for " + d.id);
 	}
 
-	boolean contains(Rectangle r, int x, int y) {
+	boolean contains(Rectangle r, float x, float y) {
 		if (mask == Mask.none || mask == Mask.alpha) return true;
 		float w = r.width, h = r.height;
 		if (w <= 0 || h <= 0 || !r.contains(x, y)) return false;

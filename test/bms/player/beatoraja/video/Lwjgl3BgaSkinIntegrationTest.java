@@ -121,6 +121,7 @@ public final class Lwjgl3BgaSkinIntegrationTest {
             renderer = new SkinObjectRenderer(batch, camera);
             check(ShaderManager.getShader("bilinear") != null, "Bilinear shader compiles on the real GL backend");
             verifyEffects();
+            try { verifyGroups(); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
             var transparent = new Pixmap(16, 16, Pixmap.Format.RGBA8888);
             Path stillImage = output.resolve("generated-transparent.png");
             try {
@@ -262,6 +263,54 @@ public final class Lwjgl3BgaSkinIntegrationTest {
             } finally {
                 if (batch.isDrawing()) batch.end();
                 atlas.dispose();
+            }
+        }
+        private void verifyGroups() throws ReflectiveOperationException {
+            var pixels = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+            pixels.setColor(Color.RED);
+            pixels.fill();
+            var red = new Texture(pixels);
+            pixels.dispose();
+            var header = new SkinHeader();
+            header.setSourceResolution(Resolution.SD);
+            header.setDestinationResolution(Resolution.SD);
+            var skin = new Skin(header);
+            set(skin, "renderer", renderer);
+            var drawObject = Skin.class.getDeclaredMethod("drawObject", SkinObject.class);
+            drawObject.setAccessible(true);
+            var turned = new SkinGroup(false);
+            turned.setDestination(0, 100, 100, 100, 100, 0, 255, 255, 255, 255, 0, 0, 90, 0, 0, 0, new int[0]);
+            turned.setScale(new float[] {2}, new float[] {2});
+            var clipped = new SkinGroup(true);
+            clipped.setDestination(0, 300, 100, 50, 50, 0, 255, 255, 255, 255, 0, 0, 0, 1, 0, 0, new int[0]);
+            clipped.setScale(new float[] {2}, new float[] {2});
+            var objects = new SkinObject[] {turned, clipped, new SkinImage(new TextureRegion(red)),
+                    new SkinImage(new TextureRegion(red)), new SkinImage(new TextureRegion(red))};
+            int[][] areas = {{0, 0, 50, 20}, {0, 0, 100, 20}, {500, 300, 20, 20}};
+            objects[2].setGroup(turned);
+            objects[3].setGroup(clipped);
+            for (int i = 0; i < areas.length; i++)
+                objects[i + 2].setDestination(0, areas[i][0], areas[i][1], areas[i][2], areas[i][3],
+                        0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, new int[0]);
+            try {
+                Gdx.gl.glClearColor(0, 0, 0, 1);
+                Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+                var before = batch.getTransformMatrix().cpy();
+                batch.begin();
+                for (var object : objects) {
+                    object.prepare(0, null);
+                    invoke(drawObject, skin, new Object[] {object});
+                }
+                batch.end();
+                check(hasColor(230, 60, 0) && hasColor(230, 140, 0), "Group turns and scales its child");
+                check(pixel(110, 110)[0] < 5 && pixel(200, 100)[0] < 5 && pixel(230, 160)[0] < 5, "Only the turned area is drawn");
+                check(hasColor(390, 130, 0) && pixel(410, 130)[0] < 5, "Scaled group clips its child");
+                check(hasColor(510, 310, 0), "Following object ignores the group transform");
+                check(Arrays.equals(before.val, batch.getTransformMatrix().val), "Batch transform restored");
+            } finally {
+                if (batch.isDrawing()) batch.end();
+                for (var object : objects) object.dispose();
+                if (red.getTextureObjectHandle() != 0) red.dispose();
             }
         }
         private void verifySkinPixels() {
@@ -475,7 +524,7 @@ public final class Lwjgl3BgaSkinIntegrationTest {
             return ((Map<?, ?>) f.get(null)).size();
         } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
     }
-    private static void set(Object target, String name, Object value) throws Exception {
+    private static void set(Object target, String name, Object value) throws ReflectiveOperationException {
         var f = target.getClass().getDeclaredField(name); f.setAccessible(true); f.set(target, value);
     }
     private static Object invoke(Method method, Object target, Object[] args) {

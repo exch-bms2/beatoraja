@@ -376,10 +376,9 @@ public class JSONSkinLoader extends SkinLoader {
 
 			var ui = new SkinUi(sk);
 			// Parents must prepare before their children regardless of destination order.
-			for (var dst : sk.destination) {
+			for (var dst : ui.groupDestinations()) {
 				var group = ui.group(dst.id);
-				if (group == null) continue;
-				ui.anchor(skin, group, dst);
+				ui.bindGroup(skin, group, dst);
 				skin.add(group);
 				setDestination(skin, group, dst);
 			}

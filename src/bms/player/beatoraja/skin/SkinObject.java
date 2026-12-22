@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.Color;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.*;
 
 /**
@@ -59,19 +60,76 @@ public abstract class SkinObject extends DisposableObject {
 		for (int i = 0; i < names.length; i++)
 			if (names[i] != null) easing[i] = SkinEasing.parse(names[i]);
 	}
-	private SkinObject parent;
+	private SkinGroup parent;
 	private SkinEffect effect;
 	private SkinAnchor anchor;
 
 	public final void setEffect(SkinEffect effect) { this.effect = effect; }
 	public final void setAnchor(SkinAnchor anchor) { this.anchor = anchor; }
-	private SkinAnchor layout() { return parent == null ? anchor : parent.anchor; }
+	final SkinAnchor layout() { return parent == null ? anchor : parent.layout(); }
 	final float layoutX() { return layout() == null ? 1 : layout().scaleX(); }
 	final float layoutY() { return layout() == null ? 1 : layout().scaleY(); }
-	final boolean insideMask(int x, int y) { return effect == null || effect.contains(region, x, y); }
+	final float layoutAspect() { return layout() == null ? 1 : layout().aspect(); }
+	final boolean insideMask(float x, float y) { return effect == null || effect.contains(region, x, y); }
 	PointerBinding pointer;
 
-	public final void setGroup(SkinObject group) { parent = group; }
+	public final void setGroup(SkinGroup group) { parent = group; }
+	final SkinGroup getGroup() { return parent; }
+	/** The group whose coordinates the prepared regions are in. */
+	SkinGroup space() { return parent; }
+	/** Called once the region and clip are known, before the group's transform and clip are inherited. */
+	void prepareSpace() {}
+
+	/** Map a point of the skin to the coordinates of the region, or null where an enclosing group clips it. */
+	final Vector2 localPoint(float x, float y) {
+		Vector2 point = new Vector2(x, y);
+		if (parent == null) return point;
+		if (parent.hasClip() && !parent.getClip().contains(point)) return null;
+		parent.toLocal(point);
+		return point;
+	}
+
+	/** Combine this object's clip with those of the enclosing groups, in the skin's coordinates. */
+	private void inheritClip() {
+		SkinGroup space = space();
+		if (space == null || !draw) return;
+		if (clip) space.toSkin(clipRegion);
+		if (parent != null && parent.hasClip()) {
+			if (!clip) clipRegion.set(parent.getClip());
+			else {
+				Rectangle outer = parent.getClip();
+				float left = Math.max(clipRegion.x, outer.x), bottom = Math.max(clipRegion.y, outer.y);
+				clipRegion.set(left, bottom,
+						Math.min(clipRegion.x + clipRegion.width, outer.x + outer.width) - left,
+						Math.min(clipRegion.y + clipRegion.height, outer.y + outer.height) - bottom);
+			}
+			clip = true;
+		}
+		if (clip && (clipRegion.width <= 0 || clipRegion.height <= 0)) draw = false;
+	}
+
+	final void setClip(Rectangle bounds) {
+		clipRegion.set(bounds);
+		clip = true;
+	}
+
+	/** Interpolate one value per destination at the prepared time. */
+	final float frameValue(float[] values) {
+		getRate();
+		return rate == 0 || acc == 3 ? values[index] : values[index] + (values[index + 1] - values[index]) * rate;
+	}
+
+	/** Rotation without rounding to whole degrees, which would be visible on a large group. */
+	final float frameAngle() {
+		getRate();
+		float value = dst[index].angle;
+		if (rate != 0 && acc != 3) value += (dst[index + 1].angle - value) * rate;
+		for (SkinOffset off : this.off) if (off != null) value += off.r;
+		return value;
+	}
+
+	final float pivotX() { return centerx; }
+	final float pivotY() { return centery; }
 	public final void setPointer(PointerBinding binding) { pointer = binding; }
 	/**
 	 * オブジェクトクリック時に実行するイベント
@@ -497,7 +555,7 @@ public abstract class SkinObject extends DisposableObject {
 
 		applyOffsets(clipRegion);
 		if (anchor != null) anchor.clip(clipRegion);
-		else if (parent != null && parent.anchor != null) parent.anchor.scale(clipRegion);
+		else if (parent != null && layout() != null) layout().scale(clipRegion);
 		clipRegion.x += offsetX;
 		clipRegion.y += offsetY;
 		clip = clipRegion.width > 0 && clipRegion.height > 0;
@@ -656,12 +714,14 @@ public abstract class SkinObject extends DisposableObject {
 		draw = true;
 		prepareRegion(time, state);
 		if (anchor != null) anchor.apply(this);
-		else if (parent != null && parent.anchor != null) parent.anchor.scale(region);
+		else if (parent != null && layout() != null) layout().scale(region);
 		region.x += offsetX;
 		region.y += offsetY;
-		prepareClip(offsetX, offsetY);
-		if (mouseRect != null && (!isPanelActive(state) || !mouseRect.contains((state.main.getInputProcessor().getMouseX() - region.x) / layoutX(),
-				(state.main.getInputProcessor().getMouseY() - region.y) / layoutY()))) {
+		if (draw) prepareClip(offsetX, offsetY);
+		if (draw) prepareSpace();
+		inheritClip();
+		if (!draw) return;
+		if (mouseRect != null && !isMouseOver(state)) {
 			draw = false;
 			return;
 		}
@@ -670,6 +730,13 @@ public abstract class SkinObject extends DisposableObject {
 		if (easing != null) color.clamp();
 		if (parent != null) color.a *= parent.color.a;
 		prepareAngle();
+	}
+
+	private boolean isMouseOver(MainState state) {
+		if (!isPanelActive(state)) return false;
+		var input = state.main.getInputProcessor();
+		Vector2 mouse = localPoint(input.getMouseX(), input.getMouseY());
+		return mouse != null && mouseRect.contains((mouse.x - region.x) / layoutX(), (mouse.y - region.y) / layoutY());
 	}
 
 	public abstract void draw(SkinObjectRenderer sprite);
@@ -706,7 +773,8 @@ public abstract class SkinObject extends DisposableObject {
 		sprite.setColor(color);
 		sprite.setBlend(dstblend);
 		sprite.setType(dstfilter != 0 && imageType == SkinObjectRenderer.TYPE_NORMAL ? 
-				(tmpRect.width == tmpImage.getRegionWidth() && tmpRect.height == tmpImage.getRegionHeight() ?
+				(tmpRect.width == tmpImage.getRegionWidth() && tmpRect.height == tmpImage.getRegionHeight()
+				&& (parent == null || parent.world() == null) ?
 				SkinObjectRenderer.TYPE_NORMAL : SkinObjectRenderer.TYPE_BILINEAR) : imageType);
 		
 		if (angle != 0) {
@@ -716,9 +784,10 @@ public abstract class SkinObject extends DisposableObject {
 		}
 	}
 
-	protected boolean mousePressed(MainState state, int button, int x, int y) {
+	/** x and y are in the coordinates of the region; see {@link #localPoint}. */
+	protected boolean mousePressed(MainState state, int button, float x, float y) {
 		if (clickevent == null) return false;
-		if (pointer != null ? !pointer.contains(this, x, y) : !region.contains(x, y) || !insideMask(x,y)) return false;
+		if (pointer != null ? !pointer.containsLocal(this, x, y) : !region.contains(x, y) || !insideMask(x,y)) return false;
 		int inc = switch (button) {
 			case 0, 2, 3 -> 1;
 			case 1, 4 -> -1;

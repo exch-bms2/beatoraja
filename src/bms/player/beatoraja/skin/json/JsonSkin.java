@@ -175,6 +175,8 @@ public class JsonSkin {
 	public static class Group {
 		public String id;
 		public String[] children = new String[0];
+		/** Clip the children to the rectangle of the group's destination. */
+		public boolean clip;
 	}
 
 	public static class Pointer {
@@ -635,6 +637,9 @@ public class JsonSkin {
 		public int b = Integer.MIN_VALUE;
 
 		public int angle = Integer.MIN_VALUE;
+
+		/** Groups only. scale sets both axes; NaN keeps the previous frame's value. */
+		public float scale = Float.NaN, scaleX = Float.NaN, scaleY = Float.NaN;
 
 	}
 

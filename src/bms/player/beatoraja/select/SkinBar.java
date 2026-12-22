@@ -367,7 +367,7 @@ public final class SkinBar extends SkinObject {
     }
     
     @Override
-	protected boolean mousePressed(MainState state, int button, int x, int y) {
+	protected boolean mousePressed(MainState state, int button, float x, float y) {
         final MusicSelector selector = (MusicSelector) state;
         if (selector.getClickPanel() != 0) {
             // クリックで開いたパネルの裏にある曲バーは操作させない

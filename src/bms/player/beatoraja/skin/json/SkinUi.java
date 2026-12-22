@@ -10,8 +10,10 @@ final class SkinUi {
 	private final Map<String, String> colors = new HashMap<>();
 	private final Map<String, JsonSkin.Shape> shapes = new HashMap<>();
 	private final Map<String, JsonSkin.Image> images = new HashMap<>();
-	private final Map<String, SkinObject> parents = new HashMap<>();
-	private final Map<String, SkinObject> groups = new LinkedHashMap<>();
+	/** Group ID by child ID. */
+	private final Map<String, String> parents = new HashMap<>();
+	private final Map<String, SkinGroup> groups = new LinkedHashMap<>();
+	private final List<JsonSkin.Destination> groupDestinations = new ArrayList<>();
 	private final Map<Key, TextureRegion> textures = new HashMap<>();
 	private record Key(String id, int width, int height) {}
 
@@ -45,12 +47,16 @@ final class SkinUi {
 			}
 		}
 		for (var g : skin.group) {
-			if (groups.put(g.id, new Group()) != null) throw new IllegalArgumentException("Duplicate group " + g.id);
+			if (groups.put(g.id, new SkinGroup(g.clip)) != null) throw new IllegalArgumentException("Duplicate group " + g.id);
 		}
 		for (var g : skin.group) for (String child : g.children) {
-			if (groups.containsKey(child) || parents.put(child, groups.get(g.id)) != null)
-				throw new IllegalArgumentException("Nested or repeated group member " + child);
+			if (parents.put(child, g.id) != null)
+				throw new IllegalArgumentException("Repeated group member " + child);
 		}
+		for (String id : groups.keySet()) depth(id);
+		for (var d : skin.destination) if (groups.containsKey(d.id)) groupDestinations.add(d);
+		groupDestinations.sort(Comparator.comparingInt(d -> depth(d.id)));
+		checkGroupFrames(skin);
 		for (var d : skin.destination) {
 			checkPointer(d, d.id);
 			if (d.anchor != null) {
@@ -92,7 +98,64 @@ final class SkinUi {
 		return Integer.parseUnsignedInt(hex.substring(1) + (hex.length() == 7 ? "ff" : ""), 16);
 	}
 
-	SkinObject group(String id) { return groups.get(id); }
+	SkinGroup group(String id) { return groups.get(id); }
+
+	/** Parents first, so that they are prepared before their children. */
+	List<JsonSkin.Destination> groupDestinations() { return groupDestinations; }
+
+	private int depth(String id) {
+		int depth = 0;
+		for (String p = parents.get(id); p != null; p = parents.get(p))
+			if (++depth > groups.size()) throw new IllegalArgumentException("Cyclic group " + id);
+		return depth;
+	}
+
+	private void checkGroupFrames(JsonSkin.Skin skin) {
+		Set<String> tilted = new HashSet<>(), clipped = new HashSet<>();
+		for (var g : skin.group) if (g.clip) clipped.add(g.id);
+		for (var d : skin.destination) {
+			if (d.dst == null) continue;
+			boolean group = groups.containsKey(d.id), clip = false;
+			int angle = 0;
+			for (int i = 0; i < d.dst.length; i++) {
+				var f = d.dst[i];
+				clip |= f.clip_x != Integer.MIN_VALUE || f.clip_y != Integer.MIN_VALUE
+						|| f.clip_w != Integer.MIN_VALUE || f.clip_h != Integer.MIN_VALUE;
+				if (!group) {
+					if (!Float.isNaN(f.scale) || !Float.isNaN(f.scaleX) || !Float.isNaN(f.scaleY))
+						throw new IllegalArgumentException("Scale requires a group: " + d.id);
+					continue;
+				}
+				if (Float.isInfinite(f.scale) || Float.isInfinite(f.scaleX) || Float.isInfinite(f.scaleY))
+					throw new IllegalArgumentException("Invalid scale " + d.id);
+				if (f.angle == Integer.MIN_VALUE) continue;
+				if (f.angle % 90 != 0 || i > 0 && f.angle != angle) tilted.add(d.id);
+				angle = f.angle;
+			}
+			if (!clip) continue;
+			if (clipped.contains(d.id)) throw new IllegalArgumentException("Use either clip or clip_x/y/w/h: " + d.id);
+			clipped.add(d.id);
+		}
+		// Clips are axis-aligned scissor rectangles, which cannot follow a tilted parent.
+		for (String id : clipped)
+			for (String p = groups.containsKey(id) ? id : parents.get(id); p != null; p = parents.get(p))
+				if (tilted.contains(p)) throw new IllegalArgumentException("Cannot clip " + id + " in rotated group " + p);
+	}
+
+	void bindGroup(Skin skin, SkinGroup group, JsonSkin.Destination d) {
+		anchor(skin, group, d);
+		group.setGroup(groups.get(parents.get(d.id)));
+		float[] x = new float[d.dst.length], y = new float[d.dst.length];
+		float lastX = 1, lastY = 1;
+		boolean scaled = false;
+		for (int i = 0; i < d.dst.length; i++) {
+			var f = d.dst[i];
+			x[i] = lastX = !Float.isNaN(f.scaleX) ? f.scaleX : !Float.isNaN(f.scale) ? f.scale : lastX;
+			y[i] = lastY = !Float.isNaN(f.scaleY) ? f.scaleY : !Float.isNaN(f.scale) ? f.scale : lastY;
+			scaled |= lastX != 1 || lastY != 1;
+		}
+		if (scaled) group.setScale(x, y);
+	}
 
 	void anchor(Skin skin, SkinObject obj, JsonSkin.Destination d) {
 		if (d.anchor != null) obj.setAnchor(new SkinAnchor(skin, d.anchor, d.margin, safeArea, d.fit));
@@ -100,7 +163,7 @@ final class SkinUi {
 
 	void bind(Skin skin, SkinObject obj, JsonSkin.Destination d) {
 		anchor(skin, obj, d);
-		obj.setGroup(parents.get(d.id));
+		obj.setGroup(groups.get(parents.get(d.id)));
 		var image = images.get(d.id);
 		if (image != null && image.ninepatch != null && obj instanceof SkinImage si)
 			si.setNinePatch(image.ninepatch, (float)skin.getScaleX(), (float)skin.getScaleY());
@@ -175,11 +238,6 @@ final class SkinUi {
 			}
 		}
 		return map;
-	}
-
-	private static final class Group extends SkinObject {
-		@Override public void draw(Skin.SkinObjectRenderer renderer) {}
-		@Override public void dispose() { setDisposed(); }
 	}
 
 	private static final class ShapeObject extends SkinObject {

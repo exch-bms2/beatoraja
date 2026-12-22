@@ -64,12 +64,53 @@ return skin
 
 - `group.children` には描画オブジェクトの ID を列挙します。同じ ID を使うすべての配置が対象です。
 - 親の `destination` は 1 件です。親の移動、透明度の乗算、表示条件、タイマーを子に適用します。子の描画順は元の `destination` 順です。
-- 親の移動に合わせて子のクリック領域も移動します。親の拡大縮小・回転・クリッピングの継承、入れ子、複数親は未対応です。
+- 親の移動に合わせて子のクリック領域も移動します。入れ子、拡大縮小、回転、切り抜きは [グループの変形と切り抜き](#グループの変形と切り抜き) を参照してください。一つの部品を複数の親に入れることはできません。
 - `easing` は直前のフレームから指定したフレームまでの補間です。
   `linear`、`easeInQuad`、`easeOutQuad`、`easeInOutQuad`、
   `easeInCubic`、`easeOutCubic`、`easeInOutCubic` を使えます。
   Quad は末尾を省略できます。Cubic の部分は Quart、Sine、Expo、Back、Elastic、Bounce にも変更できます。
   任意の曲線は `cubicBezier(0.25,0.1,0.25,1)` のように指定し、制御点の x は 0〜1 に収めます。従来の `acc` との混在は避けてください。
+
+## グループの変形と切り抜き
+
+`requires` に使用する機能を追加します。次の例は、中央から開くパネルの中で、文字盤だけが回り続けます。
+
+~~~lua
+local skin = {
+    type = 8, name = "Panel", w = 1280, h = 720, apiVersion = 2,
+    requires = {"shape", "group", "easing", "group.nested", "group.transform", "group.clip"}
+}
+if not skin_config then return skin end
+skin.shape = {
+    {id = "back", type = "rect", color = "#3B2F29"},
+    {id = "hand", type = "rect", color = "#E9B98F"}
+}
+skin.group = {
+    {id = "panel", clip = true, children = {"back", "dial"}},
+    {id = "dial", children = {"hand"}}
+}
+skin.destination = {
+    {id = "panel", loop = 300, dst = {
+        {time = 0, x = 440, y = 210, w = 400, h = 300, scale = 0.5, a = 0},
+        {time = 300, scale = 1, a = 255, easing = "easeOutCubic"}
+    }},
+    {id = "dial", dst = {
+        {time = 0, x = 100, y = 50, w = 200, h = 200, angle = 0},
+        {time = 4000, angle = -360}
+    }},
+    {id = "back", dst = {{x = 0, y = 0, w = 400, h = 300}}},
+    {id = "hand", dst = {{x = 96, y = 100, w = 8, h = 90}}}
+}
+return skin
+~~~
+
+- **入れ子**（group.nested）: `children` に別のグループの ID を書けます。子の座標は直接の親の左下が基準です。移動、透明度、表示条件、アンカーは外側から順に引き継ぎます。循環する指定はエラーになります。アンカーは一番外側のグループにだけ指定できます。
+- **拡大縮小と回転**（group.transform）: グループの `dst` に `scale`（1 が等倍）、または `scaleX` と `scaleY` を指定します。省略したフレームは直前の値を引き継ぎます。負の値で反転し、0 では子も含めて非表示になります。回転は従来の `angle` で、反時計回りが正です。軸は destination の `center`（テンキー配置、既定は中央）とグループの w、h で決まります。w と h だけを変えても子は拡大縮小しません。
+- **切り抜き**（group.clip）: `clip = true` で、子をグループの w、h の範囲に切り抜きます。別の範囲にする場合は代わりに `dst` の `clip_x`、`clip_y`、`clip_w`、`clip_h` を使います。座標は x、y と同じ基準です。入れ子では共通部分だけを表示し、範囲の幅か高さが 0 になると子を非表示にします。
+- 文字、数値、9 スライス、マスクなど、種類を問わず子の描画に反映します。クリック領域と `mouseRect` も変形に追従し、切り抜かれた部分は反応しません。イベントに渡す x、y は従来どおり画面上の座標です。
+- 切り抜き範囲は画面に平行な矩形です。90 度単位で固定した回転とは併用できますが、斜めの回転や回転アニメーションをするグループの内側（そのグループ自身を含む）で切り抜きを指定するとエラーになります。上の例のように、切り抜くグループの内側で回すことはできます。
+- 拡大縮小したグループの中の入力欄は、位置と大きさは追従しますが、編集中の文字の大きさは変わりません。
+- 変形の異なるグループを切り替えるたびに描画命令が増えます。同じグループの子は `destination` で続けて並べてください。
 
 ## 9 スライス
 

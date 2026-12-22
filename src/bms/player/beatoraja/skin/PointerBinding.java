@@ -46,11 +46,17 @@ public final class PointerBinding {
 		return contains(region, x, y, 1, 1);
 	}
 
+	/** x and y are in the skin's coordinates; groups may move, scale, rotate or clip the object. */
 	boolean contains(SkinObject obj, int x, int y) {
+		var point = obj.localPoint(x, y);
+		return point != null && containsLocal(obj, point.x, point.y);
+	}
+
+	boolean containsLocal(SkinObject obj, float x, float y) {
 		return obj.insideMask(x, y) && contains(obj.region, x, y, obj.layoutX(), obj.layoutY());
 	}
 
-	private boolean contains(Rectangle region, int x, int y, float sx, float sy) {
+	private boolean contains(Rectangle region, float x, float y, float sx, float sy) {
 		float w = rect == null ? region.width : rect.width*sx, h = rect == null ? region.height : rect.height*sy;
 		float u = x - region.x - (rect == null ? 0 : rect.x*sx), v = y - region.y - (rect == null ? 0 : rect.y*sy);
 		if (w <= 0 || h <= 0 || u < 0 || v < 0 || u > w || v > h) return false;

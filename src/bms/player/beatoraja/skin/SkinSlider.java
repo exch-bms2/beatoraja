@@ -120,7 +120,7 @@ public final class SkinSlider extends SkinObject {
 				region.width, region.height);		
 	}
 
-	protected boolean mousePressed(MainState state, int button, int x, int y) {
+	protected boolean mousePressed(MainState state, int button, float x, float y) {
 		if (writer != null) {
 			switch (direction) {
 				case 0 -> {

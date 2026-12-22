@@ -22,6 +22,7 @@ public final class SkinUiTest extends JSONSkinLoader {
 		try (var gl = new MockTextureEnvironment()) {
 			new SkinUiTest().verify();
 			new SkinUiTest().effects();
+			new SkinUiTest().groups();
 			SkinAnchorTest.verify();
 		}
 		System.out.println("SkinUiTest passed");
@@ -172,10 +173,71 @@ public final class SkinUiTest extends JSONSkinLoader {
 		reject(def);
 	}
 
+	/** Nested groups: transforms, clips and hit tests, with the innermost group listed first. */
+	private void groups() throws Exception {
+		Path file = java.nio.file.Files.createTempFile("skin-group-", ".luaskin");
+		try {
+			java.nio.file.Files.writeString(file, """
+				return {type=8, name="Groups", apiVersion=2, requires={"group.nested","group.transform","group.clip"},
+				  shape={{id="tile", type="rect", onWheel="keyconfig_cursor"},
+				         {id="late", type="rect", onWheel="keyconfig_cursor"}},
+				  group={{id="inner", children={"tile"}}, {id="outer", clip=true, children={"inner","late"}}},
+				  destination={
+				    {id="tile", dst={{x=10,y=0,w=20,h=10}}},
+				    {id="late", dst={{x=90,y=0,w=40,h=10}}},
+				    {id="inner", center=1, dst={{x=20,y=10,w=40,h=40,angle=90}}},
+				    {id="outer", center=1, loop=100, dst={{time=0,x=100,y=100,w=100,h=50,scale=1},
+				                                          {time=100,scaleX=3,scaleY=2}}}}}
+				""");
+			var skin = bms.player.beatoraja.skin.lua.LuaSkinLoader.sandboxed(file)
+					.load(file, SkinType.KEY_CONFIG, new SkinConfig.Property());
+			check(skin != null, "Lua groups load");
+			try {
+				var main = allocate(MainController.class);
+				set(main, MainController.class, "config", new Config());
+				var state = new KeyConfiguration(main);
+				skin.prepare(state);
+				var objects = skin.getAllSkinObjects();
+				check(objects.length == 4, "two groups and two tiles");
+				for (var o : objects) o.prepare(100, state);
+				var tile = objects[2];
+				near(tile.region.x, 130);
+				near(tile.region.y, 110);
+				// The tile turns to x 110..120, y 120..140 in the outer group, then scales by 3 and 2 around (100,100).
+				check(tile.hasClip(), "clip inherited through the inner group");
+				near(tile.getClip().width, 300);
+				near(tile.getClip().height, 100);
+				check(skin.pointerMoved(state,135,142,1) && skin.pointerMoved(state,155,178,1), "transformed hit area");
+				check(!skin.pointerMoved(state,125,142,1) && !skin.pointerMoved(state,165,160,1)
+						&& !skin.pointerMoved(state,145,136,1) && !skin.pointerMoved(state,145,184,1), "outside the tile");
+				check(skin.pointerMoved(state,395,110,1) && !skin.pointerMoved(state,405,110,1), "clip limits the pointer");
+				for (var o : objects) o.prepare(50, state);
+				near(tile.getClip().width, 200);
+				near(tile.getClip().height, 75);
+			} finally { skin.dispose(); }
+		} finally { java.nio.file.Files.deleteIfExists(file); }
+
+		String ring = "{\"group\":[{\"id\":\"a\",\"children\":[\"b\"]},{\"id\":\"b\",\"children\":[\"a\"]}]}";
+		reject(new Json().fromJson(JsonSkin.Skin.class, ring));
+		var def = new Json().fromJson(JsonSkin.Skin.class, """
+			{"shape":[{"id":"s","type":"rect"}],
+			 "group":[{"id":"a","children":["b"]},{"id":"b","clip":true,"children":["s"]}],
+			 "destination":[{"id":"s","dst":[{"w":1,"h":1}]},{"id":"a","dst":[{"angle":90}]},{"id":"b","dst":[{"w":9,"h":9}]}]}
+			""");
+		var ui = new SkinUi(def);
+		check(ui.groupDestinations().get(0).id.equals("a"), "parents first");
+		def.destination[1].dst[0].angle = 30;
+		reject(def);
+		def.group[1].clip = false;
+		new SkinUi(def);
+		def.destination[0].dst[0].scale = 2;
+		reject(def);
+	}
+
 	private static void reject(JsonSkin.Skin def) {
 		try {
 			new SkinUi(def);
-			throw new AssertionError("Expected invalid effect to fail");
+			throw new AssertionError("Expected an invalid definition to fail");
 		} catch (IllegalArgumentException expected) {}
 	}
 

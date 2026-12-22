@@ -358,10 +358,10 @@ public final class SelectExceptionSafetyTest {
 		set(skin, Skin.class, "failedObjects", Collections.newSetFromMap(new IdentityHashMap<>()));
 		var pressed = new int[1];
 		SkinObject below = new TestObject() {
-			@Override protected boolean mousePressed(MainState state, int button, int x, int y) { pressed[0]++; return true; }
+			@Override protected boolean mousePressed(MainState state, int button, float x, float y) { pressed[0]++; return true; }
 		};
 		SkinObject broken = new TestObject() {
-			@Override protected boolean mousePressed(MainState state, int button, int x, int y) { throw new IllegalStateException("Synthetic click failure"); }
+			@Override protected boolean mousePressed(MainState state, int button, float x, float y) { throw new IllegalStateException("Synthetic click failure"); }
 		};
 		below.draw = broken.draw = true;
 		set(skin, Skin.class, "objectarray", new SkinObject[] { below, broken });

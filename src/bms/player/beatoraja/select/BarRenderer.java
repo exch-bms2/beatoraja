@@ -81,7 +81,7 @@ public final class BarRenderer {
 		bararea = Stream.generate(BarArea::new).limit(barlength).toArray(BarArea[]::new);
 	}
 
-	public boolean mousePressed(SkinBar baro, int button, int x, int y) {
+	public boolean mousePressed(SkinBar baro, int button, float x, float y) {
 		for (int i : ((MusicSelectSkin) select.getSkin()).getClickableBar()) {
 			boolean on = (i == ((MusicSelectSkin) select.getSkin()).getCenterBar());
 			if (baro.getBarImages(on, i) == null) {

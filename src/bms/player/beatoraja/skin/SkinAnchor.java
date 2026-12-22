@@ -8,7 +8,7 @@ import com.badlogic.gdx.math.Rectangle;
 public final class SkinAnchor {
 	private final float ax, ay, left, bottom, right, top, width, height, sx, sy;
 	private final boolean fit;
-	private float fx = 1, fy = 1;
+	private float fx = 1, fy = 1, aspect = 1;
 	private float originX, originY;
 
 	public static void validate(String anchor) {
@@ -50,12 +50,13 @@ public final class SkinAnchor {
 	}
 
 	void place(Rectangle r, float w, float h, float align) {
-		fx = fy = 1;
+		fx = fy = aspect = 1;
 		if (fit && w > 0 && h > 0) {
 			float xScale = w * sx / width, yScale = h * sy / height;
 			float scale = Math.min(xScale, yScale);
 			fx = scale / xScale;
 			fy = scale / yScale;
+			aspect = (width / w) / (height / h);
 		}
 		originX = width * ax + sx * (left * (1-ax) - right * ax) * fx - ax * r.width * fx;
 		originY = height * ay + sy * (bottom * (1-ay) - top * ay) * fy - ay * r.height * fy;
@@ -74,6 +75,8 @@ public final class SkinAnchor {
 		r.y += originY;
 	}
 
+	/** Horizontal over vertical length, in the skin's coordinates, of a square on screen. */
+	float aspect() { return aspect; }
 	float scaleX() { return fx; }
 	float scaleY() { return fy; }
 }

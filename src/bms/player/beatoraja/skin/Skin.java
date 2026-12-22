@@ -20,6 +20,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Texture.TextureFilter;
 import com.badlogic.gdx.graphics.g2d.*;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
+import com.badlogic.gdx.math.Affine2;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.scenes.scene2d.utils.ScissorStack;
@@ -288,6 +289,7 @@ public class Skin {
 		try {
 			drawAllObjectsInBatch(state);
 		} finally {
+			renderer.setGroupTransform(null);
 			renderer.restoreNormalBlend();
 		}
 	}
@@ -373,7 +375,8 @@ public class Skin {
 	private boolean pressObject(SkinObject obj, MainState state, int button, int x, int y) {
 		try {
 			if (obj.pointer != null && pointer.press(state,obj,button,x,y)) return true;
-			boolean hit = obj.mousePressed(state, button, x, y);
+			var point = obj.localPoint(x, y);
+			boolean hit = point != null && obj.mousePressed(state, button, point.x, point.y);
 			if (hit && hasPointer) pointer.outside(state,x,y);
 			return hit;
 		} catch (RuntimeException | StackOverflowError e) {
@@ -393,6 +396,7 @@ public class Skin {
 		try {
 			drawAllObjectsSafelyInBatch(state);
 		} finally {
+			renderer.setGroupTransform(null);
 			renderer.restoreNormalBlend();
 		}
 	}
@@ -424,14 +428,22 @@ public class Skin {
 	}
 
 	private void drawObject(SkinObject obj) {
+		// A group draws nothing; its clip and transform are already part of its children's.
+		if (obj instanceof SkinGroup) return;
+		var group = obj.getGroup();
+		var groupTransform = group == null ? null : group.world();
 		if (!obj.hasClip()) {
+			renderer.setGroupTransform(groupTransform);
 			obj.draw(renderer);
 			return;
 		}
 
+		// Prepared clips are in the skin's coordinates.
+		renderer.setGroupTransform(null);
 		Rectangle clip = obj.getClip();
 		if (renderer.pushClip(clip.x, clip.y, clip.width, clip.height)) {
 			try {
+				renderer.setGroupTransform(groupTransform);
 				obj.draw(renderer);
 			} finally {
 				renderer.popClip();
@@ -487,7 +499,8 @@ public class Skin {
 		}
 		for (int i = objectarray.length - 1; i >= 0; i--) {
 			final SkinObject obj = objectarray[i];
-			if (obj instanceof SkinText text && text.isEditable() && text.draw && text.getInputBounds().contains(x, y)) {
+			if (obj instanceof SkinText text && text.isEditable() && text.draw && text.localPoint(x, y) != null
+					&& text.getInputBounds().contains(x, y)) {
 				if (textInput == null) {
 					textInput = new SkinTextInput(state.main.getConfig().isImeBridgeEnabled());
 				}
@@ -664,6 +677,10 @@ public class Skin {
 		private final Rectangle clipBounds = new Rectangle();
 		private final Array<Rectangle> scissors = new Array<>(false, 2);
 		private int clipDepth;
+
+		private Affine2 groupTransform;
+		/** The batch transform outside groups; assigned only while a group transform is active. */
+		private Matrix4 baseTransform, combinedTransform;
 		
 		public SkinObjectRenderer(SpriteBatch sprite, Camera camera) {
 			this.sprite = sprite;
@@ -681,18 +698,36 @@ public class Skin {
 			return sprite;
 		}
 
+		/** Draw in a group's coordinates, or the skin's own when null. Changing the group flushes the batch. */
+		void setGroupTransform(Affine2 transform) {
+			if (groupTransform == transform) return;
+			if (baseTransform == null) {
+				baseTransform = new Matrix4();
+				combinedTransform = new Matrix4();
+			}
+			if (groupTransform == null) baseTransform.set(sprite.getTransformMatrix());
+			groupTransform = transform;
+			sprite.setTransformMatrix(transform == null ? baseTransform
+					: combinedTransform.set(transform).mulLeft(baseTransform));
+		}
+
 		public boolean pushClip(float x, float y, float width, float height) {
 			if (width <= 0 || height <= 0) {
 				return false;
 			}
 			sprite.flush();
 			clipBounds.set(x, y, width, height);
+			Matrix4 clipTransform = sprite.getTransformMatrix();
+			if (groupTransform != null) {
+				SkinGroup.bounds(groupTransform, clipBounds);
+				clipTransform = baseTransform;
+			}
 			// ScissorStack retains the rectangle reference until pop; nested clips need distinct instances.
 			if (scissors.size == clipDepth) scissors.add(new Rectangle());
 			Rectangle next = scissors.get(clipDepth);
 			SkinRenderTarget target = SkinRenderTarget.current();
 			if (target != null) {
-				ScissorStack.calculateScissors(camera, 0, 0, target.width(), target.height(), sprite.getTransformMatrix(), clipBounds, next);
+				ScissorStack.calculateScissors(camera, 0, 0, target.width(), target.height(), clipTransform, clipBounds, next);
 				if (next.width < 0) { next.x += next.width; next.width = -next.width; }
 				if (next.height < 0) { next.y += next.height; next.height = -next.height; }
 				float left = Math.max(0, Math.round(next.x)), bottom = Math.max(0, Math.round(next.y));
@@ -710,7 +745,7 @@ public class Skin {
 				clipDepth++;
 				return true;
 			}
-			ScissorStack.calculateScissors(camera, sprite.getTransformMatrix(), clipBounds, next);
+			ScissorStack.calculateScissors(camera, clipTransform, clipBounds, next);
 			if (!ScissorStack.pushScissors(next)) return false;
 			clipDepth++;
 			return true;
