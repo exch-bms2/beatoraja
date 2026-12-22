@@ -45,6 +45,7 @@ public final class SelectExceptionSafetyTest {
 		run("option events", SelectExceptionSafetyTest::optionEvents);
 		run("replication mode", SelectExceptionSafetyTest::replicationMode);
 		run("mouse", SelectExceptionSafetyTest::mouseHandlers);
+		run("position slider", SelectExceptionSafetyTest::positionSlider);
 		run("stream request", SelectExceptionSafetyTest::streamRequest);
 		check(failures.isEmpty(), "Failed : " + failures);
 		System.out.println("SelectExceptionSafetyTest passed");
@@ -61,6 +62,24 @@ public final class SelectExceptionSafetyTest {
 			System.out.println("NG " + name + " : " + cause);
 			failures.add(name);
 		}
+	}
+
+	/** The slider reports the bar it moved to, and only when that bar changed. */
+	private static void positionSlider() throws Exception {
+		var moved = new ArrayList<Integer>();
+		var select = new Fixture().select;
+		select.moved = () -> moved.add(select.getBarManager().getSelectedIndex());
+		var bars = new Bar[4];
+		for (int i = 0; i < bars.length; i++) {
+			var song = new SongData();
+			song.setTitle("song" + i);
+			bars[i] = new SongBar(song);
+		}
+		set(select.getBarManager(), BarManager.class, "currentsongs", bars);
+		set(select, MainState.class, "score", new ScoreDataProperty());
+		var writer = bms.player.beatoraja.skin.property.FloatPropertyFactory.getRateWriter(1);
+		for (float value : new float[] {0.6f, 0.7f, 0.1f}) writer.set(select, value);
+		check(moved.equals(List.of(2, 0)), "slider notifications : " + moved);
 	}
 
 	private static void missingFirstCourseChart() throws Exception {
@@ -453,7 +472,9 @@ public final class SelectExceptionSafetyTest {
 	/** Stops publishing before graphics and the background loader. */
 	private static final class Select extends MusicSelector {
 		Fixture fixture;
+		Runnable moved;
 		private Select() { super(null, false); }
+		@Override public void selectedBarMoved() { if (moved != null) moved.run(); else super.selectedBarMoved(); }
 		@Override public BarRenderer getBarRender() { fixture.published = Thread.currentThread(); throw new Published(); }
 		@Override public void play(SystemSoundManager.SoundType sound) { }
 	}

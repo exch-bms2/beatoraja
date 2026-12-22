@@ -247,8 +247,10 @@ public class FloatPropertyFactory {
 				(state, value) -> {
 					if(state instanceof MusicSelector) {
 						final MusicSelector select = (MusicSelector) state;
-						select.selectedBarMoved();
+						final Bar previous = select.getBarManager().getSelected();
 						select.getBarManager().setSelectedPosition(value);
+						// The ranking and other details follow the bar that is selected at this point.
+						if (select.getBarManager().getSelected() != previous) select.selectedBarMoved();
 					}
 				}),
 		lanecover(4, createLanecover(0)),
