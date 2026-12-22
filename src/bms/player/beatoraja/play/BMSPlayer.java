@@ -512,6 +512,7 @@ public class BMSPlayer extends MainState {
 	}
 
 	public void create() {
+		getScoreDataProperty().clearChartRecords();
 		resource.setAlternateResultScores(List.of());
 		final BMSPlayerMode autoplay = resource.getPlayMode();
 		final PlayerConfig config = resource.getPlayerConfig();
@@ -579,6 +580,7 @@ public class BMSPlayer extends MainState {
 				: main.getPlayDataAccessor().readRuleBest(resource.getPrimaryScoringSelection().effective(), model.getSHA256(),
 						model.containsUndefinedLongNote() ? model.getLntype() : 0);
 		Logger.getGlobal().info("スコアデータベースからスコア取得");
+		getScoreDataProperty().setChartRecords(score);
 		if (score == null) {
 			score = new ScoreData();
 		}

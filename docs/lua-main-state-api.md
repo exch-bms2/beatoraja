@@ -29,6 +29,20 @@ resolved inside the current skin directory where applicable.
 | `main_state.gauge()` | number | Current gauge value in play state, otherwise `0`. |
 | `main_state.gauge_type()` | number | Current gauge type in play state, otherwise `0`. |
 
+### Saved chart records
+
+These functions return the current chart's saved records for the primary scoring rule at play start.
+Counts exclude the current play. All five return `nil` outside play and before scores load.
+Read them in a draw or value callback.
+
+| API | Return | Description |
+| --- | --- | --- |
+| `main_state.clear_best()` | number or nil | Best [clear type](../src/bms/player/beatoraja/ClearType.java) ID, or 0 (NoPlay) if no record was loaded. |
+| `main_state.minbp_best()` | number or nil | Lowest saved BP count. Returns `nil` if unset. A recorded 0 is valid. |
+| `main_state.maxcombo_best()` | number or nil | Highest saved combo, or `nil` if no record was loaded. |
+| `main_state.playcount()` | number or nil | Saved play count, or 0 if no record was loaded. |
+| `main_state.clearcount()` | number or nil | Saved clear count, or 0 if no record was loaded. |
+
 ## Timer and Events
 
 Timer values are microseconds.
