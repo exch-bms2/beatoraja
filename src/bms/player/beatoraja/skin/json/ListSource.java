@@ -34,8 +34,18 @@ abstract class ListSource {
 		throw new IllegalArgumentException("Unknown list source " + name);
 	}
 
-	/** The item shown on a visible line, or -1 for an empty line. */
-	abstract int index(MainState state, JsonSkin.SkinList list, int line);
+	/** Row of the first visible line. Rows count from the first item and may lie outside the data. */
+	abstract int first(MainState state, JsonSkin.SkinList list);
+	abstract int count(MainState state);
+	/** Changes when the list shows other data, which must not look like scrolling. */
+	abstract Object content(MainState state);
+
+	/** The item of a row, or -1 for an empty one. */
+	final int item(MainState state, JsonSkin.SkinList list, int row) {
+		int count = count(state);
+		if (list.wrap && count > 0) row = Math.floorMod(row, count);
+		return row >= 0 && row < count ? row : -1;
+	}
 	String text(MainState state, int index, String field) { return ""; }
 	/** Integer.MIN_VALUE when the item has no such value. */
 	int number(MainState state, int index, String field) { return Integer.MIN_VALUE; }
@@ -98,9 +108,12 @@ abstract class ListSource {
 			};
 		}
 
-		@Override int index(MainState state, JsonSkin.SkinList list, int line) {
-			return state instanceof KeyConfiguration k ? k.dynamicRow(line, list.visibleRows, list.scroll) : -1;
+		@Override int first(MainState state, JsonSkin.SkinList list) {
+			return state instanceof KeyConfiguration k ? k.dynamicFirst(list.visibleRows, list.scroll) : 0;
 		}
+
+		@Override int count(MainState state) { return state instanceof KeyConfiguration k ? k.getKeyCount() : 0; }
+		@Override Object content(MainState state) { return count(state); }
 
 		@Override String text(MainState state, int index, String field) {
 			var k = (KeyConfiguration)state;
@@ -136,20 +149,21 @@ abstract class ListSource {
 
 		@Override boolean hasCursorRow() { return true; }
 
-		@Override int index(MainState state, JsonSkin.SkinList list, int line) {
-			if (!(state instanceof MusicSelector s) || s.getBarManager() == null) return -1;
-			int count = s.getBarManager().getBarCount(), selected = s.getBarManager().getSelectedIndex();
-			if (count == 0) return -1;
-			int index;
-			if (list.cursorRow > 0) {
-				index = selected + line + 1 - list.cursorRow;
-				if (list.wrap) index = Math.floorMod(index, count);
-			} else {
-				if (list.scroll) list.first = Math.max(selected - list.visibleRows + 1, Math.min(selected, list.first));
-				list.first = Math.max(0, Math.min(list.first, count - list.visibleRows));
-				index = list.first + line;
-			}
-			return index >= 0 && index < count ? index : -1;
+		@Override int count(MainState state) {
+			return state instanceof MusicSelector s && s.getBarManager() != null ? s.getBarManager().getBarCount() : 0;
+		}
+
+		@Override Object content(MainState state) {
+			return state instanceof MusicSelector s && s.getBarManager() != null ? s.getBarManager().getBars() : null;
+		}
+
+		@Override int first(MainState state, JsonSkin.SkinList list) {
+			int count = count(state);
+			if (count == 0) return 0;
+			int selected = ((MusicSelector)state).getBarManager().getSelectedIndex();
+			if (list.cursorRow > 0) return selected + 1 - list.cursorRow;
+			if (list.scroll) list.first = Math.max(selected - list.visibleRows + 1, Math.min(selected, list.first));
+			return list.first = Math.max(0, Math.min(list.first, count - list.visibleRows));
 		}
 
 		@Override String text(MainState state, int index, String field) {
@@ -234,8 +248,9 @@ abstract class ListSource {
 					: state instanceof AbstractResult r ? r.getRankingData() : null;
 		}
 
-		private static int first(MainState state, RankingData data, JsonSkin.SkinList list) {
-			if (!list.scroll) return 0;
+		@Override int first(MainState state, JsonSkin.SkinList list) {
+			var data = data(state);
+			if (data == null || !list.scroll) return 0;
 			int offset;
 			if (state instanceof AbstractResult r) {
 				// The wheel also scrolls outside the list there, and has to stop where the list does.
@@ -245,11 +260,14 @@ abstract class ListSource {
 			return Math.max(0, Math.min(offset, data.getTotalPlayer() - list.visibleRows));
 		}
 
-		@Override int index(MainState state, JsonSkin.SkinList list, int line) {
+		@Override int count(MainState state) {
 			var data = data(state);
-			if (data == null) return -1;
-			int index = first(state, data, list) + line;
-			return data.getScore(index) != null ? index : -1;
+			return data == null || data.getScore(0) == null ? 0 : data.getTotalPlayer();
+		}
+
+		@Override Object content(MainState state) {
+			var data = data(state);
+			return data == null ? null : data.getScore(0);
 		}
 
 		@Override String text(MainState state, int index, String field) {
@@ -283,7 +301,7 @@ abstract class ListSource {
 		@Override void wheel(MainState state, JsonSkin.SkinList list, int delta) {
 			var data = data(state);
 			if (data == null) return;
-			int first = Math.max(0, Math.min(first(state, data, list) - delta, data.getTotalPlayer() - list.visibleRows));
+			int first = Math.max(0, Math.min(first(state, list) - delta, data.getTotalPlayer() - list.visibleRows));
 			if (state instanceof MusicSelector s) s.setRankingOffset(first);
 			else ((AbstractResult)state).setRankingOffset(first);
 		}

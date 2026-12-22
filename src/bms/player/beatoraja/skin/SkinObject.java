@@ -87,6 +87,21 @@ public abstract class SkinObject extends DisposableObject {
 	/** Called once the region and clip are known, before the group's transform and clip are inherited. */
 	void prepareSpace() {}
 
+	/** Moves this object up while its list scrolls. */
+	public interface Scroll { float offset(MainState state); }
+	private Scroll scroll;
+	private float scrollBottom, scrollTop;
+	private boolean scrollClipped;
+
+	public final void setScroll(Scroll scroll) { this.scroll = scroll; }
+	/** Hide what crosses these edges while scrolling. They are in the parent's coordinates. */
+	public final void setScrollEdges(float bottom, float top) {
+		scrollBottom = bottom;
+		scrollTop = top;
+	}
+
+	private float opacity = 1;
+
 	/** Place in the parent's layout, added to the own position. */
 	private float slotX, slotY;
 	private float fillWidth = -1, fillHeight;
@@ -100,6 +115,7 @@ public abstract class SkinObject extends DisposableObject {
 	final boolean measure(long time, MainState state, int pass, boolean autoWidth, Rectangle box) {
 		measuredPass = pass;
 		slotX = slotY = 0;
+		opacity = 1;
 		fillWidth = -1;
 		if (draw = begin(time, state) && draw && measureContent(time, state, autoWidth, box)) return true;
 		return false;
@@ -115,6 +131,9 @@ public abstract class SkinObject extends DisposableObject {
 		slotX = x;
 		slotY = y;
 	}
+
+	/** Opacity while appearing in a layout. */
+	final void fade(float value) { opacity = value; }
 
 	/** Cover the parent instead of taking part in the flow. */
 	final void fill(float width, float height) {
@@ -135,6 +154,7 @@ public abstract class SkinObject extends DisposableObject {
 	/** Map a point of the skin to the coordinates of the region, or null where an enclosing group clips it. */
 	final Vector2 localPoint(float x, float y) {
 		Vector2 point = new Vector2(x, y);
+		if (scrollClipped && !clipRegion.contains(point)) return null;
 		if (parent == null) return point;
 		if (parent.hasClip() && !parent.getClip().contains(point)) return null;
 		if (!parent.showsPoint(point)) return null;
@@ -148,17 +168,20 @@ public abstract class SkinObject extends DisposableObject {
 		if (space == null || !draw) return;
 		if (clip) space.toSkin(clipRegion);
 		if (parent != null && parent.hasClip()) {
-			if (!clip) clipRegion.set(parent.getClip());
-			else {
-				Rectangle outer = parent.getClip();
-				float left = Math.max(clipRegion.x, outer.x), bottom = Math.max(clipRegion.y, outer.y);
-				clipRegion.set(left, bottom,
-						Math.min(clipRegion.x + clipRegion.width, outer.x + outer.width) - left,
-						Math.min(clipRegion.y + clipRegion.height, outer.y + outer.height) - bottom);
-			}
-			clip = true;
+			addClip(parent.getClip());
 		}
 		if (clip && (clipRegion.width <= 0 || clipRegion.height <= 0)) draw = false;
+	}
+
+	private void addClip(Rectangle outer) {
+		if (!clip) clipRegion.set(outer);
+		else {
+			float left = Math.max(clipRegion.x, outer.x), bottom = Math.max(clipRegion.y, outer.y);
+			clipRegion.set(left, bottom,
+					Math.min(clipRegion.x + clipRegion.width, outer.x + outer.width) - left,
+					Math.min(clipRegion.y + clipRegion.height, outer.y + outer.height) - bottom);
+		}
+		clip = true;
 	}
 
 	final void setClip(Rectangle bounds) {
@@ -265,6 +288,8 @@ public abstract class SkinObject extends DisposableObject {
 	private int index = 0;
 
 	private Rectangle tmpRect = new Rectangle();
+	/** Lists are only clipped at their upper and lower edge. */
+	private static final float SCROLL_WIDTH = 100000;
 	private TextureRegion tmpImage = new TextureRegion();
 	
 	public SkinObjectDestination[] getAllDestination() {
@@ -758,9 +783,14 @@ public abstract class SkinObject extends DisposableObject {
 			offsetX += slotX;
 			offsetY += slotY;
 		} else if (!begin(time, state)) return;
+		float shift = scroll == null || !draw ? 0 : scroll.offset(state) * layoutY(), origin = offsetY;
+		offsetY += shift;
 		region.x += offsetX;
 		region.y += offsetY;
 		if (draw) prepareClip(offsetX, offsetY);
+		scrollClipped = draw && shift != 0 && scrollTop > scrollBottom;
+		if (scrollClipped) addClip(tmpRect.set(offsetX - SCROLL_WIDTH, origin + scrollBottom * layoutY(),
+				SCROLL_WIDTH * 2, (scrollTop - scrollBottom) * layoutY()));
 		if (draw) prepareSpace();
 		inheritClip();
 		if (!draw) return;
@@ -772,6 +802,7 @@ public abstract class SkinObject extends DisposableObject {
 		prepareColor();
 		if (easing != null) color.clamp();
 		if (parent != null) color.a *= parent.childAlpha();
+		color.a *= opacity;
 		prepareAngle();
 	}
 

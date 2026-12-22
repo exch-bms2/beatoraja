@@ -82,6 +82,9 @@ public class JsonSkin {
 		public int cursorRow;
 		/** Continue with the other end of the list around the cursor row. */
 		public boolean wrap;
+		/** Milliseconds to scroll to a new position, or zero to jump there. */
+		public int duration;
+		public String easing = "easeOutCubic";
 		/** First visible item, kept between frames. */
 		transient int first;
 	}
@@ -195,6 +198,9 @@ public class JsonSkin {
 		public String align = "start", justify = "start";
 		/** Grow to the content: none, width, height or both. */
 		public String fit = "none";
+		/** Milliseconds to slide to a new arrangement, or zero to jump there. */
+		public int duration;
+		public String easing = "easeOutCubic";
 	}
 
 	public static class Pointer {
@@ -576,6 +582,10 @@ public class JsonSkin {
 		transient IntegerProperty rowNumber;
 		/** Group of a generated list row. */
 		transient String group;
+		/** Motion of a generated list row, and the lower and upper edge of the list when this row may cross them. */
+		transient ListMotion motion;
+		transient int rowHeight;
+		transient int[] edges;
 		transient Event rowEvent;
 		Destination copy() {
 			try { return (Destination)clone(); }

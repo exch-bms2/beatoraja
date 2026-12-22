@@ -25,6 +25,8 @@ public final class SkinLayoutTest {
 		anchored();
 		numbers();
 		text();
+		motion();
+		steadyChange();
 		invalid();
 		System.out.println("SkinLayoutTest passed");
 	}
@@ -58,7 +60,15 @@ public final class SkinLayoutTest {
 		}
 	}
 
-	private static void frame(SkinObject[] objects) { for (var o : objects) o.prepare(0, state); }
+	private static void frame(SkinObject[] objects) { frame(objects, 0); }
+	private static void frame(SkinObject[] objects, long time) { for (var o : objects) o.prepare(time, state); }
+
+	private static void condition(SkinObject o, java.util.function.BooleanSupplier shown) {
+		o.setDrawCondition(new bms.player.beatoraja.skin.property.BooleanProperty[] {new bms.player.beatoraja.skin.property.BooleanProperty() {
+			public boolean isStatic(MainState s) { return false; }
+			public boolean get(MainState s) { return shown.getAsBoolean(); }
+		}});
+	}
 
 	/** Hidden children leave no space, in the frame in which they disappear. */
 	private static void row() throws Exception {
@@ -189,6 +199,82 @@ public final class SkinLayoutTest {
 		});
 	}
 
+	/** Siblings, the group, its background and the groups around it move together. */
+	private static void motion() throws Exception {
+		with("""
+				local slide = {duration=100, easing="linear"}
+				local function l(t) for k, v in pairs(slide) do t[k] = v end return t end
+				skin.group = {{id="g", children={"back","a","b"}, layout=l{gap=10, fit="both"}},
+				  {id="o", children={"c","g"}, layout=l{type="column", gap=5, align="end", fit="both"}}}
+				skin.destination = {{id="o", anchor="top-right", fit=false, dst={{}}}, {id="g", dst={{}}}, {id="back", fill=true, dst={{w=1,h=1}}},
+				  {id="a", dst={{w=40,h=20}}}, {id="b", dst={{w=50,h=30}}}, {id="c", dst={{w=20,h=10}}}}
+				""", (skin, o) -> {
+			boolean[] show = {true, true};
+			condition(o[3], () -> show[0]);
+			condition(o[4], () -> show[1]);
+			frame(o);
+			rect(o[1], 1180, 675, 100, 30);
+			rect(o[4], 1230, 675, 50, 30);
+			show[0] = false;
+			frame(o, 1000);
+			rect(o[1], 1230, 675, 50, 30);
+			show[0] = true;
+			frame(o, 1010);
+			rect(o[1], 1230, 675, 50, 30);
+			rect(o[4], 1230, 675, 50, 30);
+			near(o[3].color.a, 0);
+			frame(o, 1060);
+			// Halfway: the right edge of everything stays at the anchor.
+			rect(o[0], 1205, 675, 75, 45);
+			rect(o[1], 1205, 675, 75, 30);
+			rect(o[2], 1205, 675, 75, 30);
+			rect(o[4], 1230, 675, 50, 30);
+			rect(o[3], 1205, 685, 40, 20);
+			rect(o[5], 1260, 710, 20, 10);
+			near(o[3].color.a, .5f);
+			// Turning back starts from what is shown.
+			show[1] = false;
+			frame(o, 1061);
+			near(o[1].region.width, 75);
+			frame(o, 1111);
+			near(o[1].region.width, 57.5f);
+			frame(o, 1161);
+			rect(o[1], 1240, 685, 40, 20);
+			near(o[3].color.a, 1);
+			show[0] = false;
+			frame(o, 1170);
+			check(!o[1].draw && !o[2].draw, "empty group");
+			show[0] = true;
+			frame(o, 1180);
+			rect(o[1], 1240, 685, 40, 20);
+			near(o[3].color.a, .1f);
+			// The group fades in as a whole.
+			frame(o, 1225);
+			near(o[1].color.a, .55f);
+			near(o[3].color.a, .55f);
+			show[1] = true;
+			frame(o, 5000);
+			rect(o[1], 1180, 675, 100, 30);
+			frame(o, 10);
+			rect(o[1], 1180, 675, 100, 30);
+		});
+	}
+
+	/** What follows a size that changes in every frame keeps moving, and motions of the group itself are not delayed. */
+	private static void steadyChange() throws Exception {
+		with("""
+				skin.group = {{id="g", children={"a","b"}, layout={fit="both", duration=100, easing="easeInOut"}}}
+				skin.destination = {{id="g", loop=-1, dst={{time=0, x=0, y=100}, {time=1000, x=1000}}},
+				  {id="a", loop=1000, dst={{time=0, w=0, h=20}, {time=1000, w=500}}}, {id="b", dst={{w=50,h=20}}}}
+				""", (skin, o) -> {
+			for (int time = 0; time <= 1000; time++) {
+				frame(o, time);
+				float lag = time / 2f - (o[2].region.x - o[0].region.x);
+				check(Math.abs(o[0].region.x - time) < .01f && lag > -.01f && lag < 51, "at " + time + " behind by " + lag);
+			}
+		});
+	}
+
 	private static void invalid() {
 		String ok = "{id:g,children:[a,b],layout:{fit:both}}";
 		String parts = "{id:g},{id:a,dst:[{w:9,h:9}]},{id:b}";
@@ -197,6 +283,8 @@ public final class SkinLayoutTest {
 		reject(ok.replace("fit:both", "type:grid"), parts);
 		reject(ok.replace("fit:both", "align:between"), parts);
 		reject(ok, parts + ",{id:c,fill:true}");
+		reject(ok.replace("fit:both", "duration:-1"), parts);
+		reject(ok.replace("fit:both", "easing:wobble"), parts);
 		reject(ok, parts.replace("{id:b}", "{id:b,autoWidth:true}"));
 		reject(ok + ",{id:b,children:[c]}", parts);
 		reject(ok.replace("both", "width"), parts.replace("{id:g}", "{id:g,shader:blur}"));

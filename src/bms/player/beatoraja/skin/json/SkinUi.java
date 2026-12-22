@@ -150,6 +150,9 @@ final class SkinUi {
 			var p = l.padding;
 			if (p == null || !Float.isFinite(l.gap + p.left + p.bottom + p.right + p.top))
 				throw new IllegalArgumentException("Invalid layout of group " + g.id);
+			if (l.duration < 0 || l.duration > ListRows.MAX_DURATION)
+				throw new IllegalArgumentException("Invalid layout duration of group " + g.id);
+			SkinEasing.parse(l.easing);
 			flows.put(g.id, new Flow(l, List.of(g.children), option(SkinLayout.Fit.class, l.fit, g.id)));
 		}
 		Set<String> texts = new HashSet<>(), numbers = new HashSet<>();
@@ -241,6 +244,7 @@ final class SkinUi {
 			group.setLayout(new SkinLayout(SkinLayout.Type.valueOf(l.type), l.gap * (l.type.equals("row") ? sx : sy),
 					l.padding.left * sx, l.padding.bottom * sy, l.padding.right * sx, l.padding.top * sy,
 					SkinLayout.Align.valueOf(l.align), SkinLayout.Align.valueOf(l.justify), flow.fit));
+			group.getLayout().setMotion(l.duration, SkinEasing.parse(l.easing));
 		}
 		flow(group, d);
 		float[] x = new float[d.dst.length], y = new float[d.dst.length];

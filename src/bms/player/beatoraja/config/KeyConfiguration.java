@@ -822,16 +822,17 @@ public class KeyConfiguration extends MainState {
 	// ---- beatoraja 独自のスキン用の値 ----
 
 	/** 一覧の先頭に表示する行。選択中の行が一覧に入るように動かす */
-	public int dynamicRow(int line, int count, boolean scroll) {
-		if (line < 0 || line >= count || count > KEY_ROWS) return -1;
+	public int dynamicFirst(int count, boolean scroll) {
+		if (!scroll || count > KEY_ROWS) return 0;
 		if (keyboardConfig == null) setMode(modeSlot);
-		int first = 0;
-		if (scroll) {
-			first = Math.max(cursorpos - count + 1, Math.min(cursorpos,listStarts[count]));
-			first = Math.max(0,Math.min(first,KEYS[mode].length - count));
-			listStarts[count] = first;
-		}
-		return keyRow(first + line);
+		int first = Math.max(cursorpos - count + 1, Math.min(cursorpos,listStarts[count]));
+		return listStarts[count] = Math.max(0,Math.min(first,KEYS[mode].length - count));
+	}
+
+	/** Number of keys in the current mode. */
+	public int getKeyCount() {
+		if (keyboardConfig == null) setMode(modeSlot);
+		return KEYS[mode].length;
 	}
 
 	public void scrollKeys(int delta) {

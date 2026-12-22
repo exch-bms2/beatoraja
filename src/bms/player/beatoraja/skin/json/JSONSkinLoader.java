@@ -406,6 +406,13 @@ public class JSONSkinLoader extends SkinLoader {
 				if (obj != null) {
 					if (dst.rowEvent != null) obj.setClickevent(dst.rowEvent);
 					ui.bind(skin, obj, dst);
+					if (dst.motion != null) {
+						var motion = dst.motion;
+						float height = dst.rowHeight * (float)skin.getScaleY();
+						obj.setScroll(state -> (float)(motion.shift(state) * height));
+						if (dst.edges != null)
+							obj.setScrollEdges(dst.edges[0] * (float)skin.getScaleY(), dst.edges[1] * (float)skin.getScaleY());
+					}
 					setEffect(obj, dst, p);
 					skin.add(obj);
 					setDestination(skin, obj, dst);

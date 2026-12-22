@@ -10,8 +10,8 @@ public final class SkinApi {
     private static final Set<String> FEATURES = Set.of(
             "named_ref", "named_event", "property_probe", "keyconfig.per_key",
             "shape", "color", "group", "pointer", "ninepatch", "easing",
-            "group.nested", "group.transform", "group.clip", "group.layout",
-            "setting_id", "setting_color", "setting_string", "visible_when", "preset", "keyconfig.list", "list.select", "list.ranking",
+            "group.nested", "group.transform", "group.clip", "group.layout", "group.layout.motion",
+            "setting_id", "setting_color", "setting_string", "visible_when", "preset", "keyconfig.list", "list.select", "list.ranking", "list.motion",
             "play_context", "lane", "judge_history", "gauge_info", "select_context", "select_bar", "result_context",
             "mask", "shader", "composite", "effect.layer", "anchor");
 

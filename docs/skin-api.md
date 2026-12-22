@@ -39,6 +39,7 @@ local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_m
 | group / easing | 相対配置、透明度、表示条件、補間 |
 | group.nested / group.transform / group.clip | [グループの入れ子、拡大縮小と回転、切り抜きの継承](skin-ui.md#グループの変形と切り抜き) |
 | group.layout | 子を縦横に並べる [自動レイアウト](skin-ui.md#グループの自動レイアウト) |
+| group.layout.motion | 自動レイアウトの duration と easing |
 | pointer / ninepatch | マウスイベント、クリック領域、9 スライス |
 | anchor | 画面比率に追従する配置と余白 |
 | mask / shader / composite | 幾何・画像マスク、組み込みシェーダー、描画合成 |
@@ -46,6 +47,7 @@ local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_m
 | play_context / lane / judge_history | プレイ状態、レーン別集計、直近の判定 |
 | gauge_info | プレイ・リザルトのゲージと履歴 |
 | list.select / list.ranking | [選曲バーとランキングの一覧](skin-settings.md#選曲バーとランキングの一覧) |
+| list.motion | 一覧の行送りの duration と easing |
 | select_context / select_bar | 選曲カーソルとバー |
 | result_context | 表示中のリザルトと前回ベスト |
 

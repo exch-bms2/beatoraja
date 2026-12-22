@@ -43,7 +43,11 @@ public final class SkinGroup extends SkinObject {
 	}
 
 	@Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
-		return (layout == null || !layout.collapsed()) && super.measureContent(time, state, autoWidth, box);
+		if (layout == null) return super.measureContent(time, state, autoWidth, box);
+		if (layout.collapsed()) return false;
+		// The parent plans with the final size, so both arrive there together.
+		box.set(0, 0, layout.targetWidth(), layout.targetHeight());
+		return true;
 	}
 
 	@Override void arrange(long time, MainState state) {

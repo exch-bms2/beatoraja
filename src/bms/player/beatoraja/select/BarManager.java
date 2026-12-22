@@ -628,6 +628,8 @@ public final class BarManager {
 		return dirString;
 	}
 
+	/** The bars on screen. Another folder has another array. */
+	public Object getBars() { return currentsongs; }
 	public int getBarCount() { return currentsongs == null ? 0 : currentsongs.length; }
 	public int getSelectedIndex() { return selectedindex; }
 	public Bar getBarAt(int index) {

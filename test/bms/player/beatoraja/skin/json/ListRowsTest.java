@@ -30,6 +30,7 @@ public final class ListRowsTest {
 		GdxNativesLoader.load();
 		bars();
 		ranking();
+		motion();
 		invalid();
 		System.out.println("ListRowsTest passed");
 	}
@@ -157,6 +158,7 @@ public final class ListRowsTest {
 				skin.mousePressed(s, 0, 150, 125);
 				check(s.calls.equals(List.of("open 曲2")), "already selected");
 			} finally { skin.dispose(); }
+			scrolling(s, file);
 		} finally {
 			try (var files = Files.walk(dir)) {
 				for (var f : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(f);
@@ -231,7 +233,90 @@ public final class ListRowsTest {
 		@Override public ScoreData getNewScore() { return null; }
 	}
 
+	private static void time(MainState s, long ms) throws Exception { set(s.timer, TimerManager.class, "nowmicrotime", ms * 1000); }
+
+	/** The rows follow the selection; the item under the cursor is marked while it arrives. */
+	private static void motion() throws Exception {
+		var s = selector(9);
+		set(s, MainState.class, "timer", new TimerManager());
+		String slide = "visibleRows:3,cursorRow:2,wrap:true,duration:100,easing:linear";
+		var skin = definition("select.bars", slide, "title", null);
+		var marked = definition("select.bars", slide, "title", "selected");
+		ListRows.expand(skin, SkinType.MUSIC_SELECT);
+		ListRows.expand(marked, SkinType.MUSIC_SELECT);
+		var motion = skin.destination[0].motion;
+		step(s, 0, 4, skin, marked, "曲4,曲5,曲6,-", "-,曲5,-,-", 0);
+		step(s, 10, 5, skin, marked, "曲4,曲5,曲6,-", "-,-,曲6,-", 0);
+		step(s, 60, 5, skin, marked, "曲4,曲5,曲6,曲7", "-,-,曲6,-", .5);
+		// Back up from between two rows.
+		step(s, 60, 4, skin, marked, "曲4,曲5,曲6,曲7", "-,曲5,-,-", .5);
+		step(s, 110, 4, skin, marked, "曲4,曲5,曲6,曲7", "-,曲5,-,-", .25);
+		step(s, 160, 4, skin, marked, "曲4,曲5,曲6,-", "-,曲5,-,-", 0);
+		// The other end is one row away, and a long jump is cut to one page.
+		step(s, 1000, 0, skin, marked, "曲3,曲4,曲5,-", null, 0);
+		step(s, 2000, 0, skin, marked, "曲9,曲1,曲2,-", "-,曲1,-,-", 0);
+		step(s, 2010, 8, skin, marked, "曲9,曲1,曲2,-", "曲9,-,-,-", 0);
+		step(s, 2060, 8, skin, marked, "曲8,曲9,曲1,曲2", "-,曲9,-,-", .5);
+		// Another folder and another visit to the screen do not scroll.
+		step(s, 3000, 8, skin, marked, "曲8,曲9,曲1,-", "-,曲9,-,-", 0);
+		var other = selector(5);
+		set(s.getBarManager(), BarManager.class, "currentsongs", get(other.getBarManager()));
+		step(s, 3010, 2, skin, marked, "曲2,曲3,曲4,-", "-,曲3,-,-", 0);
+		step(s, 5, 4, skin, marked, "曲4,曲5,曲1,-", "-,曲5,-,-", 0);
+		check(motion == skin.destination[3].motion && skin.destination[1].edges == null
+				&& Arrays.equals(skin.destination[3].edges, new int[]{-40, 20}), "outer rows are clipped to the list");
+	}
+
+	/** Rows between two places are cut at the edges of the list, for drawing and for the pointer. */
+	private static void scrolling(Select s, Path file) throws Exception {
+		Files.writeString(file, Files.readString(file).replace("visibleRows=3", "visibleRows=3, duration=100, easing=\"linear\"")
+				.replace("clip=true, ", "").replace("\"group.clip\"", "\"list.motion\""));
+		set(s, MainState.class, "timer", new TimerManager());
+		var skin = LuaSkinLoader.sandboxed(file).load(file, SkinType.MUSIC_SELECT, new SkinConfig.Property());
+		check(skin != null, "Moving list loads");
+		try {
+			cursor(s, 0);
+			skin.prepare(s);
+			var o = skin.getAllSkinObjects();
+			check(o.length == 13, "one more row " + o.length);
+			for (var x : o) x.prepare(0, s);
+			check(!o[10].draw && !o[1].hasClip() && o[1].region.y == 140, "at rest");
+			cursor(s, 3);
+			for (var x : o) x.prepare(0, s);
+			time(s, 25);
+			for (var x : o) x.prepare(25, s);
+			// A quarter of a row: the first one is cut at the top, the additional one at the bottom.
+			check(o[1].region.y == 145 && o[1].getClip().y == 100 && o[1].getClip().height == 60, "first row " + o[1].region + o[1].getClip());
+			check(!o[4].hasClip() && o[4].region.y == 125, "inner rows are not clipped");
+			check(o[10].draw && o[10].region.y == 85 && o[10].getClip().y == 100, "additional row");
+			s.calls.clear();
+			skin.mousePressed(s, 0, 150, 95);
+			skin.mousePressed(s, 0, 150, 162);
+			check(s.calls.isEmpty(), "outside the list");
+			skin.mousePressed(s, 0, 150, 102);
+			check(s.calls.equals(List.of("open 曲4")), "the row that is visible there " + s.calls);
+			time(s, 100);
+			for (var x : o) x.prepare(100, s);
+			check(!o[10].draw && !o[1].hasClip() && o[1].region.y == 140, "arrived");
+		} finally { skin.dispose(); }
+	}
+
+	private static void step(Select s, long time, int selected, JsonSkin.Skin skin, JsonSkin.Skin marked, String rows, String mark,
+			double shift) throws Exception {
+		time(s, time);
+		cursor(s, selected);
+		equal(rows(skin, s), rows);
+		String marks = rows(marked, s);
+		if (mark != null) equal(marks, mark);
+		double actual = skin.destination[0].motion.shift(s);
+		check(Math.abs(actual - shift) < 1e-6, "shift at " + time + ": " + actual);
+	}
+
+	private static Object get(BarManager manager) { return manager.getBars(); }
+
 	private static void invalid() {
+		reject("select.bars", "visibleRows:3,duration:-1", "title", null, SkinType.MUSIC_SELECT);
+		reject("select.bars", "visibleRows:3,easing:wobble", "title", null, SkinType.MUSIC_SELECT);
 		reject("select.bars", "visibleRows:3", "title", null, SkinType.RESULT);
 		reject("select.songs", "visibleRows:3", "title", null, SkinType.MUSIC_SELECT);
 		reject("select.bars", "visibleRows:3", "keyboard", null, SkinType.MUSIC_SELECT);
