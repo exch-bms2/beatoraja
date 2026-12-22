@@ -146,20 +146,61 @@ public abstract class SkinText extends SkinObject {
     
     public void prepare(long time, MainState state) {
     	super.prepare(time, state);
-        currentText = ref != null ? ref.get(state) : (constantText != null ? constantText : null);
-        if(currentText == null) {
-            currentText = "";
-        }
+        readText(state);
         if(currentText.length() == 0 && !(editable && writer != null)) {
         	draw = false;
             return;
         }
     }
 
-    public void draw(SkinObjectRenderer sprite) {
+    private void readText(MainState state) {
+        currentText = ref != null ? ref.get(state) : (constantText != null ? constantText : null);
+        if(currentText == null) {
+            currentText = "";
+        }
+    }
+
+    /** Width of the text on one line at the prepared height, before any overflow handling. */
+    float naturalWidth() { return 0; }
+
+    /** Height that wrapped lines take below the destination. */
+    float wrappedHeight() { return 0; }
+
+    /** Font state that the measured width depends on. */
+    long measureRevision() { return 0; }
+
+    private String measuredText;
+    private float measuredHeight, measuredWidth;
+    private long measuredRevision;
+
+    @Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+        readText(state);
+        if (currentText.isEmpty() && !(editable && writer != null)) return false;
+        updateText();
+        if (autoWidth) {
+            if (!getText().equals(measuredText) || measuredHeight != region.height || measuredRevision != measureRevision()) {
+                measuredWidth = naturalWidth();
+                measuredText = getText();
+                measuredHeight = region.height;
+                measuredRevision = measureRevision();
+            }
+            // A little slack keeps rounding from wrapping or cutting the last character.
+            float width = (float)Math.ceil(measuredWidth) + 1;
+            if (region.width <= 0 || width < region.width) region.width = width;
+        }
+        float below = isWrapping() ? Math.max(0, wrappedHeight()) : 0;
+        box.set(-region.width * align * .5f, -below, region.width, region.height + below);
+        return true;
+    }
+
+    private void updateText() {
         if(!currentText.equals(rawText) && !currentText.equals(text)) {
             setText(currentText);
         }
+    }
+
+    public void draw(SkinObjectRenderer sprite) {
+        updateText();
         draw(sprite, 0,0);
     }
 

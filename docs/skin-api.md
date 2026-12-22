@@ -38,6 +38,7 @@ local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_m
 | shape / color | 図形と名前付きカラー |
 | group / easing | 相対配置、透明度、表示条件、補間 |
 | group.nested / group.transform / group.clip | [グループの入れ子、拡大縮小と回転、切り抜きの継承](skin-ui.md#グループの変形と切り抜き) |
+| group.layout | 子を縦横に並べる [自動レイアウト](skin-ui.md#グループの自動レイアウト) |
 | pointer / ninepatch | マウスイベント、クリック領域、9 スライス |
 | anchor | 画面比率に追従する配置と余白 |
 | mask / shader / composite | 幾何・画像マスク、組み込みシェーダー、描画合成 |

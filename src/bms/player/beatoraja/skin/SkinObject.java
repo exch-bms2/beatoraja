@@ -87,6 +87,51 @@ public abstract class SkinObject extends DisposableObject {
 	/** Called once the region and clip are known, before the group's transform and clip are inherited. */
 	void prepareSpace() {}
 
+	/** Place in the parent's layout, added to the own position. */
+	private float slotX, slotY;
+	private float fillWidth = -1, fillHeight;
+	/** The parent's layout pass that measured this object. */
+	private int measuredPass;
+
+	/**
+	 * Decide whether this object is shown and how large it is, ahead of being prepared in the same frame.
+	 * box receives the content relative to the object's position.
+	 */
+	final boolean measure(long time, MainState state, int pass, boolean autoWidth, Rectangle box) {
+		measuredPass = pass;
+		slotX = slotY = 0;
+		fillWidth = -1;
+		if (draw = begin(time, state) && draw && measureContent(time, state, autoWidth, box)) return true;
+		return false;
+	}
+
+	/** Size of the content at the prepared region, or false when there is nothing to show. */
+	boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+		box.set(0, 0, region.width, region.height);
+		return true;
+	}
+
+	final void place(float x, float y) {
+		slotX = x;
+		slotY = y;
+	}
+
+	/** Cover the parent instead of taking part in the flow. */
+	final void fill(float width, float height) {
+		fillWidth = width;
+		fillHeight = height;
+	}
+
+	/** Place the current region by the anchor again, after its size changed. */
+	final boolean reanchor() {
+		if (anchor == null) return false;
+		anchor.apply(this);
+		return true;
+	}
+
+	/** Called once the region is known in the parent's coordinates. */
+	void arrange(long time, MainState state) {}
+
 	/** Map a point of the skin to the coordinates of the region, or null where an enclosing group clips it. */
 	final Vector2 localPoint(float x, float y) {
 		Vector2 point = new Vector2(x, y);
@@ -707,22 +752,12 @@ public abstract class SkinObject extends DisposableObject {
 			offsetX += parent.region.x;
 			offsetY += parent.region.y;
 		}
-		if (SKIP_DRAW_WHEN_TIMER_OFF && dstdraw.length > 0 && dsttimer != null && isDrawSkippable()
-				&& dsttimer.isDefinitelyOff(state)) {
-			// Same outcome as evaluating the conditions: prepareRegion would hide it for the off timer.
-			this.draw = false;
-			return;
-		}
-		for (BooleanProperty draw : dstdraw) {
-			if(!draw.get(state)) {
-				this.draw = false;
-				return;
-			}
-		}
-		draw = true;
-		prepareRegion(time, state);
-		if (anchor != null) anchor.apply(this);
-		else if (parent != null && layout() != null) layout().scale(region);
+		if (parent != null && parent.layoutPass() != 0 && measuredPass == parent.layoutPass()) {
+			if (!draw) return;
+			if (fillWidth >= 0) region.set(0, 0, fillWidth, fillHeight);
+			offsetX += slotX;
+			offsetY += slotY;
+		} else if (!begin(time, state)) return;
 		region.x += offsetX;
 		region.y += offsetY;
 		if (draw) prepareClip(offsetX, offsetY);
@@ -738,6 +773,28 @@ public abstract class SkinObject extends DisposableObject {
 		if (easing != null) color.clamp();
 		if (parent != null) color.a *= parent.childAlpha();
 		prepareAngle();
+	}
+
+	/** Evaluate the conditions and the destination, without the parent's position. False when a condition hides it. */
+	private boolean begin(long time, MainState state) {
+		if (SKIP_DRAW_WHEN_TIMER_OFF && dstdraw.length > 0 && dsttimer != null && isDrawSkippable()
+				&& dsttimer.isDefinitelyOff(state)) {
+			// Same outcome as evaluating the conditions: prepareRegion would hide it for the off timer.
+			this.draw = false;
+			return false;
+		}
+		for (BooleanProperty draw : dstdraw) {
+			if(!draw.get(state)) {
+				this.draw = false;
+				return false;
+			}
+		}
+		draw = true;
+		prepareRegion(time, state);
+		if (anchor != null) anchor.apply(this);
+		else if (parent != null && layout() != null) layout().scale(region);
+		if (draw) arrange(time, state);
+		return true;
 	}
 
 	private boolean isMouseOver(MainState state) {

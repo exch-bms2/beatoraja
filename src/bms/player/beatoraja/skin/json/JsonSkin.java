@@ -183,6 +183,18 @@ public class JsonSkin {
 		public String[] children = new String[0];
 		/** Clip the children to the rectangle of the group's destination. */
 		public boolean clip;
+		public Layout layout;
+	}
+
+	/** Place a group's children one after another, in the order of children. */
+	public static class Layout {
+		public String type = "row";
+		public float gap;
+		public Insets padding = new Insets();
+		/** Across and along the direction: start is left or top. */
+		public String align = "start", justify = "start";
+		/** Grow to the content: none, width, height or both. */
+		public String fit = "none";
 	}
 
 	public static class Pointer {
@@ -551,6 +563,8 @@ public class JsonSkin {
 		public String anchor;
 		public Insets margin;
 		public boolean fit = true;
+		/** In a layout: cover the whole group, or take only the width that is needed. */
+		public boolean fill, autoWidth;
 		public String mask, maskSource, shader, composite;
 		public boolean invertMask;
 		public float strength = 1, maskRadius = .15f;

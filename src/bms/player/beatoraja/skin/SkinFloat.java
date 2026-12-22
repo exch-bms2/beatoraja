@@ -7,6 +7,7 @@ import bms.player.beatoraja.skin.property.FloatPropertyFactory;
 
 import bms.player.beatoraja.skin.property.TimerProperty;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Rectangle;
 
 /**
  * 小数点数字オブジェクト
@@ -175,19 +176,7 @@ final public class SkinFloat extends SkinObject {
 			return;
 		}
 
-		if(this.value != v || this.imageSet != image) {
-			this.value = v;
-			this.imageSet = image;
-			shiftbase = 0;
-			int[] digits = ff.calcuateAndGetDigits(Math.abs(v));
-			for (int nowketa = 1; nowketa < digits.length; nowketa++) {
-				currentImages[nowketa - 1] = (digits[nowketa] != -1) ? image[digits[nowketa]] : null;
-				if (digits[nowketa] == -1) {
-					shiftbase++;
-				}
-			}
-
-		}
+		updateDigits(v, image);
 		float scaledSpace = getScaledSpace();
 		length = (region.width + scaledSpace) * (currentImages.length - shiftbase);
 		shift = align == 0 ? 0 : (align == 1 ? (region.width + scaledSpace) * shiftbase : (region.width + scaledSpace) * 0.5f * shiftbase);
@@ -204,6 +193,31 @@ final public class SkinFloat extends SkinObject {
 				}
 			}
 		}
+	}
+
+	/** Choose the image of each digit; blank ones are counted in shiftbase. */
+	private void updateDigits(float v, TextureRegion[] image) {
+		if(this.value != v || this.imageSet != image) {
+			this.value = v;
+			this.imageSet = image;
+			shiftbase = 0;
+			int[] digits = ff.calcuateAndGetDigits(Math.abs(v));
+			for (int nowketa = 1; nowketa < digits.length; nowketa++) {
+				currentImages[nowketa - 1] = (digits[nowketa] != -1) ? image[digits[nowketa]] : null;
+				if (digits[nowketa] == -1) {
+					shiftbase++;
+				}
+			}
+
+		}
+	}
+
+	@Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+		float value = ref != null ? ref.get(state) : Float.MIN_VALUE, v = value * gain;
+		if (value == Float.MIN_VALUE || value == Float.MAX_VALUE || Float.isInfinite(v) || Float.isNaN(v)
+				|| v == Float.MIN_VALUE || v == Float.MAX_VALUE || keta == 0) return false;
+		box.set(0, 0, (region.width + getScaledSpace()) * currentImages.length - getScaledSpace(), region.height);
+		return true;
 	}
 
 	private float getScaledSpace() {

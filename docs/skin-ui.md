@@ -148,6 +148,56 @@ return skin
 実用例は [キーコンフィグの皿](../skin/default/keyconfig/keyconfigmain.lua) と
 [スキン設定の見出し・スキン切り替え](../skin/default/skinselect/skinselectmain.lua) を参照してください。
 
+## グループの自動レイアウト
+
+`requires` に `group.layout` を追加し、グループに `layout` を指定すると、子を横（row）または縦（column）に順番に並べます。非表示の子の分は詰め、文字の長さに合わせてグループを伸ばせます。次の例は、長い曲名を折り返し、その下にタグを並べるカードです。タグは曲を選んでいるときだけ表示します。フォント 0 は定義済みとします。
+
+~~~lua
+skin.requires = {"shape", "group", "group.nested", "group.layout"}
+skin.shape = {
+    {id="back", type="gradient", color="#625390", endColor="#3A3346"},
+    {id="tag", type="rect", color="#50596A"}
+}
+skin.text = {
+    {id="title", font=0, size=34, ref="title", wrapping=true},
+    {id="genre", font=0, size=20, ref="genre"}
+}
+skin.group = {
+    {id="card", children={"back", "title", "chip"}, layout={
+        type="column", gap=14, fit="height", padding={left=24, right=24, top=24, bottom=24}}},
+    {id="chip", children={"tag", "genre"}, layout={
+        type="row", fit="both", padding={left=14, right=14, top=8, bottom=8}}}
+}
+skin.destination = {
+    {id="card", dst={{x=60, y=620, w=560}}},
+    {id="back", fill=true, dst={{w=560, h=200}}},
+    {id="title", dst={{w=512, h=34}}},
+    {id="chip", op={2}, dst={{}}},
+    {id="tag", fill=true, dst={{w=1, h=1}}},
+    {id="genre", autoWidth=true, dst={{h=20}}}
+}
+~~~
+
+`layout` の項目は次のとおりです。
+
+| 項目 | 内容 | 既定 |
+|---|---|---|
+| type | row は左から右、column は上から下 | row |
+| gap | 子と子の間隔 | 0 |
+| padding | グループの内側の余白。left、right、top、bottom | 0 |
+| justify | 並べる方向の位置。start（左または上）、center、end（右または下）、between（両端に寄せて均等に空ける） | start |
+| align | 並べる方向と直角の位置。start（左または上）、center、end（右または下） | start |
+| fit | 中身に合わせて伸ばす辺。none、width、height、both | none |
+
+- **順番と位置**: 並ぶ順は `children` の順、重なりの順は従来どおり `destination` の順です。子の `x` と `y` は並べた位置からの移動量になります。
+- **伸びる向き**: `fit` の辺は、`dst` の w、h を最小値として中身に合わせます。justify と align が start なら左上、center なら中央、end なら右下の位置を保ったまま伸びます。アンカーを付けたグループは、伸びてもアンカーと余白の位置を保ちます。
+- **非表示の子**: 表示条件、タイマー、空の文字、値のない数字、画像のない部品は、その分の幅と間隔を詰めます。`fit` を指定した入れ子のグループは、並べる子が全部消えると背景も含めて消えます。`mouseRect` で消えている部品の場所は詰めません。
+- **背景**: `fill = true` を付けた shape と image は、並びには加わらず、余白を含むグループ全体に広がります。その `dst` の w、h は図形の画像を作る大きさとして使います。伸ばしても角が崩れないようにするには、9 スライスの画像か、グループの roundrect マスクを使ってください。
+- **文字の幅**: 文字に `autoWidth = true` を付けると、実際の文字の幅を使います。`dst` の w は上限で、超えた分は `overflow` の指定に従います。w を省略すると上限はありません。`value` に付けると、表示している桁だけの幅になります。
+- **折り返し**: `wrapping = true` の文字は、行数分の高さを使います。`dst` の h は 1 行分です。空白がない文は文字の途中でも折り返します。行頭の句読点などの調整はありません。
+- **動き**: 子の w、h をアニメーションさせると、後ろの子も一緒に動きます。表示と非表示の切り替えは即時です。子のグループの拡大縮小と回転は、並べる大きさには影響しません。
+- 入れ子のグループには、w と h または `fit` が必要です。`list` を並びに入れるときは、大きさを指定した別のグループに入れてください。
+
 ## 画面比率に追従する配置と画像効果
 
 Lua と JSON で同じフィールドを使えます。次の例は右上にグラデーションの円を表示します。
@@ -185,7 +235,7 @@ return skin
 - `safeArea` はスキン共通、`margin` は部品ごとの余白です。左下を原点とするスキンの単位で、left、bottom、right、top を指定します。省略した辺は 0 です。
 - `fit` は既定で true です。描画先の幅と高さから小さい方の拡大率を選び、ウィンドウのリサイズやプレビューのサイズ変更に合わせて配置と寸法を計算します。false では従来どおり縦横を別々に拡大します。
 - グループは親にアンカーを付け、親の dst に幅と高さを指定してください。子の配置は親の左下が基準です。子には個別のアンカーを指定できません。
-- 文字の揃え、クリップ、マウスの判定領域にも配置を反映します。画面の空きに応じた改行や部品の並べ替えはスキン側で行います。
+- 文字の揃え、クリップ、マウスの判定領域にも配置を反映します。部品を順番に並べる方法は [グループの自動レイアウト](#グループの自動レイアウト) を参照してください。画面の空きに応じた並べ替えはスキン側で行います。
 
 ### マスク
 

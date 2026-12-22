@@ -37,8 +37,11 @@ final class ListRows {
 		Map<String,String> groups = new HashMap<>();
 		for (var g : skin.group) {
 			for (String child : g.children)
-				if (lists.containsKey(child) && groups.put(child,g.id) != null)
-					throw new IllegalArgumentException("Repeated group member " + child);
+				if (lists.containsKey(child)) {
+					if (g.layout != null)
+						throw new IllegalArgumentException("Put list " + child + " in a group of its own inside layout " + g.id);
+					if (groups.put(child,g.id) != null) throw new IllegalArgumentException("Repeated group member " + child);
+				}
 			g.children = Arrays.stream(g.children).filter(c -> !lists.containsKey(c)).toArray(String[]::new);
 		}
 		var result = new ArrayList<JsonSkin.Destination>();

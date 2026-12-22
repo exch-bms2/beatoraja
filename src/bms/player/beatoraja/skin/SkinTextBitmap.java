@@ -198,6 +198,14 @@ public final class SkinTextBitmap extends SkinText {
 	 * Computes and returns the layout advance width for the given text under the current scale.
 	 */
 	float getTextWidth(String text) {
+		return getTextWidth(text, false);
+	}
+
+	@Override long measureRevision() { return getGlyphRevision(); }
+	@Override float naturalWidth() { return getTextWidth(getText(), true); }
+	@Override float wrappedHeight() { return font == null ? 0 : updateLayout(region).below; }
+
+	private float getTextWidth(String text, boolean oneLine) {
 		if (text == null || text.isEmpty() || font == null) return 0;
 		String remapped = remapMissingGlyphs(normalizeDisplay(text));
 		BitmapFont.BitmapFontData data = fallback.measurementFont.getData();
@@ -205,7 +213,8 @@ public final class SkinTextBitmap extends SkinText {
 		try {
 			data.setScale(size / getOriginalSize());
 			GlyphLayout measured = new GlyphLayout();
-			setLayout(measured, fallback.measurementFont, remapped, region.width);
+			if (oneLine) measured.setText(fallback.measurementFont, remapped);
+			else setLayout(measured, fallback.measurementFont, remapped, region.width);
 			return measured.width;
 		} finally {
 			BitmapTextRuns.copyMetrics(fontData, data);
@@ -280,9 +289,11 @@ public final class SkinTextBitmap extends SkinText {
 				data.setScale(scaleX, scale);
 				setLayout(measured, fallback.measurementFont, remapped, region.width);
 			}
-			return new BitmapTextLayout(this, text, new BitmapTextRuns(measured, fallback.fallbackRunSelector),
+			var layout = new BitmapTextLayout(this, text, new BitmapTextRuns(measured, fallback.fallbackRunSelector),
 					region.width, scaleX, scale, getGlyphRevision(), getAlign(), getOverflow(), isWrapping(),
 					!getShadowOffset().isZero());
+			layout.below = measured.height - data.capHeight;
+			return layout;
 		} finally {
 			BitmapTextRuns.copyMetrics(fontData, data);
 		}
@@ -443,6 +454,8 @@ public final class SkinTextBitmap extends SkinText {
 		private final long[] versions;
 		private final long generation;
 		private final boolean usesFallback;
+		/** Height of the lines after the first one. */
+		private float below;
 
 		private BitmapTextLayout(SkinTextBitmap owner, String text, BitmapTextRuns runs,
 				float width, float scaleX, float scaleY, long glyphRevision, int align, int overflow,

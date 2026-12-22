@@ -57,6 +57,7 @@ final class SkinUi {
 		for (var d : skin.destination) if (groups.containsKey(d.id)) groupDestinations.add(d);
 		groupDestinations.sort(Comparator.comparingInt(d -> depth(d.id)));
 		checkGroupFrames(skin);
+		checkLayouts(skin);
 		for (var d : skin.destination) {
 			checkPointer(d, d.id);
 			if (d.anchor != null) {
@@ -107,8 +108,7 @@ final class SkinUi {
 
 	/** Children are drawn as one image, so nothing else may be drawn between them. */
 	private void checkLayer(JsonSkin.Skin skin, JsonSkin.Destination group) {
-		if (group.dst == null || Arrays.stream(group.dst).noneMatch(f -> f.w > 0)
-				|| Arrays.stream(group.dst).noneMatch(f -> f.h > 0))
+		if (!sized(group, true) || !sized(group, false))
 			throw new IllegalArgumentException("Effects require the size of group " + group.id);
 		boolean started = false, ended = false;
 		for (var d : skin.destination) {
@@ -120,6 +120,67 @@ final class SkinUi {
 			started |= member;
 			ended |= started && !member;
 		}
+	}
+
+	private record Flow(JsonSkin.Layout layout, List<String> children, SkinLayout.Fit fit) {
+		boolean fits(boolean width) {
+			return fit == SkinLayout.Fit.both || fit == (width ? SkinLayout.Fit.width : SkinLayout.Fit.height);
+		}
+	}
+	/** Layouts by group ID. */
+	private final Map<String, Flow> flows = new HashMap<>();
+
+	private static <E extends Enum<E>> E option(Class<E> type, String name, String group) {
+		try {
+			return Enum.valueOf(type, name);
+		} catch (IllegalArgumentException | NullPointerException e) {
+			throw new IllegalArgumentException("Unknown layout " + type.getSimpleName().toLowerCase(Locale.ROOT)
+					+ " " + name + " in group " + group);
+		}
+	}
+
+	private void checkLayouts(JsonSkin.Skin skin) {
+		for (var g : skin.group) {
+			var l = g.layout;
+			if (l == null) continue;
+			option(SkinLayout.Type.class, l.type, g.id);
+			option(SkinLayout.Align.class, l.justify, g.id);
+			if (option(SkinLayout.Align.class, l.align, g.id) == SkinLayout.Align.between)
+				throw new IllegalArgumentException("Use between for justify in group " + g.id);
+			var p = l.padding;
+			if (p == null || !Float.isFinite(l.gap + p.left + p.bottom + p.right + p.top))
+				throw new IllegalArgumentException("Invalid layout of group " + g.id);
+			flows.put(g.id, new Flow(l, List.of(g.children), option(SkinLayout.Fit.class, l.fit, g.id)));
+		}
+		Set<String> texts = new HashSet<>(), numbers = new HashSet<>();
+		for (var t : skin.text) texts.add(t.id);
+		for (var v : skin.value) numbers.add(v.id);
+		for (var d : skin.destination) {
+			var parent = flows.get(parent(d));
+			if (parent == null) {
+				if (d.fill || d.autoWidth) throw new IllegalArgumentException("fill and autoWidth need a layout: " + d.id);
+				continue;
+			}
+			if (d.fill && (d.autoWidth || !shapes.containsKey(d.id) && !images.containsKey(d.id)))
+				throw new IllegalArgumentException("fill requires a shape or image: " + d.id);
+			if (d.autoWidth && !texts.contains(d.id) && !numbers.contains(d.id))
+				throw new IllegalArgumentException("autoWidth requires a text or value: " + d.id);
+			if (groups.containsKey(d.id) && !(sized(d, true) && sized(d, false)))
+				throw new IllegalArgumentException("Layout requires the size of group " + d.id);
+		}
+	}
+
+	/** Whether a group has a width or height, from its destination or its content. */
+	private boolean sized(JsonSkin.Destination d, boolean width) {
+		var flow = flows.get(d.id);
+		return flow != null && flow.fits(width)
+				|| d.dst != null && Arrays.stream(d.dst).anyMatch(f -> (width ? f.w : f.h) > 0);
+	}
+
+	/** Join the parent's layout, if it has one. */
+	private void flow(SkinObject obj, JsonSkin.Destination d) {
+		var flow = flows.get(parent(d));
+		if (flow != null && groups.get(parent(d)).getLayout() != null) groups.get(parent(d)).getLayout().add(obj, flow.children.indexOf(d.id), d.fill, d.autoWidth);
 	}
 
 	private String parent(JsonSkin.Destination d) { return d.group != null ? d.group : parents.get(d.id); }
@@ -173,6 +234,15 @@ final class SkinUi {
 	void bindGroup(Skin skin, SkinGroup group, JsonSkin.Destination d) {
 		anchor(skin, group, d);
 		group.setGroup(groups.get(parents.get(d.id)));
+		var flow = flows.get(d.id);
+		if (flow != null) {
+			var l = flow.layout;
+			float sx = (float)skin.getScaleX(), sy = (float)skin.getScaleY();
+			group.setLayout(new SkinLayout(SkinLayout.Type.valueOf(l.type), l.gap * (l.type.equals("row") ? sx : sy),
+					l.padding.left * sx, l.padding.bottom * sy, l.padding.right * sx, l.padding.top * sy,
+					SkinLayout.Align.valueOf(l.align), SkinLayout.Align.valueOf(l.justify), flow.fit));
+		}
+		flow(group, d);
 		float[] x = new float[d.dst.length], y = new float[d.dst.length];
 		float lastX = 1, lastY = 1;
 		boolean scaled = false;
@@ -192,6 +262,7 @@ final class SkinUi {
 	void bind(Skin skin, SkinObject obj, JsonSkin.Destination d) {
 		anchor(skin, obj, d);
 		obj.setGroup(groups.get(parent(d)));
+		flow(obj, d);
 		var image = images.get(d.id);
 		if (image != null && image.ninepatch != null && obj instanceof SkinImage si)
 			si.setNinePatch(image.ninepatch, (float)skin.getScaleX(), (float)skin.getScaleY());

@@ -245,6 +245,12 @@ public class Skin {
  		}
 		Logger.getGlobal().info("描画されないことが確定しているSkinObject削除 : " + removes.size + " / " + objects.size);
 		objects.removeAll(removes, true);
+		if (removes.size > 0) {
+			Set<SkinObject> removed = Collections.newSetFromMap(new IdentityHashMap<>());
+			for (SkinObject obj : removes) removed.add(obj);
+			for (SkinObject obj : objects) if (obj instanceof SkinGroup group && group.getLayout() != null)
+				group.getLayout().removeAll(removed);
+		}
 		objectarray = objects.toArray(SkinObject.class);
 		for (var obj : objectarray) hasPointer |= obj.pointer != null;
 		option.clear();

@@ -287,6 +287,28 @@ public final class SkinTextFont extends SkinText {
         return true;
     }
 
+    @Override long measureRevision() { return missingGlyphs.revision(); }
+
+    @Override float naturalWidth() {
+        recoverSession();
+        if (font == null || layout == null || session == null || !session.isLive()) return 0;
+        try (FontScaleSnapshot ignored = new FontScaleSnapshot(font.getData())) {
+            String remapped = remapMissingGlyphs(getText());
+            font.getData().setScale(region.height > 0 && parameter.size > 0 ? region.height / parameter.size : 1);
+            return new GlyphLayout(font, remapped).width;
+        }
+    }
+
+    @Override float wrappedHeight() {
+        recoverSession();
+        if (font == null || layout == null || session == null || !session.isLive()) return 0;
+        try (FontScaleSnapshot ignored = new FontScaleSnapshot(font.getData())) {
+            updateLayout(region);
+            font.getData().setScale(layoutScaleX, layoutScaleY);
+            return layout.height - font.getData().capHeight;
+        }
+    }
+
     private void updateLayout(Rectangle r) {
         String text = getText();
         float scaleY = (r.height > 0 && parameter.size > 0) ? r.height / parameter.size : 1.0f;

@@ -8,6 +8,7 @@ import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
 import bms.player.beatoraja.skin.property.TimerProperty;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Rectangle;
 
 /**
  * 数字オブジェクト
@@ -159,6 +160,27 @@ public final class SkinNumber extends SkinObject {
 			return;
 		}
 
+		updateDigits(value, image);
+		float scaledSpace = getScaledSpace();
+		length = (region.width + scaledSpace) * (currentImages.length - shiftbase);
+		shift = align == 0 ? 0 : (align == 1 ? (region.width + scaledSpace) * shiftbase : (region.width + scaledSpace) * 0.5f * shiftbase);
+	}
+
+	public void draw(SkinObjectRenderer sprite) {
+		float scaledSpace = getScaledSpace();
+		for (int j = 0; j < currentImages.length; j++) {
+			if (currentImages[j] != null) {
+				if(offsets != null && j < offsets.length) {
+					draw(sprite, currentImages[j], region.x + (region.width + scaledSpace) * j - shift + offsets[j].x, region.y + offsets[j].y, region.width + offsets[j].w, region.height + offsets[j].h);
+				} else {
+					draw(sprite, currentImages[j], region.x + (region.width + scaledSpace) * j - shift, region.y, region.width, region.height);
+				}
+			}
+		}
+	}
+
+	/** Choose the image of each digit; leading digits without one are counted in shiftbase. */
+	private void updateDigits(int value, TextureRegion[] image) {
 		if(this.value != value || this.imageSet != image) {
 			this.value = value;
 			this.imageSet = image;
@@ -188,22 +210,20 @@ public final class SkinNumber extends SkinObject {
 				value /= 10;
 			}
 		}
-		float scaledSpace = getScaledSpace();
-		length = (region.width + scaledSpace) * (currentImages.length - shiftbase);
-		shift = align == 0 ? 0 : (align == 1 ? (region.width + scaledSpace) * shiftbase : (region.width + scaledSpace) * 0.5f * shiftbase);
 	}
 
-	public void draw(SkinObjectRenderer sprite) {
-		float scaledSpace = getScaledSpace();
-		for (int j = 0; j < currentImages.length; j++) {
-			if (currentImages[j] != null) {
-				if(offsets != null && j < offsets.length) {
-					draw(sprite, currentImages[j], region.x + (region.width + scaledSpace) * j - shift + offsets[j].x, region.y + offsets[j].y, region.width + offsets[j].w, region.height + offsets[j].h);
-				} else {
-					draw(sprite, currentImages[j], region.x + (region.width + scaledSpace) * j - shift, region.y, region.width, region.height);
-				}
-			}
-		}
+	@Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+		int value = ref != null ? ref.get(state) : Integer.MIN_VALUE;
+		if (value == Integer.MIN_VALUE || value == Integer.MAX_VALUE) return false;
+		SkinSourceSet images = value >= 0 || mimage == null ? this.image : mimage;
+		TextureRegion[] image = images == null ? null : images.getImages(time, state);
+		if (image == null) return false;
+		updateDigits(value, image);
+		float advance = region.width + getScaledSpace();
+		int digits = autoWidth ? currentImages.length - shiftbase : currentImages.length;
+		float blank = align == 0 ? advance * shiftbase : align == 1 ? 0 : advance * .5f * shiftbase;
+		box.set(autoWidth ? blank : 0, 0, advance * digits - getScaledSpace(), region.height);
+		return true;
 	}
 
 	private float getScaledSpace() {

@@ -29,6 +29,40 @@ public final class SkinGroup extends SkinObject {
 		scaleY = y;
 	}
 
+	private SkinLayout layout;
+	/** Region before it was anchored. */
+	private final Rectangle original = new Rectangle();
+
+	public void setLayout(SkinLayout layout) { this.layout = layout; }
+	public SkinLayout getLayout() { return layout; }
+	int layoutPass() { return layout == null ? 0 : layout.pass(); }
+
+	@Override public void prepareRegion(long time, MainState state) {
+		super.prepareRegion(time, state);
+		if (layout != null) original.set(region);
+	}
+
+	@Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+		return (layout == null || !layout.collapsed()) && super.measureContent(time, state, autoWidth, box);
+	}
+
+	@Override void arrange(long time, MainState state) {
+		if (layout != null) layout.arrange(this, time, state, original);
+	}
+
+	/** Grow to a size, keeping the edges where the content starts; an anchor or a parent's layout decides otherwise. */
+	void resize(Rectangle original, float width, float height, float fromLeft, float fromTop) {
+		float x = region.x - (width - region.width) * fromLeft, y = region.y - (height - region.height) * (1 - fromTop);
+		float sx = layoutX(), sy = layoutY();
+		region.set(original.x, original.y, width / sx, height / sy);
+		if (reanchor()) return;
+		if (getGroup() != null && getGroup().layout != null) {
+			x = original.x * sx;
+			y = original.y * sy;
+		}
+		region.set(x, y, width, height);
+	}
+
 	Affine2 world() { return world; }
 
 	/** The innermost group with an effect, starting from this one. Its children are drawn as one image. */

@@ -10,6 +10,7 @@ import bms.player.beatoraja.skin.property.TimerProperty;
 import java.util.stream.Stream;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 
 /**
@@ -125,6 +126,12 @@ public final class SkinImage extends SkinObject {
 	public SkinImage(SkinSourceImage[] image, IntegerProperty ref) {
 		this.image = image;
 		this.ref = ref;
+	}
+
+	@Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+		int value = ref != null ? ref.get(state) : 0;
+		if (image == null || value < 0 || getImage(value < image.length ? value : 0, time, state) == null) return false;
+		return super.measureContent(time, state, autoWidth, box);
 	}
 
 	@Override boolean needsLayer() { return patch != null && angle == 0; }
