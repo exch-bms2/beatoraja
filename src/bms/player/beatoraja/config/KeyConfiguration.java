@@ -770,14 +770,6 @@ public class KeyConfiguration extends MainState {
 		return id == currentLr2Button() ? 1 : 0;
 	}
 
-	/** LR2 のボタン ID(101-157)のうち、画像 index を持つもの */
-	public static boolean isLr2ImageIndexId(int id) {
-		return (id >= SkinProperty.BUTTON_KEYCONFIG_1P_KEY1 && id <= SkinProperty.BUTTON_KEYCONFIG_1P_SELECT)
-				|| (id >= SkinProperty.BUTTON_KEYCONFIG_2P_KEY1 && id <= SkinProperty.BUTTON_KEYCONFIG_2P_SELECT)
-				|| (id >= SkinProperty.BUTTON_KEYCONFIG_CURSOR_7KEY && id <= SkinProperty.BUTTON_KEYCONFIG_MODE)
-				|| (id >= SkinProperty.BUTTON_KEYCONFIG_SLOT1 && id <= SkinProperty.BUTTON_KEYCONFIG_SLOT8);
-	}
-
 	/** スロットに対応するデバイスがあるか(#0 キーボード, #1 コントローラー1, #2 コントローラー2(DP など), #3 MIDI) */
 	public boolean isSlotAvailable(int slot) {
 		if (controllerConfigs == null) return false;

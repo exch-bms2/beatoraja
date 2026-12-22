@@ -28,7 +28,7 @@ import bms.player.beatoraja.ir.IRCourseData;
 import bms.player.beatoraja.ir.IRTableData;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.select.bar.ExecutableBar.RandomFolder;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.property.EventDefinitions.EventType;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongInformationAccessor;
 

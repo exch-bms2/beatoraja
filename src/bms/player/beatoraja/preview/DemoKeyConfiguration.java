@@ -3,7 +3,7 @@ package bms.player.beatoraja.preview;
 import bms.player.beatoraja.MainController;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.property.EventDefinitions.EventType;
 import java.util.List;
 
 /** A display-only editor with private default bindings. Never starts device capture. */

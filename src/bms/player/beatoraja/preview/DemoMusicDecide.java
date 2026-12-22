@@ -4,7 +4,7 @@ import bms.player.beatoraja.MainController;
 import bms.player.beatoraja.decide.MusicDecide;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 /**
  * 決定画面のデモ。本物と同じ順(入力受付開始 → シーン終了でフェードアウト)でタイマーを進め、

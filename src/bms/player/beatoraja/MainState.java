@@ -3,7 +3,7 @@ package bms.player.beatoraja;
 import bms.player.beatoraja.SkinConfig.Offset;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.scenes.scene2d.Stage;

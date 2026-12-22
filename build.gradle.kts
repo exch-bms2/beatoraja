@@ -479,7 +479,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.lua.SingleTimerEvaluationTest",
     "bms.player.beatoraja.skin.lua.ShareObservedValuesTest",
     "bms.player.beatoraja.skin.lua.LuaEvaluationCompatibilityTest",
-    "bms.player.beatoraja.skin.property.StringPropertyLookupTest",
+    "bms.player.beatoraja.property.StringPropertyLookupTest",
     "bms.player.beatoraja.skin.property.PropertyIdCacheTest",
     "bms.player.beatoraja.skin.lua.LuaTimerValueTest",
     "bms.player.beatoraja.skin.lua.LuaTextCacheTest",

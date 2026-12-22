@@ -23,7 +23,7 @@ import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.GrooveGauge;
 import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.skin.SkinType;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.property.EventDefinitions.EventType;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
 

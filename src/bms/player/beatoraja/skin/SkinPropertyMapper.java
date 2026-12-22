@@ -162,4 +162,12 @@ public class SkinPropertyMapper {
 		// スキンからはカスタムタイマーのみ書き込み可能とする(組み込みタイマーはゲームプレイに影響するため)
 		return isCustomTimerId(id);
 	}
+
+	/** LR2 のボタン ID(101-157)のうち、画像 index を持つもの */
+	public static boolean isKeyConfigImageIndexId(int id) {
+		return (id >= BUTTON_KEYCONFIG_1P_KEY1 && id <= BUTTON_KEYCONFIG_1P_SELECT)
+				|| (id >= BUTTON_KEYCONFIG_2P_KEY1 && id <= BUTTON_KEYCONFIG_2P_SELECT)
+				|| (id >= BUTTON_KEYCONFIG_CURSOR_7KEY && id <= BUTTON_KEYCONFIG_MODE)
+				|| (id >= BUTTON_KEYCONFIG_SLOT1 && id <= BUTTON_KEYCONFIG_SLOT8);
+	}
 }

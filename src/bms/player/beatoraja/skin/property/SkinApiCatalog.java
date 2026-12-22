@@ -20,11 +20,7 @@ public final class SkinApiCatalog {
     }
 
     private SkinApiCatalog() {
-        BooleanPropertyFactory.describe(this);
-        IntegerPropertyFactory.describe(this);
-        FloatPropertyFactory.describe(this);
-        StringPropertyFactory.describe(this);
-        EventFactory.describe(this);
+        PropertyDefinitions.INSTALLED.describe(this);
         // Timer names and numeric-only families have no named enum.
         laneTimers("bomb", SkinPropertyMapper::bombTimerId);
         laneTimers("hold", SkinPropertyMapper::holdTimerId);
@@ -58,7 +54,7 @@ public final class SkinApiCatalog {
             add(Kind.EVENT, SkinProperty.BUTTON_SKIN_CUSTOMIZE1 + i, "skin_customize" + (i + 1));
         for (var event : List.copyOf(entries)) {
             if (event.kind == Kind.EVENT && event.id != null
-                    && bms.player.beatoraja.config.KeyConfiguration.isLr2ImageIndexId(event.id))
+                    && SkinPropertyMapper.isKeyConfigImageIndexId(event.id))
                 alias(Kind.IMAGE_INDEX, event.id, event.name);
         }
         judgeImages(SkinProperty.VALUE_JUDGE_1P_SCRATCH, SkinProperty.VALUE_JUDGE_2P_KEY9);
@@ -82,11 +78,11 @@ public final class SkinApiCatalog {
         for (int id = first; id <= last; id++) add(Kind.IMAGE_INDEX, id, "judge_index_" + id);
     }
 
-    void add(Kind kind, Integer id, String name) {
+    public void add(Kind kind, Integer id, String name) {
         register(new Entry(kind, id, name, false));
     }
 
-    void alias(Kind kind, int id, String name) {
+    public void alias(Kind kind, int id, String name) {
         register(new Entry(kind, id, name, true));
     }
 

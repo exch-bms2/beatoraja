@@ -158,7 +158,7 @@ public final class DesktopActionsTest {
 
     private static void testNoDirectAwtReferences() throws Exception {
         for (String name : List.of("external/DesktopActions", "external/ScreenShotFileExporter",
-                "select/MusicSelectCommand", "skin/property/EventFactory", "skin/lua/SkinRuntimeLuaApiExporter",
+                "select/MusicSelectCommand", "property/EventDefinitions", "skin/lua/SkinRuntimeLuaApiExporter",
                 "launcher/PlayConfigurationView", "launcher/IRConfigurationView", "launcher/TableEditorView")) {
             try (var in = DesktopActions.class.getResourceAsStream("/bms/player/beatoraja/" + name + ".class")) {
                 check(in != null && !new String(in.readAllBytes(), StandardCharsets.ISO_8859_1).contains("java/awt/"),

@@ -61,9 +61,7 @@ package select
 package result
 package decide
 package config
-class skin.property.BooleanPropertyFactory skin.property.EventFactory skin.property.FloatPropertyFactory
-class skin.property.IntegerPropertyFactory skin.property.StringPropertyFactory
-class skin.property.PlayConfigPropertyResolver skin.property.ScoreDataPropertyResolver skin.property.SkinApiCatalog
+package property
 class skin.lua.MainStatePropertyLuaApiExporter skin.lua.GameStateLuaApi
 
 layer app

@@ -10,7 +10,7 @@ import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.result.MusicResultSkin;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 /**
  * リザルト画面のデモ。疑似プレイの結果({@link PreviewFixtures#result})を表示し、

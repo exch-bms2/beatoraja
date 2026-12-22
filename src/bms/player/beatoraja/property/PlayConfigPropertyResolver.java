@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin.property;
+package bms.player.beatoraja.property;
 
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.PlayConfig;

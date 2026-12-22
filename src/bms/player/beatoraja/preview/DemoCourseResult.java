@@ -9,7 +9,7 @@ import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 /**
  * コースリザルト画面のデモ。4曲のコースを通した疑似プレイの結果({@link PreviewFixtures#courseResult})を表示し、

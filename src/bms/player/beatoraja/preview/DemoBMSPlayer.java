@@ -11,7 +11,7 @@ import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.GrooveGauge;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
 import bms.player.beatoraja.skin.SkinType;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 /**
  * プレイ画面のデモ。メモリ上の譜面({@link PreviewFixtures#playChart})を、本物のオートプレイと同じ順

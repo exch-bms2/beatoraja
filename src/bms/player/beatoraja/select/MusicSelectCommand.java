@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.song.SongData;
-import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 import bms.player.beatoraja.external.DesktopActions;
 
