@@ -26,7 +26,6 @@ import bms.player.beatoraja.play.keylog.KeyPressStats;
 import bms.player.beatoraja.play.skin.PlaySkin;
 import bms.player.beatoraja.play.skin.SkinAdjustmentOverlay;
 import bms.player.beatoraja.score.ReplayData;
-import bms.player.beatoraja.score.ScoreTrophies;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinCatalog;
@@ -995,113 +994,19 @@ public class BMSPlayer extends MainState {
 	public ScoreData createScoreData() {
 		return createScoreData(0);
 	}
-	private static boolean hasJudgedNotes(ScoreData score) {
-		return score != null && score.getJudgeCount(0) + score.getJudgeCount(1)
-				+ score.getJudgeCount(2) + score.getJudgeCount(3) > 0;
-	}
-	private boolean hasIndependentBeatorajaJudgments() {
-		return !resource.getPrimaryScoringSelection().isStandard() && resource.getAlternateResultScores().stream()
-				.anyMatch(result -> result.ruleId().equals(SecondaryScoringRule.BEATORAJA.id())
-						&& result.score() != null && Objects.equals(result.score().getSha256(), model.getSHA256()) && hasJudgedNotes(result.score()));
-	}
 
 	public ScoreData createScoreData(int player) {
-		final AbstractJudgeManager judge = players[player].judge;
-		final AbstractGrooveGauge gauge = players[player].gauge;
-		final PlayerConfig config = resource.getPlayerConfig();
-		ScoreData score = judge.getScoreData();
-		resource.setScoringTiming(resource.getPrimaryScoringSelection().effective().id(), judge.getTimingData());
-		score.setPlaytime(playTimeTracker.getPlaytime());
-		if (resource.getCourseBMSModels() == null
-				&& !hasJudgedNotes(score) && !hasIndependentBeatorajaJudgments()) {
-			return null;
+		final var builder = resultBuilder();
+		final ScoreData score = builder.createScore(players[player].judge, players[player].gauge, state);
+		if (score != null) {
+			builder.fillReplay(resource.getReplayData(), playRule, battle2P != null ? battle2P.type : -1, replayConfig, replayConfig2P);
 		}
-
-		ClearType comboClear = state == STATE_FINISHED && assist == 0 && resource.getCourseBMSModels() == null
-				? judge.getCompletedComboClear() : null;
-		ClearType clear = comboClear != null ? comboClear : ClearType.Failed;
-		if (comboClear == null && state != STATE_FAILED && gauge.isQualified()) {
-			if (assist > 0) {
-				if(resource.getCourseBMSModels() == null) clear = assist == 1 ? ClearType.LightAssistEasy : ClearType.AssistEasy;
-			} else {
-				if (judge.getPastNotes() == judge.getCombo()) {
-					if (judge.getJudgeCount(2) == 0) {
-						if (judge.getJudgeCount(1) == 0) {
-							clear = ClearType.Max;
-						} else {
-							clear = ClearType.Perfect;
-						}
-					} else {
-						clear = ClearType.FullCombo;
-					}
-				} else if (resource.getCourseBMSModels() == null) {
-					clear = gauge.getClearType();
-				}
-			}
-		}
-		score.setClear(clear.id);
-		score.setGauge(gauge.isTypeChanged() ? -1 : gauge.getType());
-		score.setOption(playinfo.randomoption + (model.getMode().player == 2
-				? (playinfo.randomoption2 * 10 + playinfo.doubleoption * 100) : 0));
-		score.setSeed((model.getMode().player == 2 ? playinfo.randomoption2seed * 65536 * 256 : 0) + playinfo.randomoptionseed);
-		score.encodeGhost(judge.getGhost());
-		// リプレイデータ保存。スコア保存されない場合はリプレイ保存しない
-		final ReplayData replay = resource.getReplayData();
-		replay.player = main.getPlayerConfig().getName();
-		replay.sha256 = model.getSHA256();
-		replay.mode = config.getLnmode();
-		replay.date = Calendar.getInstance().getTimeInMillis() / 1000;
-		replay.keylog = main.getInputProcessor().getKeyInputLog();
-		replay.keyinput = null;
-		replay.keyboardEventKeys = main.getInputProcessor().getKeyboardReplayKeys();
-        replay.controllerEventKeys = main.getInputProcessor().getControllerReplayKeys();
-        replay.mouseScratchEventKeys = main.getInputProcessor().getMouseScratchReplayKeys();
-//		replay.pattern = playinfo.pattern;
-		replay.laneShufflePattern = playinfo.laneShufflePattern;
-		replay.rand = playinfo.rand;
-		replay.gauge = config.getGauge();
-		replay.gauge2P = battle2P != null ? battle2P.type : -1;
-		replay.primaryScoringRuleId = resource.getPrimaryScoringSelection().effective().id();
-		replay.requestedPrimaryScoringRuleId = resource.getPrimaryScoringSelection().requested().id();
-		replay.primaryScoringFallbackReason = resource.getPrimaryScoringSelection().reason();
-		replay.scoringFrameUs = playRule == BMSPlayerRule.Angolmois ? AngolmoisEngine.FRAME_US : 0;
-		replay.chartModifiers = playinfo.chartModifiers;
-		replay.scoringSettings = playinfo.scoringSettings;
-		replay.judgeAlgorithm = playinfo.judgeAlgorithm;
-		replay.sevenToNineHranThresholdBPM = playinfo.sevenToNineHranThresholdBPM;
-		replay.randomoption = playinfo.randomoption;
-		replay.randomoptionseed = playinfo.randomoptionseed;
-		replay.randomLuck = playinfo.randomLuck;
-		replay.randomLuckPercent = playinfo.randomLuckPercent;
-		replay.randomoption2 = playinfo.randomoption2;
-		replay.randomoption2seed = playinfo.randomoption2seed;
-		replay.doubleoption = playinfo.doubleoption;
-		KeyModeConvert.Setting.fromReplay(playinfo, KeyModeConvert.Setting.NONE).writeTo(replay);
-		replay.config = replayConfig;
-        replay.config2P = replayConfig2P;
-
-		score.setPassnotes(judge.getPastNotes());
-		score.setMinbp(score.getEbd() + score.getLbd() + score.getEpr() + score.getLpr() + score.getEms() + score.getLms() + score.getNotes() - judge.getPastNotes());
-		
-		judge.completeScoreStatistics();
-
-		fillSharedScoreMetadata(score);
 		return score;
 	}
 
-	private void fillSharedScoreMetadata(ScoreData score) {
-		fillSharedScoreMetadata(score, assist);
-	}
-	private void fillSharedScoreMetadata(ScoreData score, int scoringAssist) {
-		score.setPlaytime(playTimeTracker.getPlaytime());
-		score.setOption(playinfo.randomoption + (model.getMode().player == 2
-				? playinfo.randomoption2 * 10 + playinfo.doubleoption * 100 : 0));
-		score.setSeed((model.getMode().player == 2 ? playinfo.randomoption2seed * 65536 * 256 : 0) + playinfo.randomoptionseed);
-		score.setAssist(scoringAssist);
-		score.setDeviceType(main.getInputProcessor().getDeviceType());
-		score.setSkin(getSkin().header.getName());
-		if (score.getClear() != ClearType.Failed.id && scoringAssist > 0)
-			score.setClear(scoringAssist == 1 ? ClearType.LightAssistEasy.id : ClearType.AssistEasy.id);
+	private PlayResultBuilder resultBuilder() {
+		return new PlayResultBuilder(main, resource, model, playinfo, assist, playTimeTracker.getPlaytime(),
+				() -> getSkin().header.getName());
 	}
 
 	private volatile boolean judgingFailed;
@@ -1136,37 +1041,7 @@ public class BMSPlayer extends MainState {
 		var results = keyinput.stopJudge(state == STATE_FINISHED);
 		saveKeyPressStats();
 		if (results.isEmpty()) return;
-		var display = new ArrayList<PlayerResource.AlternateResultScore>(results.size());
-		for (var result : results) {
-			var rule = result.rule();
-			var secondary = result.judgment();
-			Logger.getGlobal().info(rule.displayName() + " secondary result: " + secondary.outcome());
-			try {
-				var data = main.getPlayDataAccessor();
-				var attempt = secondary.toLocalAttempt(model);
-				var score = attempt.toScoreData(model.getMode());
-				var eligibility = resource.getScoringEligibility(rule);
-				fillSharedScoreMetadata(score, eligibility.assist());
-				score.setTrophy(ScoreTrophies.merge(null, eligibility.updateScore()
-						&& (secondary.outcome() == SecondaryJudgingGroup.Outcome.FINISHED || secondary.outcome() == SecondaryJudgingGroup.Outcome.FAILED)
-						? ScoreTrophies.forAttempt(score) : Set.of()));
-				attempt = attempt.withMetadata(score);
-				if (secondary.outcome() != SecondaryJudgingGroup.Outcome.ERROR
-						&& secondary.outcome() != SecondaryJudgingGroup.Outcome.INPUT_LOST) {
-					var previous = rule == SecondaryScoringRule.BEATORAJA ? data.readScoreData(model, resource.getPlayerConfig().getLnmode())
-							: data.readRuleBest(rule, attempt.sha256(), attempt.mode());
-					score.setRule(rule == SecondaryScoringRule.BEATORAJA
-							? BMSPlayerRule.getBMSPlayerRule(resource.getOriginalMode()) : rule.scoreRule());
-					display.add(new PlayerResource.AlternateResultScore(rule.id(), rule.displayName(),
-							score, previous, secondary.gaugeHistory(), secondary.outcome() == SecondaryJudgingGroup.Outcome.FINISHED));
-				}
-				if (rule != SecondaryScoringRule.BEATORAJA) data.writeRuleAttempt(rule, attempt, eligibility.updateScore());
-			} catch (RuntimeException e) {
-				// ここで落ちると、主スコアの保存まで届かない。 / Crashing here would lose the primary score too.
-				Logger.getGlobal().warning("Could not save the local " + rule.displayName() + " score: " + e);
-			}
-		}
-		resource.setAlternateResultScores(display);
+		resource.setAlternateResultScores(resultBuilder().saveSecondary(results));
 	}
 
 	static boolean shouldFinishSong(int state, AbstractJudgeManager.PlayEnd judgeEnd, long playMs, long endMs) {
