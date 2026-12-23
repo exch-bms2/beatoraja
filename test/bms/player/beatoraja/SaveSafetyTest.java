@@ -15,8 +15,11 @@ import java.util.logging.Logger;
 
 import bms.model.BMSModel;
 import bms.model.Mode;
-import bms.player.beatoraja.external.ScoreDataImporter;
+import bms.player.beatoraja.score.ScoreDataImporter;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
+import bms.player.beatoraja.score.PlayDataAccessor;
+import bms.player.beatoraja.score.ReplayData;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor;
 import bms.player.beatoraja.util.SafeFiles;
 
 /** Saved scores, settings and replays must survive locked databases, broken files and charts that disappear. */

@@ -4,6 +4,7 @@ import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
+import bms.player.beatoraja.score.ReplayData;
 import com.badlogic.gdx.utils.Json;
 import java.nio.file.*;
 import java.util.*;

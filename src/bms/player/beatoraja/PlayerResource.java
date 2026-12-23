@@ -21,6 +21,9 @@ import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
 import bms.player.beatoraja.play.GaugeConditions;
+import bms.player.beatoraja.score.PlayerData;
+import bms.player.beatoraja.score.ReplayData;
+import bms.player.beatoraja.table.TableDataAccessor;
 
 /**
  * プレイヤーのコンポーネント間でデータをやり取りするためのクラス

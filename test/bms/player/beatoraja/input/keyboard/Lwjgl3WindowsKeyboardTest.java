@@ -11,7 +11,7 @@ import bms.model.Mode;
 import bms.player.beatoraja.PlayModeConfig.KeyboardConfig;
 import bms.player.beatoraja.PlayModeConfig.ControllerConfig;
 import bms.player.beatoraja.PlayModeConfig.MidiConfig;
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.MainStateType;

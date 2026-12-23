@@ -3,7 +3,7 @@ package bms.player.beatoraja.external;
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.ScoreDataProperty;
+import bms.player.beatoraja.score.ScoreDataProperty;
 import bms.player.beatoraja.skin.property.BooleanPropertyFactory;
 import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
 

@@ -4,6 +4,8 @@ import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.result.MusicResult;
+import bms.player.beatoraja.score.PlayDataAccessor;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
 import java.nio.charset.StandardCharsets;

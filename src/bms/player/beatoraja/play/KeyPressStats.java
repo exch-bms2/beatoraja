@@ -5,8 +5,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import bms.player.beatoraja.PlayDataAccessor;
-import bms.player.beatoraja.ScoreDatabaseAccessor.KeyPressCount;
+import bms.player.beatoraja.score.PlayDataAccessor;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor.KeyPressCount;
 
 /**
  * 打鍵数の累計と今日の分。保存済みの値に、このプレイで打鍵ログが数えた押下を足して返す。

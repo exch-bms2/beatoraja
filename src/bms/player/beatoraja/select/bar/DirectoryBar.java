@@ -1,7 +1,7 @@
 package bms.player.beatoraja.select.bar;
 
 import java.util.Arrays;
-import bms.player.beatoraja.ScoreDatabaseAccessor.ScoreDataCollector;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor.ScoreDataCollector;
 import bms.player.beatoraja.select.ModeFilter;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.song.SongData;

@@ -20,7 +20,7 @@ import bms.player.beatoraja.CourseData;
 import bms.player.beatoraja.CourseData.CourseDataConstraint;
 import static bms.player.beatoraja.CourseData.CourseDataConstraint.*;
 import bms.player.beatoraja.TableData;
-import bms.player.beatoraja.LocalTableFile;
+import bms.player.beatoraja.table.LocalTableFile;
 import bms.player.beatoraja.TableData.TableFolder;
 import bms.player.beatoraja.song.SongData;
 import javafx.fxml.FXML;

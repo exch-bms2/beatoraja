@@ -9,11 +9,11 @@ import bms.player.beatoraja.result.MusicResult;
 import com.badlogic.gdx.utils.Array;
 
 import bms.player.beatoraja.GameContext;
-import bms.player.beatoraja.PlayerInformation;
-import bms.player.beatoraja.RivalDataAccessor;
+import bms.player.beatoraja.score.PlayerInformation;
+import bms.player.beatoraja.score.RivalDataAccessor;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ir.RankingData;
-import bms.player.beatoraja.select.ScoreDataCache;
+import bms.player.beatoraja.score.ScoreDataCache;
 
 /**
  * スコアターゲット
@@ -24,7 +24,7 @@ public abstract class TargetProperty {
 
     /** A response may only update the exact play and target that requested it. */
     record PendingTarget(GameContext main, bms.player.beatoraja.PlayerResource resource, bms.model.BMSModel model,
-            bms.player.beatoraja.ReplayData replay, ScoreData target) {
+            bms.player.beatoraja.score.ReplayData replay, ScoreData target) {
         boolean active() {
             return main.getPlayerResource() == resource && resource.getBMSModel() == model && resource.getReplayData() == replay
                     && resource.getTargetScoreData() == target && resource.getPrimaryScoringSelection().isStandard();

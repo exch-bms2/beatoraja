@@ -5,6 +5,7 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.ir.*;
+import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.song.SongData;
 import com.badlogic.gdx.utils.FloatArray;
 import java.nio.charset.StandardCharsets;

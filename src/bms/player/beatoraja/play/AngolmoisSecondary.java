@@ -112,7 +112,7 @@ final class AngolmoisSecondary implements SecondaryJudgingGroup.Run {
                 (counts.get(0) + counts.get(1)) * 2 + counts.get(2) + counts.get(3), engine.maxCombo,
                 counts, AbstractGrooveGauge.NORMAL, engine.gauge * 100f / 512, engine.notes, misses + engine.notes - engine.passed, clear,
                 new PlayerResource.GaugeHistory(gauge, new FloatArray[]{values, values, values}, times, endUs), engine.score, engine.maxScore,
-                new bms.player.beatoraja.PlayDataAccessor.ScoreMetadata(details));
+                new bms.player.beatoraja.score.PlayDataAccessor.ScoreMetadata(details));
     }
 
     private static final class DisplayGauge extends AbstractGrooveGauge {

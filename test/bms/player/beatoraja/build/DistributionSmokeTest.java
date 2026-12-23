@@ -270,7 +270,7 @@ public final class DistributionSmokeTest {
         verifyClassOrigin("javazoom.jl.decoder.MP3Decoder", "jlayer-1.0.2-gdx.jar");
         verifyClassOrigin("javazoom.jl.decoder.Bitstream", "jlayer-1.0.2-gdx.jar");
         bms.player.beatoraja.audio.Mp3CompatibilityTest.main(new String[0]);
-        bms.player.beatoraja.select.PreviewMusicProcessorTest.main(new String[0]);
+        bms.player.beatoraja.song.preview.PreviewMusicProcessorTest.main(new String[0]);
         verifyClassOrigin("org.lwjgl.glfw.GLFW", "lwjgl-glfw-3.4.3.jar");
         verifyClassOrigin("org.lwjgl.system.MemoryUtil", "lwjgl-3.4.3.jar");
         verifyClassOrigin("org.lwjgl.opengl.GL11", "lwjgl-opengl-3.4.3.jar");

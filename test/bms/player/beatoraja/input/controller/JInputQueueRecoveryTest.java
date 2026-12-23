@@ -18,7 +18,7 @@ import net.java.games.input.Rumbler;
 import bms.model.Mode;
 import bms.player.beatoraja.PlayModeConfig.ControllerConfig;
 import bms.player.beatoraja.PlayModeConfig.KeyboardConfig;
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 import com.badlogic.gdx.utils.Json;
 
 /** Real JInput queue/filtering with a synthetic native source, no hardware or window. */

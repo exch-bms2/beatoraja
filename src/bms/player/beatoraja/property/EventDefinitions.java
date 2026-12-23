@@ -15,6 +15,7 @@ import bms.player.beatoraja.pattern.RandomLuck;
 import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.result.*;
+import bms.player.beatoraja.score.RivalDataAccessor;
 import bms.player.beatoraja.select.ModeFilter;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;

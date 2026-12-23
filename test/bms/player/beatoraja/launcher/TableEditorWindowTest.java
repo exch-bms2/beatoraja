@@ -1,6 +1,6 @@
 package bms.player.beatoraja.launcher;
 
-import bms.player.beatoraja.LocalTableFile;
+import bms.player.beatoraja.table.LocalTableFile;
 import java.nio.file.Files;
 import java.sql.DriverManager;
 import bms.player.beatoraja.TableData;

@@ -12,6 +12,8 @@ import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
+import bms.player.beatoraja.score.ReplayData;
+import bms.player.beatoraja.score.ScoreDataProperty;
 import bms.player.beatoraja.select.BarManager;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.Bar;

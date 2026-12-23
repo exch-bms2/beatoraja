@@ -5,7 +5,7 @@ import bms.model.Mode;
 import bms.player.beatoraja.MainController;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.PlayerResource;
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.result.MusicResult;
 

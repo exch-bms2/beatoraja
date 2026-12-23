@@ -20,7 +20,7 @@ import org.apache.commons.dbutils.handlers.BeanListHandler;
 import org.apache.commons.dbutils.handlers.MapListHandler;
 
 import bms.player.beatoraja.ScoreData;
-import bms.player.beatoraja.ScoreDatabaseAccessor;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongReview;
 import bms.player.beatoraja.song.SongReviewAccessor;

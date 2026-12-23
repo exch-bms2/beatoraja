@@ -14,7 +14,7 @@ import com.badlogic.gdx.utils.*;
 
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.ScoreDatabaseAccessor.ScoreDataCollector;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor.ScoreDataCollector;
 import bms.player.beatoraja.diagnostics.StartupDiagnostics;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
@@ -26,6 +26,14 @@ import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
+import bms.player.beatoraja.score.PlayDataAccessor;
+import bms.player.beatoraja.score.PlayerData;
+import bms.player.beatoraja.score.PlayerInformation;
+import bms.player.beatoraja.score.ReplayData;
+import bms.player.beatoraja.score.RivalDataAccessor;
+import bms.player.beatoraja.score.ScoreDataCache;
+import bms.player.beatoraja.score.ScoreDataProperty;
+import bms.player.beatoraja.song.preview.PreviewMusicProcessor;
 
 /**
  * 選曲部分。 楽曲一覧とカーソルが指す楽曲のステータスを表示し、選択した楽曲を 曲決定部分に渡す。

@@ -10,7 +10,7 @@ import java.util.Random;
 import java.util.stream.Collectors;
 
 import bms.player.beatoraja.ScoreData;
-import bms.player.beatoraja.ScoreDatabaseAccessor;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor;
 import bms.player.beatoraja.TestFiles;
 
 /**

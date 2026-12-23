@@ -117,10 +117,6 @@ public final class SelectionImagesTest {
 		check("cover.png".equals(ResourceResolver.resolveFile(directory, "cover.png").name()));
 		check("Cover.PNG".equals(ResourceResolver.resolveFile(directory, "COVER.PNG").name()));
 		check(lookup.find("missing.png") == null);
-		SongData song = new SongData();
-		song.setPath(chart.toString());
-		song.setPreview("fx/kick.ogg");
-		check("Kick.OGG".equals(PreviewMusicProcessor.resolvePreviewResource(song).name()));
 	}
 
 	private static void await(SelectionImages worker, BooleanSupplier condition) throws Exception {

@@ -6,6 +6,8 @@ import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.*;
+import bms.player.beatoraja.score.PlayerInformation;
+import bms.player.beatoraja.score.ScoreDataProperty;
 import bms.player.beatoraja.select.*;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.song.SongData;

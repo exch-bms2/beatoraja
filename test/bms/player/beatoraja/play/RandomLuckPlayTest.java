@@ -3,6 +3,7 @@ package bms.player.beatoraja.play;
 import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.pattern.*;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.skin.property.*;
 import com.badlogic.gdx.utils.Json;
 import java.nio.file.Files;

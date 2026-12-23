@@ -17,8 +17,8 @@ class preview.PreviewGuard preview.PreviewSandbox
 
 layer domain
 package pattern
-class ClearType BMSPlayerMode ScoreData CourseData TableData ReplayData PlayerData PlayerInformation PlaySide
-class ScoreTrophies ScoreDataProperty
+class ClearType BMSPlayerMode ScoreData CourseData TableData PlaySide
+class score.ReplayData score.PlayerData score.PlayerInformation score.ScoreTrophies score.ScoreDataProperty
 class MainStateType PlayConfig
 class song.SongData song.FolderData song.SongInformation song.SongReview song.SongUtils
 class song.ResourceCheck
@@ -46,9 +46,8 @@ package ir
 package video
 package download
 package tool
-class select.PreviewMusicProcessor select.BrewerClient select.BrewerCache select.PreviewTiming
-class CourseDataAccessor LocalTableFile PlayDataAccessor RivalDataAccessor RuleScoreStore TableDataAccessor
-class ScoreDatabaseAccessor ScoreDataLogDatabaseAccessor ScoreLogDatabaseAccessor
+package score
+package table
 
 layer state
 class GameContext MessageBoard skin.SkinOffset
@@ -70,6 +69,6 @@ package launcher
 package preview
 package external
 package stream
-class MainController MainLoader DesktopLauncher IRStartup MessageRenderer
+class MainController MainLoader DesktopLauncher MessageRenderer
 class StartupMonitor WindowModeController
 class diagnostics.MemoryDiagnostics diagnostics.PackagedRuntimeProbe

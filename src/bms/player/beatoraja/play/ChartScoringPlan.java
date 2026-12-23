@@ -12,7 +12,7 @@ public final class ChartScoringPlan {
     public ChartScoringPlan(long seed) { this.seed = seed; }
     public long seed() { return seed; }
 
-    public static java.util.List<bms.player.beatoraja.pattern.PatternModifier> modifiers(bms.player.beatoraja.ReplayData.ChartModifiers settings) {
+    public static java.util.List<bms.player.beatoraja.pattern.PatternModifier> modifiers(bms.player.beatoraja.score.ReplayData.ChartModifiers settings) {
         var mods = new java.util.ArrayList<bms.player.beatoraja.pattern.PatternModifier>();
         if (settings == null) return mods;
         if (settings.scrollMode > 0) mods.add(new bms.player.beatoraja.pattern.ScrollSpeedModifier(

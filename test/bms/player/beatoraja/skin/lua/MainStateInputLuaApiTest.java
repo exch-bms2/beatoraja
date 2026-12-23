@@ -7,6 +7,7 @@ import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.song.SongData;
 import static bms.player.beatoraja.input.KeyboardQueueTestSupport.allocate;
 import static bms.player.beatoraja.input.KeyboardQueueTestSupport.set;

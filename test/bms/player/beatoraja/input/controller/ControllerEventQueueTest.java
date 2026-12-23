@@ -12,7 +12,7 @@ import net.java.games.input.Component;
 import bms.model.Mode;
 import bms.player.beatoraja.PlayModeConfig.ControllerConfig;
 import bms.player.beatoraja.PlayModeConfig.KeyboardConfig;
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.input.controller.JInputControllerCompatibilityTest.FakeDevice;
 
 /** Synthetic native events through the real raw adapter, BM translation, replay log and judge stream. */

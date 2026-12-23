@@ -16,6 +16,8 @@ import bms.player.beatoraja.pattern.RandomLuck;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
+import bms.player.beatoraja.score.PlayerInformation;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.Bar;
 import bms.player.beatoraja.select.bar.DirectoryBar;

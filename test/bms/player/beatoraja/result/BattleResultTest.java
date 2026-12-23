@@ -11,6 +11,8 @@ import bms.player.beatoraja.input.KeyInputLog;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.*;
+import bms.player.beatoraja.score.PlayDataAccessor;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.property.BooleanPropertyFactory;
 

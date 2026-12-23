@@ -11,7 +11,7 @@ import java.util.ResourceBundle;
 import java.util.List;
 
 import bms.player.beatoraja.Config;
-import bms.player.beatoraja.TableDataAccessor;
+import bms.player.beatoraja.table.TableDataAccessor;
 
 import javafx.application.Platform;
 import javafx.beans.property.StringProperty;

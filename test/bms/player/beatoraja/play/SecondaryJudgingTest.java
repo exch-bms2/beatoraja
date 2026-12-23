@@ -7,7 +7,7 @@ import java.util.Objects;
 
 import bms.model.*;
 import bms.player.beatoraja.ClearType;
-import bms.player.beatoraja.PlayDataAccessor.ScoreOutcome;
+import bms.player.beatoraja.score.PlayDataAccessor.ScoreOutcome;
 import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.play.KeyboardJudgeCompatibilityTest.Fixture;

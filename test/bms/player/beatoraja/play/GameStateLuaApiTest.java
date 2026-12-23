@@ -5,6 +5,7 @@ import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.result.*;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.select.*;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;

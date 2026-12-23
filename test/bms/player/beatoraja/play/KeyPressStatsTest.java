@@ -1,8 +1,8 @@
 package bms.player.beatoraja.play;
 
-import bms.player.beatoraja.PlayDataAccessor;
-import bms.player.beatoraja.ScoreDatabaseAccessor;
-import bms.player.beatoraja.ScoreDatabaseAccessor.KeyPressCount;
+import bms.player.beatoraja.score.PlayDataAccessor;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor.KeyPressCount;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 
 import java.nio.file.Files;

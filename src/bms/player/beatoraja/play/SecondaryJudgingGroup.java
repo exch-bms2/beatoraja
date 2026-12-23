@@ -7,8 +7,8 @@ import java.util.logging.Logger;
 
 import bms.model.BMSModel;
 import bms.player.beatoraja.ClearType;
-import bms.player.beatoraja.PlayDataAccessor.ScoreAttempt;
-import bms.player.beatoraja.PlayDataAccessor.ScoreOutcome;
+import bms.player.beatoraja.score.PlayDataAccessor.ScoreAttempt;
+import bms.player.beatoraja.score.PlayDataAccessor.ScoreOutcome;
 import bms.player.beatoraja.PlayerResource;
 import bms.player.beatoraja.PlayerResource.GaugeHistory;
 import bms.player.beatoraja.input.JudgeEventQueue;
@@ -19,10 +19,10 @@ final class SecondaryJudgingGroup {
 
 	record Judgment(Outcome outcome, int passed, int exScore, int maxCombo,
 			List<Integer> judgeCounts, int gaugeType, float gaugeValue, int notes, int minbp, ClearType clear,
-			GaugeHistory gaugeHistory, int nativeScore, int nativeMaxScore, bms.player.beatoraja.PlayDataAccessor.ScoreMetadata metadata, boolean gaugeChanged) {
+			GaugeHistory gaugeHistory, int nativeScore, int nativeMaxScore, bms.player.beatoraja.score.PlayDataAccessor.ScoreMetadata metadata, boolean gaugeChanged) {
 		Judgment(Outcome outcome, int passed, int exScore, int maxCombo, List<Integer> judgeCounts,
 				int gaugeType, float gaugeValue, int notes, int minbp, ClearType clear, GaugeHistory gaugeHistory, int nativeScore, int nativeMaxScore,
-				bms.player.beatoraja.PlayDataAccessor.ScoreMetadata metadata) {
+				bms.player.beatoraja.score.PlayDataAccessor.ScoreMetadata metadata) {
 			this(outcome, passed, exScore, maxCombo, judgeCounts, gaugeType, gaugeValue, notes, minbp, clear, gaugeHistory, nativeScore, nativeMaxScore, metadata, false);
 		}
 		Judgment(Outcome outcome, int passed, int exScore, int maxCombo, List<Integer> judgeCounts,

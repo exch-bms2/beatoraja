@@ -107,7 +107,7 @@
 				<path refid="test.classpath" />
 			</classpath>
 		</java>
-		<java classname="bms.player.beatoraja.CourseDataAccessorTest" fork="true" failonerror="true">
+		<java classname="bms.player.beatoraja.table.CourseDataAccessorTest" fork="true" failonerror="true">
 			<classpath>
 				<pathelement location="${build.test.dest}" />
 				<path refid="test.classpath" />

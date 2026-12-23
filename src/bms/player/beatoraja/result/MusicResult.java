@@ -26,6 +26,10 @@ import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
+import bms.player.beatoraja.score.PlayDataAccessor;
+import bms.player.beatoraja.score.ReplayData;
+import bms.player.beatoraja.score.ScoreDataProperty;
+import bms.player.beatoraja.score.ScoreTrophies;
 
 /**
  * リザルト

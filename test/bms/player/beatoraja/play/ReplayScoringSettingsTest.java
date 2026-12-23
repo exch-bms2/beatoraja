@@ -3,6 +3,7 @@ package bms.player.beatoraja.play;
 import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
+import bms.player.beatoraja.score.ReplayData;
 import com.badlogic.gdx.utils.Json;
 import java.nio.charset.StandardCharsets;
 import java.util.*;

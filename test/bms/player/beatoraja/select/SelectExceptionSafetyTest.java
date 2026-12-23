@@ -15,6 +15,11 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.play.TargetProperty;
+import bms.player.beatoraja.score.PlayerInformation;
+import bms.player.beatoraja.score.RivalDataAccessor;
+import bms.player.beatoraja.score.ScoreDataCache;
+import bms.player.beatoraja.score.ScoreDataProperty;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinImage;
@@ -23,6 +28,7 @@ import bms.player.beatoraja.skin.property.EventFactory;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.stream.command.StreamRequestCommand;
+import bms.player.beatoraja.table.TableDataAccessor;
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 
@@ -309,7 +315,7 @@ public final class SelectExceptionSafetyTest {
 
 	private static void rankingPlayers() throws Exception {
 		var rivals = KeyboardQueueTestSupport.allocate(RivalDataAccessor.class);
-		Class<?> rivalType = Class.forName("bms.player.beatoraja.RivalDataAccessor$RivalData");
+		Class<?> rivalType = Class.forName("bms.player.beatoraja.score.RivalDataAccessor$RivalData");
 		var constructor = rivalType.getDeclaredConstructors()[0];
 		constructor.setAccessible(true);
 		var information = new PlayerInformation();

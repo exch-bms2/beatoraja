@@ -3,6 +3,7 @@ package bms.player.beatoraja;
 import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.player.beatoraja.play.SecondaryScoringRule;
+import bms.player.beatoraja.score.PlayDataAccessor;
 import java.nio.file.Files;
 import java.util.List;
 

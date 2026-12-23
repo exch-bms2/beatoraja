@@ -8,11 +8,14 @@ import bms.player.beatoraja.download.SongDownloadService;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.IRStatus;
 import bms.player.beatoraja.ir.RankingDataCache;
-import bms.player.beatoraja.select.PreviewMusicProcessor;
+import bms.player.beatoraja.score.PlayDataAccessor;
+import bms.player.beatoraja.score.RivalDataAccessor;
+import bms.player.beatoraja.song.preview.PreviewMusicProcessor;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongInformationAccessor;
+import bms.player.beatoraja.table.TableDataAccessor;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
 /**

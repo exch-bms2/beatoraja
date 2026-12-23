@@ -2,7 +2,7 @@ package bms.player.beatoraja.select.bar;
 
 import bms.player.beatoraja.CourseData;
 import bms.player.beatoraja.TableData;
-import bms.player.beatoraja.TableDataAccessor;
+import bms.player.beatoraja.table.TableDataAccessor;
 import bms.player.beatoraja.select.*;
 import bms.player.beatoraja.song.SongData;
 

@@ -4,6 +4,7 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.result.*;
+import bms.player.beatoraja.score.ScoreDataProperty;
 import bms.player.beatoraja.select.*;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.*;

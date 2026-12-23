@@ -7,7 +7,7 @@ import bms.player.beatoraja.input.KeyInputLog;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.atomic.AtomicReference;
 
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 import com.badlogic.gdx.utils.Json;
 
 public final class KeyboardEventQueueTest {

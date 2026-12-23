@@ -19,6 +19,7 @@ import bms.player.beatoraja.select.ModeFilter;
 import bms.player.beatoraja.skin.SkinType;
 
 import bms.model.Mode;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.util.SafeFiles;
 import bms.player.beatoraja.util.Validatable;
 

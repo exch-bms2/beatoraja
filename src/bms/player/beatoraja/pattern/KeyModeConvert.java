@@ -1,7 +1,7 @@
 package bms.player.beatoraja.pattern;
 
 import bms.model.Mode;
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.pattern.PatternModifier.AssistLevel;
 
 /**

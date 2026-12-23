@@ -2,7 +2,7 @@ package bms.player.beatoraja.pattern;
 
 import bms.model.*;
 import bms.player.beatoraja.PlayerConfig;
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.pattern.KeyModeConvert.Setting;
 import bms.player.beatoraja.pattern.PatternModifier.AssistLevel;
 import com.badlogic.gdx.utils.Json;

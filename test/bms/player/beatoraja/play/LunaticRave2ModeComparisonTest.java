@@ -7,7 +7,7 @@ import bms.model.Mode;
 import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.Config;
-import bms.player.beatoraja.PlayDataAccessor;
+import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.TestFiles;
 
 import java.nio.file.Files;

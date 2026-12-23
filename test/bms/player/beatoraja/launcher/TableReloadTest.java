@@ -9,7 +9,7 @@ import java.util.List;
 import com.sun.net.httpserver.HttpServer;
 
 import bms.player.beatoraja.TableData;
-import bms.player.beatoraja.TableDataAccessor;
+import bms.player.beatoraja.table.TableDataAccessor;
 import bms.player.beatoraja.TestFiles;
 import bms.player.beatoraja.song.SongData;
 

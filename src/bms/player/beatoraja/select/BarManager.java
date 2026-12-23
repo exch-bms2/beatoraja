@@ -21,15 +21,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.CourseData.CourseDataConstraint;
 import bms.player.beatoraja.CourseData.TrophyData;
-import bms.player.beatoraja.external.BMSSearchAccessor;
+import bms.player.beatoraja.table.BMSSearchAccessor;
 import bms.player.beatoraja.ir.IRChartData;
 import bms.player.beatoraja.ir.IRCourseData;
 import bms.player.beatoraja.ir.IRTableData;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.select.bar.ExecutableBar.RandomFolder;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
+import bms.player.beatoraja.score.ScoreDataCache;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongInformationAccessor;
+import bms.player.beatoraja.table.CourseDataAccessor;
+import bms.player.beatoraja.table.LocalTableFile;
+import bms.player.beatoraja.table.TableDataAccessor;
 
 /**
  * 楽曲バー管理用クラス

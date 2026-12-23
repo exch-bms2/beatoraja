@@ -10,7 +10,7 @@ import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import bms.player.beatoraja.external.ScoreDataImporter;
+import bms.player.beatoraja.score.ScoreDataImporter;
 
 import bms.model.Mode;
 import bms.player.beatoraja.*;
@@ -19,7 +19,9 @@ import bms.player.beatoraja.input.controller.ControllerBackend;
 import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.play.TargetProperty;
+import bms.player.beatoraja.score.ScoreDatabaseAccessor;
 import bms.player.beatoraja.song.*;
+import bms.player.beatoraja.table.LocalTableFile;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;

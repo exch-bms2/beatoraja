@@ -2,7 +2,7 @@ package bms.player.beatoraja.input.keyboard;
 
 import bms.player.beatoraja.PlayModeConfig.KeyboardConfig;
 import bms.player.beatoraja.PlayerConfig;
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.input.KeyboardJudgeQueue;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.input.PollingLwjgl3Input;

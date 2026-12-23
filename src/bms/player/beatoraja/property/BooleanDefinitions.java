@@ -22,6 +22,7 @@ import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.config.KeyConfiguration;
+import bms.player.beatoraja.score.ScoreDataProperty;
 import bms.player.beatoraja.song.SongData;
 
 import java.util.function.Predicate;

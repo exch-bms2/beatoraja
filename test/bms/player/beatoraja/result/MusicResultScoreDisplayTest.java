@@ -19,6 +19,7 @@ import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.GaugeProperty;
 import bms.player.beatoraja.play.GrooveGauge;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.skin.property.FloatPropertyFactory;
 import bms.player.beatoraja.skin.property.BooleanPropertyFactory;
 import bms.player.beatoraja.skin.property.IntegerPropertyFactory;

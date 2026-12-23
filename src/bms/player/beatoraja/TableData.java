@@ -144,7 +144,7 @@ public class TableData implements Validatable {
 		}
 	}
 
-	static String toJson(TableData td) {
+	public static String toJson(TableData td) {
 		Json json = new Json();
 		json.setElementType(TableData.class, "folder", ArrayList.class);
 		json.setElementType(TableData.TableFolder.class, "songs", ArrayList.class);

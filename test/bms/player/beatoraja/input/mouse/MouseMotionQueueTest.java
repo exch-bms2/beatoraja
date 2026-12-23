@@ -15,7 +15,7 @@ import com.badlogic.gdx.utils.Json;
 import bms.model.Mode;
 import bms.player.beatoraja.PlayModeConfig.KeyboardConfig;
 import bms.player.beatoraja.PlayModeConfig.MouseScratchConfig;
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 
 /** Real scratch converters and judgment/replay streams, using sampled positions rather than hardware. */
 public final class MouseMotionQueueTest {

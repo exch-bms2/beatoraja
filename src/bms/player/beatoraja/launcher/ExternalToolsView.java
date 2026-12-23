@@ -2,7 +2,7 @@ package bms.player.beatoraja.launcher;
 
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.util.DesktopActions;
-import bms.player.beatoraja.select.BrewerCache;
+import bms.player.beatoraja.song.preview.BrewerCache;
 import bms.player.beatoraja.tool.ExternalToolManager;
 import bms.player.beatoraja.tool.ToolRegistry;
 import bms.player.beatoraja.tool.ToolRegistry.*;

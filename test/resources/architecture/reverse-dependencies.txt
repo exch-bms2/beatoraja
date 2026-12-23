@@ -12,8 +12,6 @@ PlayerConfig -> ir.IRConnectionManager
 PlayerResource -> play.PrimaryScoringSelection
 PlayerResource -> play.ScoringEligibility
 PlayerResource -> play.bga.BGAProcessor
-RivalDataAccessor -> external.ScoreDataImporter
-RivalDataAccessor -> select.ScoreDataCache
 TimerManager -> skin.Skin
 TimerManager -> skin.SkinProperty
 config.SkinConfiguration -> preview.PreviewContext
@@ -24,4 +22,3 @@ ir.FavoriteReviewOverlay -> MainState
 ir.FavoriteReviewOverlay -> result.MusicResult
 ir.FavoriteReviewOverlay -> skin.SystemFontFactory
 select.BarManager -> MainLoader
-select.BarManager -> external.BMSSearchAccessor

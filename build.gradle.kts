@@ -268,7 +268,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.property.FavoriteEventTest",
     "bms.player.beatoraja.ir.IRFavoriteTest",
     "bms.player.beatoraja.select.bar.RandomFolderFilterTest",
-    "bms.player.beatoraja.RivalDataAccessorTest",
+    "bms.player.beatoraja.score.RivalDataAccessorTest",
     "bms.player.beatoraja.skin.FontCoverageTest",
     "bms.player.beatoraja.skin.FontSnapshotIdentityTest",
     "bms.player.beatoraja.skin.FontSessionPageSizeTest",
@@ -296,7 +296,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.external.obs.ObsWebSocketTest",
     "bms.player.beatoraja.external.obs.ObsConfigCompatibilityTest",
     "bms.player.beatoraja.BmsRootConfigTest",
-    "bms.player.beatoraja.LocalTableFileTest",
+    "bms.player.beatoraja.table.LocalTableFileTest",
     "bms.player.beatoraja.launcher.TableReloadTest",
     "bms.player.beatoraja.play.KeySoundProcessorTest",
     "bms.player.beatoraja.play.IRNextTargetTest",
@@ -311,7 +311,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.audio.TimeStretchProcessorTest",
     "bms.player.beatoraja.play.PracticeJudgeRankTest",
     "bms.player.beatoraja.config.BrokenSkinHeaderTest",
-    "bms.player.beatoraja.external.BMSSearchAccessorTest",
+    "bms.player.beatoraja.table.BMSSearchAccessorTest",
     "bms.player.beatoraja.skin.OverlongChartTest",
     "bms.player.beatoraja.build.LayerDependencyTest",
     "bms.player.beatoraja.build.CommonsCompatibilityTest",
@@ -320,7 +320,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.ir.IsolatedIRConnectionTest",
     "bms.player.beatoraja.ir.IRReviewSyncTest",
     "bms.player.beatoraja.select.IRTableLoaderTest",
-    "bms.player.beatoraja.select.PreviewMusicProcessorTest",
+    "bms.player.beatoraja.song.preview.PreviewMusicProcessorTest",
     "bms.player.beatoraja.result.IRSubmissionRetryTest",
     "bms.player.beatoraja.build.PackagedGameFixtureTest",
     "bms.player.beatoraja.build.GlTestDiagnosticsTest",
@@ -395,7 +395,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.lua.ScoringLuaApiTest",
     "bms.player.beatoraja.result.PrimaryResultPersistenceTest",
     "bms.player.beatoraja.result.ReplayLogPersistenceTest",
-    "bms.player.beatoraja.AngolmoisScoreDatabaseTest",
+    "bms.player.beatoraja.score.AngolmoisScoreDatabaseTest",
     "bms.player.beatoraja.play.LunaticRave2LongNoteComparisonTest",
     "bms.player.beatoraja.play.LunaticRave2MineComparisonTest",
     "bms.player.beatoraja.play.LunaticRave2NoteTimesTest",
@@ -404,7 +404,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.play.SecondaryJudgingTest",
     "bms.player.beatoraja.play.PulsusComparisonTest",
     "bms.player.beatoraja.play.Nanasi1552ComparisonTest",
-    "bms.player.beatoraja.LunaticRave2ScoreDatabaseTest",
+    "bms.player.beatoraja.score.LunaticRave2ScoreDatabaseTest",
     "bms.player.beatoraja.input.keyboard.KeyboardEventQueueTest",
     "bms.player.beatoraja.input.keyboard.KeyboardTimingTraceTest",
     "bms.player.beatoraja.input.keyboard.SelectShortcutTest",
@@ -417,12 +417,13 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.util.DesktopActionsTest",
     "bms.player.beatoraja.util.ResourcePoolTest",
     "bms.player.beatoraja.InputDataValidationTest",
+    "bms.player.beatoraja.score.ReplayFileTest",
     "bms.player.beatoraja.Lwjgl3MigrationTest",
     "bms.player.beatoraja.diagnostics.DistributionDiagnosticsTest",
     "bms.player.beatoraja.diagnostics.StartupDiagnosticsTest",
-    "bms.player.beatoraja.IRStartupTest",
+    "bms.player.beatoraja.ir.IRStartupTest",
     "bms.player.beatoraja.TwitterIntegrationRemovalTest",
-    "bms.player.beatoraja.CourseDataAccessorTest",
+    "bms.player.beatoraja.table.CourseDataAccessorTest",
     "bms.player.beatoraja.play.PracticeConfigurationTest",
     "bms.player.beatoraja.play.PlayTimeTrackerTest",
     "bms.player.beatoraja.ir.IRScorePlaytimeTest",
@@ -529,7 +530,7 @@ tasks.register<JavaExec>("brewerIntegrationTest") {
     description = "Exercise the real preview tool (-PbrewerHome=/path/to/bmsbrewer)."
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("bms.player.beatoraja.select.BrewerIntegrationTest")
+    mainClass.set("bms.player.beatoraja.song.preview.BrewerIntegrationTest")
     systemProperty("java.awt.headless", "true")
     val home = providers.gradleProperty("brewerHome")
     doFirst { args(home.orNull ?: error("Specify -PbrewerHome=/path/to/bmsbrewer")) }
@@ -1364,7 +1365,7 @@ tasks.register<JavaExec>("externalToolsIntegrationTest") {
     description = "Test both tools together using distribution ZIPs, local HTTP and isolated host data."
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("bms.player.beatoraja.select.ExternalToolsIntegrationTest")
+    mainClass.set("bms.player.beatoraja.song.preview.ExternalToolsIntegrationTest")
     systemProperty("java.awt.headless", "true")
     configureExternalTools()
     if (providers.gradleProperty("externalToolsLegacy").getOrElse("false").toBoolean()) {

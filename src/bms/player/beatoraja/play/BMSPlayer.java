@@ -21,6 +21,8 @@ import bms.player.beatoraja.pattern.*;
 import bms.player.beatoraja.pattern.LaneShuffleModifier.*;
 import bms.player.beatoraja.play.PracticeConfiguration.PracticeProperty;
 import bms.player.beatoraja.play.bga.BGAProcessor;
+import bms.player.beatoraja.score.ReplayData;
+import bms.player.beatoraja.score.ScoreTrophies;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinCatalog;

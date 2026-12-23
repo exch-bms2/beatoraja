@@ -4,6 +4,7 @@ import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
+import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.property.*;

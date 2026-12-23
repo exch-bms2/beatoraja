@@ -51,6 +51,7 @@ import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongUtils;
 import bms.player.beatoraja.input.controller.ControllerManagers;
+import bms.player.beatoraja.ir.IRStartup;
 import bms.player.beatoraja.util.Lwjgl3GameApplication;
 import jdk.jfr.StackTrace;
 

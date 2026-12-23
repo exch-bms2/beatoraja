@@ -7,6 +7,7 @@ import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.PlayModeConfig.*;
+import bms.player.beatoraja.score.ReplayData;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.controllers.Controllers;
 import com.badlogic.gdx.utils.Json;

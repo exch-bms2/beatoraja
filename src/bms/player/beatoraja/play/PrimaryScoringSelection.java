@@ -5,7 +5,7 @@ import bms.model.LongNote;
 import bms.model.Mode;
 import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.PlayerResource;
-import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.score.ReplayData;
 
 /** Frozen before play. The effective rule owns note consumption, sound, gauges and closure for the whole song. */
 public record PrimaryScoringSelection(SecondaryScoringRule requested, SecondaryScoringRule effective, String reason) {
