@@ -1,7 +1,7 @@
-package bms.player.beatoraja.skin.json;
+package bms.player.beatoraja.config;
 
-import bms.player.beatoraja.config.KeyConfigurationSkin;
 import bms.player.beatoraja.skin.SkinHeader;
+import bms.player.beatoraja.skin.json.*;
 
 public class JsonKeyConfigurationSkinObjectLoader extends JsonSkinObjectLoader<KeyConfigurationSkin> {
 

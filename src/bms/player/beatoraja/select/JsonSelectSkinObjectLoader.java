@@ -1,15 +1,13 @@
-package bms.player.beatoraja.skin.json;
+package bms.player.beatoraja.select;
 
 import java.nio.file.Path;
 
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
-import bms.player.beatoraja.select.MusicSelectSkin;
-import bms.player.beatoraja.select.SkinBar;
-import bms.player.beatoraja.select.SkinDistributionGraph;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.property.TimerProperty;
+import bms.player.beatoraja.skin.json.*;
 
 /**
  * JSONセレクトスキンオブジェクトローダー

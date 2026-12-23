@@ -1,7 +1,7 @@
-package bms.player.beatoraja.skin.json;
+package bms.player.beatoraja.result;
 
-import bms.player.beatoraja.result.CourseResultSkin;
 import bms.player.beatoraja.skin.SkinHeader;
+import bms.player.beatoraja.skin.json.*;
 
 public class JsonCourseResultSkinObjectLoader extends JsonSkinObjectLoader<CourseResultSkin> {
 

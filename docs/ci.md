@@ -44,6 +44,9 @@ skins can use with `test/resources/skin/property-names.tsv`: which can be writte
 an option is decided once at load. Existing skins depend on every line, so never change or delete one.
 After adding a property, run the class with that path as its argument and check that lines were only added.
 
+Each screen's package loads its own skins: `ScreenSkinLoaders` implementations listed in `src/META-INF/services`.
+`regressionScreenSkinLoadersTest` pins the loader of every skin type.
+
 ## Separate Linux X11 IME job
 
 This independent job never changes the ordinary Linux ZIP. It installs the

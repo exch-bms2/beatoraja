@@ -1,12 +1,12 @@
-package bms.player.beatoraja.skin.lr2;
+package bms.player.beatoraja.select;
 
 import java.io.IOException;
 
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.Resolution;
-import bms.player.beatoraja.select.*;
 import bms.player.beatoraja.skin.*;
+import bms.player.beatoraja.skin.lr2.*;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Rectangle;

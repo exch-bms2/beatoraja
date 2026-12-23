@@ -333,17 +333,7 @@ public class JSONSkinLoader extends SkinLoader {
 			bitmapSourceMap = new HashMap<>();
 			fontSourceMap = new HashMap<>();
 
-			final JsonSkinObjectLoader objectLoader = switch(type) {
-				case MUSIC_SELECT ->  new JsonSelectSkinObjectLoader(this);
-				case PLAY_5KEYS, PLAY_7KEYS, PLAY_9KEYS, PLAY_10KEYS, PLAY_14KEYS, PLAY_24KEYS, PLAY_24KEYS_DOUBLE,
-					PLAY_5KEYS_BATTLE, PLAY_7KEYS_BATTLE, PLAY_9KEYS_BATTLE, PLAY_24KEYS_BATTLE ->  new JsonPlaySkinObjectLoader(this);
-				case DECIDE -> new JsonDecideSkinObjectLoader(this);
-				case RESULT -> new JsonResultSkinObjectLoader(this);
-				case COURSE_RESULT -> new JsonCourseResultSkinObjectLoader(this);
-				case SKIN_SELECT -> new JsonSkinConfigurationSkinObjectLoader(this);
-				case KEY_CONFIG -> new JsonKeyConfigurationSkinObjectLoader(this);
-				default -> new JsonKeyConfigurationSkinObjectLoader(this);
-			};
+			final JsonSkinObjectLoader objectLoader = ScreenSkinLoaders.of(type).createJsonLoader(type, this);
 			
 			header.setSourceResolution(src);
 			header.setDestinationResolution(dstr);

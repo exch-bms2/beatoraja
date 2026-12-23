@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin.lr2;
+package bms.player.beatoraja.play;
 
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
@@ -14,9 +14,9 @@ import com.badlogic.gdx.utils.*;
 
 import bms.model.Mode;
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinObject.SkinObjectDestination;
+import bms.player.beatoraja.skin.lr2.*;
 
 /**
  * LR2プレイスキンローダー
@@ -999,37 +999,37 @@ public class LR2PlaySkinLoader extends LR2SkinCSVLoader<PlaySkin> {
 		}
 		return -1;
 	}
-}
 
-enum PlayCommand implements LR2SkinLoader.Command<LR2PlaySkinLoader> {
-	CLOSE ((loader, str) -> {
-		loader.skin.setClose(Integer.parseInt(str[1]));
-	}),
-	PLAYSTART ((loader, str) -> {
-		loader.skin.setPlaystart(Integer.parseInt(str[1]));
-	}),
-	LOADSTART ((loader, str) -> {
-		loader.skin.setLoadstart(Integer.parseInt(str[1]));
-	}),
-	LOADEND ((loader, str) -> {
-		loader.skin.setLoadend(Integer.parseInt(str[1]));
-	}),
-	/**
-	 * BATTLE で 1P と 2P を入れ替える。1P の入力でスキンの 2P 側のレーンを、2P の入力で 1P 側のレーンをプレイする
-	 */
-	FLIPSIDE ((loader, str) -> {
-		loader.skin.setFlipSide(true);
-	})
-	;
+	private enum PlayCommand implements LR2SkinLoader.Command<LR2PlaySkinLoader> {
+		CLOSE ((loader, str) -> {
+			loader.skin.setClose(Integer.parseInt(str[1]));
+		}),
+		PLAYSTART ((loader, str) -> {
+			loader.skin.setPlaystart(Integer.parseInt(str[1]));
+		}),
+		LOADSTART ((loader, str) -> {
+			loader.skin.setLoadstart(Integer.parseInt(str[1]));
+		}),
+		LOADEND ((loader, str) -> {
+			loader.skin.setLoadend(Integer.parseInt(str[1]));
+		}),
+		/**
+		 * BATTLE で 1P と 2P を入れ替える。1P の入力でスキンの 2P 側のレーンを、2P の入力で 1P 側のレーンをプレイする
+		 */
+		FLIPSIDE ((loader, str) -> {
+			loader.skin.setFlipSide(true);
+		})
+		;
 
-	
-	public final BiConsumer<LR2PlaySkinLoader, String[]> function;
+		
+		public final BiConsumer<LR2PlaySkinLoader, String[]> function;
 
-	private PlayCommand(BiConsumer<LR2PlaySkinLoader, String[]> function) {
-		this.function = function;
-	}
+		private PlayCommand(BiConsumer<LR2PlaySkinLoader, String[]> function) {
+			this.function = function;
+		}
 
-	public void execute(LR2PlaySkinLoader loader, String[] str) {
-		function.accept(loader, str);
+		public void execute(LR2PlaySkinLoader loader, String[] str) {
+			function.accept(loader, str);
+		}
 	}
 }

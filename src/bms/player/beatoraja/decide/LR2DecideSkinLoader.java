@@ -1,12 +1,12 @@
-package bms.player.beatoraja.skin.lr2;
+package bms.player.beatoraja.decide;
 
 import java.io.IOException;
 
 import com.badlogic.gdx.utils.IntIntMap;
 
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.decide.MusicDecideSkin;
 import bms.player.beatoraja.skin.SkinHeader;
+import bms.player.beatoraja.skin.lr2.*;
 
 /**
  * LR2ディサイドスキンローダー

@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.lr2;
 
+import bms.player.beatoraja.play.LR2PlaySkinLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import bms.player.beatoraja.*;

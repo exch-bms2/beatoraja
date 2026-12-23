@@ -44,8 +44,8 @@ import com.badlogic.gdx.utils.ObjectMap;
 public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 	private static final Charset MS932 = Charset.forName("MS932");
 
-	Array<Object> imagelist = new Array<>();
-	Array<SkinTextImage.SkinTextImageSource> fontlist = new Array<>();
+	protected Array<Object> imagelist = new Array<>();
+	protected Array<SkinTextImage.SkinTextImageSource> fontlist = new Array<>();
 
 	/**
 	 * スキンの元サイズ
@@ -55,12 +55,12 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 	 * 描画サイズ
 	 */
 	public final Resolution dst;
-	boolean usecim;
-	String skinpath;
+	protected boolean usecim;
+	protected String skinpath;
 
 	protected S skin;
 
-	ObjectMap<String, String> filemap = new ObjectMap<>();
+	protected ObjectMap<String, String> filemap = new ObjectMap<>();
 
 	private MainState state;
 
@@ -786,7 +786,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 	SkinNumber num = null;
 	SkinText text = null;
 	String line = null;
-	SkinImage PMcharaPart = null;
+	protected SkinImage PMcharaPart = null;
 
 	SkinGauge gauger = null;
 	int groovex = 0;
@@ -795,7 +795,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 
 	Array<Object> imagesetarray = new Array<>();
 
-	int stretch = -1;
+	protected int stretch = -1;
 
 	protected void loadSkin0(Skin skin, Path f, MainState state, IntIntMap option) throws IOException {
 
@@ -896,16 +896,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 	 * @return 対応するLR2SkinCSVLoader。存在しない場合はnull
 	 */
 	public static LR2SkinCSVLoader<?> getSkinLoader(SkinType type, Resolution src, Config c) {
-		return switch(type) {
-			case MUSIC_SELECT -> new LR2SelectSkinLoader(src, c);
-			case DECIDE -> new LR2DecideSkinLoader(src, c);
-			case PLAY_5KEYS, PLAY_7KEYS, PLAY_9KEYS, PLAY_10KEYS, PLAY_14KEYS, PLAY_5KEYS_BATTLE, PLAY_7KEYS_BATTLE -> new LR2PlaySkinLoader(type, src, c);
-			case RESULT -> new LR2ResultSkinLoader(src, c);
-			case COURSE_RESULT -> new LR2CourseResultSkinLoader(src, c);
-			case SKIN_SELECT -> new LR2SkinSelectSkinLoader(src, c);
-			case KEY_CONFIG -> new LR2KeyConfigSkinLoader(src, c);
-			default -> null;
-		};
+		return ScreenSkinLoaders.of(type).createLr2Loader(type, src, c);
 	}
 }
 

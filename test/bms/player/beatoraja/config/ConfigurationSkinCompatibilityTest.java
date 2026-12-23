@@ -573,7 +573,7 @@ public final class ConfigurationSkinCompatibilityTest {
             config.setResolution(Resolution.SD);
             var headers = new bms.player.beatoraja.skin.lr2.LR2SkinHeaderLoader(config);
             var header = headers.loadSkin(csv, view, new SkinConfig.Property());
-            var loader = new bms.player.beatoraja.skin.lr2.LR2KeyConfigSkinLoader(header.getResolution(), config);
+            var loader = new LR2KeyConfigSkinLoader(header.getResolution(), config);
             header.setSourceResolution(Resolution.SD);
             header.setDestinationResolution(Resolution.SD);
             KeyConfigurationSkin skin = loader.loadSkin(view, header, headers.getOption());

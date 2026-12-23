@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin.lr2;
+package bms.player.beatoraja.config;
 
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;

@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.json;
 
+import bms.player.beatoraja.Resolution;
 import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.play.SkinGauge;
 import bms.player.beatoraja.result.SkinGaugeGraphObject;
@@ -40,6 +41,19 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 	}
 	
 	public abstract S getSkin(SkinHeader header);
+
+	/** スキンを表示する解像度 */
+	protected final Resolution getDestinationResolution() {
+		return loader.dstr;
+	}
+
+	protected final boolean isUseCim() {
+		return loader.usecim;
+	}
+
+	protected final int getBgaExpand() {
+		return loader.bgaExpand;
+	}
 	
 	public SkinObject loadSkinObject(S skin, JsonSkin.Skin sk, JsonSkin.Destination dst, Path p) {
 		SkinObject obj = null;

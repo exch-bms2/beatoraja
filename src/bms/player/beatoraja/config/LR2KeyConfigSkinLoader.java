@@ -1,13 +1,13 @@
-package bms.player.beatoraja.skin.lr2;
+package bms.player.beatoraja.config;
 
 import java.io.IOException;
 
 import com.badlogic.gdx.utils.IntIntMap;
 
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.config.KeyConfigurationSkin;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinObject;
+import bms.player.beatoraja.skin.lr2.*;
 
 /**
  * LR2キーコンフィグスキンローダー

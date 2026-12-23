@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin.json;
+package bms.player.beatoraja.play;
 
 import static bms.player.beatoraja.skin.SkinProperty.OFFSET_HIDDEN_COVER;
 import static bms.player.beatoraja.skin.SkinProperty.OFFSET_LIFT;
@@ -11,9 +11,9 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Rectangle;
 
-import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.json.*;
 
 public class JsonPlaySkinObjectLoader extends JsonSkinObjectLoader<PlaySkin> {
 
@@ -80,8 +80,8 @@ public class JsonPlaySkinObjectLoader extends JsonSkinObjectLoader<PlaySkin> {
 			float[] scale = new float[region.length];
 			int[] dstnote2 = new int[region.length];
 			Arrays.fill(dstnote2,  Integer.MIN_VALUE);
-			float dx = (float)loader.dstr.width / sk.w;
-			float dy = (float)loader.dstr.height / sk.h;
+			float dx = (float)getDestinationResolution().width / sk.w;
+			float dy = (float)getDestinationResolution().height / sk.h;
 			for (int i = 0; i < region.length; i++) {
 				JsonSkin.Animation dest = sk.note.dst[i];
 				region[i] = new Rectangle(dest.x * dx, dest.y * dy, dest.w * dx, dest.h * dy);
@@ -220,7 +220,7 @@ public class JsonPlaySkinObjectLoader extends JsonSkinObjectLoader<PlaySkin> {
 		}
 		// bga (playskin only)
 		if (sk.bga != null && dst.id.equals(sk.bga.id)) {
-			return new SkinBGA(loader.bgaExpand);
+			return new SkinBGA(getBgaExpand());
 		}
 		// judge (playskin only)
 		for (JsonSkin.Judge judge : sk.judge) {
@@ -305,15 +305,15 @@ public class JsonPlaySkinObjectLoader extends JsonSkinObjectLoader<PlaySkin> {
 						else option[i] = 0;
 					}
 					if(chara.type == 0) {
-						obj = new PomyuCharaLoader(skin).load(loader.usecim, imagefile, chara.type, color,
+						obj = new PomyuCharaLoader(skin).load(isUseCim(), imagefile, chara.type, color,
 								dst.dst[0].x, dst.dst[0].y, dst.dst[0].w, dst.dst[0].h,
 								side, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, dst.offset);
 					} else if(chara.type >= 1 && chara.type <= 5) {
-						obj = new PomyuCharaLoader(skin).load(loader.usecim, imagefile, chara.type, color,
+						obj = new PomyuCharaLoader(skin).load(isUseCim(), imagefile, chara.type, color,
 								Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE,
 								Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE);
 					} else if(chara.type >= 6 && chara.type <= 15) {
-						obj = new PomyuCharaLoader(skin).load(loader.usecim, imagefile, chara.type, color,
+						obj = new PomyuCharaLoader(skin).load(isUseCim(), imagefile, chara.type, color,
 								dst.dst[0].x, dst.dst[0].y, dst.dst[0].w, dst.dst[0].h,
 								Integer.MIN_VALUE, dst.timer, option[0], option[1], option[2], dst.offset);
 					}
