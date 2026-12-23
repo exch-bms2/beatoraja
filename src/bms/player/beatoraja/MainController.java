@@ -36,8 +36,6 @@ import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 import bms.player.beatoraja.input.PollingLwjgl3Input;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.play.BMSPlayer;
-import bms.player.beatoraja.play.skin.PlaySkin;
-import bms.player.beatoraja.play.skin.SkinAdjustmentOverlay;
 import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
@@ -56,7 +54,6 @@ import bms.player.beatoraja.stream.StreamController;
 import bms.player.beatoraja.download.DownloaderManifest;
 import bms.player.beatoraja.download.SongDownloadService;
 import bms.player.beatoraja.ir.IRStartup;
-import bms.player.beatoraja.result.FavoriteReviewOverlay;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.score.RivalDataAccessor;
 import bms.player.beatoraja.table.TableDataAccessor;
@@ -83,7 +80,6 @@ public final class MainController implements GameContext {
 	private long mouseMovedTime;
 
 	private BMSPlayer bmsplayer;
-	private SkinAdjustmentOverlay skinAdjustment;
 	private MusicDecide decide;
 	private MusicSelector selector;
 	private final PreviewMusicProcessor.GameSession previewSession = new PreviewMusicProcessor.GameSession();
@@ -120,7 +116,7 @@ public final class MainController implements GameContext {
 	private IRStatus[] ir;
 	private final IRReviewSync reviewSync;
 	private final IRFavoriteSync favoriteSync;
-	private FavoriteReviewOverlay favoriteOverlay;
+	private ScreenOverlays overlays;
 
 	private RivalDataAccessor rivals = new RivalDataAccessor();
 
@@ -362,7 +358,7 @@ public final class MainController implements GameContext {
 		final boolean stateChanged = newState != null && current != newState;
 		if (stateChanged) {
 			bms.player.beatoraja.skin.lua.LuaCallDiagnostics.stateChanging();
-			finishSkinAdjustment(false);
+			overlays.finishSkinAdjustment(current, false);
 			if(current != null) {
 				current.shutdown();
 				current.setSkin(null);
@@ -383,7 +379,7 @@ public final class MainController implements GameContext {
 			current.prepare();
 			updateMainStateListener(0);
 		}
-		updateInputProcessor();
+		overlays.updateInputProcessor(current);
 		if (stateChanged) memoryDiagnostics.transitionComplete(this, current.type.name(), transitionStart);
 	}
 
@@ -417,53 +413,6 @@ public final class MainController implements GameContext {
 			return "コースリプレイはここまでです";
 		}
 		return null;
-	}
-
-	private void updateInputProcessor() {
-		if (favoriteOverlay != null) {
-			Gdx.input.setInputProcessor(favoriteOverlay.stage());
-		} else if (skinAdjustment != null) {
-			Gdx.input.setInputProcessor(skinAdjustment.stage());
-		} else if (current.getStage() != null) {
-			Gdx.input.setInputProcessor(new InputMultiplexer(input.getSkinMouseInput(), current.getStage(), input.getKeyBoardInputProcesseor()));
-		} else {
-			Gdx.input.setInputProcessor(new InputMultiplexer(input.getSkinMouseInput(), input.getKeyBoardInputProcesseor()));
-		}
-	}
-
-	private void finishSkinAdjustment(boolean save) {
-		if (skinAdjustment == null) return;
-		var overlay = skinAdjustment;
-		skinAdjustment = null;
-		try {
-			overlay.finish(save);
-			if (save) PlayerConfig.write(config.getPlayerpath(), player);
-		} finally {
-			releaseSkinAdjustment(overlay);
-		}
-	}
-
-	private void releaseSkinAdjustment(SkinAdjustmentOverlay overlay) {
-		input.setOverlayInput(false);
-		updateInputProcessor();
-		mouseMovedTime = System.currentTimeMillis();
-		overlay.dispose();
-	}
-
-	private void applySkinAdjustmentPreview() {
-		var overlay = skinAdjustment;
-		var target = overlay.previewSkin();
-		if (!(current instanceof BMSPlayer play) || !play.canPreviewSkin()
-				|| !play.applySkinPreview(target, target == null ? overlay.previewProperties() : null)) {
-			overlay.previewFailed();
-			return;
-		}
-		skinAdjustment = null;
-		try {
-			PlayerConfig.write(config.getPlayerpath(), player);
-		} finally {
-			releaseSkinAdjustment(overlay);
-		}
 	}
 
 	@Override
@@ -504,6 +453,7 @@ public final class MainController implements GameContext {
 			input = new BMSPlayerInputProcessor(config, player);
 			timing.outcome(StartupDiagnostics.Outcome.OK);
 		}
+		createOverlays();
 		bms.player.beatoraja.input.text.ime.WindowsGameplayIme.install();
 		switch(config.getAudioConfig().getDriver()) {
 		case OpenAL:
@@ -572,6 +522,11 @@ public final class MainController implements GameContext {
 		}
 	}
 
+	private void createOverlays() {
+		overlays = new ScreenOverlays(config, player, input, favoriteSync, this::getOffset, this::getReviewLnMode,
+				() -> mouseMovedTime = System.currentTimeMillis());
+	}
+
 	private long prevtime;
 
 	private final StringBuilder message = new StringBuilder();
@@ -582,19 +537,9 @@ public final class MainController implements GameContext {
 	}
 
 	public void render() {
-		if (favoriteOverlay != null && favoriteOverlay.owner() != current) closeFavoriteReview();
+		overlays.closeFavoriteReviewOfOthers(current);
 		if (windowMode != null && windowMode.isSwitching()) return;
-		final boolean toggleAdjustment = current instanceof BMSPlayer
-				&& input.getKeyBoardInputProcesseor().isOverlayTogglePressed();
-		final boolean adjustmentWasOpen = skinAdjustment != null;
-		if (!adjustmentWasOpen && toggleAdjustment && current instanceof BMSPlayer play && play.canAdjustSkin()
-				&& (play.getStage() == null || play.getStage().getKeyboardFocus() == null)) {
-			skinAdjustment = new SkinAdjustmentOverlay((PlaySkin) play.getSkin(), this::getOffset, config.getSystemfontpath(),
-					play.canPreviewSkin(), play::previewSkinChoices);
-			input.setOverlayInput(true);
-			updateInputProcessor();
-			if (Gdx.input.isCursorCatched()) Gdx.input.setCursorCatched(false);
-		}
+		overlays.beginFrame(current);
 //		input.poll();
 		input.beginSkinInputFrame();
 		timer.update();
@@ -705,28 +650,7 @@ public final class MainController implements GameContext {
 
 		updates.showDownloads();
 
-		if (favoriteOverlay != null) {
-			if (favoriteOverlay.owner() != current || favoriteOverlay.closeRequested() || Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE))
-				closeFavoriteReview();
-			else favoriteOverlay.draw();
-			return;
-		}
-		if (input.isActivated(KeyboardShortcut.OPEN_REVIEW_REACTIONS)
-				&& (current.getStage() == null || current.getStage().getKeyboardFocus() == null)) {
-			openFavoriteReview();
-			if (favoriteOverlay != null) return;
-		}
-		if (skinAdjustment != null) {
-			Boolean save = skinAdjustment.saveRequested();
-			if (save != null || (adjustmentWasOpen && toggleAdjustment) || Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE))
-				finishSkinAdjustment(Boolean.TRUE.equals(save));
-			else {
-				if (skinAdjustment.takePreviewRequest()) applySkinAdjustmentPreview();
-				if (skinAdjustment != null) skinAdjustment.draw();
-			}
-			return;
-		}
-		if (adjustmentWasOpen) return;
+		if (overlays.render(current)) return;
 		final long time = System.currentTimeMillis();
 		if(time > prevtime) {
 		    prevtime = time;
@@ -815,9 +739,9 @@ public final class MainController implements GameContext {
 		updates.stop();
 		bms.player.beatoraja.skin.lua.LuaCallDiagnostics.shutdown();
 		DrawDiagnostics.shutdown();
-		closeFavoriteReview();
+		if (overlays != null) overlays.closeFavoriteReview(current);
 		if (favoriteSync != null) favoriteSync.close();
-		finishSkinAdjustment(false);
+		if (overlays != null) overlays.finishSkinAdjustment(current, false);
 		disposeInput();
 		if (obs != null) obs.close();
 		if (reviewSync != null) reviewSync.close();
@@ -911,25 +835,7 @@ public final class MainController implements GameContext {
 
 	@Override
 	public void openFavoriteReview() {
-		if (favoriteOverlay != null || skinAdjustment != null) return;
-		SongData song = null; int lnmode = 0;
-		if (current instanceof MusicSelector select && select.getSelectedBar() instanceof bms.player.beatoraja.select.bar.SongBar bar
-				&& bar.existsSong()) {
-			song = bar.getSongData(); lnmode = getReviewLnMode(song);
-		} else if (current instanceof MusicResult result) {
-			var target = result.getEditableLevelReview();
-			if (target != null) { song = target.song(); lnmode = target.lnmode(); }
-		}
-		if (song == null || song.getSha256() == null || song.getSha256().isEmpty()) return;
-		favoriteOverlay = new FavoriteReviewOverlay(current, song, lnmode, favoriteSync, config.getSystemfontpath());
-		input.setOverlayInput(true); updateInputProcessor();
-		if (Gdx.input.isCursorCatched()) Gdx.input.setCursorCatched(false);
-	}
-
-	private void closeFavoriteReview() {
-		if (favoriteOverlay == null) return;
-		favoriteOverlay.close(); favoriteOverlay = null;
-		input.setOverlayInput(false); updateInputProcessor();
+		overlays.openFavoriteReview(current);
 	}
 
 	@Override
