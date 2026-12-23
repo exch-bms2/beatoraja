@@ -107,7 +107,7 @@ class SkinTextInput {
 			}
 		}
 		textField.getOnscreenKeyboard().show(textField);
-		state.main.getInputProcessor().getKeyBoardInputProcesseor().setTextInputMode(true, session.usesIme());
+		state.getInputProcessor().getKeyBoardInputProcesseor().setTextInputMode(true, session.usesIme());
 		TextInputDiagnostics.editor("editor-focus", session, textField.getText(), null);
 		if (session.usesIme() && publishImeCaret != null) publishImeCaret.run();
 		return true;
@@ -165,7 +165,7 @@ class SkinTextInput {
 				}
 			} finally {
 				try {
-					if (owner != null) owner.main.getInputProcessor().getKeyBoardInputProcesseor().setTextInputMode(false);
+					if (owner != null) owner.getInputProcessor().getKeyBoardInputProcesseor().setTextInputMode(false);
 				} finally {
 					committing = false;
 					detachIme();
@@ -274,13 +274,13 @@ class SkinTextInput {
 	private Stage ensureStage(MainState state) {
 		Stage stage = state.getStage();
 		if (stage == null) {
-			var resolution = state.main.getConfig().getResolution();
+			var resolution = state.getConfig().getResolution();
 			stage = new Stage(new StretchViewport(resolution.width, resolution.height));
 			state.setStage(stage);
 		}
 		state.updateStageViewport(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
-		Gdx.input.setInputProcessor(new InputMultiplexer(state.main.getInputProcessor().getSkinMouseInput(), stage,
-				state.main.getInputProcessor().getKeyBoardInputProcesseor()));
+		Gdx.input.setInputProcessor(new InputMultiplexer(state.getInputProcessor().getSkinMouseInput(), stage,
+				state.getInputProcessor().getKeyBoardInputProcesseor()));
 		return stage;
 	}
 
@@ -317,7 +317,7 @@ class SkinTextInput {
 			}
 			if (replacement == null) {
 				// システムフォントにない文字は共通代替フォントで描く。 / Characters missing from the system font use the global fallback fonts.
-				String systemFont = state.main.getConfig().getSystemfontpath();
+				String systemFont = state.getConfig().getSystemfontpath();
 				replacement = SystemFontFactory.createFont(systemFont, parameter);
 				if (replacement == null) {
 					throw new com.badlogic.gdx.utils.GdxRuntimeException("System font unavailable: " + systemFont);

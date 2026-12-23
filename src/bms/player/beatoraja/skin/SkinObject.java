@@ -832,9 +832,14 @@ public abstract class SkinObject extends DisposableObject {
 
 	private boolean isMouseOver(MainState state) {
 		if (!isPanelActive(state)) return false;
-		var input = state.main.getInputProcessor();
+		var input = state.getInputProcessor();
 		Vector2 mouse = localPoint(input.getMouseX(), input.getMouseY());
 		return mouse != null && mouseRect.contains((mouse.x - region.x) / layoutX(), (mouse.y - region.y) / layoutY());
+	}
+
+	/** ノーツ用の中心位置の設定に従うか */
+	public boolean usesNotesOffsetCenter() {
+		return false;
 	}
 
 	public abstract void draw(SkinObjectRenderer sprite);

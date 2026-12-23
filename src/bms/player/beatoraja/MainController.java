@@ -41,6 +41,7 @@ import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.PreviewMusicProcessor;
 import bms.player.beatoraja.select.bar.TableBar;
+import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
 import bms.player.beatoraja.skin.SkinProperty;
@@ -64,7 +65,7 @@ public final class MainController {
 
 	private static final String VERSION = "beatoraja 0.9.0";
 
-	public static final boolean debug = false;
+	public static final boolean debug = Skin.PROFILE;
 	public static final int debugTextXpos = 10;
 
 	/**

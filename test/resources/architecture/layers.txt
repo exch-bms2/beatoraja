@@ -14,6 +14,7 @@ class SafeFiles SQLiteDatabaseAccessor PooledSQLiteDataSource ResourcePool Dispo
 class GlfwWindowSupport Resolution ShaderManager Lwjgl3GameApplication CipherUtils
 class DrawDiagnostics StartupDiagnostics DistributionDiagnostics FramePacingDiagnostics
 class preview.PreviewGuard preview.PreviewSandbox
+class external.DesktopActions external.AwtDesktopActions
 
 layer domain
 package pattern

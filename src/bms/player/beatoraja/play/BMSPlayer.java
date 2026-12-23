@@ -25,6 +25,8 @@ import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinCatalog;
 import bms.player.beatoraja.skin.SkinHeader;
+import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.SkinType;
 
 /**
@@ -535,6 +537,22 @@ public class BMSPlayer extends MainState {
 
 	public SkinType getSkinType() {
 		return SkinType.getPlaySkinType(model.getMode(), isBattle());
+	}
+
+	@Override
+	public SkinOffset getOffsetAll() {
+		return Skin.supportsAllOffset(getSkinType()) ? getOffsetValue(SkinProperty.OFFSET_ALL) : null;
+	}
+
+	@Override
+	public PlaySide getSkinPlaySide() {
+		return resource.getPlaySide();
+	}
+
+	@Override
+	public boolean appliesPendingSkinSettings() {
+		var mode = resource.getPlayMode();
+		return mode != null && (mode.mode == BMSPlayerMode.Mode.PRACTICE || mode.mode == BMSPlayerMode.Mode.AUTOPLAY);
 	}
 
 	/**

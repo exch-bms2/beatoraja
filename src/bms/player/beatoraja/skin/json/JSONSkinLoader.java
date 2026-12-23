@@ -11,8 +11,6 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.*;
 
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.config.SkinConfigurationSkin;
-import bms.player.beatoraja.play.SkinNote;
 import bms.player.beatoraja.play.bga.BGAProcessor;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinHeader.CustomItem;
@@ -409,32 +407,7 @@ public class JSONSkinLoader extends SkinLoader {
 				}
 			}
 
-			if (sk.skinSelect != null && skin instanceof  SkinConfigurationSkin) {
-				SkinConfigurationSkin skinSelect = (SkinConfigurationSkin) skin;
-				skinSelect.setCustomOffsetStyle(sk.skinSelect.customOffsetStyle);
-				skinSelect.setDefaultSkinType(sk.skinSelect.defaultCategory);
-				skinSelect.setSampleBMS(sk.skinSelect.customBMS);
-				if (sk.skinSelect.customPropertyCount > 0) {
-					skinSelect.setCustomPropertyCount(sk.skinSelect.customPropertyCount);
-				} else {
-					int count = 0;
-					for (JsonSkin.Image image : sk.image) {
-						if (image.act != null && SkinPropertyMapper.isSkinCustomizeButton(image.act.getEventId())) {
-							int index = SkinPropertyMapper.getSkinCustomizeIndex(image.act.getEventId());
-							if (count <= index)
-								count = index + 1;
-						}
-					}
-					for (JsonSkin.ImageSet imageSet : sk.imageset) {
-						if (imageSet.act != null && SkinPropertyMapper.isSkinCustomizeButton(imageSet.act.getEventId())) {
-							int index = SkinPropertyMapper.getSkinCustomizeIndex(imageSet.act.getEventId());
-							if (count <= index)
-								count = index + 1;
-						}
-					}
-					skinSelect.setCustomPropertyCount(count);
-				}
-			}
+			objectLoader.loadSettings(skin, sk);
 
 			if (sk.customEvents != null) {
 				for (JsonSkin.CustomEvent event : sk.customEvents) {
@@ -540,7 +513,7 @@ public class JSONSkinLoader extends SkinLoader {
 	}
 
 	int resolveOffsetCenter(SkinObject obj, JsonSkin.Destination dst) {
-		if (obj instanceof SkinNote && notesOffsetCenter != 0) {
+		if (obj.usesNotesOffsetCenter() && notesOffsetCenter != 0) {
 			return notesOffsetCenter;
 		}
 		return dst.offsetcenter;

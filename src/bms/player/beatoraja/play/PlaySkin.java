@@ -1,5 +1,7 @@
 package bms.player.beatoraja.play;
 
+import bms.player.beatoraja.PlayerResource;
+import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.Resolution;
 import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.skin.*;
@@ -17,6 +19,23 @@ public class PlaySkin extends Skin {
 
 	public void setEditableNoteProperties(SkinConfig.Property properties) {
 		editableNoteProperties = properties;
+	}
+
+	@Override
+	protected void applyConfig(SkinConfig config, PlayerResource resource) {
+		var properties = config.getProperties();
+		if (SkinOffsetSettings.migrateLegacy(this, properties, config.getPath())) {
+			PlayerConfig.write(resource.getConfig().getPlayerpath(), resource.getPlayerConfig());
+		} else if (properties.hasLegacyNoteAdjustment()) {
+			java.util.logging.Logger.getGlobal().warning("Legacy note adjustment retained but not applied: "
+					+ config.getPath() + " " + java.util.Arrays.toString(properties.getNoteAdjustment()));
+		}
+		setEditableNoteProperties(properties);
+	}
+
+	@Override
+	protected boolean acceptsPendingSettings() {
+		return true;
 	}
 
 	public SkinConfig.Property getEditableNoteProperties() {

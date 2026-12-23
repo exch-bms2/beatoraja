@@ -5,8 +5,6 @@ import bms.player.beatoraja.skin.json.JSONSkinLoader;
 import bms.player.beatoraja.skin.lr2.LR2SkinCSVLoader;
 import bms.player.beatoraja.skin.lr2.LR2SkinHeaderLoader;
 import bms.player.beatoraja.skin.lua.LuaSkinLoader;
-import bms.player.beatoraja.play.SkinNote;
-import bms.player.beatoraja.play.SkinOffsetSettings;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.utils.Array;
@@ -43,30 +41,16 @@ public abstract class SkinLoader {
      * @return
      */
     public static Skin load(MainState state, SkinType skinType) {
-        var side = state instanceof bms.player.beatoraja.play.BMSPlayer ? state.resource.getPlaySide() : PlaySide.P1;
-        SkinConfig skinConfig = state.resource.getPlayerConfig().getSkinConfig(skinType, side);
+        SkinConfig skinConfig = state.resource.getPlayerConfig().getSkinConfig(skinType, state.getSkinPlaySide());
         Skin skin = null;
         if (skinConfig != null && skinConfig.validate()) {
-            var mode = state.resource.getPlayMode();
-            if (state instanceof bms.player.beatoraja.play.BMSPlayer && mode != null
-                    && (mode.mode == bms.player.beatoraja.BMSPlayerMode.Mode.PRACTICE
-                        || mode.mode == bms.player.beatoraja.BMSPlayerMode.Mode.AUTOPLAY)
-                    && skinConfig.getProperties().getPendingSelection() != null) {
+            if (state.appliesPendingSkinSettings() && skinConfig.getProperties().getPendingSelection() != null) {
                 skin = loadPending(skinConfig, candidate -> load(state, skinType, candidate));
                 PlayerConfig.write(state.resource.getConfig().getPlayerpath(), state.resource.getPlayerConfig());
             }
             if (skin == null) skin = load(state, skinType, skinConfig);
         }
-        if (skin instanceof bms.player.beatoraja.play.PlaySkin playSkin) {
-            var properties = skinConfig.getProperties();
-            if (SkinOffsetSettings.migrateLegacy(playSkin, properties, skinConfig.getPath())) {
-                PlayerConfig.write(state.resource.getConfig().getPlayerpath(), state.resource.getPlayerConfig());
-            } else if (properties.hasLegacyNoteAdjustment()) {
-                java.util.logging.Logger.getGlobal().warning("Legacy note adjustment retained but not applied: "
-                        + skinConfig.getPath() + " " + java.util.Arrays.toString(properties.getNoteAdjustment()));
-            }
-            playSkin.setEditableNoteProperties(properties);
-        }
+        if (skin != null) skin.applyConfig(skinConfig, state.resource);
         if(skin == null) {
             SkinConfig.Default defaultSkin = SkinConfig.Default.get(skinType);
             if (defaultSkin != null) {
@@ -92,7 +76,7 @@ public abstract class SkinLoader {
         candidate.setProperties(values);
         property.setPendingSelection(null);
         Skin loaded = loader.apply(candidate);
-        if (loaded instanceof bms.player.beatoraja.play.PlaySkin) {
+        if (loaded != null && loaded.acceptsPendingSettings()) {
             property.setOption(values.getOption());
             property.setFile(values.getFile());
             return loaded;
@@ -174,7 +158,7 @@ public abstract class SkinLoader {
     static void applyNotesOffsetCenter(Skin skin, SkinConfig.Property property) {
         if (skin != null && property.getNotesOffsetCenter() != 0) {
             for (SkinObject object : skin.getAllSkinObjects()) {
-                if (object instanceof SkinNote) {
+                if (object.usesNotesOffsetCenter()) {
                     object.setOffsetCenter(property.getNotesOffsetCenter());
                 }
             }

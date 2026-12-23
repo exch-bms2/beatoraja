@@ -18,7 +18,6 @@ import static bms.player.beatoraja.skin.SkinProperty.*;
 import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.config.SkinPreview;
-import bms.player.beatoraja.play.PlaySkin;
 import bms.player.beatoraja.play.SkinGauge;
 import bms.player.beatoraja.play.bga.BGAProcessor;
 import bms.player.beatoraja.skin.*;
@@ -352,10 +351,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 							values[13], values[14] == 0);
 					skin.add(slider);
 
-					// TODO 固有実装の汎用化
-					if(skin instanceof PlaySkin playSkin && values[13] == SLIDER_LANECOVER) {
-						playSkin.laneCover = slider;
-					}
+					sliderAdded(slider, values[13]);
 
 					// System.out.println("Object Added - " +
 					// (part.getTiming()));
@@ -796,6 +792,10 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 	Array<Object> imagesetarray = new Array<>();
 
 	protected int stretch = -1;
+
+	/** #SRC_SLIDER でスライダーを加えた直後に呼ばれる */
+	protected void sliderAdded(SkinSlider slider, int type) {
+	}
 
 	protected void loadSkin0(Skin skin, Path f, MainState state, IntIntMap option) throws IOException {
 

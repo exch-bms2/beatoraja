@@ -35,7 +35,7 @@ final class SkinAudioLuaApiExporter implements LuaApiExporter {
 			@Override
 			public LuaValue call(LuaValue path) {
 				if (blocked()) return LuaBoolean.FALSE;
-				state.main.getAudioProcessor().play(resolve(path), 0f, false);
+				state.getAudioProcessor().play(resolve(path), 0f, false);
 				return LuaBoolean.TRUE;
 			}
 		});
@@ -43,7 +43,7 @@ final class SkinAudioLuaApiExporter implements LuaApiExporter {
 			@Override
 			public LuaValue call(LuaValue path) {
 				if (blocked()) return LuaBoolean.FALSE;
-				state.main.getAudioProcessor().stop(resolve(path));
+				state.getAudioProcessor().stop(resolve(path));
 				return LuaBoolean.TRUE;
 			}
 		});
@@ -51,7 +51,7 @@ final class SkinAudioLuaApiExporter implements LuaApiExporter {
 			@Override
 			public LuaValue call(LuaValue path) {
 				if (blocked()) return LuaBoolean.FALSE;
-				state.main.getAudioProcessor().dispose(resolve(path));
+				state.getAudioProcessor().dispose(resolve(path));
 				return LuaBoolean.TRUE;
 			}
 		});
@@ -65,7 +65,7 @@ final class SkinAudioLuaApiExporter implements LuaApiExporter {
 	private void play(String path, LuaValue volume, boolean loop) {
 		if (blocked()) return;
 		float vol = MathUtils.clamp(volume.isnil() ? 1f : volume.tofloat(), 0.0f, 2.0f);
-		state.main.getAudioProcessor().play(resolve(path), state.main.getConfig().getAudioConfig().getSystemvolume() * vol, loop);
+		state.getAudioProcessor().play(resolve(path), state.getConfig().getAudioConfig().getSystemvolume() * vol, loop);
 	}
 
 	private String resolve(LuaValue path) {

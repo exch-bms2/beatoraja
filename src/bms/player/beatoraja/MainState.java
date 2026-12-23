@@ -1,5 +1,7 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.input.BMSPlayerInputProcessor;
+import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.SkinConfig.Offset;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
@@ -50,6 +52,18 @@ public abstract class MainState {
 		this.type = type;
 		this.timer = timer;
 		this.resource = resource;
+	}
+
+	public final Config getConfig() {
+		return main.getConfig();
+	}
+
+	public final BMSPlayerInputProcessor getInputProcessor() {
+		return main.getInputProcessor();
+	}
+
+	public final AudioDriver getAudioProcessor() {
+		return main.getAudioProcessor();
 	}
 
 	public abstract void create();
@@ -221,6 +235,21 @@ public abstract class MainState {
 
 	public final SkinOffset getOffsetValue(int id) {
 		return resolveOffsetValue(id);
+	}
+
+	/** 全体に適用するオフセット。プレイ画面以外にはない */
+	public SkinOffset getOffsetAll() {
+		return null;
+	}
+
+	/** スキンの設定をどちらのプレイサイドから選ぶか。プレイ画面以外は区別しない */
+	public PlaySide getSkinPlaySide() {
+		return PlaySide.P1;
+	}
+
+	/** 保留中のスキン設定を、この画面の読み込みで試すか */
+	public boolean appliesPendingSkinSettings() {
+		return false;
 	}
 
 	/** Allows nested skin rendering to read offsets without modifying the active screen. */

@@ -1,13 +1,13 @@
 package bms.player.beatoraja.skin;
 
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.PlayerResource;
+import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.Resolution;
 import bms.player.beatoraja.ShaderManager;
 import bms.player.beatoraja.SkinConfig.Offset;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
 import bms.player.beatoraja.skin.property.BooleanProperty;
-import bms.player.beatoraja.play.BMSPlayer;
 
 import bms.player.beatoraja.skin.property.TimerProperty;
 import bms.player.beatoraja.skin.property.TimerPropertyFactory;
@@ -51,6 +51,8 @@ import java.util.logging.Logger;
  * @author exch
  */
 public class Skin {
+	/** オブジェクトの種類ごとの処理時間を計測する(開発用) */
+	public static final boolean PROFILE = false;
 	
 	public final SkinHeader header;
 	/**
@@ -117,6 +119,15 @@ public class Skin {
 	public long pcntPrepare;
 	public long pcntDraw;
 
+	/** 設定を読み終えた後に、画面固有の設定を反映する */
+	protected void applyConfig(SkinConfig config, PlayerResource resource) {
+	}
+
+	/** 保留中の設定を試せるスキンか */
+	protected boolean acceptsPendingSettings() {
+		return false;
+	}
+
 	public Skin(SkinHeader header) {
 		this.header = header;
 		Resolution org = header.getSourceResolution();
@@ -126,7 +137,7 @@ public class Skin {
 		dw = ((float)dst.width) / org.width;
 		dh = ((float)dst.height) / org.height;
 
-		if(MainController.debug) {
+		if(PROFILE) {
 			tempmap = new HashMap<>(32);
 			pcntmap = new HashMap<>(32);
 			avemPrepare = new HashMap<>(32);
@@ -259,7 +270,7 @@ public class Skin {
 			obj.load();
 		}
 
-		if(MainController.debug) {
+		if(PROFILE) {
 			for (SkinObject obj : objects) {
 				if (!tempmap.containsKey(obj.getClass())) {
 					tempmap.put(obj.getClass(), new long[] { 1, 0, 0, 0, 0, 0, 0});
@@ -281,7 +292,7 @@ public class Skin {
 
 		}
 		
-		prepareduration = state.main.getConfig().getPrepareFramePerSecond() > 0 ? 1000000 / state.main.getConfig().getPrepareFramePerSecond() : 1;
+		prepareduration = state.getConfig().getPrepareFramePerSecond() > 0 ? 1000000 / state.getConfig().getPrepareFramePerSecond() : 1;
 		nextpreparetime = -1;
 	}
 	
@@ -306,7 +317,7 @@ public class Skin {
 	private void drawAllObjectsInBatch(MainState state) {
 		final long microtime = state.timer.getNowMicroTime();
 
-		if (MainController.debug) {
+		if (PROFILE) {
 			if (nextpreparetime <= microtime) {
 				tempmap.forEach((c,l) -> Arrays.fill(l, 1, 6, 0L));
 				final long time = state.timer.getNowTime();
@@ -565,7 +576,7 @@ public class Skin {
 			if (obj instanceof SkinText text && text.isEditable() && text.draw && text.localPoint(x, y) != null
 					&& text.getInputBounds().contains(x, y)) {
 				if (textInput == null) {
-					textInput = new SkinTextInput(state.main.getConfig().isImeBridgeEnabled());
+					textInput = new SkinTextInput(state.getConfig().isImeBridgeEnabled());
 				}
 				if (textInput.focus(state, text)) return;
 			}
@@ -1143,8 +1154,7 @@ public class Skin {
 	}
 
 	public SkinOffset getOffsetAll(MainState state) {
-		return state instanceof BMSPlayer player && supportsAllOffset(player.getSkinType())
-				? state.getOffsetValue(SkinProperty.OFFSET_ALL) : null;
+		return state != null ? state.getOffsetAll() : null;
 	}
 
 	public static boolean supportsAllOffset(SkinType type) {

@@ -52,7 +52,6 @@ play.TargetProperty -> MainController
 property.BooleanDefinitions -> MainController
 property.EventDefinitions -> MainController
 property.EventDefinitions -> MessageRenderer
-property.EventDefinitions -> external.DesktopActions
 property.FloatDefinitions -> MainController
 property.IntegerDefinitions -> MainController
 property.StringDefinitions -> MainController
@@ -68,7 +67,6 @@ select.BarManager -> external.BMSSearchAccessor
 select.BarRenderer -> MainController
 select.MusicSelectCommand -> MainController
 select.MusicSelectCommand -> MessageRenderer
-select.MusicSelectCommand -> external.DesktopActions
 select.MusicSelectInputProcessor -> MainController
 select.MusicSelector -> MainController
 select.MusicSelector -> MessageRenderer
@@ -77,26 +75,15 @@ select.bar.CommandBar -> MainController
 select.bar.DirectoryBar -> MainController
 skin.PomyuCharaLoader -> play.PlaySkin
 skin.PomyuCharaLoader -> play.PomyuCharaProcessor
-skin.Skin -> MainController
-skin.Skin -> play.BMSPlayer
 skin.SkinHitErrorVisualizer -> play.AbstractJudgeManager
 skin.SkinHitErrorVisualizer -> play.BMSPlayer
-skin.SkinLoader -> play.BMSPlayer
-skin.SkinLoader -> play.PlaySkin
-skin.SkinLoader -> play.SkinNote
-skin.SkinLoader -> play.SkinOffsetSettings
 skin.SkinNoteDistributionGraph -> play.BMSPlayer
 skin.SkinNoteDistributionGraph -> play.PracticeConfiguration
-skin.SkinObject -> MainController
-skin.SkinTextInput -> MainController
 skin.SkinTimingDistributionGraph -> result.AbstractResult
 skin.SkinTimingDistributionGraph -> result.MusicResult
 skin.SkinTimingVisualizer -> play.AbstractJudgeManager
 skin.SkinTimingVisualizer -> play.BMSPlayer
 skin.SkinTimingVisualizer -> play.PrimaryScoringSelection
-skin.json.JSONSkinLoader -> config.SkinConfigurationSkin
-skin.json.JSONSkinLoader -> play.SkinNote
-skin.json.JsonSkinObjectLoader -> config.SkinConfiguration
 skin.json.JsonSkinObjectLoader -> play.SkinGauge
 skin.json.JsonSkinObjectLoader -> result.SkinGaugeGraphObject
 skin.json.JsonSkinObjectLoader -> select.SkinDistributionGraph
@@ -109,7 +96,6 @@ skin.json.ListSource -> select.bar.Bar
 skin.json.ListSource -> select.bar.DirectoryBar
 skin.json.ListSource -> select.bar.SongBar
 skin.lr2.LR2SkinCSVLoader -> config.SkinPreview
-skin.lr2.LR2SkinCSVLoader -> play.PlaySkin
 skin.lr2.LR2SkinCSVLoader -> play.SkinGauge
 skin.lua.GameStateLuaApi -> MainController
 skin.lua.KeyDensityLuaFunctions -> play.BMSPlayer
@@ -120,5 +106,3 @@ skin.lua.KeyPressLogLuaFunctions -> play.KeyPressStats
 skin.lua.MainStateAccessor -> skin.lua.GameStateLuaApi
 skin.lua.MainStateAccessor -> skin.lua.MainStatePropertyLuaApiExporter
 skin.lua.MainStatePropertyLuaApiExporter -> MainController
-skin.lua.SkinAudioLuaApiExporter -> MainController
-skin.lua.SkinRuntimeLuaApiExporter -> external.DesktopActions

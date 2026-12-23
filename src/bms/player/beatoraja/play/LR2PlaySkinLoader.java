@@ -992,6 +992,11 @@ public class LR2PlaySkinLoader extends LR2SkinCSVLoader<PlaySkin> {
 	/*
 	 * 白数字が0の時のレーンカバーのy座標
 	 */
+	@Override
+	protected void sliderAdded(SkinSlider slider, int type) {
+		if (type == SLIDER_LANECOVER) skin.laneCover = slider;
+	}
+
 	public float getLaneCoverPosition() {
 		if(skin.laneCover != null) {
 			SkinObjectDestination[] dst = skin.laneCover.getAllDestination();

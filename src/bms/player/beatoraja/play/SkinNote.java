@@ -28,6 +28,11 @@ public class SkinNote extends SkinObject {
         this.setDestination(0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0, 0, new int[0]);
 	}
 
+	@Override
+	public boolean usesNotesOffsetCenter() {
+		return true;
+	}
+
 	/** Bind lane images once all LR2 SRC definitions have been read. */
 	public void setSources(SkinSource[] note, SkinSource[][] longnote, SkinSource[] minenote) {
 		if (lanes != null && lanes.length != 0) {

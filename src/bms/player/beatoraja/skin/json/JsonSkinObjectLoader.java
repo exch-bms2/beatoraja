@@ -1,7 +1,6 @@
 package bms.player.beatoraja.skin.json;
 
 import bms.player.beatoraja.Resolution;
-import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.play.SkinGauge;
 import bms.player.beatoraja.result.SkinGaugeGraphObject;
 import bms.player.beatoraja.select.SkinDistributionGraph;
@@ -41,6 +40,15 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 	}
 	
 	public abstract S getSkin(SkinHeader header);
+
+	/** オブジェクトを読み終えた後に、画面固有の設定を読む */
+	protected void loadSettings(S skin, JsonSkin.Skin sk) {
+	}
+
+	/** スキン選択画面で、表示中の index 番目の設定を書き換える処理。他の画面では null */
+	protected StringWriter settingWriter(int index) {
+		return null;
+	}
 
 	/** スキンを表示する解像度 */
 	protected final Resolution getDestinationResolution() {
@@ -711,7 +719,7 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 				StringWriter writer = text.event != null ? text.event : StringPropertyFactory.getStringWriter(text.ref);
 				if (writer == null && text.value == null && loader.sk.type == SkinType.SKIN_SELECT.getId()
 						&& text.ref >= SkinProperty.STRING_SKIN_CUSTOMIZE_ITEM1 && text.ref <= SkinProperty.STRING_SKIN_CUSTOMIZE_ITEM10) {
-					writer = SkinConfiguration.settingWriter(text.ref - SkinProperty.STRING_SKIN_CUSTOMIZE_ITEM1);
+					writer = settingWriter(text.ref - SkinProperty.STRING_SKIN_CUSTOMIZE_ITEM1);
 				}
 				skinText.setWriter(writer);
 				skinText.setEditable(text.editable || (text.event == null && writer != null));
