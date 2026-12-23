@@ -1,5 +1,8 @@
 package bms.player.beatoraja.skin.property;
 
+import bms.player.beatoraja.MainState;
+import bms.player.beatoraja.skin.lua.LuaApiExporter;
+import java.util.List;
 import java.util.ServiceLoader;
 
 /**
@@ -47,6 +50,9 @@ public interface PropertyDefinitions {
 	Event getRegisteredEvent(int id);
 
 	Event getEvent(String name);
+
+	/** 画面の内容を読み書きする main_state の関数。先のものから順に登録する */
+	List<LuaApiExporter> luaApis(MainState state);
 
 	/** 全ての ID と名前を catalog に加える */
 	void describe(SkinApiCatalog catalog);

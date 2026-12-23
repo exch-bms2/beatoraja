@@ -1,5 +1,6 @@
-package bms.player.beatoraja.skin.lua;
+package bms.player.beatoraja.property.lua;
 
+import bms.player.beatoraja.skin.lua.LuaApiExporter;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.PlaySide;
 import bms.player.beatoraja.ScoreData;
@@ -16,10 +17,10 @@ import java.util.function.Function;
 import static org.luaj.vm2.LuaValue.*;
 
 /** Read-only snapshots. Resolve state on demand, including after a practice restart. */
-final class GameStateLuaApi implements LuaApiExporter {
+public final class GameStateLuaApi implements LuaApiExporter {
 	private final MainState state;
 
-	GameStateLuaApi(MainState state) { this.state = state; }
+	public GameStateLuaApi(MainState state) { this.state = state; }
 
 	@Override public void export(LuaTable table) {
 		add(table, "play_context", a -> play());
@@ -100,7 +101,7 @@ final class GameStateLuaApi implements LuaApiExporter {
 		t.set("offset", layout.getLaneSkinOffset()[index]);
 		boolean scratch = layout.getLaneScratchAssign()[index] >= 0;
 		t.set("scratch", valueOf(scratch));
-		var input = p.main == null ? null : p.main.getInputProcessor();
+		var input = p.getInputProcessor();
 		var auto = judge.getAutoPresstime();
 		var keys = layout.getLaneKeyAssign()[index];
 		boolean pressed = false, analog = false;

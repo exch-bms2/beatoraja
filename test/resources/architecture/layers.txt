@@ -63,7 +63,6 @@ package result
 package decide
 package config
 package property
-class skin.lua.MainStatePropertyLuaApiExporter skin.lua.GameStateLuaApi
 
 layer app
 package launcher

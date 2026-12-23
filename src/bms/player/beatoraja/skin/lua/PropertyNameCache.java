@@ -8,10 +8,10 @@ import org.luaj.vm2.LuaString;
 import org.luaj.vm2.LuaValue;
 
 /** Caches name-to-property resolution, including missing properties, for one API exporter. */
-final class PropertyNameCache<T> {
+public final class PropertyNameCache<T> {
     private final Map<LuaString, Optional<T>> properties = new HashMap<>();
 
-    T resolve(LuaValue value, Function<String, T> resolver) {
+    public T resolve(LuaValue value, Function<String, T> resolver) {
         // Nonstandard LuaValue subclasses retain their existing tojstring conversion.
         LuaString key = value instanceof LuaString string ? string : LuaString.valueOf(value.tojstring());
         Optional<T> cached = properties.get(key);

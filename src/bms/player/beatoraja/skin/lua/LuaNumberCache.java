@@ -15,21 +15,21 @@ import org.luaj.vm2.LuaValue;
  * returns the previous Lua value instead of allocating a LuaInteger / LuaDouble; the property is still evaluated
  * on every call. Lua numbers compare by value, so returning the same object is not observable.
  */
-final class LuaNumberCache {
+public final class LuaNumberCache {
 
 	private LuaNumberCache() {
 	}
 
-	static final class IntegerSlot {
-		final IntegerProperty property;
+	public static final class IntegerSlot {
+		public final IntegerProperty property;
 		private int last;
 		private LuaValue value;
 
-		IntegerSlot(IntegerProperty property) {
+		public IntegerSlot(IntegerProperty property) {
 			this.property = property;
 		}
 
-		LuaValue valueOf(int v) {
+		public LuaValue valueOf(int v) {
 			final LuaValue cached = value;
 			if (cached != null && last == v) {
 				return cached;
@@ -39,16 +39,16 @@ final class LuaNumberCache {
 		}
 	}
 
-	static final class FloatSlot {
-		final FloatProperty property;
+	public static final class FloatSlot {
+		public final FloatProperty property;
 		private int lastBits;
 		private LuaValue value;
 
-		FloatSlot(FloatProperty property) {
+		public FloatSlot(FloatProperty property) {
 			this.property = property;
 		}
 
-		LuaValue valueOf(float v) {
+		public LuaValue valueOf(float v) {
 			// ビット列で比べる: -0.0 と 0.0 を区別し、NaN も再利用できる。 / Compare bits: keeps -0.0 apart from 0.0 and reuses NaN.
 			final int bits = Float.floatToRawIntBits(v);
 			final LuaValue cached = value;

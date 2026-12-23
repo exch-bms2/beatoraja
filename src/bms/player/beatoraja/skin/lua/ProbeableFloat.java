@@ -10,9 +10,9 @@ import org.luaj.vm2.lib.ZeroArgFunction;
  * A float function implemented in Java. Given to a skin as a float property, it is read directly,
  * without boxing the value into a Lua number.
  */
-abstract class ProbeableFloat extends ZeroArgFunction {
+public abstract class ProbeableFloat extends ZeroArgFunction {
 	/** 現在の値。call() が返すものと同じ / The current value: what call() returns */
-	abstract float value();
+	protected abstract float value();
 
 	@Override
 	public final LuaValue call() {

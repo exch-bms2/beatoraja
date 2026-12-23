@@ -88,15 +88,15 @@ public class TimerUtility {
 	}
 
 	/** A timer function implemented in Java, readable without Lua number boxing. */
-	abstract static class ProbeableTimer extends ZeroArgFunction {
+	public abstract static class ProbeableTimer extends ZeroArgFunction {
 		/** The timer value in microseconds, or {@code Long.MIN_VALUE} if off: what call() returns. */
-		abstract long micro();
+		protected abstract long micro();
 
 		/** True only if this timer is off now and calling it would change nothing. */
-		abstract boolean isDefinitelyOff();
+		protected abstract boolean isDefinitelyOff();
 
 		/** True if a second micro() right after the first returns the same value and changes nothing. */
-		abstract boolean isRepeatable();
+		protected abstract boolean isRepeatable();
 
 		@Override
 		public final LuaValue call() {
@@ -154,7 +154,7 @@ public class TimerUtility {
 			final int id = timerId.toint();
 			return new ProbeableTimer() {
 				@Override
-				long micro() {
+				protected long micro() {
 					return state.timer.getMicroTimer(id);
 				}
 
@@ -164,7 +164,7 @@ public class TimerUtility {
 				}
 
 				@Override
-				boolean isRepeatable() {
+				protected boolean isRepeatable() {
 					return true;
 				}
 			};
@@ -190,7 +190,7 @@ public class TimerUtility {
 				}
 
 				@Override
-				long micro() {
+				protected long micro() {
 					boolean on = observe();
 					if (on && observerState.timerValue == Long.MIN_VALUE) {
 						observerState.timerValue = state.timer.getNowMicroTime();
@@ -207,7 +207,7 @@ public class TimerUtility {
 				}
 
 				@Override
-				boolean isRepeatable() {
+				protected boolean isRepeatable() {
 					// The first call already moved the state to match f(); a pure f gives the same answer.
 					return shared != null;
 				}
@@ -236,7 +236,7 @@ public class TimerUtility {
 			LuaTable table = new LuaTable();
 			table.set("timer", new ProbeableTimer() {
 				@Override
-				long micro() {
+				protected long micro() {
 					return s.timerValue;
 				}
 
@@ -246,7 +246,7 @@ public class TimerUtility {
 				}
 
 				@Override
-				boolean isRepeatable() {
+				protected boolean isRepeatable() {
 					return true;
 				}
 			});

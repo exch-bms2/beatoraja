@@ -6,11 +6,11 @@ import bms.player.beatoraja.skin.property.StringProperty;
 import org.luaj.vm2.LuaString;
 
 /** One current UTF-8 result per property, scoped to one main_state.text API instance. */
-final class LuaTextCache {
+public final class LuaTextCache {
     private static final LuaString EMPTY = LuaString.valueOf("");
     private final Map<StringProperty, Entry> values = new IdentityHashMap<>();
 
-    LuaString encode(StringProperty property, String text) {
+    public LuaString encode(StringProperty property, String text) {
         if (property == null) return EMPTY;
         String current = text != null ? text : "";
         Entry entry = values.get(property);

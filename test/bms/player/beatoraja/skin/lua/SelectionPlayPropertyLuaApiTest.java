@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.lua;
 
+import bms.player.beatoraja.property.lua.MainStatePropertyLuaApiExporter;
 import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.player.beatoraja.*;

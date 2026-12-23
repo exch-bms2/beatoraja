@@ -73,12 +73,3 @@ select.MusicSelector -> MessageRenderer
 select.RandomCourseData -> MainController
 select.bar.CommandBar -> MainController
 select.bar.DirectoryBar -> MainController
-skin.lua.GameStateLuaApi -> MainController
-skin.lua.KeyDensityLuaFunctions -> play.BMSPlayer
-skin.lua.KeyDensityLuaFunctions -> play.KeyDensityRegistry
-skin.lua.KeyPressLogLuaFunctions -> play.BMSPlayer
-skin.lua.KeyPressLogLuaFunctions -> play.KeyPressLog
-skin.lua.KeyPressLogLuaFunctions -> play.KeyPressStats
-skin.lua.MainStateAccessor -> skin.lua.GameStateLuaApi
-skin.lua.MainStateAccessor -> skin.lua.MainStatePropertyLuaApiExporter
-skin.lua.MainStatePropertyLuaApiExporter -> MainController

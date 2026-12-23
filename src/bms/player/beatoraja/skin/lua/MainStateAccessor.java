@@ -1,6 +1,8 @@
 package bms.player.beatoraja.skin.lua;
 
+import bms.player.beatoraja.skin.property.PropertyDefinitions;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -24,14 +26,14 @@ public class MainStateAccessor implements com.badlogic.gdx.utils.Disposable {
 
 	MainStateAccessor(MainState state, Supplier<Path> skinDirectorySupplier, boolean allowExternalEffects) {
 		SkinLuaPathResolver pathResolver = new SkinLuaPathResolver(skinDirectorySupplier);
-		exporters = List.of(
-				new MainStatePropertyLuaApiExporter(state),
-				new GameStateLuaApi(state),
+		List<LuaApiExporter> exporters = new ArrayList<>(PropertyDefinitions.INSTALLED.luaApis(state));
+		exporters.addAll(List.of(
 				new SkinFileLuaApiExporter(pathResolver, allowExternalEffects),
 				new SkinRuntimeLuaApiExporter(allowExternalEffects),
 				new SkinHttpLuaApiExporter(),
 				new SkinAudioLuaApiExporter(state, pathResolver)
-		);
+		));
+		this.exporters = List.copyOf(exporters);
 	}
 
 	public void export(LuaTable table) {

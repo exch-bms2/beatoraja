@@ -1,5 +1,8 @@
-package bms.player.beatoraja.skin.lua;
+package bms.player.beatoraja.property.lua;
 
+import bms.player.beatoraja.skin.lua.TimerUtility;
+import bms.player.beatoraja.skin.lua.ProbeableInteger;
+import bms.player.beatoraja.skin.lua.ProbeableFloat;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.KeyDensityRegistry;
@@ -181,7 +184,7 @@ final class KeyDensityLuaFunctions {
 				final double floor = args.optdouble(4, Double.NEGATIVE_INFINITY);
 				return new ProbeableFloat() {
 					@Override
-					float value() {
+					protected float value() {
 						return (float) Math.max(floor, (src.get() + bias) * scale);
 					}
 				};
@@ -203,7 +206,7 @@ final class KeyDensityLuaFunctions {
 				}
 				return new ProbeableInteger() {
 					@Override
-					int value() {
+					protected int value() {
 						final double v = src.get();
 						final double whole = Math.floor(v);
 						return (int) (fraction ? Math.floor((v - whole) * unit) : whole);
@@ -219,17 +222,17 @@ final class KeyDensityLuaFunctions {
 				final double bias = args.optdouble(3, 0);
 				return new TimerUtility.ProbeableTimer() {
 					@Override
-					long micro() {
+					protected long micro() {
 						return state.timer.getNowMicroTime() - (long) ((src.get() + bias) * microPerUnit);
 					}
 
 					@Override
-					boolean isDefinitelyOff() {
+					protected boolean isDefinitelyOff() {
 						return false;
 					}
 
 					@Override
-					boolean isRepeatable() {
+					protected boolean isRepeatable() {
 						return true;
 					}
 				};

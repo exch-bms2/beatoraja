@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.lua;
 
+import bms.player.beatoraja.property.lua.MainStatePropertyLuaApiExporter;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import bms.player.beatoraja.skin.property.FloatProperty;

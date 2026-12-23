@@ -10,9 +10,9 @@ import org.luaj.vm2.lib.ZeroArgFunction;
  * An integer function implemented in Java. Given to a skin as an integer property, it is read
  * directly, without boxing the value into a Lua number.
  */
-abstract class ProbeableInteger extends ZeroArgFunction {
+public abstract class ProbeableInteger extends ZeroArgFunction {
 	/** 現在の値。call() が返すものと同じ / The current value: what call() returns */
-	abstract int value();
+	protected abstract int value();
 
 	@Override
 	public final LuaValue call() {

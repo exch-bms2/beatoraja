@@ -1,6 +1,11 @@
 package bms.player.beatoraja.property;
 
+import bms.player.beatoraja.MainState;
+import bms.player.beatoraja.property.lua.GameStateLuaApi;
+import bms.player.beatoraja.property.lua.MainStatePropertyLuaApiExporter;
+import bms.player.beatoraja.skin.lua.LuaApiExporter;
 import bms.player.beatoraja.skin.property.*;
+import java.util.List;
 
 /** 各画面の内容を読むプロパティとイベントを、スキンに提供する */
 public final class ScreenPropertyDefinitions implements PropertyDefinitions {
@@ -101,5 +106,10 @@ public final class ScreenPropertyDefinitions implements PropertyDefinitions {
 		FloatDefinitions.describe(catalog);
 		StringDefinitions.describe(catalog);
 		EventDefinitions.describe(catalog);
+	}
+
+	@Override
+	public List<LuaApiExporter> luaApis(MainState state) {
+		return List.of(new MainStatePropertyLuaApiExporter(state), new GameStateLuaApi(state));
 	}
 }

@@ -46,6 +46,9 @@ After adding a property, run the class with that path as its argument and check 
 
 Each screen's package loads its own skins: `ScreenSkinLoaders` implementations listed in `src/META-INF/services`.
 `regressionScreenSkinLoadersTest` pins the loader of every skin type.
+The `skin` package itself uses no screen. What it needs from them also comes through `src/META-INF/services`:
+`PropertyDefinitions` (properties, events and the `main_state` Lua functions, in `property`) and `ScreenObjects`
+(gauges, graphs and other parts any skin may place). Data for JSON lists comes from `ScreenSkinLoaders.listSources()`.
 
 ## Separate Linux X11 IME job
 

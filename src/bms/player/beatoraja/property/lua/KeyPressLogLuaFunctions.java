@@ -1,5 +1,8 @@
-package bms.player.beatoraja.skin.lua;
+package bms.player.beatoraja.property.lua;
 
+import bms.player.beatoraja.skin.lua.TimerUtility;
+import bms.player.beatoraja.skin.lua.ProbeableInteger;
+import bms.player.beatoraja.skin.lua.ProbeableFloat;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.KeyPressLog;
@@ -264,7 +267,7 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		long micro() {
+		protected long micro() {
 			final KeyPressLog log = ref.log();
 			if (log == null) {
 				return Long.MIN_VALUE;
@@ -274,12 +277,12 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		boolean isDefinitelyOff() {
+		protected boolean isDefinitelyOff() {
 			return micro() == Long.MIN_VALUE;
 		}
 
 		@Override
-		boolean isRepeatable() {
+		protected boolean isRepeatable() {
 			return true;
 		}
 	}
@@ -292,7 +295,7 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		int value() {
+		protected int value() {
 			final KeyPressLog log = ref.log();
 			if (log == null) {
 				return 0;
@@ -312,7 +315,7 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		int value() {
+		protected int value() {
 			final KeyPressLog log = ref.log();
 			if (log == null) {
 				return 0;
@@ -339,7 +342,7 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		float value() {
+		protected float value() {
 			final KeyPressLog log = ref.log();
 			if (log == null) {
 				cachedLog = null;
@@ -392,7 +395,7 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		int value() {
+		protected int value() {
 			final KeyPressLog log = log(state);
 			if (log == null) {
 				cachedLog = null;
@@ -417,7 +420,7 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		int value() {
+		protected int value() {
 			final KeyPressLog log = ref.log();
 			if (log == null) {
 				return Integer.MIN_VALUE;
@@ -441,7 +444,7 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		int value() {
+		protected int value() {
 			if (!(state instanceof BMSPlayer player)) {
 				return 0;
 			}
@@ -464,7 +467,7 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		long micro() {
+		protected long micro() {
 			final KeyPressLog log = ref.log();
 			if (log == null) {
 				return Long.MIN_VALUE;
@@ -481,12 +484,12 @@ final class KeyPressLogLuaFunctions {
 		}
 
 		@Override
-		boolean isDefinitelyOff() {
+		protected boolean isDefinitelyOff() {
 			return micro() == Long.MIN_VALUE;
 		}
 
 		@Override
-		boolean isRepeatable() {
+		protected boolean isRepeatable() {
 			return true;
 		}
 	}

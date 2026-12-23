@@ -59,7 +59,7 @@ public abstract class MainState {
 	}
 
 	public final BMSPlayerInputProcessor getInputProcessor() {
-		return main.getInputProcessor();
+		return main != null ? main.getInputProcessor() : null;
 	}
 
 	public final AudioDriver getAudioProcessor() {

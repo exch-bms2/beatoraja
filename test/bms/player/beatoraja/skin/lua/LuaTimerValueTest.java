@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin.lua;
 
+import bms.player.beatoraja.property.lua.MainStatePropertyLuaApiExporter;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.TimerManager;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;

@@ -1,5 +1,9 @@
-package bms.player.beatoraja.skin.lua;
+package bms.player.beatoraja.property.lua;
 
+import bms.player.beatoraja.skin.lua.TimerUtility;
+import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
+import bms.player.beatoraja.skin.lua.ProbeableInteger;
+import bms.player.beatoraja.skin.lua.ProbeableFloat;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.KeyPressLog;
