@@ -2,7 +2,7 @@ package bms.player.beatoraja.skin;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 /** Tests disposal of unused and shared loader resources. */

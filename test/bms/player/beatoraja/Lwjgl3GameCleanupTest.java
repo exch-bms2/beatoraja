@@ -1,5 +1,6 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.util.Lwjgl3GameApplication;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;

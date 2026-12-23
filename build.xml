@@ -83,7 +83,7 @@
 		<java classname="bms.player.beatoraja.skin.json.JSONSkinResourceLifecycleTest" fork="true" failonerror="true">
 			<classpath><pathelement location="${build.test.dest}" /><path refid="test.classpath" /></classpath>
 		</java>
-		<java classname="bms.player.beatoraja.ResourcePoolTest" fork="true" failonerror="true">
+		<java classname="bms.player.beatoraja.util.ResourcePoolTest" fork="true" failonerror="true">
 			<classpath>
 				<pathelement location="${build.test.dest}" />
 				<path refid="test.classpath" />

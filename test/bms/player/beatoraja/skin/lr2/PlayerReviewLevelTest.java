@@ -8,7 +8,7 @@ import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.PlayDataAccessor;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ScoreDatabaseAccessor;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.ir.IRResponse;
 import bms.player.beatoraja.ir.IRReview;

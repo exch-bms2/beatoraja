@@ -1,5 +1,7 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.util.PooledSQLiteDataSource;
+import bms.player.beatoraja.util.SQLiteDatabaseAccessor;
 import java.sql.*;
 import java.util.*;
 import java.util.logging.Logger;

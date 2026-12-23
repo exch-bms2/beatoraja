@@ -5,6 +5,8 @@ import bms.player.beatoraja.input.mouse.MouseCoordinates;
 import bms.player.beatoraja.input.PollingLwjgl3Input;
 import bms.player.beatoraja.input.WindowDiagnostics;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
+import bms.player.beatoraja.util.Resolution;
+import bms.player.beatoraja.util.ShaderManager;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.*;

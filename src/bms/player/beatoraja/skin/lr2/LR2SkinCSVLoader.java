@@ -22,6 +22,7 @@ import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinHeader.*;
 import bms.player.beatoraja.skin.json.JsonSkin;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.video.VideoFormat;
 
 import com.badlogic.gdx.graphics.Texture;

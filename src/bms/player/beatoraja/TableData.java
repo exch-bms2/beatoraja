@@ -18,6 +18,8 @@ import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonWriter.OutputType;
 
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.util.SafeFiles;
+import bms.player.beatoraja.util.Validatable;
 
 /**
  * 難易度表データ

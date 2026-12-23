@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
 /** Native loading only: no player configuration, window, audio device or IR initialization. */
 public final class PackagedRuntimeProbe {

@@ -10,6 +10,7 @@ import com.badlogic.gdx.utils.IntIntMap;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.play.SkinNoteDistributionGraph;
 import bms.player.beatoraja.skin.lr2.*;
+import bms.player.beatoraja.util.Resolution;
 
 /**
  * LR2コースリザルトスキン読み込み用クラス

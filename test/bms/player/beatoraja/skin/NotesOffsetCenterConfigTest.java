@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin;
 
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.play.PlaySkin;
 import bms.player.beatoraja.play.SkinNote;

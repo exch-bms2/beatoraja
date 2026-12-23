@@ -2,6 +2,7 @@ package bms.player.beatoraja;
 
 import bms.model.BMSModel;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.util.Validatable;
 
 /**
  * コースデータ

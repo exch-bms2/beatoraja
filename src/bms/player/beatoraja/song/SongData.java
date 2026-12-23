@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import bms.model.*;
-import bms.player.beatoraja.Validatable;
+import bms.player.beatoraja.util.Validatable;
 import bms.player.beatoraja.play.BMSPlayerRule;
 
 /**

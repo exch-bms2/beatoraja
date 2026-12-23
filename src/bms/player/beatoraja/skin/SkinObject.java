@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin;
 
-import bms.player.beatoraja.DisposableObject;
+import bms.player.beatoraja.util.DisposableObject;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.skin.property.*;

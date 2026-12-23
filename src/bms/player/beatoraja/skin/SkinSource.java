@@ -1,8 +1,8 @@
 package bms.player.beatoraja.skin;
 
-import bms.player.beatoraja.DisposableObject;
+import bms.player.beatoraja.util.DisposableObject;
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.Validatable;
+import bms.player.beatoraja.util.Validatable;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 

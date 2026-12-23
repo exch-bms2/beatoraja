@@ -1,5 +1,6 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics.Lwjgl3DisplayMode;

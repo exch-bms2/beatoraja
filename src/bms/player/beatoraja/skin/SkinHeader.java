@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin;
 
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.SkinConfig;
 
 import static bms.player.beatoraja.skin.SkinProperty.OPTION_RANDOM_VALUE;

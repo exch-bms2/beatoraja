@@ -51,7 +51,7 @@ public final class WindowDiagnosticsTest {
             var input = KeyboardQueueTestSupport.allocate(BMSPlayerInputProcessor.class);
             var keyboard = KeyboardQueueTestSupport.allocate(KeyBoardInputProcesseor.class);
             KeyboardQueueTestSupport.set(keyboard, BMSPlayerInputDevice.class, "bmsPlayerInputProcessor", input);
-            KeyboardQueueTestSupport.set(keyboard, KeyBoardInputProcesseor.class, "resolution", bms.player.beatoraja.Resolution.HD);
+            KeyboardQueueTestSupport.set(keyboard, KeyBoardInputProcesseor.class, "resolution", bms.player.beatoraja.util.Resolution.HD);
             keyboard.mouseMoved(320, 180);
             check(input.mousex == 640 && input.mousey == 360, "Real move handler");
             dimensions[2] = 640; dimensions[3] = 360;

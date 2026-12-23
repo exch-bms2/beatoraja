@@ -3,7 +3,7 @@ package bms.player.beatoraja.launcher;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.MainLoader;
 import bms.player.beatoraja.PlayerConfig;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.DesktopLauncher;
 import bms.player.beatoraja.StartupMonitor;
 import com.badlogic.gdx.Graphics;

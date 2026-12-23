@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.StreamUtils.OptimizedByteArrayOutputStream;
 
 import bms.player.beatoraja.input.KeyInputLog;
 import bms.player.beatoraja.pattern.PatternModifyLog;
+import bms.player.beatoraja.util.Validatable;
 
 /**
  * リプレイデータ。キー入力ログ、譜面変更情報、ゲージ種類を含む

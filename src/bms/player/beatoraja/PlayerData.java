@@ -1,5 +1,7 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.util.Validatable;
+
 /**
  * プレイヤーデータ
  * 

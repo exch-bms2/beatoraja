@@ -27,8 +27,8 @@ import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import bms.player.beatoraja.SQLiteDatabaseAccessor;
-import bms.player.beatoraja.Validatable;
+import bms.player.beatoraja.util.SQLiteDatabaseAccessor;
+import bms.player.beatoraja.util.Validatable;
 import bms.player.beatoraja.Config.SongArchiveExtractMode;
 import bms.player.beatoraja.song.archive.SongArchives;
 import org.apache.commons.dbutils.QueryRunner;
@@ -40,7 +40,7 @@ import org.apache.commons.dbutils.handlers.ScalarHandler;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteConfig.SynchronousMode;
 import org.sqlite.SQLiteDataSource;
-import bms.player.beatoraja.PooledSQLiteDataSource;
+import bms.player.beatoraja.util.PooledSQLiteDataSource;
 
 import bms.model.*;
 

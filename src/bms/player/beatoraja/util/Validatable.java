@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.util;
 
 import java.lang.reflect.Array;
 import java.util.List;

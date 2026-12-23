@@ -1,6 +1,7 @@
 package bms.player.beatoraja;
 
 import bms.player.beatoraja.skin.SkinType;
+import bms.player.beatoraja.util.Validatable;
 
 /**
  * スキンコンフィグ

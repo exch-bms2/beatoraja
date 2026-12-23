@@ -45,8 +45,8 @@ public final class SkinCustomObjectsTest {
 
     private static Skin newSkin() {
         var header = new SkinHeader();
-        header.setSourceResolution(bms.player.beatoraja.Resolution.HD);
-        header.setDestinationResolution(bms.player.beatoraja.Resolution.HD);
+        header.setSourceResolution(bms.player.beatoraja.util.Resolution.HD);
+        header.setDestinationResolution(bms.player.beatoraja.util.Resolution.HD);
         return new Skin(header);
     }
 

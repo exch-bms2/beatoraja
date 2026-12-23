@@ -10,7 +10,7 @@ import java.util.Arrays;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.PlayModeConfig.KeyboardConfig;
 import bms.player.beatoraja.PlayerConfig;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.input.controller.BMControllerInputProcessor;
 import bms.player.beatoraja.input.midi.MidiInputProcessor;
 import bms.player.beatoraja.input.midi.MidiInputTestSupport;

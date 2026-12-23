@@ -1,5 +1,7 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
+import bms.player.beatoraja.Config;
+import bms.player.beatoraja.MainController;
 import java.nio.file.*;
 import java.util.*;
 

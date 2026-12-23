@@ -1,5 +1,8 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
+import bms.player.beatoraja.BMSResource;
+import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.PixmapResourcePool;
 import java.lang.management.BufferPoolMXBean;
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;

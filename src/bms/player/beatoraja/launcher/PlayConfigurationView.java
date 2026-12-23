@@ -1,6 +1,6 @@
 package bms.player.beatoraja.launcher;
 
-import bms.player.beatoraja.external.DesktopActions;
+import bms.player.beatoraja.util.DesktopActions;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;

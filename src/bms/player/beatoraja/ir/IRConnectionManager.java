@@ -1,8 +1,8 @@
 package bms.player.beatoraja.ir;
 
-import bms.player.beatoraja.StartupDiagnostics;
-import bms.player.beatoraja.StartupDiagnostics.Outcome;
-import bms.player.beatoraja.StartupDiagnostics.Step;
+import bms.player.beatoraja.diagnostics.StartupDiagnostics;
+import bms.player.beatoraja.diagnostics.StartupDiagnostics.Outcome;
+import bms.player.beatoraja.diagnostics.StartupDiagnostics.Step;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

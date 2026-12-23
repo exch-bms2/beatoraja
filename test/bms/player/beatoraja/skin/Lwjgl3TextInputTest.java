@@ -16,6 +16,7 @@ import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.result.MusicResultSkin;
 import bms.player.beatoraja.result.ResultKeyProperty;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.backends.lwjgl3.*;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;

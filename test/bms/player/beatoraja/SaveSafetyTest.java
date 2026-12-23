@@ -17,6 +17,7 @@ import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.player.beatoraja.external.ScoreDataImporter;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
+import bms.player.beatoraja.util.SafeFiles;
 
 /** Saved scores, settings and replays must survive locked databases, broken files and charts that disappear. */
 public final class SaveSafetyTest {

@@ -31,6 +31,8 @@ import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.song.SongResources;
 import bms.player.beatoraja.song.archive.SongArchives;
+import bms.player.beatoraja.util.Resolution;
+import bms.player.beatoraja.util.ShaderManager;
 
 /** Real FFmpeg/GL integration, isolated from MainController, player databases and external skins. */
 public final class Lwjgl3BgaSkinIntegrationTest {

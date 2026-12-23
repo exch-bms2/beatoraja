@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin;
 
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.math.Rectangle;
 import static bms.player.beatoraja.skin.SkinObjectOffsetCenterTest.near;
 

@@ -273,14 +273,14 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.FontSnapshotIdentityTest",
     "bms.player.beatoraja.skin.FontSessionPageSizeTest",
     "bms.player.beatoraja.video.VideoClassWarmupTest",
-    "bms.player.beatoraja.PooledSQLiteDataSourceTest",
+    "bms.player.beatoraja.util.PooledSQLiteDataSourceTest",
     "bms.player.beatoraja.SaveSafetyTest",
     "bms.player.beatoraja.play.PlayExceptionSafetyTest",
     "bms.player.beatoraja.select.SelectionImagesTest",
     "bms.player.beatoraja.select.SelectExceptionSafetyTest",
     "bms.player.beatoraja.stream.StreamControllerTest",
     "bms.player.beatoraja.song.HashLookupTest",
-    "bms.player.beatoraja.BulkHashLookupTest",
+    "bms.player.beatoraja.util.BulkHashLookupTest",
     "bms.player.beatoraja.skin.property.AssignedLanePropertyTest",
     "bms.player.beatoraja.skin.property.PlayerNotReadyPropertyTest",
     "bms.player.beatoraja.skin.FallbackOrderTest",
@@ -324,7 +324,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.result.IRSubmissionRetryTest",
     "bms.player.beatoraja.build.PackagedGameFixtureTest",
     "bms.player.beatoraja.build.GlTestDiagnosticsTest",
-    "bms.player.beatoraja.MemoryDiagnosticsTest",
+    "bms.player.beatoraja.diagnostics.MemoryDiagnosticsTest",
     "bms.player.beatoraja.video.EnduranceStatisticsTest",
     "bms.player.beatoraja.skin.SkinTextClipboardTest",
     "bms.player.beatoraja.input.keyboard.TextEditingControlTest",
@@ -340,7 +340,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.input.InputShutdownTest",
     "bms.player.beatoraja.input.midi.MidiInputLifecycleTest",
     "bms.player.beatoraja.video.VideoFrameCopyTest",
-    "bms.player.beatoraja.FramePacingDiagnosticsTest",
+    "bms.player.beatoraja.diagnostics.FramePacingDiagnosticsTest",
     "bms.player.beatoraja.play.NotePositionSmootherTest",
     "bms.player.beatoraja.audio.AudioBackendLifecycleTest",
     "bms.player.beatoraja.audio.AudioDiagnosticsTest",
@@ -414,12 +414,12 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.input.controller.ControllerEventQueueTest",
     "bms.player.beatoraja.input.mouse.MouseScratchDiagnosticsTest",
     "bms.player.beatoraja.input.mouse.MouseMotionQueueTest",
-    "bms.player.beatoraja.external.DesktopActionsTest",
-    "bms.player.beatoraja.ResourcePoolTest",
+    "bms.player.beatoraja.util.DesktopActionsTest",
+    "bms.player.beatoraja.util.ResourcePoolTest",
     "bms.player.beatoraja.InputDataValidationTest",
     "bms.player.beatoraja.Lwjgl3MigrationTest",
-    "bms.player.beatoraja.DistributionDiagnosticsTest",
-    "bms.player.beatoraja.StartupDiagnosticsTest",
+    "bms.player.beatoraja.diagnostics.DistributionDiagnosticsTest",
+    "bms.player.beatoraja.diagnostics.StartupDiagnosticsTest",
     "bms.player.beatoraja.IRStartupTest",
     "bms.player.beatoraja.TwitterIntegrationRemovalTest",
     "bms.player.beatoraja.CourseDataAccessorTest",
@@ -1111,7 +1111,7 @@ tasks.register<JavaExec>("lwjgl3FramePacingSmokeTest") {
     description = "Measure real GLFW frames and input publication around a synthetic render stall."
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("bms.player.beatoraja.Lwjgl3FramePacingSmokeTest")
+    mainClass.set("bms.player.beatoraja.diagnostics.Lwjgl3FramePacingSmokeTest")
     systemProperty("beatoraja.frameTest.vsync", providers.gradleProperty("frameTestVsync").getOrElse("false"))
     systemProperty("beatoraja.frameTest.fps", providers.gradleProperty("frameTestFps").getOrElse("60"))
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")

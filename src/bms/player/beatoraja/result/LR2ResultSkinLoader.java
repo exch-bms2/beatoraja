@@ -10,6 +10,7 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.play.SkinNoteDistributionGraph;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.lr2.*;
+import bms.player.beatoraja.util.Resolution;
 
 /**
  * LR2リザルトスキン読み込み用クラス

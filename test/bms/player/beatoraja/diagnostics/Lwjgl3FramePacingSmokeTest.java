@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;

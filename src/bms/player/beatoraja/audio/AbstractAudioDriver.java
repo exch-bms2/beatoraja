@@ -1,8 +1,7 @@
 package bms.player.beatoraja.audio;
 
 import bms.model.*;
-import bms.player.beatoraja.ResourcePool;
-import bms.player.beatoraja.audio.TimeStretchProcessor;
+import bms.player.beatoraja.util.ResourcePool;
 import bms.player.beatoraja.song.ResourceResolver;
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;

@@ -18,7 +18,7 @@ import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
 import bms.player.beatoraja.skin.LibGdxCompatibilityTest;
 import bms.player.beatoraja.song.archive.RarSongArchiveTest;
 import bms.player.beatoraja.input.controller.JInputControllerCompatibilityTest;
-import bms.player.beatoraja.external.DesktopActionsTest;
+import bms.player.beatoraja.util.DesktopActionsTest;
 import bms.player.beatoraja.input.InputDiagnosticsTest;
 import bms.player.beatoraja.input.keyboard.KeyboardEventQueueTest;
 import bms.player.beatoraja.play.KeyboardJudgeCompatibilityTest;
@@ -111,7 +111,7 @@ public final class DistributionSmokeTest {
                 check(jar.getEntry("bms/player/beatoraja/input/text/ime/" + type + ".class") != null, "Missing Windows IME component: " + type);
             check(jar.getEntry("bms/player/beatoraja/input/text/ime/WindowsImeTestSupport.class") == null, "Never ship fake IMM transport");
             check(jar.getEntry("bms/player/beatoraja/audio/AudioDiagnostics.class") != null, "Missing audio diagnostics");
-            check(jar.getEntry("bms/player/beatoraja/FramePacingDiagnostics.class") != null, "Missing frame pacing diagnostics");
+            check(jar.getEntry("bms/player/beatoraja/diagnostics/FramePacingDiagnostics.class") != null, "Missing frame pacing diagnostics");
             check(jar.getEntry("bms/player/beatoraja/input/controller/JInputControllerManager.class") != null, "Missing JInput manager");
             for (String type : List.of("SdlRawControllerManager", "SdlRawAsyncControllerManager", "SdlRawMapping", "SdlRawNative", "SdlRawSource"))
                 check(jar.getEntry("bms/player/beatoraja/input/controller/" + type + ".class") != null, "Missing SDL_RAW component: " + type);
@@ -131,7 +131,7 @@ public final class DistributionSmokeTest {
                 check(jar.getEntry("bms/player/beatoraja/input/text/ime/" + type + ".class") != null, "Missing IME component: " + type);
             for (String type : List.of("MacOsImeBridge", "X11ImeNative"))
                 check(jar.getEntry("bms/player/beatoraja/input/" + type + ".class") != null, "Missing legacy JNI entry point: " + type);
-            check(jar.getEntry("bms/player/beatoraja/MemoryDiagnostics$Snapshot.class") != null, "Missing structured memory diagnostics");
+            check(jar.getEntry("bms/player/beatoraja/diagnostics/MemoryDiagnostics$Snapshot.class") != null, "Missing structured memory diagnostics");
             check(jar.getEntry("bms/player/beatoraja/video/BgrFrameConverter.class") != null, "Missing aligned movie conversion");
             check(jar.getEntry("bms/player/beatoraja/input/controller/ControllerInputDiagnostics.class") != null,
                     "Missing controller diagnostics");
@@ -139,7 +139,7 @@ public final class DistributionSmokeTest {
                     "Missing mouse scratch diagnostics");
             check(jar.getEntry("bms/player/beatoraja/input/mouse/MouseMotionQueue.class") != null, "Missing sampled mouse FIFO");
             check(jar.getEntry("bms/player/beatoraja/input/WindowDiagnostics.class") != null, "Missing window diagnostics");
-            check(jar.getEntry("bms/player/beatoraja/GlfwWindowSupport.class") != null, "Missing Wayland window capability policy");
+            check(jar.getEntry("bms/player/beatoraja/util/GlfwWindowSupport.class") != null, "Missing Wayland window capability policy");
             check(jar.getEntry("bms/player/beatoraja/input/mouse/MouseScratchPosition.class") != null, "Missing Wayland endpoint sampler");
             check(jar.getEntry("bms/player/beatoraja/input/Lwjgl3InputCallbacks.class") != null,
                     "Missing native callback diagnostics");

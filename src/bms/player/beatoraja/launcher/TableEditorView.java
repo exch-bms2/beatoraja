@@ -1,6 +1,6 @@
 package bms.player.beatoraja.launcher;
 
-import bms.player.beatoraja.external.DesktopActions;
+import bms.player.beatoraja.util.DesktopActions;
 import bms.player.beatoraja.song.archive.SongArchives;
 
 import java.io.IOException;

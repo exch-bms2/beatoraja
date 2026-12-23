@@ -1,6 +1,6 @@
 package bms.player.beatoraja.pattern;
 
-import bms.player.beatoraja.Validatable;
+import bms.player.beatoraja.util.Validatable;
 
 /**
  * 譜面変更ログ

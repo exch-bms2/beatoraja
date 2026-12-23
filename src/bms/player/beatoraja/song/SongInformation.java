@@ -1,7 +1,7 @@
 package bms.player.beatoraja.song;
 
 import bms.model.*;
-import bms.player.beatoraja.Validatable;
+import bms.player.beatoraja.util.Validatable;
 
 import java.util.ArrayList;
 import java.util.HashMap;

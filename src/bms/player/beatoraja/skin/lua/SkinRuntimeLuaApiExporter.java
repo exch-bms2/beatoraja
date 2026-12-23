@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin.lua;
 
-import bms.player.beatoraja.external.DesktopActions;
+import bms.player.beatoraja.util.DesktopActions;
 import java.net.URI;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;

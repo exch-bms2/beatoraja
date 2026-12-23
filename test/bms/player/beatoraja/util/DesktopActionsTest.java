@@ -1,4 +1,4 @@
-package bms.player.beatoraja.external;
+package bms.player.beatoraja.util;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -157,7 +157,7 @@ public final class DesktopActionsTest {
     }
 
     private static void testNoDirectAwtReferences() throws Exception {
-        for (String name : List.of("external/DesktopActions", "external/ScreenShotFileExporter",
+        for (String name : List.of("util/DesktopActions", "external/ScreenShotFileExporter",
                 "select/MusicSelectCommand", "property/EventDefinitions", "skin/lua/SkinRuntimeLuaApiExporter",
                 "launcher/PlayConfigurationView", "launcher/IRConfigurationView", "launcher/TableEditorView")) {
             try (var in = DesktopActions.class.getResourceAsStream("/bms/player/beatoraja/" + name + ".class")) {

@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -37,7 +37,7 @@ public final class DistributionDiagnostics {
         }
     }
 
-    static Process observe(Process child, String role) {
+    public static Process observe(Process child, String role) {
         if (Boolean.getBoolean("beatoraja.distributionDiagnostics")) {
             event("child-start role=" + role + " child=" + child.pid());
             child.onExit().thenAccept(exited -> event("child-exit role=" + role + " child=" + exited.pid()

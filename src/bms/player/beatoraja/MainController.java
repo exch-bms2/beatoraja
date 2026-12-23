@@ -25,6 +25,9 @@ import bms.player.beatoraja.audio.*;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.decide.MusicDecide;
+import bms.player.beatoraja.diagnostics.DrawDiagnostics;
+import bms.player.beatoraja.diagnostics.MemoryDiagnostics;
+import bms.player.beatoraja.diagnostics.StartupDiagnostics;
 import bms.player.beatoraja.external.*;
 import bms.player.beatoraja.external.discord.DiscordListener;
 import bms.player.beatoraja.external.discord.DiscordWebhook;
@@ -55,6 +58,7 @@ import bms.player.beatoraja.download.DownloadRequest;
 import bms.player.beatoraja.download.DownloaderManifest;
 import bms.player.beatoraja.download.SongDownloadService;
 import bms.player.beatoraja.tool.PreviewSetting;
+import bms.player.beatoraja.util.ShaderManager;
 
 /**
  * アプリケーションのルートクラス

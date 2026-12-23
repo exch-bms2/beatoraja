@@ -4,7 +4,7 @@ import bms.player.beatoraja.input.controller.ControllerBackend;
 import bms.player.beatoraja.external.discord.DiscordWebhookOptions;
 import bms.player.beatoraja.external.obs.ObsControlCommand;
 
-import static bms.player.beatoraja.Resolution.*;
+import static bms.player.beatoraja.util.Resolution.*;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +15,9 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import bms.player.beatoraja.tool.PreviewSetting;
 import bms.player.beatoraja.tool.ToolId;
+import bms.player.beatoraja.util.Resolution;
+import bms.player.beatoraja.util.SafeFiles;
+import bms.player.beatoraja.util.Validatable;
 import java.util.Objects;
 import java.util.logging.Logger;
 

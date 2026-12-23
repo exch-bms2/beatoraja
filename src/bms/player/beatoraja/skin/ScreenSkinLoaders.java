@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.ServiceLoader;
 
 import bms.player.beatoraja.Config;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.skin.json.JSONSkinLoader;
 import bms.player.beatoraja.skin.json.JsonSkinObjectLoader;
 import bms.player.beatoraja.skin.lr2.LR2SkinCSVLoader;

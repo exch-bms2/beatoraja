@@ -38,6 +38,9 @@ import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import bms.player.beatoraja.input.PollingLwjgl3Input;
 
 import bms.player.beatoraja.AudioConfig.DriverType;
+import bms.player.beatoraja.diagnostics.DistributionDiagnostics;
+import bms.player.beatoraja.diagnostics.FramePacingDiagnostics;
+import bms.player.beatoraja.diagnostics.StartupDiagnostics;
 import bms.player.beatoraja.ir.IRConnection;
 import bms.player.beatoraja.ir.IRConnectionManager;
 import bms.player.beatoraja.ir.IRResponse;
@@ -48,6 +51,7 @@ import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongUtils;
 import bms.player.beatoraja.input.controller.ControllerManagers;
+import bms.player.beatoraja.util.Lwjgl3GameApplication;
 import jdk.jfr.StackTrace;
 
 /**

@@ -4,7 +4,7 @@ import java.util.logging.Logger;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import org.lwjgl.glfw.GLFW;
-import bms.player.beatoraja.GlfwWindowSupport;
+import bms.player.beatoraja.util.GlfwWindowSupport;
 
 /** Opt-in, change-only observations from the GLFW owner thread. No cursor positions are logged. */
 public final class WindowDiagnostics {

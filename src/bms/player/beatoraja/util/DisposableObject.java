@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.util;
 
 import com.badlogic.gdx.utils.*;
 

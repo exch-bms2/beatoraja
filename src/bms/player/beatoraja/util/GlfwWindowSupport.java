@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.util;
 
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import org.lwjgl.glfw.GLFW;

@@ -3,6 +3,7 @@ package bms.player.beatoraja;
 import bms.player.beatoraja.input.mouse.MouseCoordinates;
 
 import bms.player.beatoraja.input.WindowDiagnostics;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.math.Matrix4;
 
 /** No window or GL context: verify the actual production projection against skin/input coordinates. */

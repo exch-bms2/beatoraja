@@ -2,6 +2,7 @@ package bms.player.beatoraja;
 
 import bms.player.beatoraja.input.mouse.MouseMotionQueue;
 import bms.player.beatoraja.input.PollingLwjgl3Input;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.*;

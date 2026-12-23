@@ -8,6 +8,7 @@ import java.util.zip.ZipFile;
 
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.song.SQLiteSongDatabaseAccessor;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonWriter;
 

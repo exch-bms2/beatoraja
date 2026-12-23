@@ -32,6 +32,7 @@ import bms.player.beatoraja.input.midi.MidiInputProcessor;
 import bms.player.beatoraja.play.LaneProperty;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
 import bms.player.beatoraja.input.controller.BMKeys;
+import bms.player.beatoraja.util.Resolution;
 
 /**
  * キーコンフィグ画面

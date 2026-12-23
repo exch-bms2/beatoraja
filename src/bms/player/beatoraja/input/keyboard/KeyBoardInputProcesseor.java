@@ -9,7 +9,7 @@ import bms.player.beatoraja.input.PollingLwjgl3Input;
 import java.util.Arrays;
 
 import bms.player.beatoraja.PlayModeConfig.KeyboardConfig;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.MainStateType;
 import com.badlogic.gdx.Gdx;

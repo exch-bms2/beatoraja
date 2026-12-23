@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.util;
 
 import java.util.HashMap;
 import java.util.Map.Entry;

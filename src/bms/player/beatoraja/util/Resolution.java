@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.util;
 
 /**
  * 解像度

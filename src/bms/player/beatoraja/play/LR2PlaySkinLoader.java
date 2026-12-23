@@ -17,6 +17,7 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinObject.SkinObjectDestination;
 import bms.player.beatoraja.skin.lr2.*;
+import bms.player.beatoraja.util.Resolution;
 
 /**
  * LR2プレイスキンローダー

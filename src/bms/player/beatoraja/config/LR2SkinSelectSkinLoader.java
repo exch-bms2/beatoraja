@@ -2,7 +2,7 @@ package bms.player.beatoraja.config;
 
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.SkinPropertyMapper;

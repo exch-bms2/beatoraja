@@ -9,7 +9,7 @@ import bms.model.LongNote;
 import bms.model.NormalNote;
 import bms.model.Note;
 import bms.model.TimeLine;
-import bms.player.beatoraja.Validatable;
+import bms.player.beatoraja.util.Validatable;
 
 /**
  * キー入力ログ

@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
 import java.util.ArrayList;
 import java.util.List;

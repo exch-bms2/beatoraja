@@ -8,7 +8,7 @@ import bms.player.beatoraja.audio.EqualizerControl;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.config.KeyConfiguration;
 import bms.player.beatoraja.config.SkinConfiguration;
-import bms.player.beatoraja.external.DesktopActions;
+import bms.player.beatoraja.util.DesktopActions;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.pattern.RandomLuck;

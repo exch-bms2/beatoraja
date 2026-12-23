@@ -19,6 +19,8 @@ import bms.player.beatoraja.select.ModeFilter;
 import bms.player.beatoraja.skin.SkinType;
 
 import bms.model.Mode;
+import bms.player.beatoraja.util.SafeFiles;
+import bms.player.beatoraja.util.Validatable;
 
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Json;

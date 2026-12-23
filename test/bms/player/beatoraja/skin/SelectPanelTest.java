@@ -13,6 +13,7 @@ import bms.player.beatoraja.skin.lr2.LR2SkinCSVLoader;
 import bms.player.beatoraja.skin.property.BooleanPropertyFactory;
 import bms.player.beatoraja.skin.property.EventFactory;
 import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
+import bms.player.beatoraja.util.Resolution;
 
 /**
  * LR2スキンの選曲画面パネル(BUTTON 1 - 7)と、ボタンの panel 欄によるクリック判定を確認する。描画・音声デバイス不要。

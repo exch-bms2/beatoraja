@@ -10,11 +10,10 @@
 # prefer putting it in a feature package.
 
 layer util
-class SafeFiles SQLiteDatabaseAccessor PooledSQLiteDataSource ResourcePool DisposableObject Validatable
-class GlfwWindowSupport Resolution ShaderManager Lwjgl3GameApplication CipherUtils
-class DrawDiagnostics StartupDiagnostics DistributionDiagnostics FramePacingDiagnostics
+package util
+package diagnostics
+class CipherUtils
 class preview.PreviewGuard preview.PreviewSandbox
-class external.DesktopActions external.AwtDesktopActions
 
 layer domain
 package pattern
@@ -71,5 +70,6 @@ package launcher
 package preview
 package external
 package stream
-class MainController MainLoader DesktopLauncher IRStartup MemoryDiagnostics MessageRenderer
-class StartupMonitor WindowModeController PackagedRuntimeProbe
+class MainController MainLoader DesktopLauncher IRStartup MessageRenderer
+class StartupMonitor WindowModeController
+class diagnostics.MemoryDiagnostics diagnostics.PackagedRuntimeProbe

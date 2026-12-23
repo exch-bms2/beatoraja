@@ -14,8 +14,8 @@ import com.badlogic.gdx.backends.lwjgl3.DefaultLwjgl3Input;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Window;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.Gdx;
-import bms.player.beatoraja.FramePacingDiagnostics;
-import bms.player.beatoraja.GlfwWindowSupport;
+import bms.player.beatoraja.diagnostics.FramePacingDiagnostics;
+import bms.player.beatoraja.util.GlfwWindowSupport;
 import org.lwjgl.glfw.GLFW;
 
 /** Publishes GLFW input to the polling thread without calling GLFW from that thread. */

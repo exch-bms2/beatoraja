@@ -4,6 +4,7 @@ import bms.model.Mode;
 import bms.player.beatoraja.input.BMSPlayerInputDevice;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.JudgeAlgorithm;
+import bms.player.beatoraja.util.Validatable;
 
 import java.io.*;
 import java.util.Base64;

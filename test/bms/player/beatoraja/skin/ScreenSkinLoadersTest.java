@@ -4,7 +4,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 import bms.player.beatoraja.Config;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.skin.json.JSONSkinLoader;
 
 /** Pins which loader class builds the skins of each type, and which types LR2 skins do not support. */

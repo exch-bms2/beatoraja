@@ -1,4 +1,4 @@
-package bms.player.beatoraja.external;
+package bms.player.beatoraja.util;
 
 import java.awt.Desktop;
 import java.awt.Toolkit;

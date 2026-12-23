@@ -11,7 +11,7 @@ import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 
-import bms.player.beatoraja.external.DesktopActions;
+import bms.player.beatoraja.util.DesktopActions;
 
 import com.badlogic.gdx.graphics.Color;
 

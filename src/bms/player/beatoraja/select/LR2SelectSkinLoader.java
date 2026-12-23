@@ -5,7 +5,7 @@ import java.io.IOException;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.play.SkinNoteDistributionGraph;
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.lr2.*;
 

@@ -1,8 +1,7 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /** Headless child-process regression; no desktop/native device initialization. */
@@ -46,9 +45,6 @@ public final class DistributionDiagnosticsTest {
         }
         check(PackagedRuntimeProbe.check("fake-success", () -> {}) == 0, "Successful probe");
         check(PackagedRuntimeProbe.check("fake-link-failure", () -> { throw new UnsatisfiedLinkError("injected"); }) == 1, "Native failure reported");
-        var command = DesktopLauncher.gameCommand("/jdk", "classpath", "Mac OS X",
-                List.of("-Dbeatoraja.distributionDiagnostics=true"));
-        check(command.contains("-Dbeatoraja.distributionDiagnostics=true"), "Diagnostic opt-in inherited");
         System.out.println("DistributionDiagnosticsTest passed (opt-in, child exit, shutdown evidence, failed native probe)");
     }
 

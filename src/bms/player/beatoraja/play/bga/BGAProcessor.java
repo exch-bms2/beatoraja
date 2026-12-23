@@ -10,7 +10,7 @@ import bms.model.Layer.Sequence;
 import bms.model.*;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.PlayerConfig;
-import bms.player.beatoraja.ResourcePool;
+import bms.player.beatoraja.util.ResourcePool;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.SkinBGA;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;

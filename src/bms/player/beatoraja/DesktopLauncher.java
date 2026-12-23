@@ -1,5 +1,9 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.diagnostics.DistributionDiagnostics;
+import bms.player.beatoraja.diagnostics.PackagedRuntimeProbe;
+import bms.player.beatoraja.diagnostics.StartupDiagnostics;
+import bms.player.beatoraja.util.GlfwWindowSupport;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Path;

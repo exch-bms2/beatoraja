@@ -4,6 +4,7 @@ import com.badlogic.gdx.math.MathUtils;
 
 import bms.player.beatoraja.audio.EffectSettings;
 import bms.player.beatoraja.audio.EqualizerSettings;
+import bms.player.beatoraja.util.Validatable;
 
 /**
  * オーディオコンフィグ

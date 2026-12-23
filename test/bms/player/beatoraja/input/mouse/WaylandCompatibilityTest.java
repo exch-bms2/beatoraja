@@ -1,6 +1,6 @@
 package bms.player.beatoraja.input.mouse;
 
-import bms.player.beatoraja.GlfwWindowSupport;
+import bms.player.beatoraja.util.GlfwWindowSupport;
 import org.lwjgl.glfw.GLFW;
 
 /** Backend policy/math tests only; never claim a compositor or physical device was tested. */

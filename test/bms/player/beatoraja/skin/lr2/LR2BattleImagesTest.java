@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.skin.*;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.*;
 

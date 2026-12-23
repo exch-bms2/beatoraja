@@ -29,6 +29,7 @@ import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
+import bms.player.beatoraja.util.DesktopActions;
 
 public class ScreenShotFileExporter implements ScreenShotExporter {
 

@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin.json;
 
-import static bms.player.beatoraja.Resolution.*;
+import static bms.player.beatoraja.util.Resolution.*;
 
 import java.io.*;
 import java.nio.file.Path;
@@ -16,6 +16,7 @@ import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinHeader.CustomItem;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
 import bms.player.beatoraja.skin.property.BooleanProperty;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.video.VideoFormat;
 
 /**

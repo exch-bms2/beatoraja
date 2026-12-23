@@ -38,7 +38,7 @@ public final class Lwjgl3WindowSmokeTest {
                 batch = new SpriteBatch();
                 if (System.getProperty("os.name").startsWith("Mac")) {
                     try {
-                        bms.player.beatoraja.external.DesktopActionsTest.macImageSmoke();
+                        bms.player.beatoraja.util.DesktopActionsTest.macImageSmoke();
                     } catch (Exception e) {
                         throw new AssertionError("AWT-free screenshot clipboard from GLFW thread", e);
                     }

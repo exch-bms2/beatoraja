@@ -10,7 +10,7 @@ import com.badlogic.gdx.utils.Array;
 
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinProperty;
@@ -18,7 +18,7 @@ import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.lr2.LR2SkinLoader.Command;
 import bms.player.beatoraja.skin.SkinHeader.*;
 
-import static bms.player.beatoraja.Resolution.*;
+import static bms.player.beatoraja.util.Resolution.*;
 
 /**
  * LR2スキンヘッダファイル(lr2skin)のローダー

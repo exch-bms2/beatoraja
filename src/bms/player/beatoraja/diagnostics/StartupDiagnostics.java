@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
 import java.util.Map;
 import java.util.UUID;
@@ -27,20 +27,20 @@ public final class StartupDiagnostics {
 
     private StartupDiagnostics() { }
 
-    static void start() {
+    public static void start() {
         if (!enabled()) return;
         launch = new Launch(UUID.randomUUID(), System.currentTimeMillis());
         milestone(Step.START);
     }
 
-    static void configureGameEnvironment(Map<String, String> environment) {
+    public static void configureGameEnvironment(Map<String, String> environment) {
         if (!enabled()) return;
         if (launch == null) start();
         environment.put(TOKEN, launch.id().toString());
         environment.put(EPOCH, Long.toString(launch.epochMillis()));
     }
 
-    static void gameEntry() {
+    public static void gameEntry() {
         if (enabled()) milestone(Step.GAME_ENTRY);
     }
 
@@ -50,7 +50,7 @@ public final class StartupDiagnostics {
         catch (IllegalArgumentException ignored) { return null; }
     }
 
-    static void selectionFrame(boolean unlocked) {
+    public static void selectionFrame(boolean unlocked) {
         if ((firstFrame && (inputReady || !unlocked)) || !enabled()) return;
         if (!firstFrame) {
             firstFrame = true;
@@ -62,7 +62,7 @@ public final class StartupDiagnostics {
         }
     }
 
-    static boolean enabled() { return Boolean.getBoolean(PROPERTY); }
+    public static boolean enabled() { return Boolean.getBoolean(PROPERTY); }
 
     private static void milestone(Step step) { log(step, null, -1, -1); }
 

@@ -15,6 +15,7 @@ import com.badlogic.gdx.utils.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.ScoreDatabaseAccessor.ScoreDataCollector;
+import bms.player.beatoraja.diagnostics.StartupDiagnostics;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 

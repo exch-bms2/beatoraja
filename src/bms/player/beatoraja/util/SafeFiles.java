@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.util;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -77,7 +77,7 @@ public final class SafeFiles {
 	 *
 	 * @return 残したファイル。空のファイルや、コピーできなかったときは null / the copy, or null if empty or not copied
 	 */
-	static Path keepCopy(Path broken, String name) {
+	public static Path keepCopy(Path broken, String name) {
 		try {
 			if (!Files.isRegularFile(broken) || Files.size(broken) == 0) {
 				return null;

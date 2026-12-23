@@ -1,5 +1,8 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.util;
 
+import bms.player.beatoraja.ScoreData;
+import bms.player.beatoraja.ScoreDatabaseAccessor;
+import bms.player.beatoraja.TestFiles;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;

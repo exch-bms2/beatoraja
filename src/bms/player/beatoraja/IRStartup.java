@@ -1,5 +1,6 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.diagnostics.StartupDiagnostics;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;

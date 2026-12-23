@@ -1,5 +1,6 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
+import bms.player.beatoraja.util.GlfwWindowSupport;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.LongSupplier;

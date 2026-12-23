@@ -12,8 +12,11 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.scenes.scene2d.utils.ScissorStack;
 import com.badlogic.gdx.utils.BufferUtils;
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.diagnostics.MemoryDiagnostics;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
+import bms.player.beatoraja.util.Resolution;
+import bms.player.beatoraja.util.ShaderManager;
 import static bms.player.beatoraja.video.Lwjgl3BgaSkinIntegrationTest.*;
 
 /** Synthetic SELECT/PLAY/RESULT lifetime stress, not automation of the real game or user database. */

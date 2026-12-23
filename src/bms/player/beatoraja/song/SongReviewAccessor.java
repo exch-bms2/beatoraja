@@ -16,10 +16,10 @@ import org.apache.commons.dbutils.ResultSetHandler;
 import org.apache.commons.dbutils.handlers.BeanListHandler;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
-import bms.player.beatoraja.PooledSQLiteDataSource;
+import bms.player.beatoraja.util.PooledSQLiteDataSource;
 import org.sqlite.SQLiteConfig.SynchronousMode;
 
-import bms.player.beatoraja.SQLiteDatabaseAccessor;
+import bms.player.beatoraja.util.SQLiteDatabaseAccessor;
 
 /**
  * ユーザーの楽曲評価データベースへのアクセスクラス

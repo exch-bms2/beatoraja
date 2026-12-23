@@ -1,6 +1,6 @@
 package bms.player.beatoraja.launcher;
 
-import bms.player.beatoraja.external.DesktopActions;
+import bms.player.beatoraja.util.DesktopActions;
 import java.net.URL;
 import java.util.*;
 import java.util.logging.Logger;

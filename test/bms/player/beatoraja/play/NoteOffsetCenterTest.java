@@ -9,6 +9,7 @@ import bms.player.beatoraja.play.SkinNote.SkinLane;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinObjectOffsetCenterTest.Draw;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Rectangle;
 

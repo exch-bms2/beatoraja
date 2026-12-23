@@ -10,6 +10,8 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.config.SkinPreview;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
+import bms.player.beatoraja.util.Resolution;
+import bms.player.beatoraja.util.ShaderManager;
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.backends.lwjgl3.*;
 import com.badlogic.gdx.graphics.*;

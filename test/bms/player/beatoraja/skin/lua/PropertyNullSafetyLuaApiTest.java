@@ -25,6 +25,7 @@ import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.ir.IRStatus;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Input.Keys;

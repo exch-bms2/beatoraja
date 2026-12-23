@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

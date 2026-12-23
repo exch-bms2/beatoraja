@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.util;
 
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -9,8 +9,8 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import org.lwjgl.glfw.GLFW;
 
-class Lwjgl3GameApplication extends Lwjgl3Application {
-    Lwjgl3GameApplication(ApplicationListener listener, Lwjgl3ApplicationConfiguration config) {
+public class Lwjgl3GameApplication extends Lwjgl3Application {
+    public Lwjgl3GameApplication(ApplicationListener listener, Lwjgl3ApplicationConfiguration config) {
         super(listener, config);
     }
 
@@ -52,7 +52,7 @@ class Lwjgl3GameApplication extends Lwjgl3Application {
     }
 
     // Bypass the async queue so this reaches the console and XML even if native teardown crashes.
-    static final class BeforeCleanupLogRecord extends LogRecord {
+    public static final class BeforeCleanupLogRecord extends LogRecord {
         private BeforeCleanupLogRecord(String message, Throwable failure) {
             super(Level.SEVERE, message);
             setLoggerName(Logger.GLOBAL_LOGGER_NAME);

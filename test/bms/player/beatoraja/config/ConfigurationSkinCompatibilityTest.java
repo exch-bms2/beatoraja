@@ -12,6 +12,7 @@ import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.skin.json.*;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
 import bms.player.beatoraja.skin.property.*;
+import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.utils.IntMap;
 import org.luaj.vm2.LuaValue;
 import static bms.player.beatoraja.input.KeyboardQueueTestSupport.*;

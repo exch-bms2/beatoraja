@@ -8,15 +8,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 
-import bms.player.beatoraja.Validatable;
-import bms.player.beatoraja.SQLiteDatabaseAccessor;
+import bms.player.beatoraja.util.Validatable;
+import bms.player.beatoraja.util.SQLiteDatabaseAccessor;
 
 import org.apache.commons.dbutils.QueryRunner;
 import org.apache.commons.dbutils.ResultSetHandler;
 import org.apache.commons.dbutils.handlers.BeanListHandler;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
-import bms.player.beatoraja.PooledSQLiteDataSource;
+import bms.player.beatoraja.util.PooledSQLiteDataSource;
 
 import bms.model.BMSModel;
 

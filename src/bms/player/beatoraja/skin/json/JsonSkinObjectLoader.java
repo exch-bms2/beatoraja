@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin.json;
 
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.json.JSONSkinLoader.SourceData;

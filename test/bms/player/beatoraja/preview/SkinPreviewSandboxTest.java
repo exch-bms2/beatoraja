@@ -42,6 +42,7 @@ import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinPropertyMapper;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
+import bms.player.beatoraja.util.Resolution;
 
 /**
  * スキンプレビュー基盤。専用タイマー、副作用の遮断、Lua io の仮想ファイル、各画面のデモ。描画・音声デバイス不要。

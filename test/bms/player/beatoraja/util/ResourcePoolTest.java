@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.util;
 
 import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;

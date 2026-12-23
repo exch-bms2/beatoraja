@@ -1,7 +1,7 @@
 package bms.player.beatoraja.play;
 
 import bms.player.beatoraja.BMSPlayerMode.Mode;
-import bms.player.beatoraja.Resolution;
+import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinOffset;

@@ -32,6 +32,7 @@ import bms.player.beatoraja.ScoreLogDatabaseAccessor.ScoreLog;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.util.SafeFiles;
 
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonWriter.OutputType;

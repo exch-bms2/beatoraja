@@ -30,6 +30,7 @@ import org.bytedeco.javacv.Java2DFrameConverter;
 
 import bms.player.beatoraja.song.SongResource;
 import bms.player.beatoraja.song.SongResources;
+import bms.player.beatoraja.util.ResourcePool;
 
 /**
  * Pixmapリソースプール

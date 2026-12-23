@@ -1,5 +1,7 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.util.GlfwWindowSupport;
+import bms.player.beatoraja.util.Resolution;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;

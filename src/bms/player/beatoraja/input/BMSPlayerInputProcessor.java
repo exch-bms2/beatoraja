@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 import bms.player.beatoraja.PlayModeConfig.*;
 import bms.player.beatoraja.input.BMSPlayerInputDevice.Type;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
+import bms.player.beatoraja.util.Resolution;
 
 import com.badlogic.gdx.controllers.Controller;
 import com.badlogic.gdx.controllers.Controllers;

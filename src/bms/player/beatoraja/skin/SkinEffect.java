@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin;
 
-import bms.player.beatoraja.ShaderManager;
+import bms.player.beatoraja.util.ShaderManager;
 import bms.player.beatoraja.skin.json.JsonSkin;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;

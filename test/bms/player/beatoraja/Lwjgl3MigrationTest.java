@@ -26,6 +26,9 @@ public final class Lwjgl3MigrationTest {
             var command = DesktopLauncher.gameCommand("/jdk", "classpath", os, List.of(), "-s");
             check(!command.contains("-XstartOnFirstThread"), "No Mac flag on " + os);
         }
+        var diagnosed = DesktopLauncher.gameCommand("/jdk", "classpath", "Mac OS X",
+                List.of("-Dbeatoraja.distributionDiagnostics=true"));
+        check(diagnosed.contains("-Dbeatoraja.distributionDiagnostics=true"), "Diagnostic opt-in inherited");
         verifyModuleOptions();
         check(!javafx.application.Application.class.isAssignableFrom(DesktopLauncher.class), "Non-JavaFX entry point");
         verifyNvidiaWaylandWorkaround();

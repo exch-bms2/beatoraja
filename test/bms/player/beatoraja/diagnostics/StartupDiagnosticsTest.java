@@ -1,4 +1,4 @@
-package bms.player.beatoraja;
+package bms.player.beatoraja.diagnostics;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
