@@ -17,8 +17,6 @@ import static bms.player.beatoraja.skin.SkinProperty.*;
 
 import bms.model.Mode;
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.config.SkinPreview;
-import bms.player.beatoraja.play.SkinGauge;
 import bms.player.beatoraja.play.bga.BGAProcessor;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinHeader.*;
@@ -169,7 +167,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 				int gr = Integer.parseInt(str[2]);
 				if (gr >= 100) {
 					part = switch(gr) {
-						case 105 -> new SkinPreview();
+						case 105 -> ScreenObjects.INSTALLED.skinPreview();
 						default -> new SkinImage(gr);
 					};
 					// System.out.println("add reference image : "
@@ -607,14 +605,12 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 					groovey = values[12];
 					if (gauger == null) {
 						if(values[13] == 0) {
-							gauger = new SkinGauge(gauge, values[10], values[9], mode == Mode.POPN_9K ? 24 : 50, 0, mode == Mode.POPN_9K ? 0 : 3, 33);
+							gauger = ScreenObjects.INSTALLED.gauge(gauge, values[10], values[9], mode == Mode.POPN_9K ? 24 : 50, 0, mode == Mode.POPN_9K ? 0 : 3, 33,
+									values[17], values[18], playside);
 						} else {
-							gauger = new SkinGauge(gauge, values[10], values[9], values[13], values[14], values[15], values[16]);
+							gauger = ScreenObjects.INSTALLED.gauge(gauge, values[10], values[9], values[13], values[14], values[15], values[16],
+									values[17], values[18], playside);
 						}
-
-						gauger.setStarttime(values[17]);
-						gauger.setEndtime(values[18]);
-						gauger.setPlayer(playside);
 
 						skin.add(gauger);
 					}
@@ -694,14 +690,12 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 					groovey = values[12];
 					if (gauger == null) {
 						if(values[13] == 0) {
-							gauger = new SkinGauge(gauge, values[10], values[9], mode == Mode.POPN_9K ? 24 : 50, 0, mode == Mode.POPN_9K ? 0 : 3, 33);
+							gauger = ScreenObjects.INSTALLED.gauge(gauge, values[10], values[9], mode == Mode.POPN_9K ? 24 : 50, 0, mode == Mode.POPN_9K ? 0 : 3, 33,
+									values[17], values[18], playside);
 						} else {
-							gauger = new SkinGauge(gauge, values[10], values[9], values[13], values[14], values[15], values[16]);
+							gauger = ScreenObjects.INSTALLED.gauge(gauge, values[10], values[9], values[13], values[14], values[15], values[16],
+									values[17], values[18], playside);
 						}
-
-						gauger.setStarttime(values[17]);
-						gauger.setEndtime(values[18]);
-						gauger.setPlayer(playside);
 
 						skin.add(gauger);
 					}
@@ -784,7 +778,7 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 	String line = null;
 	protected SkinImage PMcharaPart = null;
 
-	SkinGauge gauger = null;
+	SkinObject gauger = null;
 	int groovex = 0;
 	int groovey = 0;
 	Mode mode;

@@ -1,8 +1,8 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.play;
 
+import bms.player.beatoraja.skin.*;
 import bms.model.*;
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongInformation;

@@ -1,13 +1,11 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.play;
 
+import bms.player.beatoraja.skin.*;
 import bms.model.BMSModel;
 import bms.player.beatoraja.CourseData;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.PlayerResource;
-import bms.player.beatoraja.play.BMSPlayer;
-import bms.player.beatoraja.play.BMSPlayerRule;
-import bms.player.beatoraja.play.JudgeProperty;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;

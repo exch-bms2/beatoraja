@@ -70,7 +70,7 @@ public class MusicResult extends AbstractResult {
 	}
 	public int[] getDisplayTimingJudgeArea() {
 		var timing = resource.getScoringTiming(currentTimingRuleId());
-		return timing != null ? timing.judgeArea() : bms.player.beatoraja.skin.SkinTimingVisualizer.getJudgeArea(resource);
+		return timing != null ? timing.judgeArea() : bms.player.beatoraja.play.SkinTimingVisualizer.getJudgeArea(resource);
 	}
 
 	private static final class SecondaryScoreDisplay {

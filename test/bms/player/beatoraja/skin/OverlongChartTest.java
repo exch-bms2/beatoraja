@@ -1,5 +1,6 @@
 package bms.player.beatoraja.skin;
 
+import bms.player.beatoraja.play.SkinNoteDistributionGraph;
 import java.nio.file.Files;
 import java.nio.file.Path;
 

@@ -1,5 +1,7 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.result;
 
+import bms.player.beatoraja.play.SkinTimingVisualizer;
+import bms.player.beatoraja.skin.*;
 import java.util.Optional;
 
 import com.badlogic.gdx.graphics.*;
@@ -7,7 +9,6 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.*;
 
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.result.AbstractResult.TimingDistribution;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 

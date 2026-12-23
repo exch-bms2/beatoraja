@@ -1,7 +1,8 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.play;
 
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
+import bms.player.beatoraja.skin.*;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -14,7 +15,6 @@ import java.util.Locale;
 import java.util.logging.Logger;
 
 import bms.player.beatoraja.skin.property.TimerProperty;
-import bms.player.beatoraja.play.PlaySkin;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.Pixmap.Format;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;

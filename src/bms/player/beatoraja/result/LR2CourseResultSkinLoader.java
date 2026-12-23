@@ -8,7 +8,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.IntIntMap;
 
 import bms.player.beatoraja.skin.SkinHeader;
-import bms.player.beatoraja.skin.SkinNoteDistributionGraph;
+import bms.player.beatoraja.play.SkinNoteDistributionGraph;
 import bms.player.beatoraja.skin.lr2.*;
 
 /**

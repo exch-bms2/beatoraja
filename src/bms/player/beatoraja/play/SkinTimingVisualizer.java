@@ -1,5 +1,6 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.play;
 
+import bms.player.beatoraja.skin.*;
 import java.util.Optional;
 
 import com.badlogic.gdx.graphics.*;
@@ -185,7 +186,7 @@ public final class SkinTimingVisualizer extends SkinObject {
 	/**
 	 * @return 文字列が16進以外の情報を持つか、長さ6未満の場合 異常を示す不透明赤
 	 */
-	static String colorStringValidation(String cs) {
+	public static String colorStringValidation(String cs) {
 		if (cs.replaceAll("[^0-9a-fA-F]", "").length() != cs.length() || cs.length() < 6) {
 			return "FF0000FF";
 		} else {

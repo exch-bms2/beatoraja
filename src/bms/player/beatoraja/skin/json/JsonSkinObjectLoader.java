@@ -1,9 +1,6 @@
 package bms.player.beatoraja.skin.json;
 
 import bms.player.beatoraja.Resolution;
-import bms.player.beatoraja.play.SkinGauge;
-import bms.player.beatoraja.result.SkinGaugeGraphObject;
-import bms.player.beatoraja.select.SkinDistributionGraph;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinObject.SkinOffset;
 import bms.player.beatoraja.skin.json.JSONSkinLoader.SourceData;
@@ -462,7 +459,7 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 						}
 
 						final int graphtype = img.type == -1 ? 0 : 1;
-						obj = new SkinDistributionGraph(graphtype,  imgs, img.timer, img.cycle);									
+						obj = ScreenObjects.INSTALLED.distributionGraph(graphtype,  imgs, img.timer, img.cycle);									
 					}
 				} else {
 					Texture tex = getTexture(img.src, p);
@@ -485,26 +482,12 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 
 		for (JsonSkin.GaugeGraph ggraph : sk.gaugegraph) {
 			if (dst.id.equals(ggraph.id)) {
-				SkinGaugeGraphObject st = null;
-				if(ggraph.color != null) {
-					Color[][] colors = new Color[6][4];
-					for(int i = 0;i < 24 && i < ggraph.color.length;i++) {
-						colors[i / 4][i % 4] = Color.valueOf(ggraph.color[i]);
-					}
-					st = new SkinGaugeGraphObject(colors);
-				} else {
-					st = new SkinGaugeGraphObject(ggraph.assistClearBGColor, ggraph.assistAndEasyFailBGColor, ggraph.grooveFailBGColor, ggraph.grooveClearAndHardBGColor, ggraph.exHardBGColor, ggraph.hazardBGColor,
-							ggraph.assistClearLineColor, ggraph.assistAndEasyFailLineColor, ggraph.grooveFailLineColor, ggraph.grooveClearAndHardLineColor, ggraph.exHardLineColor, ggraph.hazardLineColor,
-							ggraph.borderlineColor, ggraph.borderColor);								
-				}
-				obj = st;
-				return obj;
+				return ScreenObjects.INSTALLED.gaugeGraph(ggraph);
 			}
 		}
 		for (JsonSkin.JudgeGraph ggraph : sk.judgegraph) {
 			if (dst.id.equals(ggraph.id)) {
-				SkinNoteDistributionGraph st = new SkinNoteDistributionGraph(ggraph.type, ggraph.delay, ggraph.backTexOff, ggraph.orderReverse, ggraph.noGap, ggraph.noGapX);
-				obj = st;
+				obj = ScreenObjects.INSTALLED.noteDistributionGraph(ggraph);
 				break;
 			}
 		}
@@ -516,21 +499,18 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 		}
 		for (JsonSkin.HitErrorVisualizer hev : sk.hiterrorvisualizer) {
 			if (dst.id.equals(hev.id)) {
-				SkinHitErrorVisualizer st = new SkinHitErrorVisualizer(hev.width, hev.judgeWidthMillis, hev.lineWidth, hev.colorMode, hev.hiterrorMode, hev.emaMode, hev.lineColor, hev.centerColor, hev.PGColor, hev.GRColor, hev.GDColor, hev.BDColor, hev.PRColor, hev.emaColor, hev.alpha, hev.windowLength, hev.transparent, hev.drawDecay);
-				return st;
+				return ScreenObjects.INSTALLED.hitErrorVisualizer(hev);
 			}
 		}
 		for (JsonSkin.TimingVisualizer tv : sk.timingvisualizer) {
 			if (dst.id.equals(tv.id)) {
-				SkinTimingVisualizer st = new SkinTimingVisualizer(tv.width, tv.judgeWidthMillis, tv.lineWidth, tv.lineColor, tv.centerColor, tv.PGColor, tv.GRColor, tv.GDColor, tv.BDColor, tv.PRColor, tv.transparent, tv.drawDecay);
-				return st;
+				return ScreenObjects.INSTALLED.timingVisualizer(tv);
 			}
 		}
 
 		for (JsonSkin.TimingDistributionGraph td : sk.timingdistributiongraph) {
 			if (dst.id.equals(td.id)) {
-				SkinTimingDistributionGraph st = new SkinTimingDistributionGraph(td.width, td.lineWidth, td.graphColor, td.averageColor, td.devColor, td.PGColor, td.GRColor, td.GDColor, td.BDColor, td.PRColor, td.drawAverage, td.drawDev);
-				return st;
+				return ScreenObjects.INSTALLED.timingDistributionGraph(td);
 			}
 		}
 		
@@ -577,11 +557,8 @@ public abstract class JsonSkinObjectLoader<S extends Skin> {
 				}
 			}
 
-			obj = new SkinGauge(gaugetex, 0, 0, sk.gauge.parts, sk.gauge.type, sk.gauge.range, sk.gauge.cycle);
-
-			((SkinGauge)obj).setStarttime(sk.gauge.starttime);
-			((SkinGauge)obj).setEndtime(sk.gauge.endtime);
-			return obj;
+			return ScreenObjects.INSTALLED.gauge(gaugetex, 0, 0, sk.gauge.parts, sk.gauge.type, sk.gauge.range, sk.gauge.cycle,
+					sk.gauge.starttime, sk.gauge.endtime, 0);
 		}
 		
 		return obj;

@@ -4,7 +4,6 @@ import bms.model.Mode;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
-import bms.player.beatoraja.skin.SkinNoteDistributionGraph;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.SystemFontFactory;
 

@@ -194,7 +194,7 @@ public final class MusicResultScoreDisplayTest {
         check(!result.isShowingSecondaryScore() && result.getDisplayScore() == primary,
                 "reverse event returns to the primary score");
         var graph = new SkinGaugeGraphObject();
-        var timingGraph = new bms.player.beatoraja.skin.SkinTimingDistributionGraph(301, 1,
+        var timingGraph = new SkinTimingDistributionGraph(301, 1,
                 "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "FFFFFFFF", 1, 1);
         timingGraph.setDestination(0, 0, 0, 301, 100, 0, 255, 255, 255, 255, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0);
         timingGraph.prepare(0, result);
