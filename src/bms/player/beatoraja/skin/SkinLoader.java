@@ -29,6 +29,7 @@ public abstract class SkinLoader {
 
     public static void initPixmapResourcePool(int gen) {
     	if(resource != null) {
+            SkinTextureCache.disposeIdle();
     		resource.dispose();
     	}
     	resource = new PixmapResourcePool(gen);
@@ -146,6 +147,7 @@ public abstract class SkinLoader {
             if (ageCache) {
                 var phase = SkinLoadEvents.begin("dispose-old");
                 SkinLoader.resource.disposeOld();
+                SkinTextureCache.INSTANCE.trim();
                 BitmapFontCache.ageIdle();
                 SkinLoadEvents.end(phase, null);
             }
@@ -228,8 +230,20 @@ public abstract class SkinLoader {
             return null;
         }
         try {
+            // プレビューの Pixmap は読み込み直後に捨てられるので、残しても使い回せない
+            final SkinTextureCache cache = SkinTextureCache.INSTANCE;
+            final boolean cacheable = cache.isEnabled() && previewResources.get() == null;
+            if (cacheable) {
+                var reuse = SkinLoadEvents.begin("texture-reuse");
+                Texture kept = cache.reuse(pixmap, useMipMaps);
+                if (kept != null) {
+                    bms.player.beatoraja.diagnostics.DrawDiagnostics.label(kept, path);
+                    SkinLoadEvents.end(reuse, path, (long) pixmap.getWidth() * pixmap.getHeight() * 4);
+                    return kept;
+                }
+            }
             var upload = SkinLoadEvents.begin("texture-upload");
-            Texture texture = new Texture(pixmap, useMipMaps);
+            Texture texture = cacheable ? cache.upload(pixmap, useMipMaps) : new Texture(pixmap, useMipMaps);
             bms.player.beatoraja.diagnostics.DrawDiagnostics.label(texture, path);
             SkinLoadEvents.end(upload, path, (long) pixmap.getWidth() * pixmap.getHeight() * 4);
             return texture;

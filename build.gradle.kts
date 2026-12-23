@@ -184,6 +184,7 @@ tasks.named<JavaExec>("run") {
     providers.gradleProperty("skinImageDecodeThreads").orNull?.let {
         systemProperty("beatoraja.skinImageDecodeThreads", it)
     }
+    providers.gradleProperty("skinTextureCacheMB").orNull?.let { systemProperty("beatoraja.skinTextureCacheMB", it) }
     providers.gradleProperty("skinLoadJfrSamplePeriod").orNull?.let { systemProperty("beatoraja.skinLoadJfr.samplePeriod", it) }
     providers.gradleProperty("skinLoadJfr").orNull?.let {
         systemProperty("beatoraja.skinLoadJfr", file(it).absolutePath)
@@ -441,6 +442,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.launcher.SkinConfigurationViewTest",
     "bms.player.beatoraja.skin.SkinResourceLifecycleTest",
     "bms.player.beatoraja.skin.text.BitmapFontCacheTest",
+    "bms.player.beatoraja.skin.SkinTextureCacheTest",
     "bms.player.beatoraja.skin.LibGdxCompatibilityTest",
     "bms.player.beatoraja.skin.lr2.LR2SkinResourceLifecycleTest",
     "bms.player.beatoraja.config.LR2SkinSelectNullClickEventTest",
@@ -990,6 +992,18 @@ tasks.register<JavaExec>("lwjgl3FontPageSizeTest") {
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("bms.player.beatoraja.skin.Lwjgl3FontPageSizeTest")
+    timeout.set(Duration.ofMinutes(2))
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}
+
+tasks.register<JavaExec>("lwjgl3SkinTextureCacheTest") {
+    group = "verification"
+    description = "Verify that kept skin textures draw like fresh uploads, with real GL. -PskinTextureFolders=a,b measures instead."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.skin.Lwjgl3SkinTextureCacheTest")
+    systemProperty("beatoraja.skinTextureCacheMB", providers.gradleProperty("skinTextureCacheMB").getOrElse("512"))
+    providers.gradleProperty("skinTextureFolders").orNull?.let { args(it.split(",")) }
     timeout.set(Duration.ofMinutes(2))
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }

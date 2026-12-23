@@ -866,6 +866,7 @@ public final class MainController implements GameContext {
 		Optional.ofNullable(skinconfig).ifPresent(MainState::dispose);
 		closeIRConnections();
 		resource.dispose();
+		bms.player.beatoraja.skin.SkinTextureCache.disposeIdle();
 		SkinLoader.getResource().dispose();
 		ShaderManager.dispose();
 		Optional.ofNullable(download).ifPresent(SongDownloadService::close);
