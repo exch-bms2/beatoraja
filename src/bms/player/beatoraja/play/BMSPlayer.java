@@ -329,9 +329,7 @@ public class BMSPlayer extends MainState {
 			main.changeState(MainStateType.MUSICSELECT);
 			return;
 		}
-		final BMSPlayerMode autoplay = resource.getPlayMode();
 		final BMSPlayerInputProcessor input = main.getInputProcessor();
-		final PlayerConfig config = resource.getPlayerConfig();
 
 		final long micronow = timer.getNowMicroTime();
 		drainKeyPressLogs();
@@ -342,319 +340,348 @@ public class BMSPlayer extends MainState {
 		if(input.startPressed() || input.isSelectPressed()){
 			startpressedtime = micronow;
 		}
-		
 
 		switch (state) {
-		// 楽曲ロード
-			case STATE_PRELOAD -> {
-				if(config.isChartPreview()) {
-					if(timer.isTimerOn(141) && micronow > startpressedtime) {
-						timer.setTimerOff(141);
-						for(PlayerProperty p : players) {
-							p.lanerender.init(model);							
-						}
-					} else if(!timer.isTimerOn(141) && micronow == startpressedtime){
-						long  starttime = 0;
-						for(TimeLine tl : model.getAllTimeLines()) {
-							if(tl.existNote()) {
-								starttime = tl.getMicroTime();
-								break;
-							}
-						}
-						timer.setMicroTimer(141, micronow - starttime + 1000000);				
-					}				
-				}
-				
-				if (resource.mediaLoadFinished() && micronow > (skin.getLoadstart() + skin.getLoadend()) * 1000
-						&& micronow - startpressedtime > 1000000) {
-					if(config.isChartPreview()) {
-						timer.setTimerOff(141);
-						for(PlayerProperty p : players) {
-							p.lanerender.init(model);							
-						}
-					}
-					bga.prepare(this);
-					final long mem = Runtime.getRuntime().freeMemory();
-					System.gc();
-					final long cmem = Runtime.getRuntime().freeMemory();
-					Logger.getGlobal().info("current free memory : " + (cmem / (1024 * 1024)) + "MB , disposed : "
-							+ ((cmem - mem) / (1024 * 1024)) + "MB");
-					state = STATE_READY;
-					timer.setTimerOn(TIMER_READY);
-					play(PLAY_READY);
-					Logger.getGlobal().info("STATE_READYに移行");
-				}
-				if(!timer.isTimerOn(TIMER_PM_CHARA_1P_NEUTRAL) || !timer.isTimerOn(TIMER_PM_CHARA_2P_NEUTRAL)){
-					timer.setTimerOn(TIMER_PM_CHARA_1P_NEUTRAL);
-					timer.setTimerOn(TIMER_PM_CHARA_2P_NEUTRAL);
-				}
-			}
-			// practice mode
+			case STATE_PRELOAD -> renderPreload(skin, micronow);
 			case STATE_PRACTICE -> {
-				if (timer.isTimerOn(TIMER_PLAY)) {
-					resource.reloadBMSFile();
-					if (resource.getBMSModel() == null) {
-						// プレイ中に譜面ファイルがなくなった。PLAY への遷移は選曲画面に置き換わる。 / The chart file is gone; this leads to selection.
-						main.changeState(MainStateType.PLAY);
-						return;
-					}
-					model = resource.getBMSModel();
-					resource.getSongdata().setBMSModel(model);
-					for(PlayerProperty p : players) {
-						p.lanerender.init(model);							
-					}
-					keyinput.setKeyBeamStop(false);
-					timer.setTimerOff(TIMER_PLAY);
-					timer.setTimerOff(TIMER_RHYTHM);
-					timer.setTimerOff(TIMER_FAILED);
-					timer.setTimerOff(TIMER_FADEOUT);
-					timer.setTimerOff(TIMER_ENDOFNOTE_1P);
-
-					for(int i = TIMER_PM_CHARA_1P_NEUTRAL; i <= TIMER_PM_CHARA_DANCE; i++) timer.setTimerOff(i);
-				}
-				if(!timer.isTimerOn(TIMER_PM_CHARA_1P_NEUTRAL) || !timer.isTimerOn(TIMER_PM_CHARA_2P_NEUTRAL)){
-					timer.setTimerOn(TIMER_PM_CHARA_1P_NEUTRAL);
-					timer.setTimerOn(TIMER_PM_CHARA_2P_NEUTRAL);
-				}
-				control.setEnableControl(false);
-				control.setEnableCursor(false);
-				practice.processInput(input);
-
-				if (input.getKeyState(0) && resource.mediaLoadFinished() &&  micronow > (skin.getLoadstart() + skin.getLoadend()) * 1000
-						&& micronow - startpressedtime > 1000000) {
-					PracticeProperty property = practice.getPracticeProperty();
-					control.setEnableControl(true);
-					control.setEnableCursor(true);
-					final FrequencyType freqOption = main.getConfig().getAudioConfig().getFreqOption();
-					final AudioDriver audio = main.getAudioProcessor();
-					final float freqRate = property.freq / 100f;
-					if (property.freq != 100) {
-						BMSModelUtils.changeFrequency(model, freqRate);
-					}
-					if (freqOption == FrequencyType.SPEED) {
-						audio.setGlobalPitch(1f);
-						audio.setModel(model, freqRate);
-					} else if (freqOption == FrequencyType.FREQUENCY) {
-						audio.setGlobalPitch(freqRate);
-					}
-					model.setTotal(property.total);
-					PracticeModifier pm = new PracticeModifier(property.starttime * 100 / property.freq,
-							property.endtime * 100 / property.freq, property.gaugetype);
-					pm.modify(model);
-					if (model.getMode().player == 2) {
-						if (property.doubleop == 1) {
-							new PlayerFlipModifier().modify(model);
-						}
-						PatternModifier.create(property.random2, 1, model.getMode(), config.getHranThresholdBPM()).modify(model);
-					}
-					PatternModifier.create(property.random, 0, model.getMode(), config.getHranThresholdBPM()).modify(model);
-
-					preparePracticePlayers(property);
-					skin.pomyu.init();
-					starttimeoffset = (property.starttime > 1000 ? property.starttime - 1000 : 0) * 100 / property.freq;
-					playtime = (property.endtime + 1000) * 100 / property.freq + TIME_MARGIN;
-					bga.prepare(this);
-					state = STATE_READY;
-					// setModel等の同期処理で時間が経過しているため、タイマーを更新してからREADYタイマーを設定
-					timer.update();
-					timer.setTimerOn(TIMER_READY);
-					play(PLAY_READY);
-					Logger.getGlobal().info("STATE_READYに移行");
-				}
+				if (!renderPractice(skin, micronow)) return;
 			}
-			// practice終了
-			case STATE_PRACTICE_FINISHED -> {
-				if (timer.getNowTime(TIMER_FADEOUT) > skin.getFadeout()) {
-					input.setEnable(true);
-					input.setStartTime(0);
-					main.changeState(MainStateType.MUSICSELECT);
-				}
-			}
-			// GET READY
-			case STATE_READY -> {
-				if (timer.getNowTime(TIMER_READY) > skin.getPlaystart()) {
-					replayConfig = players[0].lanerender.getPlayConfig().clone();
-                    replayConfig2P = battleLaneRenderer != null ? battleLaneRenderer.getPlayConfig().clone() : null;
-					state = STATE_PLAY;
-					obsPlayEndNotified = false;
-					timer.setMicroTimer(TIMER_PLAY, micronow - starttimeoffset * 1000);
-					playTimeTracker.start(micronow, starttimeoffset * 1000, (long) (playtime - TIME_MARGIN) * 1000);
-					timer.setMicroTimer(TIMER_RHYTHM, micronow - starttimeoffset * 1000);
-
-					// Change the clock origin and start the stream before another device poll can run.
-					synchronized (input.getKeyBoardInputProcesseor()) {
-						input.setStartTime(micronow + timer.getStartMicroTime() - starttimeoffset * 1000);
-						input.setKeyLogMarginTime(resource.getMarginTime());
-						keyinput.startJudge(model, replay != null ? replay.keylog : null, resource.getMarginTime(),
-								replay != null ? replay.keyboardEventKeys : null,
-                                replay != null ? replay.controllerEventKeys : null,
-                                replay != null ? replay.mouseScratchEventKeys : null);
-					}
-					keysound.startBGPlay(model, starttimeoffset * 1000);
-					Logger.getGlobal().info("STATE_PLAYに移行");
-				}
-			}
-			// プレイ
-			case STATE_PLAY -> {
-				final long deltatime = micronow - prevtime;
-				final long deltaplay = deltatime * (100 - playspeed) / 100;
-				PracticeProperty property = practice.getPracticeProperty();
-				timer.setMicroTimer(TIMER_PLAY, timer.getMicroTimer(TIMER_PLAY) + deltaplay);
-				final long ptime = timer.getNowTime(TIMER_PLAY);
-				playTimeTracker.update(micronow, timer.getNowMicroTime(TIMER_PLAY));
-				final var judgeEnd = players[0].judge.playEnd(ptime, playtime);
-				final boolean judgementSettlesEnd = judgeEnd != AbstractJudgeManager.PlayEnd.UNSYNCHRONIZED;
-
-				for(PlayerProperty p : players) {
-					rhythm.update(this, deltatime, p.lanerender.getNowBPM(), property.freq);
-
-					final boolean gaugeFailed = judgementSettlesEnd ? judgeEnd == AbstractJudgeManager.PlayEnd.FAILED
-							: p.gauge.isFailed();
-					for(int i = 0; i < p.gaugelog.length; i++) {
-						if (p.gaugelog[i].size <= ptime / 500) {
-							p.gaugelog[i].add(p.gauge.getValue(i));
-						}
-					}
-					timer.switchTimer(TIMER_GAUGE_MAX_1P, p.gauge.getGauge().isMax());
-					
-					// BATTLE は 1P と 2P の両方が落ちたら閉店する。片方だけ落ちたらそのまま続ける
-					final boolean battleFailed = updateBattleGauge(ptime);
-					if (updateGaugeAutoShift(p.gauge, resource.getScoringConfig(), gaugeFailed) && battleFailed) {
-						state = STATE_FAILED;
-						playTimeTracker.stop(micronow, timer.getNowMicroTime(TIMER_PLAY));
-						timer.setTimerOn(TIMER_FAILED);
-						if (resource.mediaLoadFinished()) {
-							main.getAudioProcessor().stop((Note) null);
-						}
-						play(PLAY_STOP);
-						Logger.getGlobal().info("STATE_FAILEDに移行");
-					}
-
-				}
-
-				skin.pomyu.updateTimer(this);
-
-				// 判定が壊れたときは、判定側の終了を待たずに曲の時間で終える / A broken judge never reports its end; finish by time
-				if (shouldFinishSong(state, judgingFailed && judgeEnd == AbstractJudgeManager.PlayEnd.PLAYING
-						? AbstractJudgeManager.PlayEnd.UNSYNCHRONIZED : judgeEnd, ptime, playtime)) {
-					state = STATE_FINISHED;
-					playTimeTracker.stop(micronow, timer.getNowMicroTime(TIMER_PLAY));
-					timer.setTimerOn(TIMER_MUSIC_END);
-					for(int i = TIMER_PM_CHARA_1P_NEUTRAL; i <= TIMER_PM_CHARA_2P_BAD; i++) {
-						timer.setTimerOff(i);
-					}
-					timer.setTimerOff(TIMER_PM_CHARA_DANCE);
-
-					Logger.getGlobal().info("STATE_FINISHEDに移行");
-				} else if(playtime - TIME_MARGIN < ptime) {
-					timer.switchTimer(TIMER_ENDOFNOTE_1P, true);
-				}
-			}
-			// 閉店処理
-			case STATE_FAILED -> {
-				notifyObsPlayEnd();
-				stopJudging();
-				keysound.stopBGPlay();
-				if ((input.startPressed() ^ input.isSelectPressed()) && resource.getCourseBMSModels() == null
-						&& autoplay.mode == BMSPlayerMode.Mode.PLAY) {
-					// BATTLE はスコアを保存しないので、アシスト扱いでも同じ譜面でリプレイできる
-					if (!resource.isUpdateScore() && !isBattle()) {
-						resource.getReplayData().randomoptionseed = -1;
-						Logger.getGlobal().info("アシストモード時は同じ譜面でリプレイできません");
-					} else if (input.startPressed()) {
-						resource.getReplayData().randomoptionseed = -1;
-						Logger.getGlobal().info("オプションを変更せずリプレイ");
-					} else {
-						resource.setScoreData(createScoreData());
-						Logger.getGlobal().info("同じ譜面でリプレイ");
-					}
-					saveConfig();
-					resource.reloadBMSFile();
-					main.changeState(MainStateType.PLAY);
-				} else if (timer.getNowTime(TIMER_FAILED) > skin.getClose()) {
-					main.getAudioProcessor().setGlobalPitch(1f);
-					if (resource.mediaLoadFinished()) {
-						resource.getBGAManager().stop();
-					}
-					if (autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.REPLAY) {
-						resource.setScoreData(createScoreData());
-					}
-					final PlayerProperty player = players[0];
-					resource.setCombo(player.judge.getCourseCombo());
-					resource.setMaxcombo(player.judge.getCourseMaxcombo());
-					saveConfig();
-					if (timer.isTimerOn(TIMER_PLAY)) {
-						for (long l = timer.getTimer(TIMER_FAILED) - timer.getTimer(TIMER_PLAY); l < playtime + 500; l += 500) {
-							for(int i = 0; i < player.gaugelog.length; i++) {
-								player.gaugelog[i].add(0f);
-							}
-							if (battle2P != null) {
-								battle2P.logClosed();
-							}
-						}
-					}
-					resource.setGauge(player.gaugelog);
-					resource.setGrooveGauge(player.gauge);
-					setBattleGaugeResult();
-					resource.setAssist(assist);
-					input.setEnable(true);
-					input.setStartTime(0);
-					if (autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {
-						state = STATE_PRACTICE;
-					} else if (resource.getScoreData() != null) {
-						main.changeState(MainStateType.RESULT);
-					} else {
-						main.changeState(MainStateType.MUSICSELECT);
-					}
-				}
-			}
-			// 完奏処理
-			case STATE_FINISHED -> {
-				notifyObsPlayEnd();
-				stopJudging();
-				keysound.stopBGPlay();
-				if (timer.getNowTime(TIMER_MUSIC_END) > skin.getFinishMargin()) {
-					timer.switchTimer(TIMER_FADEOUT, true);
-				}
-				if (timer.getNowTime(TIMER_FADEOUT) > skin.getFadeout()) {
-					main.getAudioProcessor().setGlobalPitch(1f);
-					resource.getBGAManager().stop();
-
-					if (autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.REPLAY) {
-						resource.setScoreData(createScoreData());
-					}
-					final PlayerProperty player = players[0];
-					resource.setCombo(player.judge.getCourseCombo());
-					resource.setMaxcombo(player.judge.getCourseMaxcombo());
-					saveConfig();
-					resource.setGauge(player.gaugelog);
-					resource.setGrooveGauge(player.gauge);
-					setBattleGaugeResult();
-					resource.setAssist(assist);
-					input.setEnable(true);
-					input.setStartTime(0);
-					if (autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {
-						state = STATE_PRACTICE;
-					} else if (resource.getScoreData() != null) {
-						Logger.getGlobal().info("\"score\": " + resource.getScoreData());
-						main.changeState(MainStateType.RESULT);
-					} else {
-						if (resource.mediaLoadFinished()) {
-							main.getAudioProcessor().stop((Note) null);
-						}
-						if (resource.getCourseBMSModels() != null && resource.nextCourse()) {
-							main.changeState(MainStateType.PLAY);
-						} else if(resource.nextSong()){
-							main.changeState(MainStateType.DECIDE);
-						} else {
-							main.changeState(MainStateType.MUSICSELECT);
-						}
-					}
-				}
-			}
+			case STATE_PRACTICE_FINISHED -> renderPracticeFinished(skin);
+			case STATE_READY -> renderReady(skin, micronow);
+			case STATE_PLAY -> renderPlay(skin, micronow);
+			case STATE_FAILED -> renderFailed(skin);
+			case STATE_FINISHED -> renderFinished(skin);
 		}
 
 		prevtime = micronow;
+	}
+
+	/** 楽曲ロード / Loading the song. */
+	private void renderPreload(PlaySkin skin, long micronow) {
+		final PlayerConfig config = resource.getPlayerConfig();
+		if(config.isChartPreview()) {
+			if(timer.isTimerOn(141) && micronow > startpressedtime) {
+				timer.setTimerOff(141);
+				for(PlayerProperty p : players) {
+					p.lanerender.init(model);							
+				}
+			} else if(!timer.isTimerOn(141) && micronow == startpressedtime){
+				long  starttime = 0;
+				for(TimeLine tl : model.getAllTimeLines()) {
+					if(tl.existNote()) {
+						starttime = tl.getMicroTime();
+						break;
+					}
+				}
+				timer.setMicroTimer(141, micronow - starttime + 1000000);				
+			}				
+		}
+		
+		if (resource.mediaLoadFinished() && micronow > (skin.getLoadstart() + skin.getLoadend()) * 1000
+				&& micronow - startpressedtime > 1000000) {
+			if(config.isChartPreview()) {
+				timer.setTimerOff(141);
+				for(PlayerProperty p : players) {
+					p.lanerender.init(model);							
+				}
+			}
+			bga.prepare(this);
+			final long mem = Runtime.getRuntime().freeMemory();
+			System.gc();
+			final long cmem = Runtime.getRuntime().freeMemory();
+			Logger.getGlobal().info("current free memory : " + (cmem / (1024 * 1024)) + "MB , disposed : "
+					+ ((cmem - mem) / (1024 * 1024)) + "MB");
+			state = STATE_READY;
+			timer.setTimerOn(TIMER_READY);
+			play(PLAY_READY);
+			Logger.getGlobal().info("STATE_READYに移行");
+		}
+		if(!timer.isTimerOn(TIMER_PM_CHARA_1P_NEUTRAL) || !timer.isTimerOn(TIMER_PM_CHARA_2P_NEUTRAL)){
+			timer.setTimerOn(TIMER_PM_CHARA_1P_NEUTRAL);
+			timer.setTimerOn(TIMER_PM_CHARA_2P_NEUTRAL);
+		}
+	}
+
+	/**
+	 * プラクティスの設定中 / Choosing the practice settings.
+	 *
+	 * @return false なら、譜面がなくなって画面を離れた / false when the chart is gone and the screen was left
+	 */
+	private boolean renderPractice(PlaySkin skin, long micronow) {
+		final BMSPlayerInputProcessor input = main.getInputProcessor();
+		final PlayerConfig config = resource.getPlayerConfig();
+		if (timer.isTimerOn(TIMER_PLAY)) {
+			resource.reloadBMSFile();
+			if (resource.getBMSModel() == null) {
+				// プレイ中に譜面ファイルがなくなった。PLAY への遷移は選曲画面に置き換わる。 / The chart file is gone; this leads to selection.
+				main.changeState(MainStateType.PLAY);
+				return false;
+			}
+			model = resource.getBMSModel();
+			resource.getSongdata().setBMSModel(model);
+			for(PlayerProperty p : players) {
+				p.lanerender.init(model);							
+			}
+			keyinput.setKeyBeamStop(false);
+			timer.setTimerOff(TIMER_PLAY);
+			timer.setTimerOff(TIMER_RHYTHM);
+			timer.setTimerOff(TIMER_FAILED);
+			timer.setTimerOff(TIMER_FADEOUT);
+			timer.setTimerOff(TIMER_ENDOFNOTE_1P);
+
+			for(int i = TIMER_PM_CHARA_1P_NEUTRAL; i <= TIMER_PM_CHARA_DANCE; i++) timer.setTimerOff(i);
+		}
+		if(!timer.isTimerOn(TIMER_PM_CHARA_1P_NEUTRAL) || !timer.isTimerOn(TIMER_PM_CHARA_2P_NEUTRAL)){
+			timer.setTimerOn(TIMER_PM_CHARA_1P_NEUTRAL);
+			timer.setTimerOn(TIMER_PM_CHARA_2P_NEUTRAL);
+		}
+		control.setEnableControl(false);
+		control.setEnableCursor(false);
+		practice.processInput(input);
+
+		if (input.getKeyState(0) && resource.mediaLoadFinished() &&  micronow > (skin.getLoadstart() + skin.getLoadend()) * 1000
+				&& micronow - startpressedtime > 1000000) {
+			PracticeProperty property = practice.getPracticeProperty();
+			control.setEnableControl(true);
+			control.setEnableCursor(true);
+			final FrequencyType freqOption = main.getConfig().getAudioConfig().getFreqOption();
+			final AudioDriver audio = main.getAudioProcessor();
+			final float freqRate = property.freq / 100f;
+			if (property.freq != 100) {
+				BMSModelUtils.changeFrequency(model, freqRate);
+			}
+			if (freqOption == FrequencyType.SPEED) {
+				audio.setGlobalPitch(1f);
+				audio.setModel(model, freqRate);
+			} else if (freqOption == FrequencyType.FREQUENCY) {
+				audio.setGlobalPitch(freqRate);
+			}
+			model.setTotal(property.total);
+			PracticeModifier pm = new PracticeModifier(property.starttime * 100 / property.freq,
+					property.endtime * 100 / property.freq, property.gaugetype);
+			pm.modify(model);
+			if (model.getMode().player == 2) {
+				if (property.doubleop == 1) {
+					new PlayerFlipModifier().modify(model);
+				}
+				PatternModifier.create(property.random2, 1, model.getMode(), config.getHranThresholdBPM()).modify(model);
+			}
+			PatternModifier.create(property.random, 0, model.getMode(), config.getHranThresholdBPM()).modify(model);
+
+			preparePracticePlayers(property);
+			skin.pomyu.init();
+			starttimeoffset = (property.starttime > 1000 ? property.starttime - 1000 : 0) * 100 / property.freq;
+			playtime = (property.endtime + 1000) * 100 / property.freq + TIME_MARGIN;
+			bga.prepare(this);
+			state = STATE_READY;
+			// setModel等の同期処理で時間が経過しているため、タイマーを更新してからREADYタイマーを設定
+			timer.update();
+			timer.setTimerOn(TIMER_READY);
+			play(PLAY_READY);
+			Logger.getGlobal().info("STATE_READYに移行");
+		}
+		return true;
+	}
+
+	/** プレイせずに終わるとき / Leaving without playing. */
+	private void renderPracticeFinished(PlaySkin skin) {
+		final BMSPlayerInputProcessor input = main.getInputProcessor();
+		if (timer.getNowTime(TIMER_FADEOUT) > skin.getFadeout()) {
+			input.setEnable(true);
+			input.setStartTime(0);
+			main.changeState(MainStateType.MUSICSELECT);
+		}
+	}
+
+	/** GET READY */
+	private void renderReady(PlaySkin skin, long micronow) {
+		final BMSPlayerInputProcessor input = main.getInputProcessor();
+		if (timer.getNowTime(TIMER_READY) > skin.getPlaystart()) {
+			replayConfig = players[0].lanerender.getPlayConfig().clone();
+			replayConfig2P = battleLaneRenderer != null ? battleLaneRenderer.getPlayConfig().clone() : null;
+			state = STATE_PLAY;
+			obsPlayEndNotified = false;
+			timer.setMicroTimer(TIMER_PLAY, micronow - starttimeoffset * 1000);
+			playTimeTracker.start(micronow, starttimeoffset * 1000, (long) (playtime - TIME_MARGIN) * 1000);
+			timer.setMicroTimer(TIMER_RHYTHM, micronow - starttimeoffset * 1000);
+
+			// Change the clock origin and start the stream before another device poll can run.
+			synchronized (input.getKeyBoardInputProcesseor()) {
+				input.setStartTime(micronow + timer.getStartMicroTime() - starttimeoffset * 1000);
+				input.setKeyLogMarginTime(resource.getMarginTime());
+				keyinput.startJudge(model, replay != null ? replay.keylog : null, resource.getMarginTime(),
+						replay != null ? replay.keyboardEventKeys : null,
+						replay != null ? replay.controllerEventKeys : null,
+						replay != null ? replay.mouseScratchEventKeys : null);
+			}
+			keysound.startBGPlay(model, starttimeoffset * 1000);
+			Logger.getGlobal().info("STATE_PLAYに移行");
+		}
+	}
+
+	/** プレイ中 / Playing. */
+	private void renderPlay(PlaySkin skin, long micronow) {
+		final long deltatime = micronow - prevtime;
+		final long deltaplay = deltatime * (100 - playspeed) / 100;
+		PracticeProperty property = practice.getPracticeProperty();
+		timer.setMicroTimer(TIMER_PLAY, timer.getMicroTimer(TIMER_PLAY) + deltaplay);
+		final long ptime = timer.getNowTime(TIMER_PLAY);
+		playTimeTracker.update(micronow, timer.getNowMicroTime(TIMER_PLAY));
+		final var judgeEnd = players[0].judge.playEnd(ptime, playtime);
+		final boolean judgementSettlesEnd = judgeEnd != AbstractJudgeManager.PlayEnd.UNSYNCHRONIZED;
+
+		for(PlayerProperty p : players) {
+			rhythm.update(this, deltatime, p.lanerender.getNowBPM(), property.freq);
+
+			final boolean gaugeFailed = judgementSettlesEnd ? judgeEnd == AbstractJudgeManager.PlayEnd.FAILED
+					: p.gauge.isFailed();
+			for(int i = 0; i < p.gaugelog.length; i++) {
+				if (p.gaugelog[i].size <= ptime / 500) {
+					p.gaugelog[i].add(p.gauge.getValue(i));
+				}
+			}
+			timer.switchTimer(TIMER_GAUGE_MAX_1P, p.gauge.getGauge().isMax());
+			
+			// BATTLE は 1P と 2P の両方が落ちたら閉店する。片方だけ落ちたらそのまま続ける
+			final boolean battleFailed = updateBattleGauge(ptime);
+			if (updateGaugeAutoShift(p.gauge, resource.getScoringConfig(), gaugeFailed) && battleFailed) {
+				state = STATE_FAILED;
+				playTimeTracker.stop(micronow, timer.getNowMicroTime(TIMER_PLAY));
+				timer.setTimerOn(TIMER_FAILED);
+				if (resource.mediaLoadFinished()) {
+					main.getAudioProcessor().stop((Note) null);
+				}
+				play(PLAY_STOP);
+				Logger.getGlobal().info("STATE_FAILEDに移行");
+			}
+
+		}
+
+		skin.pomyu.updateTimer(this);
+
+		// 判定が壊れたときは、判定側の終了を待たずに曲の時間で終える / A broken judge never reports its end; finish by time
+		if (shouldFinishSong(state, judgingFailed && judgeEnd == AbstractJudgeManager.PlayEnd.PLAYING
+				? AbstractJudgeManager.PlayEnd.UNSYNCHRONIZED : judgeEnd, ptime, playtime)) {
+			state = STATE_FINISHED;
+			playTimeTracker.stop(micronow, timer.getNowMicroTime(TIMER_PLAY));
+			timer.setTimerOn(TIMER_MUSIC_END);
+			for(int i = TIMER_PM_CHARA_1P_NEUTRAL; i <= TIMER_PM_CHARA_2P_BAD; i++) {
+				timer.setTimerOff(i);
+			}
+			timer.setTimerOff(TIMER_PM_CHARA_DANCE);
+
+			Logger.getGlobal().info("STATE_FINISHEDに移行");
+		} else if(playtime - TIME_MARGIN < ptime) {
+			timer.switchTimer(TIMER_ENDOFNOTE_1P, true);
+		}
+	}
+
+	/** 閉店処理 / After the gauge failed. */
+	private void renderFailed(PlaySkin skin) {
+		final BMSPlayerMode autoplay = resource.getPlayMode();
+		final BMSPlayerInputProcessor input = main.getInputProcessor();
+		notifyObsPlayEnd();
+		stopJudging();
+		keysound.stopBGPlay();
+		if ((input.startPressed() ^ input.isSelectPressed()) && resource.getCourseBMSModels() == null
+				&& autoplay.mode == BMSPlayerMode.Mode.PLAY) {
+			// BATTLE はスコアを保存しないので、アシスト扱いでも同じ譜面でリプレイできる
+			if (!resource.isUpdateScore() && !isBattle()) {
+				resource.getReplayData().randomoptionseed = -1;
+				Logger.getGlobal().info("アシストモード時は同じ譜面でリプレイできません");
+			} else if (input.startPressed()) {
+				resource.getReplayData().randomoptionseed = -1;
+				Logger.getGlobal().info("オプションを変更せずリプレイ");
+			} else {
+				resource.setScoreData(createScoreData());
+				Logger.getGlobal().info("同じ譜面でリプレイ");
+			}
+			saveConfig();
+			resource.reloadBMSFile();
+			main.changeState(MainStateType.PLAY);
+		} else if (timer.getNowTime(TIMER_FAILED) > skin.getClose()) {
+			main.getAudioProcessor().setGlobalPitch(1f);
+			if (resource.mediaLoadFinished()) {
+				resource.getBGAManager().stop();
+			}
+			if (autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.REPLAY) {
+				resource.setScoreData(createScoreData());
+			}
+			final PlayerProperty player = players[0];
+			resource.setCombo(player.judge.getCourseCombo());
+			resource.setMaxcombo(player.judge.getCourseMaxcombo());
+			saveConfig();
+			if (timer.isTimerOn(TIMER_PLAY)) {
+				for (long l = timer.getTimer(TIMER_FAILED) - timer.getTimer(TIMER_PLAY); l < playtime + 500; l += 500) {
+					for(int i = 0; i < player.gaugelog.length; i++) {
+						player.gaugelog[i].add(0f);
+					}
+					if (battle2P != null) {
+						battle2P.logClosed();
+					}
+				}
+			}
+			resource.setGauge(player.gaugelog);
+			resource.setGrooveGauge(player.gauge);
+			setBattleGaugeResult();
+			resource.setAssist(assist);
+			input.setEnable(true);
+			input.setStartTime(0);
+			if (autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {
+				state = STATE_PRACTICE;
+			} else if (resource.getScoreData() != null) {
+				main.changeState(MainStateType.RESULT);
+			} else {
+				main.changeState(MainStateType.MUSICSELECT);
+			}
+		}
+	}
+
+	/** 完奏処理 / After the song ended. */
+	private void renderFinished(PlaySkin skin) {
+		final BMSPlayerMode autoplay = resource.getPlayMode();
+		final BMSPlayerInputProcessor input = main.getInputProcessor();
+		notifyObsPlayEnd();
+		stopJudging();
+		keysound.stopBGPlay();
+		if (timer.getNowTime(TIMER_MUSIC_END) > skin.getFinishMargin()) {
+			timer.switchTimer(TIMER_FADEOUT, true);
+		}
+		if (timer.getNowTime(TIMER_FADEOUT) > skin.getFadeout()) {
+			main.getAudioProcessor().setGlobalPitch(1f);
+			resource.getBGAManager().stop();
+
+			if (autoplay.mode == BMSPlayerMode.Mode.PLAY || autoplay.mode == BMSPlayerMode.Mode.REPLAY) {
+				resource.setScoreData(createScoreData());
+			}
+			final PlayerProperty player = players[0];
+			resource.setCombo(player.judge.getCourseCombo());
+			resource.setMaxcombo(player.judge.getCourseMaxcombo());
+			saveConfig();
+			resource.setGauge(player.gaugelog);
+			resource.setGrooveGauge(player.gauge);
+			setBattleGaugeResult();
+			resource.setAssist(assist);
+			input.setEnable(true);
+			input.setStartTime(0);
+			if (autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {
+				state = STATE_PRACTICE;
+			} else if (resource.getScoreData() != null) {
+				Logger.getGlobal().info("\"score\": " + resource.getScoreData());
+				main.changeState(MainStateType.RESULT);
+			} else {
+				if (resource.mediaLoadFinished()) {
+					main.getAudioProcessor().stop((Note) null);
+				}
+				if (resource.getCourseBMSModels() != null && resource.nextCourse()) {
+					main.changeState(MainStateType.PLAY);
+				} else if(resource.nextSong()){
+					main.changeState(MainStateType.DECIDE);
+				} else {
+					main.changeState(MainStateType.MUSICSELECT);
+				}
+			}
+		}
 	}
 
 	/**
