@@ -6,7 +6,9 @@ import bms.player.beatoraja.skin.ScreenSkinLoaders;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.json.JSONSkinLoader;
 import bms.player.beatoraja.skin.json.JsonSkinObjectLoader;
+import bms.player.beatoraja.skin.json.ListSource;
 import bms.player.beatoraja.skin.lr2.LR2SkinCSVLoader;
+import java.util.Map;
 
 /** リザルト画面とコースリザルト画面のスキンの読み込み処理 */
 public final class ResultSkinLoaders implements ScreenSkinLoaders {
@@ -23,5 +25,10 @@ public final class ResultSkinLoaders implements ScreenSkinLoaders {
 	@Override
 	public LR2SkinCSVLoader<?> createLr2Loader(SkinType type, Resolution src, Config config) {
 		return type == SkinType.RESULT ? new LR2ResultSkinLoader(src, config) : new LR2CourseResultSkinLoader(src, config);
+	}
+
+	@Override
+	public Map<String, ListSource> listSources() {
+		return Map.of("ranking", new RankingListSource());
 	}
 }

@@ -6,7 +6,9 @@ import bms.player.beatoraja.skin.ScreenSkinLoaders;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.json.JSONSkinLoader;
 import bms.player.beatoraja.skin.json.JsonSkinObjectLoader;
+import bms.player.beatoraja.skin.json.ListSource;
 import bms.player.beatoraja.skin.lr2.LR2SkinCSVLoader;
+import java.util.Map;
 
 /** キー設定画面とスキン選択画面のスキンの読み込み処理。画面のない SOUND SET と THEME も受け持つ */
 public final class ConfigSkinLoaders implements ScreenSkinLoaders {
@@ -31,5 +33,10 @@ public final class ConfigSkinLoaders implements ScreenSkinLoaders {
 			case SKIN_SELECT -> new LR2SkinSelectSkinLoader(src, config);
 			default -> null;
 		};
+	}
+
+	@Override
+	public Map<String, ListSource> listSources() {
+		return Map.of("keyconfig.keys", new KeyListSource());
 	}
 }

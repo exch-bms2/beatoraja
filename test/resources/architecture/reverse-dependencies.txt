@@ -73,14 +73,6 @@ select.MusicSelector -> MessageRenderer
 select.RandomCourseData -> MainController
 select.bar.CommandBar -> MainController
 select.bar.DirectoryBar -> MainController
-skin.json.ListSource -> config.KeyConfiguration
-skin.json.ListSource -> result.AbstractResult
-skin.json.ListSource -> select.BarManager
-skin.json.ListSource -> select.BarRenderer
-skin.json.ListSource -> select.MusicSelector
-skin.json.ListSource -> select.bar.Bar
-skin.json.ListSource -> select.bar.DirectoryBar
-skin.json.ListSource -> select.bar.SongBar
 skin.lua.GameStateLuaApi -> MainController
 skin.lua.KeyDensityLuaFunctions -> play.BMSPlayer
 skin.lua.KeyDensityLuaFunctions -> play.KeyDensityRegistry
