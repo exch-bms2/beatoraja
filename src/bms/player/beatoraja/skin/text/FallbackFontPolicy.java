@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.io.IOException;
 import java.nio.file.Files;

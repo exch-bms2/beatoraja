@@ -269,9 +269,9 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.ir.IRFavoriteTest",
     "bms.player.beatoraja.select.bar.RandomFolderFilterTest",
     "bms.player.beatoraja.score.RivalDataAccessorTest",
-    "bms.player.beatoraja.skin.FontCoverageTest",
-    "bms.player.beatoraja.skin.FontSnapshotIdentityTest",
-    "bms.player.beatoraja.skin.FontSessionPageSizeTest",
+    "bms.player.beatoraja.skin.text.FontCoverageTest",
+    "bms.player.beatoraja.skin.text.FontSnapshotIdentityTest",
+    "bms.player.beatoraja.skin.text.FontSessionPageSizeTest",
     "bms.player.beatoraja.video.VideoClassWarmupTest",
     "bms.player.beatoraja.util.PooledSQLiteDataSourceTest",
     "bms.player.beatoraja.SaveSafetyTest",
@@ -283,10 +283,10 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.util.BulkHashLookupTest",
     "bms.player.beatoraja.skin.property.AssignedLanePropertyTest",
     "bms.player.beatoraja.skin.property.PlayerNotReadyPropertyTest",
-    "bms.player.beatoraja.skin.FallbackOrderTest",
-    "bms.player.beatoraja.skin.BitmapTextRunsTest",
-    "bms.player.beatoraja.skin.FontLifetimeTest",
-    "bms.player.beatoraja.skin.BitmapFontLoaderTest",
+    "bms.player.beatoraja.skin.text.FallbackOrderTest",
+    "bms.player.beatoraja.skin.text.BitmapTextRunsTest",
+    "bms.player.beatoraja.skin.text.FontLifetimeTest",
+    "bms.player.beatoraja.skin.text.BitmapFontLoaderTest",
     "bms.player.beatoraja.PictureDecoderSelectionTest",
     "bms.player.beatoraja.skin.lr2.PlayerReviewLevelTest",
     "bms.player.beatoraja.result.MusicResultReviewTest",
@@ -326,7 +326,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.build.GlTestDiagnosticsTest",
     "bms.player.beatoraja.diagnostics.MemoryDiagnosticsTest",
     "bms.player.beatoraja.video.EnduranceStatisticsTest",
-    "bms.player.beatoraja.skin.SkinTextClipboardTest",
+    "bms.player.beatoraja.skin.text.SkinTextClipboardTest",
     "bms.player.beatoraja.input.keyboard.TextEditingControlTest",
     "bms.player.beatoraja.input.text.TextInputSessionTest",
     "bms.player.beatoraja.input.text.TextInputDiagnosticsTest",
@@ -440,7 +440,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.config.KeyConfigurationControllerAssignmentTest",
     "bms.player.beatoraja.launcher.SkinConfigurationViewTest",
     "bms.player.beatoraja.skin.SkinResourceLifecycleTest",
-    "bms.player.beatoraja.skin.BitmapFontCacheTest",
+    "bms.player.beatoraja.skin.text.BitmapFontCacheTest",
     "bms.player.beatoraja.skin.LibGdxCompatibilityTest",
     "bms.player.beatoraja.skin.lr2.LR2SkinResourceLifecycleTest",
     "bms.player.beatoraja.config.LR2SkinSelectNullClickEventTest",
@@ -978,7 +978,7 @@ tasks.register<JavaExec>("lwjgl3StageFramebufferTest") {
     description = "Verify Scene2D text hitboxes and nested preview framebuffer/scissor state across resizing."
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("bms.player.beatoraja.skin.Lwjgl3StageFramebufferTest")
+    mainClass.set("bms.player.beatoraja.skin.text.Lwjgl3StageFramebufferTest")
     timeout.set(Duration.ofMinutes(3))
     systemProperty("beatoraja.viewportTest.fullscreen", providers.gradleProperty("viewportFullscreen").getOrElse("false"))
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
@@ -999,7 +999,7 @@ tasks.register<JavaExec>("lwjgl3TextInputTest") {
     description = "Verify Unicode callbacks, text focus/commit and isolated clipboard shortcuts in real GLFW."
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("bms.player.beatoraja.skin.Lwjgl3TextInputTest")
+    mainClass.set("bms.player.beatoraja.skin.text.Lwjgl3TextInputTest")
     timeout.set(Duration.ofMinutes(3))
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
@@ -1100,7 +1100,7 @@ tasks.register<JavaExec>("macOsImeIntegrationTest") {
     onlyIf { System.getProperty("os.name").startsWith("Mac") }
     dependsOn(tasks.testClasses, buildMacOsImeTest)
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("bms.player.beatoraja.skin.Lwjgl3TextInputTest")
+    mainClass.set("bms.player.beatoraja.skin.text.Lwjgl3TextInputTest")
     systemProperty("beatoraja.test.macosIme", "true")
     systemProperty("beatoraja.macosIme.library", macOsImeTestLibrary.get().asFile.absolutePath)
     timeout.set(Duration.ofMinutes(3))

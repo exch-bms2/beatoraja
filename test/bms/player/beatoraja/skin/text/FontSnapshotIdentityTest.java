@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -6,7 +6,7 @@ import java.util.Arrays;
 
 import com.badlogic.gdx.files.FileHandle;
 
-import bms.player.beatoraja.skin.FontGeneratorPool.FontFileSnapshot;
+import bms.player.beatoraja.skin.text.FontGeneratorPool.FontFileSnapshot;
 
 /**
  * A font is hashed once per snapshot and its fingerprint/coverage are reused while its stamp

@@ -10,6 +10,8 @@ import bms.player.beatoraja.skin.property.BooleanProperty;
 
 import bms.player.beatoraja.skin.property.TimerProperty;
 import bms.player.beatoraja.skin.property.TimerPropertyFactory;
+import bms.player.beatoraja.skin.text.SkinText;
+import bms.player.beatoraja.skin.text.SkinTextInput;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.graphics.Color;

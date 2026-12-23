@@ -15,6 +15,9 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.diagnostics.MemoryDiagnostics;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
+import bms.player.beatoraja.skin.text.SkinFontSource;
+import bms.player.beatoraja.skin.text.SkinText;
+import bms.player.beatoraja.skin.text.SkinTextFont;
 import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.util.ShaderManager;
 import static bms.player.beatoraja.video.Lwjgl3BgaSkinIntegrationTest.*;
@@ -250,7 +253,7 @@ public final class Lwjgl3StateEnduranceTest {
 
     private static void drainFontRetirement() {
         try {
-            var drain = bms.player.beatoraja.skin.FontRenderRetirement.class.getDeclaredMethod("drain");
+            var drain = bms.player.beatoraja.skin.text.FontRenderRetirement.class.getDeclaredMethod("drain");
             drain.setAccessible(true);
             drain.invoke(null);
         } catch (ReflectiveOperationException e) {

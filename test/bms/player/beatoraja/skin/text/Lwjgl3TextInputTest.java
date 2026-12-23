@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -16,6 +16,9 @@ import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.result.MusicResultSkin;
 import bms.player.beatoraja.result.ResultKeyProperty;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
+import bms.player.beatoraja.skin.Skin;
+import bms.player.beatoraja.skin.SkinHeader;
+import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.backends.lwjgl3.*;

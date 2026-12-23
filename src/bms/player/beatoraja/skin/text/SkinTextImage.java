@@ -1,6 +1,7 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
+import bms.player.beatoraja.skin.SkinLoader;
 
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;

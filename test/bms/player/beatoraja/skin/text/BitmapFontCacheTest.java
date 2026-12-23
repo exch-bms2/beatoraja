@@ -1,5 +1,6 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
+import bms.player.beatoraja.skin.MockTextureEnvironment;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.HashMap;

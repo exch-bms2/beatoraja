@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin.json;
 
-import bms.player.beatoraja.skin.SkinText;
+import bms.player.beatoraja.skin.text.SkinText;
 import bms.player.beatoraja.skin.property.*;
 
 public class JsonSkin {

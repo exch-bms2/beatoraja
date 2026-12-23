@@ -1,9 +1,10 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.text.Normalizer;
 
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
+import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.property.StringProperty;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
 import bms.player.beatoraja.skin.property.StringWriter;
@@ -173,7 +174,7 @@ public abstract class SkinText extends SkinObject {
     private float measuredHeight, measuredWidth, measuredAspect;
     private long measuredRevision;
 
-    @Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+    @Override protected boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
         readText(state);
         if (currentText.isEmpty() && !(editable && writer != null)) return false;
         updateText();
@@ -254,12 +255,12 @@ public abstract class SkinText extends SkinObject {
         return value != null ? value : "";
     }
 
-    @Override boolean needsLayer() { return true; }
+    @Override protected boolean needsLayer() { return true; }
 
-    @Override Rectangle effectBounds() { return localBounds(); }
+    @Override protected Rectangle effectBounds() { return localBounds(); }
 
     /** Outlines, shadows and overflowing or wrapped lines reach outside the destination. */
-    @Override Rectangle effectArea(float skinWidth, float skinHeight) {
+    @Override protected Rectangle effectArea(float skinWidth, float skinHeight) {
         Rectangle r = localBounds();
         float below = isWrapping() ? skinHeight : r.height;
         return new Rectangle(r.x - skinWidth, r.y - below, r.width + skinWidth * 2, r.height * 2 + below);

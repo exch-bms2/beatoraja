@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import com.badlogic.gdx.utils.Clipboard;
 

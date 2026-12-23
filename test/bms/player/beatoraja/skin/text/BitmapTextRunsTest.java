@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,8 +12,8 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout.GlyphRun;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Array;
-import bms.player.beatoraja.skin.SkinTextBitmap.BitmapTextRuns;
-import bms.player.beatoraja.skin.SystemFallbackGlyphs.SystemFallbackAtlas;
+import bms.player.beatoraja.skin.text.SkinTextBitmap.BitmapTextRuns;
+import bms.player.beatoraja.skin.text.SystemFallbackGlyphs.SystemFallbackAtlas;
 
 /**
  * H234 の合成ビットマップ計測値と既存の所有権検査の書き方で、CPU 上の配置契約を確かめる。

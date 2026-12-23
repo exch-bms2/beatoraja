@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -15,8 +15,8 @@ import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 
-import bms.player.beatoraja.skin.FontGeneratorPool.FontFileSnapshot;
-import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
+import bms.player.beatoraja.skin.text.FontGeneratorPool.FontFileSnapshot;
+import bms.player.beatoraja.skin.text.FontRenderRetirement.FontResourceDisposer;
 
 /**
  * Shared FreeType generators used by text objects in one skin.

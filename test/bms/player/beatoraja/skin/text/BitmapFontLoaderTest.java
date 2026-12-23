@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -30,8 +30,11 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont.Glyph;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.GdxNativesLoader;
 import bms.player.beatoraja.PixmapResourcePool;
-import bms.player.beatoraja.skin.BitmapFontLoader.BitmapFontDataCopy;
-import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
+import bms.player.beatoraja.skin.MockTextureEnvironment;
+import bms.player.beatoraja.skin.SkinAnchorTest;
+import bms.player.beatoraja.skin.SkinLoader;
+import bms.player.beatoraja.skin.text.BitmapFontLoader.BitmapFontDataCopy;
+import bms.player.beatoraja.skin.text.FontRenderRetirement.FontResourceDisposer;
 
 /** GL コンテキストなしで、利用者のフォント資産を変えずにファイル形式の境界を確かめる。 / File-format boundaries without a GL context or changes to user font assets. */
 public final class BitmapFontLoaderTest {

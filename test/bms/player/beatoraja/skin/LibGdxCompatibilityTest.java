@@ -1,5 +1,7 @@
 package bms.player.beatoraja.skin;
 
+import bms.player.beatoraja.skin.text.SkinTextBitmap;
+import bms.player.beatoraja.skin.text.SkinTextFont;
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
 

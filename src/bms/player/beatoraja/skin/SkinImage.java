@@ -128,13 +128,13 @@ public final class SkinImage extends SkinObject {
 		this.ref = ref;
 	}
 
-	@Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+	@Override protected boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
 		int value = ref != null ? ref.get(state) : 0;
 		if (image == null || value < 0 || getImage(value < image.length ? value : 0, time, state) == null) return false;
 		return super.measureContent(time, state, autoWidth, box);
 	}
 
-	@Override boolean needsLayer() { return patch != null && angle == 0; }
+	@Override protected boolean needsLayer() { return patch != null && angle == 0; }
 
 	public TextureRegion getImage(long time, MainState state) {
 		return getImage(0 ,time, state);

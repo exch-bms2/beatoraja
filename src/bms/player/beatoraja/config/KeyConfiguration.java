@@ -7,7 +7,7 @@ import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.SkinPropertyMapper;
 import bms.player.beatoraja.skin.SkinType;
-import bms.player.beatoraja.skin.SystemFontFactory;
+import bms.player.beatoraja.skin.text.SystemFontFactory;
 
 import java.util.logging.Logger;
 

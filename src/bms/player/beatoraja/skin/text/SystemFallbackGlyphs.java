@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,9 +24,9 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.IntMap;
 
-import bms.player.beatoraja.skin.BitmapFontLoader.BitmapFontDataCopy;
-import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
-import bms.player.beatoraja.skin.FontSession.FallbackAtlas;
+import bms.player.beatoraja.skin.text.BitmapFontLoader.BitmapFontDataCopy;
+import bms.player.beatoraja.skin.text.FontRenderRetirement.FontResourceDisposer;
+import bms.player.beatoraja.skin.text.FontSession.FallbackAtlas;
 
 /**
  * プログラム全体の代替フォント(スキンが指定していない FreeType の代替)で、ビットマップ文字に足りないグリフを作る。

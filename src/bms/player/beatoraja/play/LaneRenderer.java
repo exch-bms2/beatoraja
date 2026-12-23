@@ -13,7 +13,7 @@ import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.SkinImage;
-import bms.player.beatoraja.skin.SystemFontFactory;
+import bms.player.beatoraja.skin.text.SystemFontFactory;
 import bms.player.beatoraja.util.GlfwWindowSupport;
 
 import com.badlogic.gdx.Gdx;

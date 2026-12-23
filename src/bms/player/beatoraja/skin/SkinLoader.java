@@ -5,6 +5,7 @@ import bms.player.beatoraja.skin.json.JSONSkinLoader;
 import bms.player.beatoraja.skin.lr2.LR2SkinCSVLoader;
 import bms.player.beatoraja.skin.lr2.LR2SkinHeaderLoader;
 import bms.player.beatoraja.skin.lua.LuaSkinLoader;
+import bms.player.beatoraja.skin.text.BitmapFontCache;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.utils.Array;
@@ -239,8 +240,8 @@ public abstract class SkinLoader {
     }
 
     // ワーカースレッドが ThreadLocal を読まずに済むよう、呼び出し元のプールとキャッシュ可否を保持する
-    static final class PixmapLoadContext {
-        final PixmapResourcePool resource;
+    public static final class PixmapLoadContext {
+        public final PixmapResourcePool resource;
         final boolean allowCim;
 
         PixmapLoadContext(PixmapResourcePool resource, boolean allowCim) {
@@ -249,14 +250,14 @@ public abstract class SkinLoader {
         }
     }
 
-    static PixmapLoadContext capturePixmapLoadContext(boolean usecim) {
+    public static PixmapLoadContext capturePixmapLoadContext(boolean usecim) {
         final PixmapResourcePool temporary = previewResources.get();
         final PixmapResourcePool resource = temporary == null ? SkinLoader.getResource() : temporary;
         return new PixmapLoadContext(resource, temporary == null && usecim);
     }
 
     // .cim 書き込みは非アトミックなので、並列利用時は呼び出し側で同一パスを重複排除すること
-    static Pixmap loadPixmap(PixmapLoadContext context, String path) {
+    public static Pixmap loadPixmap(PixmapLoadContext context, String path) {
         final PixmapResourcePool resource = context.resource;
         if (resource.exists(path)) {
             var hit = SkinLoadEvents.begin("pixmap-pool-hit");

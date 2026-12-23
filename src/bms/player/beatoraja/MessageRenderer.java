@@ -14,8 +14,8 @@ import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 
 import bms.player.beatoraja.select.MusicSelector;
-import bms.player.beatoraja.skin.SkinFontSource;
-import bms.player.beatoraja.skin.SystemFontFactory;
+import bms.player.beatoraja.skin.text.SkinFontSource;
+import bms.player.beatoraja.skin.text.SystemFontFactory;
 
 /**
  * メッセージ描画用クラス。

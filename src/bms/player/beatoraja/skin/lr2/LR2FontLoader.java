@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
-import bms.player.beatoraja.skin.SkinTextImage;
+import bms.player.beatoraja.skin.text.SkinTextImage;
 import bms.player.beatoraja.skin.lr2.LR2SkinLoader.Command;
 
 /**

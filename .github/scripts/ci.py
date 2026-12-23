@@ -69,8 +69,8 @@ def preflight(root, java_home, x11=False, gl=False):
                      "test/bms/player/beatoraja/build/PackagedGameFixtureTest.java",
                      "test/bms/player/beatoraja/video/Lwjgl3BgaSkinIntegrationTest.java",
                      "test/bms/player/beatoraja/video/Lwjgl3StateEnduranceTest.java",
-                     "test/bms/player/beatoraja/skin/Lwjgl3StageFramebufferTest.java",
-                     "test/bms/player/beatoraja/skin/Lwjgl3TextInputTest.java",
+                     "test/bms/player/beatoraja/skin/text/Lwjgl3StageFramebufferTest.java",
+                     "test/bms/player/beatoraja/skin/text/Lwjgl3TextInputTest.java",
                      "test/bms/player/beatoraja/input/Lwjgl3WindowInputLifecycleTest.java"]
     missing = [name for name in required if not (root / name).is_file()]
     if missing:

@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import bms.player.beatoraja.skin.property.StringProperty;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
@@ -16,8 +16,8 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.graphics.g2d.BitmapFont.BitmapFontData;
-import bms.player.beatoraja.skin.MissingGlyphMapper.PuaSlotAllocator;
-import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
+import bms.player.beatoraja.skin.text.MissingGlyphMapper.PuaSlotAllocator;
+import bms.player.beatoraja.skin.text.FontRenderRetirement.FontResourceDisposer;
 
 /**
  * フォントデータをソースとして持つスキン用テキスト

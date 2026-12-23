@@ -1,7 +1,7 @@
 package bms.player.beatoraja.ir;
 
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.skin.SystemFontFactory;
+import bms.player.beatoraja.skin.text.SystemFontFactory;
 import bms.player.beatoraja.song.SongData;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.*;

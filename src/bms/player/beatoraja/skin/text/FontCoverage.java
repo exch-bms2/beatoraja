@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.io.InputStream;
 import java.lang.Character.UnicodeScript;

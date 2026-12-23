@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -15,7 +15,7 @@ import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 import com.badlogic.gdx.utils.IntMap;
-import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
+import bms.player.beatoraja.skin.text.FontRenderRetirement.FontResourceDisposer;
 
 /**
  * 共有のオンデマンド代替 {@link BitmapFont} を作るファクトリー。

@@ -19,7 +19,7 @@ import java.util.logging.Logger;
 
 import bms.player.beatoraja.play.bga.BGAProcessor;
 import bms.player.beatoraja.select.MusicSelector;
-import bms.player.beatoraja.skin.BitmapFontCache;
+import bms.player.beatoraja.skin.text.BitmapFontCache;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.song.SongResources;
 

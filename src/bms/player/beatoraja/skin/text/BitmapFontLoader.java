@@ -1,5 +1,6 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
+import bms.player.beatoraja.skin.SkinLoader;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -27,7 +28,7 @@ import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import bms.player.beatoraja.skin.BitmapFontCache.CacheableBitmapFont;
+import bms.player.beatoraja.skin.text.BitmapFontCache.CacheableBitmapFont;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;

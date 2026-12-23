@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.property.TimerProperty;
 import bms.player.beatoraja.skin.json.*;
+import bms.player.beatoraja.skin.text.SkinText;
 
 /**
  * JSONセレクトスキンオブジェクトローダー

@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -12,7 +12,7 @@ import java.util.function.Consumer;
 
 import bms.player.beatoraja.skin.property.StringProperty;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
-import bms.player.beatoraja.skin.BitmapFontCache.CacheableBitmapFont;
+import bms.player.beatoraja.skin.text.BitmapFontCache.CacheableBitmapFont;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -29,9 +29,9 @@ import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import java.util.function.Predicate;
 import com.badlogic.gdx.graphics.g2d.BitmapFont.BitmapFontData;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout.GlyphRun;
-import bms.player.beatoraja.skin.BitmapFontLoader.BitmapFontDataCopy;
-import bms.player.beatoraja.skin.MissingGlyphMapper.PuaSlotAllocator;
-import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
+import bms.player.beatoraja.skin.text.BitmapFontLoader.BitmapFontDataCopy;
+import bms.player.beatoraja.skin.text.MissingGlyphMapper.PuaSlotAllocator;
+import bms.player.beatoraja.skin.text.FontRenderRetirement.FontResourceDisposer;
 
 /**
  * ビットマップ(.fnt)スキン文字。元フォントと代替フォントを別々に描画し、計測済みの run 位置を共有する。

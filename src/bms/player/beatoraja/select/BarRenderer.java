@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.IntSet.IntSetIterator;
 import bms.player.beatoraja.CourseData.TrophyData;
 import bms.player.beatoraja.song.*;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
+import bms.player.beatoraja.skin.text.SkinText;
 
 /**
  * 楽曲バー描画用クラス

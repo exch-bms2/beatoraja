@@ -212,7 +212,7 @@ public final class SkinNumber extends SkinObject {
 		}
 	}
 
-	@Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+	@Override protected boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
 		int value = ref != null ? ref.get(state) : Integer.MIN_VALUE;
 		if (value == Integer.MIN_VALUE || value == Integer.MAX_VALUE) return false;
 		SkinSourceSet images = value >= 0 || mimage == null ? this.image : mimage;

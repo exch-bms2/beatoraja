@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.input.MacOsImeBridge;
@@ -30,7 +30,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.FocusListener.FocusEvent;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.viewport.StretchViewport;
 
-class SkinTextInput {
+public class SkinTextInput {
 
 	private MainState state;
 	private SkinText target;
@@ -52,13 +52,13 @@ class SkinTextInput {
 	/** Whether this field holds the game window's IME (Windows detaches it outside text input). */
 	private boolean imeAttached;
 
-	SkinTextInput(boolean configured) {
+	public SkinTextInput(boolean configured) {
 		this(System.getProperty("os.name", "").startsWith("Windows") ? WindowsImeBridge.create(configured)
 				: System.getProperty("os.name", "").startsWith("Linux") ? X11ImeBridge.create(configured) : MacOsIme.create(configured));
 	}
 	SkinTextInput(ImeBridge bridge) { this.bridge = java.util.Objects.requireNonNull(bridge); }
 
-	boolean focus(MainState state, SkinText target) {
+	public boolean focus(MainState state, SkinText target) {
 		if (target.getWriter() == null || committing) {
 			return false;
 		}
@@ -175,7 +175,7 @@ class SkinTextInput {
 		if (next != null) next.run();
 	}
 
-	boolean isFinishing() { return session != null && session.isFinishing() && !session.isFinished(); }
+	public boolean isFinishing() { return session != null && session.isFinishing() && !session.isFinished(); }
 
 	private void attachIme() {
 		if (imeAttached) return;
@@ -224,7 +224,7 @@ class SkinTextInput {
 		}
 	}
 
-	void commitIfOutside(int x, int y) {
+	public void commitIfOutside(int x, int y) {
 		if (target != null && !getBounds(target).contains(x, y)) {
 			commit();
 		}
@@ -234,11 +234,11 @@ class SkinTextInput {
 		return target == text;
 	}
 
-	boolean isActive() {
+	public boolean isActive() {
 		return target != null;
 	}
 
-	void dispose() {
+	public void dispose() {
 		pendingFocus = null;
 		try {
 			// Screen disposal must not wait for a future native finish acknowledgement.

@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.util.ArrayList;
 
@@ -13,13 +13,13 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 import com.badlogic.gdx.utils.Array;
-import bms.player.beatoraja.skin.FontRenderRetirement.FontResourceDisposer;
+import bms.player.beatoraja.skin.text.FontRenderRetirement.FontResourceDisposer;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter;
-import bms.player.beatoraja.skin.SystemFallbackGlyphs.SystemFallbackAtlas;
+import bms.player.beatoraja.skin.text.SystemFallbackGlyphs.SystemFallbackAtlas;
 
 /**
  * 借り手ごとの生成フォント・データ、専用の主ページ、共通代替ページの貸与。

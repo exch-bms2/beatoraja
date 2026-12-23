@@ -32,7 +32,7 @@ public final class MockTextureEnvironment implements AutoCloseable {
         Gdx.graphics = graphicsWithoutExtensions();
     }
 
-    static Graphics graphicsWithoutExtensions() {
+    public static Graphics graphicsWithoutExtensions() {
         return (Graphics) Proxy.newProxyInstance(Graphics.class.getClassLoader(), new Class<?>[] {Graphics.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("supportsExtension")) return false;

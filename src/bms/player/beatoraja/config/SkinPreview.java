@@ -7,7 +7,7 @@ import java.util.logging.Logger;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
-import bms.player.beatoraja.skin.SystemFontFactory;
+import bms.player.beatoraja.skin.text.SystemFontFactory;
 import bms.player.beatoraja.preview.PreviewContext;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;

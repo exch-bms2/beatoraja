@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -19,8 +19,8 @@ import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFont
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.GdxNativesLoader;
 import com.badlogic.gdx.utils.GdxRuntimeException;
-import bms.player.beatoraja.skin.SkinTextFont.FontScaleSnapshot;
-import bms.player.beatoraja.skin.FontSession.FallbackAtlas;
+import bms.player.beatoraja.skin.text.SkinTextFont.FontScaleSnapshot;
+import bms.player.beatoraja.skin.text.FontSession.FallbackAtlas;
 
 /**
  * GL・コンテキストは作らない。CPU のネイティブ書体と制御したフレーム境界で、実際の所有権コードを動かす。

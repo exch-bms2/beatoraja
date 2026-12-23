@@ -16,6 +16,8 @@ import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.SkinHeader.CustomItem;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
 import bms.player.beatoraja.skin.property.BooleanProperty;
+import bms.player.beatoraja.skin.text.SkinFontSource;
+import bms.player.beatoraja.skin.text.SkinTextBitmap;
 import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.video.VideoFormat;
 

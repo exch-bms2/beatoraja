@@ -8,6 +8,9 @@ import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.lr2.*;
+import bms.player.beatoraja.skin.text.SkinText;
+import bms.player.beatoraja.skin.text.SkinTextFont;
+import bms.player.beatoraja.skin.text.SkinTextImage;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Rectangle;

@@ -42,7 +42,7 @@ public final class SkinGroup extends SkinObject {
 		if (layout != null) original.set(region);
 	}
 
-	@Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+	@Override protected boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
 		if (layout == null) return super.measureContent(time, state, autoWidth, box);
 		if (layout.collapsed()) return false;
 		// The parent plans with the final size, so both arrive there together.
@@ -98,7 +98,7 @@ public final class SkinGroup extends SkinObject {
 	}
 
 	/** Replace a rectangle in the children's coordinates by its bounding box in the skin's coordinates. */
-	void toSkin(Rectangle r) {
+	public void toSkin(Rectangle r) {
 		if (world != null) bounds(world, r);
 	}
 

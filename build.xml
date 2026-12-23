@@ -143,7 +143,7 @@
 				<path refid="test.classpath" />
 			</classpath>
 		</java>
-		<java classname="bms.player.beatoraja.skin.BitmapFontCacheTest" fork="true" failonerror="true">
+		<java classname="bms.player.beatoraja.skin.text.BitmapFontCacheTest" fork="true" failonerror="true">
 			<classpath>
 				<pathelement location="${build.test.dest}" />
 				<path refid="test.classpath" />

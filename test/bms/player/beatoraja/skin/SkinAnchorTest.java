@@ -1,5 +1,8 @@
 package bms.player.beatoraja.skin;
 
+import bms.player.beatoraja.skin.text.SkinText;
+import bms.player.beatoraja.skin.text.SkinTextFont;
+import bms.player.beatoraja.skin.text.TextWidth;
 import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.math.Rectangle;
 import static bms.player.beatoraja.skin.SkinObjectOffsetCenterTest.near;
@@ -28,7 +31,7 @@ public final class SkinAnchorTest {
 	}
 
 	/** Anchored text keeps the shape of its glyphs in a window of another ratio, like the boxes around it. */
-	static void verifyShape(SkinText text) {
+	public static void verifyShape(SkinText text) {
 		var header = new SkinHeader();
 		header.setSourceResolution(Resolution.HD);
 		header.setDestinationResolution(Resolution.HD);
@@ -39,7 +42,7 @@ public final class SkinAnchorTest {
 			text.region.set(0, 0, 400, 24);
 			text.setAnchor(anchor);
 			anchor.place(text.region, size[0], size[1], 0);
-			float shape = text.naturalWidth() * size[0] / 1280 / (text.region.height * size[1] / 720);
+			float shape = TextWidth.natural(text) * size[0] / 1280 / (text.region.height * size[1] / 720);
 			if (expected == 0) expected = shape;
 			if (shape < 1 || Math.abs(shape - expected) > .02f * expected)
 				throw new AssertionError("Text shape at " + size[0] + "x" + size[1] + ": " + shape + ", not " + expected);

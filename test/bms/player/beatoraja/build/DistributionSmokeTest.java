@@ -126,7 +126,7 @@ public final class DistributionSmokeTest {
             check(jar.getEntry("bms/player/beatoraja/input/midi/MidiInputProcessor.class") != null, "Missing MIDI input processor");
             check(jar.getEntry("bms/player/beatoraja/input/MidiInputProcessor.class") == null, "Stale MIDI input processor");
             check(jar.getEntry("bms/player/beatoraja/skin/SkinRenderTarget.class") != null, "Missing preview render target scope");
-            check(jar.getEntry("bms/player/beatoraja/skin/SkinTextClipboard.class") != null, "Missing guarded text clipboard");
+            check(jar.getEntry("bms/player/beatoraja/skin/text/SkinTextClipboard.class") != null, "Missing guarded text clipboard");
             for (String type : List.of("MacOsIme", "X11ImeBridge", "X11ImeSession", "X11ImePlatform"))
                 check(jar.getEntry("bms/player/beatoraja/input/text/ime/" + type + ".class") != null, "Missing IME component: " + type);
             for (String type : List.of("MacOsImeBridge", "X11ImeNative"))

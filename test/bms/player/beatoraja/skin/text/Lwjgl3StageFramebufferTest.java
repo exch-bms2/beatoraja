@@ -1,4 +1,4 @@
-package bms.player.beatoraja.skin;
+package bms.player.beatoraja.skin.text;
 
 import java.lang.reflect.Method;
 import java.nio.IntBuffer;
@@ -10,6 +10,9 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.config.SkinPreview;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
+import bms.player.beatoraja.skin.Skin;
+import bms.player.beatoraja.skin.SkinHeader;
+import bms.player.beatoraja.skin.SkinRenderTarget;
 import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.util.ShaderManager;
 import com.badlogic.gdx.*;

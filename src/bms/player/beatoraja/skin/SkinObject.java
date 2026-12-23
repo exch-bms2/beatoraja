@@ -67,23 +67,23 @@ public abstract class SkinObject extends DisposableObject {
 	public final void setEffect(SkinEffect effect) { this.effect = effect; }
 	public final void setAnchor(SkinAnchor anchor) { this.anchor = anchor; }
 	final SkinAnchor layout() { return parent == null ? anchor : parent.layout(); }
-	final float layoutX() { return layout() == null ? 1 : layout().scaleX(); }
-	final float layoutY() { return layout() == null ? 1 : layout().scaleY(); }
+	protected final float layoutX() { return layout() == null ? 1 : layout().scaleX(); }
+	protected final float layoutY() { return layout() == null ? 1 : layout().scaleY(); }
 	/** Width over height that a glyph needs to keep its shape on screen. */
-	final float glyphAspect() { return layoutX() / layoutY(); }
+	public final float glyphAspect() { return layoutX() / layoutY(); }
 	final float layoutAspect() { return layout() == null ? 1 : layout().aspect(); }
 	final boolean insideMask(float x, float y) { return effect == null || effect.contains(effectBounds(), x, y); }
 	final SkinEffect getEffect() { return effect; }
 	/** Whether the effect needs everything this object draws as a single image. */
-	boolean needsLayer() { return false; }
+	protected boolean needsLayer() { return false; }
 	/** The rectangle an effect covers and its mask is fitted to. */
-	Rectangle effectBounds() { return region; }
+	protected Rectangle effectBounds() { return region; }
 	/** The rectangle that may hold pixels when there is no mask. */
-	Rectangle effectArea(float skinWidth, float skinHeight) { return effectBounds(); }
+	protected Rectangle effectArea(float skinWidth, float skinHeight) { return effectBounds(); }
 	PointerBinding pointer;
 
 	public final void setGroup(SkinGroup group) { parent = group; }
-	final SkinGroup getGroup() { return parent; }
+	protected final SkinGroup getGroup() { return parent; }
 	/** The group whose coordinates the prepared regions are in. */
 	SkinGroup space() { return parent; }
 	/** Called once the region and clip are known, before the group's transform and clip are inherited. */
@@ -124,7 +124,7 @@ public abstract class SkinObject extends DisposableObject {
 	}
 
 	/** Size of the content at the prepared region, or false when there is nothing to show. */
-	boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+	protected boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
 		box.set(0, 0, region.width, region.height);
 		return true;
 	}
@@ -154,7 +154,7 @@ public abstract class SkinObject extends DisposableObject {
 	void arrange(long time, MainState state) {}
 
 	/** Map a point of the skin to the coordinates of the region, or null where an enclosing group clips it. */
-	final Vector2 localPoint(float x, float y) {
+	public final Vector2 localPoint(float x, float y) {
 		Vector2 point = new Vector2(x, y);
 		if (scrollClipped && !clipRegion.contains(point)) return null;
 		if (parent == null) return point;

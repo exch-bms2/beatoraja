@@ -29,6 +29,9 @@ import bms.player.beatoraja.play.SkinBGA;
 import bms.player.beatoraja.play.bga.BGAProcessor;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
+import bms.player.beatoraja.skin.text.SkinFontSource;
+import bms.player.beatoraja.skin.text.SkinText;
+import bms.player.beatoraja.skin.text.SkinTextFont;
 import bms.player.beatoraja.song.SongResources;
 import bms.player.beatoraja.song.archive.SongArchives;
 import bms.player.beatoraja.util.Resolution;
@@ -442,7 +445,7 @@ public final class Lwjgl3BgaSkinIntegrationTest {
         }
         private void drainFontRetirement() {
             try {
-                var drain = bms.player.beatoraja.skin.FontRenderRetirement.class.getDeclaredMethod("drain");
+                var drain = bms.player.beatoraja.skin.text.FontRenderRetirement.class.getDeclaredMethod("drain");
                 drain.setAccessible(true);
                 drain.invoke(null);
             } catch (ReflectiveOperationException e) {

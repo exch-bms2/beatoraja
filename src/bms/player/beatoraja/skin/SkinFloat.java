@@ -212,7 +212,7 @@ final public class SkinFloat extends SkinObject {
 		}
 	}
 
-	@Override boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
+	@Override protected boolean measureContent(long time, MainState state, boolean autoWidth, Rectangle box) {
 		float value = ref != null ? ref.get(state) : Float.MIN_VALUE, v = value * gain;
 		if (value == Float.MIN_VALUE || value == Float.MAX_VALUE || Float.isInfinite(v) || Float.isNaN(v)
 				|| v == Float.MIN_VALUE || v == Float.MAX_VALUE || keta == 0) return false;

@@ -20,7 +20,7 @@ import bms.player.beatoraja.select.bar.Bar;
 import bms.player.beatoraja.select.bar.SongBar;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
-import bms.player.beatoraja.skin.SkinText;
+import bms.player.beatoraja.skin.text.SkinText;
 import bms.player.beatoraja.skin.json.JsonSkin;
 import bms.player.beatoraja.skin.json.JsonSkinSerializer;
 import bms.player.beatoraja.skin.property.StringPropertyFactory;
