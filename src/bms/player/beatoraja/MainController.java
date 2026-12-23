@@ -538,8 +538,43 @@ public final class MainController implements GameContext {
 
 		current.render();
 		final MainState drawnState = current;
+		drawState();
+		if (current == drawnState) memoryDiagnostics.frameRendered(this, current.type.name());
+		if (current == drawnState) bms.player.beatoraja.skin.lua.LuaCallDiagnostics.frameRendered(current.type.name());
+
+		debugOverlay.render(sprite, systemfont, config.getResolution().height, current, selector.getStagefileResource());
+		drawMessages();
+		if (current == drawnState) DrawDiagnostics.frameRendered(current.type.name());
+
+		if (current == drawnState && current instanceof MusicSelector && current.getSkin() != null && StartupDiagnostics.enabled()) {
+			StartupDiagnostics.selectionFrame(timer.isTimerOn(bms.player.beatoraja.skin.SkinProperty.TIMER_STARTINPUT));
+		}
+
+		updates.showDownloads();
+
+		if (overlays.render(current)) return;
+		final long time = System.currentTimeMillis();
+		if(time > prevtime) {
+			prevtime = time;
+			if (isSkinDrawn()
+					&& current.getSkin().pointerMoved(current, input.getMouseX(), input.getMouseY(), input.getScroll()))
+				input.resetScroll();
+			current.input();
+			processMouseButtons();
+			updateCursor(time);
+			processShortcuts();
+			updates.apply(current == selector, () -> selector.getBarManager().updateBar());
+		}
+	}
+
+	/** キー設定画面は、スキンを使わずに描くことがある。 / Key configuration may draw without its skin. */
+	private boolean isSkinDrawn() {
+		return current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin());
+	}
+
+	private void drawState() {
 		sprite.begin();
-		if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin())) {
+		if (isSkinDrawn()) {
 			current.getSkin().updateCustomObjects(current);
 			current.getSkin().drawAllObjects(sprite, current);
 		}
@@ -552,12 +587,10 @@ public final class MainController implements GameContext {
 			stage.act(Math.min(Gdx.graphics.getDeltaTime(), 1 / 30f));
 			stage.draw();
 		}
-		if (current == drawnState) memoryDiagnostics.frameRendered(this, current.type.name());
-		if (current == drawnState) bms.player.beatoraja.skin.lua.LuaCallDiagnostics.frameRendered(current.type.name());
+	}
 
-		debugOverlay.render(sprite, systemfont, config.getResolution().height, current, selector.getStagefileResource());
-
-		// show message
+	/** 通知と、1P/2Pで設定を分けているときの選択中の側 / Messages, and the chosen side when 1P and 2P have their own settings. */
+	private void drawMessages() {
 		sprite.begin();
 		messageRenderer.render(current, sprite, 100, config.getResolution().height - 2);
 		if (systemfont != null && player.isIndependentPlaySides()) {
@@ -570,96 +603,87 @@ public final class MainController implements GameContext {
 			}
 		}
 		sprite.end();
-		if (current == drawnState) DrawDiagnostics.frameRendered(current.type.name());
+	}
 
-		if (current == drawnState && current instanceof MusicSelector && current.getSkin() != null && StartupDiagnostics.enabled()) {
-			StartupDiagnostics.selectionFrame(timer.isTimerOn(bms.player.beatoraja.skin.SkinProperty.TIMER_STARTINPUT));
+	private void processMouseButtons() {
+		// event - move pressed
+		if (input.isMousePressed()) {
+			input.setMousePressed();
+			if (isSkinDrawn())
+				current.getSkin().mousePressed(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
+		}
+		// event - move dragged
+		if (input.isMouseDragged()) {
+			input.setMouseDragged();
+			if (isSkinDrawn())
+				current.getSkin().mouseDragged(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
 		}
 
-		updates.showDownloads();
+		int released = input.consumeRelease();
+		if (released >= 0 && isSkinDrawn())
+			current.getSkin().mouseReleased(current, released, input.getReleasedX(), input.getReleasedY());
+	}
 
-		if (overlays.render(current)) return;
-		final long time = System.currentTimeMillis();
-		if(time > prevtime) {
-		    prevtime = time;
-            if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin())
-                    && current.getSkin().pointerMoved(current, input.getMouseX(), input.getMouseY(), input.getScroll()))
-                input.resetScroll();
-            current.input();
-            // event - move pressed
-            if (input.isMousePressed()) {
-                input.setMousePressed();
-                if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin()))
-                    current.getSkin().mousePressed(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
-            }
-            // event - move dragged
-            if (input.isMouseDragged()) {
-                input.setMouseDragged();
-                if (current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin()))
-                    current.getSkin().mouseDragged(current, input.getMouseButton(), input.getMouseX(), input.getMouseY());
-            }
+	/** マウスカーソル表示判定。プレイ中、動かさなければ5秒で隠す。 / Hides the cursor during play after five seconds without movement. */
+	private void updateCursor(long time) {
+		if(input.isMouseMoved()) {
+			input.setMouseMoved(false);
+			mouseMovedTime = time;
+		}
+		var window = ((Lwjgl3Graphics) Gdx.graphics).getWindow();
+		boolean scratchCapture = Gdx.input instanceof PollingLwjgl3Input polling && polling.requiresMouseScratchCapture();
+		boolean catchCursor = current == bmsplayer && (scratchCapture || time > mouseMovedTime + 5000) && window.isFocused()
+				&& (Gdx.input.isCursorCatched() || GLFW.glfwGetWindowAttrib(window.getWindowHandle(), GLFW.GLFW_HOVERED) == GLFW.GLFW_TRUE);
+		if (Gdx.input.isCursorCatched() != catchCursor) Gdx.input.setCursorCatched(catchCursor);
+	}
 
-            int released = input.consumeRelease();
-            if (released >= 0 && current.getSkin() != null && (current != keyconfig || keyconfig.drawsSkin()))
-                current.getSkin().mouseReleased(current, released, input.getReleasedX(), input.getReleasedY());
+	private void processShortcuts() {
+		// FPS表示切替
+		if (input.isActivated(KeyboardShortcut.SHOW_FPS)) {
+			debugOverlay.toggle();
+		}
+		// fullscrees - windowed
+		if (input.isActivated(KeyboardShortcut.SWITCH_SCREEN_MODE)) {
+			toggleScreenMode();
+		}
 
-            // マウスカーソル表示判定
-            if(input.isMouseMoved()) {
-            	input.setMouseMoved(false);
-            	mouseMovedTime = time;
-			}
-			var window = ((Lwjgl3Graphics) Gdx.graphics).getWindow();
-			boolean scratchCapture = Gdx.input instanceof PollingLwjgl3Input polling && polling.requiresMouseScratchCapture();
-			boolean catchCursor = current == bmsplayer && (scratchCapture || time > mouseMovedTime + 5000) && window.isFocused()
-					&& (Gdx.input.isCursorCatched() || GLFW.glfwGetWindowAttrib(window.getWindowHandle(), GLFW.GLFW_HOVERED) == GLFW.GLFW_TRUE);
-			if (Gdx.input.isCursorCatched() != catchCursor) Gdx.input.setCursorCatched(catchCursor);
+		// if (input.getFunctionstate()[4] && input.getFunctiontime()[4] != 0) {
+		// int resolution = config.getResolution();
+		// resolution = (resolution + 1) % RESOLUTION.length;
+		// if (config.isFullscreen()) {
+		// Gdx.graphics.setWindowedMode((int) RESOLUTION[resolution].width,
+		// (int) RESOLUTION[resolution].height);
+		// Graphics.DisplayMode currentMode = Gdx.graphics.getDisplayMode();
+		// Gdx.graphics.setFullscreenMode(currentMode);
+		// }
+		// else {
+		// Gdx.graphics.setWindowedMode((int) RESOLUTION[resolution].width,
+		// (int) RESOLUTION[resolution].height);
+		// }
+		// config.setResolution(resolution);
+		// input.getFunctiontime()[4] = 0;
+		// }
 
-			// FPS表示切替
-            if (input.isActivated(KeyboardShortcut.SHOW_FPS)) {
-                debugOverlay.toggle();
-            }
-            // fullscrees - windowed
-            if (input.isActivated(KeyboardShortcut.SWITCH_SCREEN_MODE)) {
-                toggleScreenMode();
-            }
+		if (input.isActivated(KeyboardShortcut.SAVE_SCREENSHOT)) {
+			saveScreenshot();
+		}
+	}
 
-            // if (input.getFunctionstate()[4] && input.getFunctiontime()[4] != 0) {
-            // int resolution = config.getResolution();
-            // resolution = (resolution + 1) % RESOLUTION.length;
-            // if (config.isFullscreen()) {
-            // Gdx.graphics.setWindowedMode((int) RESOLUTION[resolution].width,
-            // (int) RESOLUTION[resolution].height);
-            // Graphics.DisplayMode currentMode = Gdx.graphics.getDisplayMode();
-            // Gdx.graphics.setFullscreenMode(currentMode);
-            // }
-            // else {
-            // Gdx.graphics.setWindowedMode((int) RESOLUTION[resolution].width,
-            // (int) RESOLUTION[resolution].height);
-            // }
-            // config.setResolution(resolution);
-            // input.getFunctiontime()[4] = 0;
-            // }
-
-            // screen shot
-            if (input.isActivated(KeyboardShortcut.SAVE_SCREENSHOT)) {
-                if (screenshot == null || !screenshot.isAlive()) {
-            		final byte[] pixels = ScreenUtils.getFrameBufferPixels(0, 0, Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight(), true);
-                    final MainState screenshotState = current;
-                    final DiscordWebhook.Post webhook = DiscordWebhook.capture(screenshotState);
-                    if (obs != null) obs.keepRecording(true);
-                    screenshot = new Thread(() -> {
-                		// 全ピクセルのアルファ値を255にする(=透明色を無くす)
-                		for(int i = 3;i < pixels.length;i+=4) {
-                			pixels[i] = (byte) 0xff;
-                		}
-                        new ScreenShotFileExporter().send(screenshotState, pixels, webhook);
-                    });
-                    screenshot.start();
-                }
-            }
-
-			updates.apply(current == selector, () -> selector.getBarManager().updateBar());
-        }
+	private void saveScreenshot() {
+		if (screenshot == null || !screenshot.isAlive()) {
+			final byte[] pixels = ScreenUtils.getFrameBufferPixels(0, 0, Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight(), true);
+			final MainState screenshotState = current;
+			final DiscordWebhook.Post webhook = DiscordWebhook.capture(screenshotState);
+			if (obs != null) obs.keepRecording(true);
+			screenshot = new Thread(() -> {
+				// 全ピクセルのアルファ値を255にする(=透明色を無くす)
+				for(int i = 3;i < pixels.length;i+=4) {
+					pixels[i] = (byte) 0xff;
+				}
+				new ScreenShotFileExporter().send(screenshotState, pixels, webhook);
+			});
+			screenshot.start();
+		}
 	}
 
 	public void dispose() {
