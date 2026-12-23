@@ -95,11 +95,15 @@ public final class SkinPropertyCompatibilityTest {
         screens.put('D', (MainState) unsafe.allocateInstance(MusicDecide.class));
         screens.put('P', (MainState) unsafe.allocateInstance(BMSPlayer.class));
         // The result screen keeps its objects while the player can switch the scoring rule shown (X).
-        Field scores = MusicResult.class.getDeclaredField("alternateScores");
+        Field display = MusicResult.class.getDeclaredField("scoreDisplay");
+        display.setAccessible(true);
+        Field scores = display.getType().getDeclaredField("secondaries");
         scores.setAccessible(true);
         for (char letter : new char[]{'R', 'X'}) {
             var result = (MusicResult) unsafe.allocateInstance(MusicResult.class);
-            scores.set(result, letter == 'R' ? List.of() : Collections.singletonList(null));
+            Object shown = unsafe.allocateInstance(display.getType());
+            display.set(result, shown);
+            scores.set(shown, letter == 'R' ? List.of() : Collections.singletonList(null));
             screens.put(letter, result);
         }
         screens.put('C', (MainState) unsafe.allocateInstance(CourseResult.class));

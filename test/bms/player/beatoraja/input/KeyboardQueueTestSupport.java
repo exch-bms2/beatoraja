@@ -64,6 +64,18 @@ public final class KeyboardQueueTestSupport {
         field.set(target, value);
     }
 
+    public static Object get(Object target, Class<?> owner, String name) throws Exception {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(target);
+    }
+
+    /** Shows the primary result (0) or a secondary one, without the skin and timers the key needs. */
+    public static void showScore(bms.player.beatoraja.result.MusicResult result, int index) throws Exception {
+        Object display = get(result, bms.player.beatoraja.result.MusicResult.class, "scoreDisplay");
+        set(display, display.getClass(), "index", index);
+    }
+
     public static BMSPlayerInputProcessor input(KeyboardConfig config) throws Exception {
         var input = allocate(BMSPlayerInputProcessor.class);
         Class<?> type = BMSPlayerInputProcessor.class;

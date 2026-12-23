@@ -5,12 +5,10 @@ import static bms.player.beatoraja.skin.SkinProperty.*;
 import static bms.player.beatoraja.SystemSoundManager.SoundType.*;
 
 import java.util.*;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
 
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 
-import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.graphics.Color;
 
@@ -42,62 +40,11 @@ public class MusicResult extends AbstractResult {
 	private ResultKeyProperty property;
 	private LevelReviewTarget levelReviewTarget;
 	private IRChartData resultChart;
-	private List<SecondaryScoreDisplay> alternateScores = List.of();
-	private int scoreDisplayIndex;
+	private final ResultScoreDisplay scoreDisplay = new ResultScoreDisplay(resource, distRange);
+	private final IRScoreSender irSender = new IRScoreSender(timer);
 	private MessageBoard.Notice scoreRuleNotice;
-	private final Map<PlayerResource.TimingData, TimingDistribution> scoringDistributions = new IdentityHashMap<>();
-	private final TimingDistribution emptyTimingDistribution = emptyTimingDistribution();
-	private TimingDistribution emptyTimingDistribution() {
-		var distribution = new TimingDistribution(distRange);
-		distribution.init();
-		return distribution;
-	}
-
-	@Override public TimingDistribution getTimingDistribution() {
-		var timing = resource.getScoringTiming(currentTimingRuleId());
-		if (timing == null) return isShowingSecondaryScore() || !resource.getPrimaryScoringSelection().isStandard()
-				? emptyTimingDistribution : super.getTimingDistribution();
-		return scoringDistributions.computeIfAbsent(timing, data -> {
-			var distribution = new TimingDistribution(distRange);
-			distribution.init();
-			for (int value : data.timings()) distribution.add(value);
-			distribution.statisticValueCalcuate();
-			return distribution;
-		});
-	}
-	private String currentTimingRuleId() {
-		var display = secondaryDisplay();
-		return display != null ? display.result.ruleId() : resource.getPrimaryScoringSelection().effective().id();
-	}
-	public boolean isDisplayScoreUpdateAllowed() {
-		var rule = SecondaryScoringRule.byId(currentTimingRuleId());
-		return rule != null ? resource.getScoringEligibility(rule).updateScore() : resource.isUpdateScore();
-	}
-	public int[] getDisplayTimingJudgeArea() {
-		var timing = resource.getScoringTiming(currentTimingRuleId());
-		return timing != null ? timing.judgeArea() : bms.player.beatoraja.play.skin.SkinTimingVisualizer.getJudgeArea(resource);
-	}
-
-	private static final class SecondaryScoreDisplay {
-		final PlayerResource.AlternateResultScore result;
-		final ScoreData previousBest;
-		final ScoreDataProperty properties = new ScoreDataProperty();
-		int gaugeType;
-
-		SecondaryScoreDisplay(PlayerResource.AlternateResultScore result) {
-			this.result = result;
-			gaugeType = result.gaugeHistory() != null && result.gaugeHistory().gauge() != null
-					? result.gaugeHistory().gauge().getType() : result.score().getGauge();
-			previousBest = result.previousBest() != null ? result.previousBest() : new ScoreData();
-			properties.setTargetScore(previousBest.getRuleScore(), null, 0, null, result.score().getNotes(), result.score().getRuleMaxScore());
-			properties.update(result.score());
-		}
-	}
 
 	public record LevelReviewTarget(SongData song, int lnmode) {}
-	
-	/** 前の結果の送信が終わる前に次の結果が加わることがある。 / The next result may be added while the previous one is still being sent. */
-	private final List<IRSendStatus> irSendStatus = new CopyOnWriteArrayList<>();
 
 	public MusicResult(GameContext main) {
 		super(main, MainStateType.RESULT);
@@ -151,63 +98,52 @@ public class MusicResult extends AbstractResult {
 	}
 
 	void prepareScoreDisplay() {
-		scoringDistributions.clear();
-		scoreDisplayIndex = 0;
-		alternateScores = List.of();
-		var model = resource.getBMSModel();
-		if (model == null || resource.getScoreData() == null
-				|| resource.getPlayMode() == null || resource.getPlayMode().mode != BMSPlayerMode.Mode.PLAY
-				|| resource.getCourseBMSModels() != null) {
-			return;
-		}
-		alternateScores = resource.getAlternateResultScores().stream()
-				.filter(candidate -> Objects.equals(candidate.score().getSha256(), model.getSHA256()))
-				.filter(candidate -> !candidate.ruleId().equals(resource.getPrimaryScoringSelection().effective().id()))
-				.map(SecondaryScoreDisplay::new).toList();
+		scoreDisplay.prepare();
 	}
 
 	public boolean canSwitchScoreDisplay() {
-		return !alternateScores.isEmpty();
+		return scoreDisplay.canSwitch();
 	}
 
 	public void changeScoreDisplay(int direction) {
 		if (!canSwitchScoreDisplay() || getSkin() == null || getSkin().isTextInputActive()
 				|| timer.isTimerOn(TIMER_FADEOUT) || !timer.isTimerOn(TIMER_STARTINPUT)
 				|| timer.getNowTime() <= getSkin().getInput()) return;
-		scoreDisplayIndex = Math.floorMod(scoreDisplayIndex + (direction >= 0 ? 1 : -1), alternateScores.size() + 1);
+		scoreDisplay.change(direction);
 		updateScoreRuleNotice();
 	}
 
 	public boolean isShowingSecondaryScore() {
-		return scoreDisplayIndex != 0;
+		return scoreDisplay.isSecondary();
 	}
 
 	public boolean isShowingLr2Score() {
-		var display = secondaryDisplay();
-		return display != null ? SecondaryScoringRule.LR2.id().equals(display.result.ruleId())
-				: resource.getPrimaryScoringSelection().effective() == SecondaryScoringRule.LR2;
+		return SecondaryScoringRule.LR2.id().equals(scoreDisplay.ruleId());
 	}
 
 	public String getDisplayScoringRuleName() {
-		var display = secondaryDisplay();
-		return display != null ? display.result.ruleName() : resource.getPrimaryScoringSelection().effective().displayName();
+		return scoreDisplay.ruleName();
 	}
 
 	public String getPrimaryScoringDetails() {
-		var selection = resource.getPrimaryScoringSelection();
-		return selection.requested().displayName() + " → " + selection.effective().displayName()
-				+ (selection.reason().isEmpty() ? "" : " (" + selection.reason() + ")");
+		return scoreDisplay.primaryDetails();
 	}
 
 	public String getDisplayScoringSummary() {
-		String[] gauges = {"ASSIST EASY", "EASY", "NORMAL", "HARD", "EX-HARD", "HAZARD", "CLASS", "EX-CLASS", "EX-HARD CLASS"};
-		int gauge = getGaugeType();
-		String gaugeName = currentTimingRuleId().equals(SecondaryScoringRule.ANGOLMOIS.id()) ? "NORMAL"
-				: gauge >= 0 && gauge < gauges.length ? gauges[gauge] : "GAUGE";
-		String notice = (isShowingSecondaryScore() ? "Secondary: " : "Primary: ") + getDisplayScoringRuleName() + " / " + gaugeName;
-		var score = getDisplayScore();
-		if (score != null && score.getNativeScore() >= 0) notice += " / SCORE " + score.getNativeScore() + " / " + score.getNativeMaxScore();
-		return notice;
+		return scoreDisplay.summary(getGaugeType(), getDisplayScore());
+	}
+
+	public boolean isDisplayScoreUpdateAllowed() {
+		return scoreDisplay.isScoreUpdateAllowed();
+	}
+
+	public int[] getDisplayTimingJudgeArea() {
+		return scoreDisplay.timingJudgeArea();
+	}
+
+	@Override
+	public TimingDistribution getTimingDistribution() {
+		return scoreDisplay.timingDistribution(super.getTimingDistribution());
 	}
 
 	private void updateScoreRuleNotice() {
@@ -217,13 +153,8 @@ public class MusicResult extends AbstractResult {
 		scoreRuleNotice = renderer.addMessage(getDisplayScoringSummary(), Color.CYAN, 1);
 	}
 
-	private SecondaryScoreDisplay secondaryDisplay() {
-		return isShowingSecondaryScore() ? alternateScores.get(scoreDisplayIndex - 1) : null;
-	}
-
 	public PlayerResource.GaugeHistory getDisplayGaugeHistory() {
-		var display = secondaryDisplay();
-		return display != null ? display.result.gaugeHistory() : null;
+		return scoreDisplay.gaugeHistory();
 	}
 	@Override public bms.player.beatoraja.play.AbstractGrooveGauge getDisplayGauge() {
 		var history = getDisplayGaugeHistory();
@@ -236,7 +167,7 @@ public class MusicResult extends AbstractResult {
 
 	@Override
 	public int getGaugeType() {
-		var display = secondaryDisplay();
+		var display = scoreDisplay.secondary();
 		return display != null && display.result.gaugeHistory() != null ? display.gaugeType : super.getGaugeType();
 	}
 
@@ -248,7 +179,7 @@ public class MusicResult extends AbstractResult {
 	}
 
 	private void changeGaugeGraph() {
-		var rule = SecondaryScoringRule.byId(currentTimingRuleId());
+		var rule = SecondaryScoringRule.byId(scoreDisplay.ruleId());
 		if (rule == SecondaryScoringRule.ANGOLMOIS) return;
 		int type = getGaugeType();
 		int next = type;
@@ -259,7 +190,7 @@ public class MusicResult extends AbstractResult {
 			if (next < length && (rule == null || rule.supportsGaugeGraph(next))) break;
 		}
 		if (next >= length || rule != null && !rule.supportsGaugeGraph(next)) return;
-		var display = secondaryDisplay();
+		var display = scoreDisplay.secondary();
 		if (display != null) {
 			var history = display.result.gaugeHistory();
 			if (history != null) display.gaugeType = next < history.values().length ? next : 0;
@@ -275,13 +206,13 @@ public class MusicResult extends AbstractResult {
 
 	@Override
 	public ScoreDataProperty getScoreDataProperty() {
-		var display = secondaryDisplay();
+		var display = scoreDisplay.secondary();
 		return display != null ? display.properties : getPrimaryScoreDataProperty();
 	}
 
 	@Override
 	public ScoreData getDisplayScore() {
-		var display = secondaryDisplay();
+		var display = scoreDisplay.secondary();
 		return display != null ? display.result.score() : getNewScore();
 	}
 
@@ -292,7 +223,7 @@ public class MusicResult extends AbstractResult {
 
 	@Override
 	public ScoreData getDisplayOldScore() {
-		var display = secondaryDisplay();
+		var display = scoreDisplay.secondary();
 		return display != null ? display.previousBest : getOldScore();
 	}
 
@@ -384,63 +315,19 @@ public class MusicResult extends AbstractResult {
 		final IRStatus[] ir = main.getIRStatus();
 		if (ir.length > 0 && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && irScore != null) {
 			state = STATE_IR_PROCESSING;
-			
-        	for(IRStatus irc : ir) {
-				boolean send = shouldSendIRScore(irScore, irc.config.getIrsend());
-    			
-    			if(send) {
-					irSendStatus.add(new IRSendStatus(irc.connection, resultChart, irScore.score()));
-    			}
-        	}
-			
-			Thread irprocess = new Thread(() -> {
-				try {
-					int irsend = 0;
-					boolean succeed = true;
-					List<IRSendStatus> removeIrSendStatus = new ArrayList<>();
-
-					for (IRSendStatus irc : irSendStatus) {
-						try {
-							if (irsend == 0) {
-								timer.switchTimer(TIMER_IR_CONNECT_BEGIN, true);
-							}
-							irsend++;
-							succeed &= irc.send();
-							if (irc.retry < 0 || irc.retry > main.getConfig().getIrSendCount()) {
-								removeIrSendStatus.add(irc);
-							}
-						} catch (Exception | LinkageError e) {
-							Logger.getGlobal().warning("IR送信時の例外:" + e.getMessage());
-							e.printStackTrace();
-							// remove from queue
-							removeIrSendStatus.add(irc);
-						}
-					}
-					irSendStatus.removeAll(removeIrSendStatus);
-
-					if(irsend > 0) {
-						timer.switchTimer(succeed ? TIMER_IR_CONNECT_SUCCESS : TIMER_IR_CONNECT_FAIL, true);
-						try {
-							IRResponse<bms.player.beatoraja.ir.IRScoreData[]> response = ir[0].connection.getPlayData(null, resultChart);
-							if(response.isSucceeded()) {
-									ranking.updateScore(ir[0].player, main.getRivalDataAccessor(), response.getData(),
-											irScore.score().getExscore() > irScore.previousBest().getExscore() ? irScore.score() : irScore.previousBest());
-								rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
-								Logger.getGlobal().info("IRからのスコア取得成功 : " + response.getMessage());
-							} else {
-								Logger.getGlobal().warning("IRからのスコア取得失敗 : " + response.getMessage());
-							}
-						} catch (Exception | LinkageError e) {
-							Logger.getGlobal().warning("IRからのスコア取得時例外:" + e.getMessage());
-							e.printStackTrace();
-						}
-					}
-				} finally {
-					// PROCESSING のまま残すと、リザルト画面を閉じられない。 / The screen cannot be closed while PROCESSING.
-					state = STATE_IR_FINISHED;
+			for (IRStatus irc : ir) {
+				if (shouldSendIRScore(irScore, irc.config.getIrsend())) {
+					irSender.add(IRScoreSender.Submission.ofChart(irc.connection, resultChart, irScore.score()));
 				}
-            });
-			irprocess.start();
+			}
+			irSender.start(() -> main.getConfig().getIrSendCount(), () -> ir[0].connection.getPlayData(null, resultChart), scores -> {
+				ranking.updateScore(ir[0].player, main.getRivalDataAccessor(), scores,
+						irScore.score().getExscore() > irScore.previousBest().getExscore() ? irScore.score() : irScore.previousBest());
+				rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
+			}, () -> {
+				// PROCESSING のまま残すと、リザルト画面を閉じられない。 / The screen cannot be closed while PROCESSING.
+				state = STATE_IR_FINISHED;
+			});
 		}
 
 		final ScoreData cscore = resource.getCourseScoreData();
@@ -452,8 +339,7 @@ public class MusicResult extends AbstractResult {
 		stop(RESULT_CLEAR);
 		stop(RESULT_FAIL);
 		stop(RESULT_CLOSE);
-		scoreDisplayIndex = 0;
-		alternateScores = List.of();
+		scoreDisplay.clear();
 		resource.setAlternateResultScores(List.of());
 		clearScoreRuleNotice();
 	}
@@ -481,17 +367,7 @@ public class MusicResult extends AbstractResult {
 					if (resource.getGauge()[resource.getGrooveGauge().getType()]
 							.get(resource.getGauge()[resource.getGrooveGauge().getType()].size - 1) <= 0) {
 						if (resource.getCourseScoreData() != null) {
-							// 未達曲のノーツをPOORとして加算
-							final Array<FloatArray[]> coursegauge = resource.getCourseGauge();
-							final int cg = resource.getCourseBMSModels().length;
-							for (int i = 0; i < cg; i++) {
-								if (coursegauge.size <= i) {
-									resource.getCourseScoreData().setMinbp(resource.getCourseScoreData().getMinbp()
-											+ resource.getCourseBMSModels()[i].getTotalNotes());
-									resource.getCourseScoreData().setTotalDuration(resource.getCourseScoreData().getTotalDuration()
-											+ 1000000L * resource.getCourseBMSModels()[i].getTotalNotes());
-								}
-							}
+									CourseScoreAccumulator.addUnplayedCharts(resource);
 							// 不合格リザルト
 							main.changeState(MainStateType.COURSERESULT);
 						} else {
@@ -652,56 +528,59 @@ public class MusicResult extends AbstractResult {
 		resetResultScore();
 		ScoreData newscore = resource.getScoreData();
 		if (newscore == null) {
-			scoreDisplayIndex = 0;
-			alternateScores = List.of();
-			if (resource.getCourseScoreData() != null) {
-				resource.getCourseScoreData()
-						.setMinbp(resource.getCourseScoreData().getMinbp() + resource.getBMSModel().getTotalNotes());
-				resource.getCourseScoreData().setClear(Failed.id);
-			}
-			return;
+			scoreDisplay.clear();
+			CourseScoreAccumulator.addUnscoredChart(resource);
+		} else if (!resource.getPrimaryScoringSelection().isStandard() && resource.getCourseBMSModels() == null) {
+			savePrimaryRuleScore(newscore);
+		} else {
+			saveStandardScore(newscore);
 		}
-		if (!resource.getPrimaryScoringSelection().isStandard() && resource.getCourseBMSModels() == null) {
-			var data = main.getPlayDataAccessor();
-			var model = resource.getBMSModel();
-			int mode = model.containsUndefinedLongNote() ? model.getLntype() : 0;
-			var rule = resource.getPrimaryScoringSelection().effective();
-			oldscore = readPreviousBest(() -> data.findRuleBest(rule, model.getSHA256(), mode));
-			getPrimaryScoreDataProperty().setTargetScore(oldscore.getRuleScore(), null,
-					resource.getTargetScoreData() != null ? resource.getTargetScoreData().getRuleScore() : 0, null,
-					newscore.getNotes(), newscore.getRuleMaxScore());
-			getPrimaryScoreDataProperty().update(newscore);
-			if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
-				newscore.setTrophy(ScoreTrophies.merge(null, resource.isUpdateScore() ? ScoreTrophies.forAttempt(newscore) : Set.of()));
-				var counts = new ArrayList<Integer>(12);
-				for (int i = 0; i < 6; i++) { counts.add(newscore.getJudgeCount(i, true)); counts.add(newscore.getJudgeCount(i, false)); }
-				boolean saved = data.writeRuleAttempt(rule, new PlayDataAccessor.ScoreAttempt(model.getSHA256(), mode,
-						newscore.getClear() == Failed.id ? PlayDataAccessor.ScoreOutcome.FAILED : PlayDataAccessor.ScoreOutcome.FINISHED,
-						newscore.getNotes(), newscore.getPassnotes(), newscore.getCombo(), newscore.getMinbp(),
-						ClearType.getClearTypeByID(newscore.getClear()), newscore.getGauge(),
-						resource.getGrooveGauge().getValue(), counts, newscore.getNativeScore(), newscore.getNativeMaxScore()).withMetadata(newscore), resource.isUpdateScore());
-				for (var alternate : resource.getAlternateResultScores()) {
-					if (alternate.ruleId().equals(SecondaryScoringRule.BEATORAJA.id())) {
-						alternate.score().setPlaytime(newscore.getPlaytime());
-						alternate.score().setOption(newscore.getOption());
-						alternate.score().setSeed(newscore.getSeed());
-						alternate.score().setDeviceType(newscore.getDeviceType());
-						alternate.score().setSkin(newscore.getSkin());
-						alternate.score().setReplayFile(newscore.getReplayFile());
-						var eligibility = resource.getScoringEligibility(SecondaryScoringRule.BEATORAJA);
-						alternate.score().setAssist(eligibility.assist());
-						if (alternate.score().getJudgeAlgorithm() == null)
-							alternate.score().setJudgeAlgorithm(resource.getScoringJudgeAlgorithm());
-						if (alternate.score().getClear() != Failed.id && eligibility.assist() > 0) {
-							alternate.score().setClear(eligibility.assist() == 1 ? LightAssistEasy.id : AssistEasy.id);
-						}
-						saved &= data.writeScoreData(alternate.score(), model, resource.getPlayerConfig().getLnmode(), eligibility.updateScore());
+	}
+
+	/** beatoraja 以外の主の判定方式。その方式の自己ベストへ保存し、同時に判定した beatoraja の結果も保存する。 / Saves a primary result of another rule, and the beatoraja result judged alongside it. */
+	private void savePrimaryRuleScore(ScoreData newscore) {
+		var data = main.getPlayDataAccessor();
+		var model = resource.getBMSModel();
+		int mode = model.containsUndefinedLongNote() ? model.getLntype() : 0;
+		var rule = resource.getPrimaryScoringSelection().effective();
+		oldscore = readPreviousBest(() -> data.findRuleBest(rule, model.getSHA256(), mode));
+		getPrimaryScoreDataProperty().setTargetScore(oldscore.getRuleScore(), null,
+				resource.getTargetScoreData() != null ? resource.getTargetScoreData().getRuleScore() : 0, null,
+				newscore.getNotes(), newscore.getRuleMaxScore());
+		getPrimaryScoreDataProperty().update(newscore);
+		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
+			newscore.setTrophy(ScoreTrophies.merge(null, resource.isUpdateScore() ? ScoreTrophies.forAttempt(newscore) : Set.of()));
+			var counts = new ArrayList<Integer>(12);
+			for (int i = 0; i < 6; i++) { counts.add(newscore.getJudgeCount(i, true)); counts.add(newscore.getJudgeCount(i, false)); }
+			boolean saved = data.writeRuleAttempt(rule, new PlayDataAccessor.ScoreAttempt(model.getSHA256(), mode,
+					newscore.getClear() == Failed.id ? PlayDataAccessor.ScoreOutcome.FAILED : PlayDataAccessor.ScoreOutcome.FINISHED,
+					newscore.getNotes(), newscore.getPassnotes(), newscore.getCombo(), newscore.getMinbp(),
+					ClearType.getClearTypeByID(newscore.getClear()), newscore.getGauge(),
+					resource.getGrooveGauge().getValue(), counts, newscore.getNativeScore(), newscore.getNativeMaxScore()).withMetadata(newscore), resource.isUpdateScore());
+			for (var alternate : resource.getAlternateResultScores()) {
+				if (alternate.ruleId().equals(SecondaryScoringRule.BEATORAJA.id())) {
+					alternate.score().setPlaytime(newscore.getPlaytime());
+					alternate.score().setOption(newscore.getOption());
+					alternate.score().setSeed(newscore.getSeed());
+					alternate.score().setDeviceType(newscore.getDeviceType());
+					alternate.score().setSkin(newscore.getSkin());
+					alternate.score().setReplayFile(newscore.getReplayFile());
+					var eligibility = resource.getScoringEligibility(SecondaryScoringRule.BEATORAJA);
+					alternate.score().setAssist(eligibility.assist());
+					if (alternate.score().getJudgeAlgorithm() == null)
+						alternate.score().setJudgeAlgorithm(resource.getScoringJudgeAlgorithm());
+					if (alternate.score().getClear() != Failed.id && eligibility.assist() > 0) {
+						alternate.score().setClear(eligibility.assist() == 1 ? LightAssistEasy.id : AssistEasy.id);
 					}
+					saved &= data.writeScoreData(alternate.score(), model, resource.getPlayerConfig().getLnmode(), eligibility.updateScore());
 				}
-				if (!saved) noticeScoreNotSaved();
 			}
-			return;
+			if (!saved) noticeScoreNotSaved();
 		}
+	}
+
+	/** beatoraja の判定方式の結果を保存する。コースの曲なら、コースのスコアにも足す。 / Saves a beatoraja result, and adds it to the course score during a course. */
+	private void saveStandardScore(ScoreData newscore) {
 		oldscore = readPreviousBest(() -> main.getPlayDataAccessor().findScoreData(resource.getBMSModel(),
 				resource.getPlayerConfig().getLnmode()));
 
@@ -709,106 +588,12 @@ public class MusicResult extends AbstractResult {
 		getScoreDataProperty().setTargetScore(oldscore.getExscore(), resource.getTargetScoreData() != null ? resource.getTargetScoreData().getExscore() : 0,
 				isBattleResult() ? newscore.getNotes() : resource.getBMSModel().getTotalNotes());
 		getScoreDataProperty().update(newscore);
-		// duration average
-		int count = 0;
-		avgduration = newscore.getAvgjudge();
-		timingDistribution.init();
-		BMSModel model = resource.getBMSModel();
-		final int lanes = model.getMode().key;
-		for (TimeLine tl : model.getAllTimeLines()) {
-			for (int i = 0; i < lanes; i++) {
-				Note n = tl.getNote(i);
-				if (n != null && !((model.getLnmode() == 1 || (model.getLnmode() == 0 && model.getLntype() == BMSModel.LNTYPE_LONGNOTE))
-						&& n instanceof LongNote && ((LongNote) n).isEnd())) {
-					int state = n.getState();
-					int time = n.getPlayTime();
-					if (state >= 1) {
-						count++;
-						timingDistribution.add(time);
-					}
-				}
-			}
-		}
-		timingDistribution.statisticValueCalcuate();
+		calculateTimingDistribution(newscore);
 
 		// コースモードの場合はコーススコアに加算・累積する
 		if (resource.getCourseBMSModels() != null) {
 			resource.setCourseTimingDistribution(timingDistribution.getTimingDistribution());
-			if (resource.getScoreData().getClear() == Failed.id) {
-				resource.getScoreData().setClear(NoPlay.id);
-			}
-			ScoreData cscore = resource.getCourseScoreData();
-			if (cscore == null) {
-				cscore = new ScoreData();
-				cscore.setMinbp(0);
-				cscore.setPlaytime(0);
-				int notes = 0;
-				for (BMSModel mo : resource.getCourseBMSModels()) {
-					notes += mo.getTotalNotes();
-				}
-				cscore.setNotes(notes);
-				cscore.setDeviceType(newscore.getDeviceType());
-				cscore.setOption(newscore.getOption());
-				cscore.setJudgeAlgorithm(newscore.getJudgeAlgorithm());
-				cscore.setRule(newscore.getRule());
-				resource.setCourseScoreData(cscore);
-			}
-			cscore.setPassnotes(cscore.getPassnotes() + newscore.getPassnotes());
-			cscore.setEpg(cscore.getEpg() + newscore.getEpg());
-			cscore.setLpg(cscore.getLpg() + newscore.getLpg());
-			cscore.setEgr(cscore.getEgr() + newscore.getEgr());
-			cscore.setLgr(cscore.getLgr() + newscore.getLgr());
-			cscore.setEgd(cscore.getEgd() + newscore.getEgd());
-			cscore.setLgd(cscore.getLgd() + newscore.getLgd());
-			cscore.setEbd(cscore.getEbd() + newscore.getEbd());
-			cscore.setLbd(cscore.getLbd() + newscore.getLbd());
-			cscore.setEpr(cscore.getEpr() + newscore.getEpr());
-			cscore.setLpr(cscore.getLpr() + newscore.getLpr());
-			cscore.setEms(cscore.getEms() + newscore.getEms());
-			cscore.setLms(cscore.getLms() + newscore.getLms());
-			cscore.setMinbp(cscore.getMinbp() + newscore.getMinbp());
-			cscore.setTotalDuration(cscore.getTotalDuration() + newscore.getTotalDuration());
-			cscore.addPlaytime(newscore.getPlaytime());
-			if (resource.getGauge()[resource.getGrooveGauge().getType()].get(resource.getGauge()[resource.getGrooveGauge().getType()].size - 1) > 0) {
-				if (resource.getAssist() > 0) {
-					if(resource.getAssist() == 1 && cscore.getClear() != ClearType.AssistEasy.id) cscore.setClear(ClearType.LightAssistEasy.id);
-					else cscore.setClear(ClearType.AssistEasy.id);
-				} else if(!(cscore.getClear() == ClearType.LightAssistEasy.id || cscore.getClear() == ClearType.AssistEasy.id)) {
-					if(resource.getCourseIndex() == resource.getCourseBMSModels().length - 1) {
-						int courseTotalNotes = 0;
-						for(int i = 0; i < resource.getCourseBMSModels().length; i++) {
-							courseTotalNotes += resource.getCourseBMSModels()[i].getTotalNotes();
-						}
-						if (courseTotalNotes == resource.getMaxcombo()) {
-							if (cscore.getJudgeCount(2) == 0) {
-								if (cscore.getJudgeCount(1) == 0) {
-									cscore.setClear(ClearType.Max.id);
-								} else {
-									cscore.setClear(ClearType.Perfect.id);
-								}
-							} else {
-								cscore.setClear(ClearType.FullCombo.id);
-							}
-						} else {
-							cscore.setClear(resource.getGrooveGauge().getClearType().id);
-						}
-					}
-				}
-			} else {
-				cscore.setClear(Failed.id);
-
-				boolean b = false;
-				// 残りの曲がある場合はtotalnotesをBPに加算する
-				for (BMSModel m : resource.getCourseBMSModels()) {
-					if (b) {
-						cscore.setMinbp(cscore.getMinbp() + m.getTotalNotes());
-					}
-					if (m == resource.getBMSModel()) {
-						b = true;
-					}
-				}
-			}
-			newscore = cscore;
+			newscore = CourseScoreAccumulator.add(resource, newscore);
 		}
 
 		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && isBattleResult()) {
@@ -823,7 +608,27 @@ public class MusicResult extends AbstractResult {
 		} else if (resource.getPlayMode().mode != BMSPlayerMode.Mode.PLAY) {
 			Logger.getGlobal().info("プレイモードが" + resource.getPlayMode().mode.name() + "のため、スコア登録はされません");
 		}
+	}
 
+	private void calculateTimingDistribution(ScoreData newscore) {
+		avgduration = newscore.getAvgjudge();
+		timingDistribution.init();
+		BMSModel model = resource.getBMSModel();
+		final int lanes = model.getMode().key;
+		for (TimeLine tl : model.getAllTimeLines()) {
+			for (int i = 0; i < lanes; i++) {
+				Note n = tl.getNote(i);
+				if (n != null && !((model.getLnmode() == 1 || (model.getLnmode() == 0 && model.getLntype() == BMSModel.LNTYPE_LONGNOTE))
+						&& n instanceof LongNote && ((LongNote) n).isEnd())) {
+					int state = n.getState();
+					int time = n.getPlayTime();
+					if (state >= 1) {
+						timingDistribution.add(time);
+					}
+				}
+			}
+		}
+		timingDistribution.statisticValueCalcuate();
 	}
 
 	public int getJudgeCount(int judge, boolean fast) {
@@ -853,35 +658,5 @@ public class MusicResult extends AbstractResult {
 
 	public ScoreData getNewScore() {
 		return resource.getScoreData();
-	}
-
-	static class IRSendStatus {
-		public final IRConnection ir;
-		public final IRChartData chart;
-		public final ScoreData score;
-		public int retry = 0;
-		
-		public IRSendStatus(IRConnection ir, IRChartData chart, ScoreData score) {
-			this.ir = ir;
-			this.chart = chart;
-			this.score = score;
-		}
-		
-		public synchronized boolean send() {
-			if (retry < 0) return retry == -255;
-			Logger.getGlobal().info("IRへスコア送信中 : " + chart.title);
-            IRResponse<Object> send1 = ir.sendPlayData(chart, new bms.player.beatoraja.ir.IRScoreData(score));
-            if(send1.isSucceeded()) {
-                Logger.getGlobal().info("IRスコア送信完了 : " + chart.title);
-                retry = -255;
-                return true;
-            } else {
-                Logger.getGlobal().warning("IRスコア送信失敗 : " + send1.getMessage());
-                retry = IRSubmissionResponse.isOutcomeUnknown(send1) ? -1 : retry + 1;
-                if (retry == -1) Logger.getGlobal().warning("IR送信結果が不明なため自動再送を中止します");
-                return false;
-            }
-
-		}
 	}
 }

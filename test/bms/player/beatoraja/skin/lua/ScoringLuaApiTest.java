@@ -43,7 +43,7 @@ public final class ScoringLuaApiTest {
         check(api.get("gauge").call().todouble() == 30 && api.get("gauge_type").call().toint() == 2, "Lua result gauge follows native primary");
         check(api.get("exscore").call().toint() == 700 && api.get("exscore_rival").call().toint() == 750
                 && IntegerPropertyFactory.getImageIndexProperty(61).get(result) == 3, "Compatible primary target remains visible");
-        set(result, MusicResult.class, "scoreDisplayIndex", 1);
+        KeyboardQueueTestSupport.showScore(result, 1);
         check(api.get("float_number").call(org.luaj.vm2.LuaValue.valueOf(374)).todouble() == -9,
                 "Lua float timing mean follows F7 to independent beatoraja samples");
         check(api.get("gauge").call().todouble() == 90 && api.get("gauge_type").call().toint() == 3
@@ -53,7 +53,7 @@ public final class ScoringLuaApiTest {
                 && IntegerPropertyFactory.getImageIndexProperty(62).get(result) == Integer.MIN_VALUE
                 && IntegerPropertyFactory.getImageIndexProperty(63).get(result) == Integer.MIN_VALUE,
                 "Incompatible target is absent from Lua and all target option images");
-        set(result, MusicResult.class, "scoreDisplayIndex", 0);
+        KeyboardQueueTestSupport.showScore(result, 0);
         check(api.get("gauge").call().todouble() == 30 && api.get("exscore_rival").call().toint() == 750, "Returning to primary restores Lua values");
         System.out.println("ScoringLuaApiTest passed (native/F7 gauge, score and incompatible target visibility)");
     }

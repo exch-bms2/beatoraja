@@ -311,7 +311,7 @@ public final class DecideCoursePropertyLuaApiTest {
                         var alternate = score(2, 1); alternate.setSha256(own.getSha256());
                         f.resource.setAlternateResultScores(List.of(new PlayerResource.AlternateResultScore("lr2", "LR2", alternate, null, null)));
                         var prepare = MusicResult.class.getDeclaredMethod("prepareScoreDisplay"); prepare.setAccessible(true); prepare.invoke(result);
-                        set(result, MusicResult.class, "scoreDisplayIndex", 1);
+                        showScore(result, 1);
                     }
                     if (scenario.equals("new chart")) {
                         set(f.resource, PlayerResource.class, "model", f.models[1]);

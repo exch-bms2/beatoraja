@@ -102,7 +102,7 @@ public final class PrimaryResultPersistenceTest {
                 };
             }
         };
-        check(new MusicResult.IRSendStatus(connection, new IRChartData(new SongData()), irScore.score()).send(), "IR queue sends selected score");
+        check(IRScoreSender.Submission.ofChart(connection, new IRChartData(new SongData()), irScore.score()).send(), "IR queue sends selected score");
         check(submitted[0].getExscore() == 2 && submitted[0].rule == BMSPlayerRule.Beatoraja_7
                 && submitted[0].judgeAlgorithm == JudgeAlgorithm.Duration
                 && submitted[0].option == 3 && submitted[0].seed == 12345 && submitted[0].playtime == 9000
@@ -131,7 +131,7 @@ public final class PrimaryResultPersistenceTest {
         check(!result.shouldSendIRScore(result.selectIRScore(), IRConfig.IR_SEND_ALWAYS), "Invalid beatoraja score blocks IR even when native primary is eligible");
         check(result.isDisplayScoreUpdateAllowed(), "Primary save eligibility remains visible");
         result.prepareScoreDisplay();
-        set(result, MusicResult.class, "scoreDisplayIndex", 1);
+        KeyboardQueueTestSupport.showScore(result, 1);
         check(!result.isDisplayScoreUpdateAllowed()
                 && bms.player.beatoraja.skin.property.BooleanPropertyFactory.getBooleanProperty(
                         bms.player.beatoraja.skin.SkinProperty.OPTION_DISABLE_SAVE_SCORE).get(result), "F7 exposes the beatoraja save restriction");

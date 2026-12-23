@@ -92,6 +92,9 @@ public final class GameStateLuaApiTest {
 		var result = allocate(MusicResult.class);
 		var resource = allocate(PlayerResource.class);
 		set(result, MainState.class, "resource", resource);
+		Object display = allocate(MusicResult.class.getDeclaredField("scoreDisplay").getType());
+		set(display, display.getClass(), "resource", resource);
+		set(result, MusicResult.class, "scoreDisplay", display);
 		check(result, "m.result_context()==nil and m.judge_history()==nil");
 		var current = new ScoreData();
 		current.setEpg(12);

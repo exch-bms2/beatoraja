@@ -1,6 +1,6 @@
 # 大きなクラスの分割案
 
-手順5の案です。5-2まで済んでいます。
+手順5の案です。5-3まで済んでいます。
 パッケージ名は `bms.player.beatoraja` からの相対で書きます。
 
 ## まとめ
@@ -12,7 +12,7 @@
 | 5-1（済み） | `song.SQLiteSongDatabaseAccessor` | 2,424 | 449 | 楽曲フォルダの更新、素材の確認、スコア条件の検索、レビュー |
 | 5-2（済み） | `skin.lua.SkinLuaAccessor` | 1,372 | 689 | Luaのファイル操作の制限 |
 | 5-2（済み） | `score.PlayDataAccessor` | 924 | 670 | リプレイのファイル |
-| 5-3 | `result.MusicResult`（`CourseResult`も） | 887 | 約520 | IRへの送信、判定方式ごとの表示、コーススコアの合算 |
+| 5-3（済み） | `result.MusicResult`（`CourseResult`は382行から308行） | 887 | 662 | IRへの送信、判定方式ごとの表示、コーススコアの合算 |
 | 5-4 | `play.BMSPlayer` | 1,921 | 約1,330 | 譜面の準備、スコアの作成、BATTLEの2P、スキンの差し替え |
 | 5-5 | `MainController` | 1,335 | 約930 | 裏で動く更新と通知、重ねて出す画面、FPS表示 |
 | 5-6 | `select.MusicSelector` | 981 | 約670 | プレイの開始、IR順位、パネル |
@@ -60,19 +60,21 @@
 
 確認: 移したLuaのクラスは、名前と公開範囲を除いてバイトコードが分割の前後で同じです。リプレイは、手元のファイルの複製を読み、曲、コース、履歴として書いた結果が、ファイルの中身まで同じになることを比べました。
 
-## 5-3. リザルト
+## 5-3. リザルト（済み）
 
-| 切り出し先（`result`） | 移す行数 | 内容 |
+| 切り出し先（`result`） | 行数 | 内容 |
 |---|--:|---|
-| `IRScoreSender` | 約140 | IRへの送信と順位の取得 |
-| `ResultScoreDisplay` | 約120 | 複数の判定方式の結果を切り替えて見せる |
-| `CourseScoreAccumulator` | 約80 | 1曲ごとの結果をコースの結果へ足す |
+| `IRScoreSender` | 148 | IRへの送信、失敗したスコアの送り直し、送った後の順位の取得 |
+| `ResultScoreDisplay` | 149 | 複数の判定方式の結果を切り替えて見せる |
+| `CourseScoreAccumulator` | 127 | 1曲ごとの結果をコースの結果へ足し、コースのクリアランプを決める |
 
-`MusicResult`と`CourseResult`には、IRへ送るスレッドの処理がほぼ同じ形で2つあります。違いは、順位の取り方と、取った後にすることだけです。`IRScoreSender`で1つにまとめます。
+どれも同じパッケージの中だけで見えます。`MusicResult`と`CourseResult`に2つあったIRへ送るスレッドは、`IRScoreSender`の1つになりました。画面ごとに違う順位の取り方と、取った後にすることは、それぞれの画面が渡します。
 
-177行ある`updateScoreDatabase()`は、「主の判定方式の保存」「標準のスコアの保存」「コースの合算」に分けます。名前で呼ぶテストが6つあるため、入口は残します。
+177行あった`updateScoreDatabase()`は、入口を残して`savePrimaryRuleScore`、`saveStandardScore`、`calculateTimingDistribution`に分けました。コースの合算は`CourseScoreAccumulator`にあります。
 
-確認: `PrimaryResultPersistenceTest`、`ReplayLogPersistenceTest`、`IRSubmissionRetryTest`など。
+`MusicResult`が目安の約520行より多いのは、スキンやイベントが使う公開メソッドを入口として残したためです。
+
+確認: 乱数で作った1,500件のプレイ（うち500件はコース）を、分割の前後で同じ順に流しました。模擬のIRに届いた内容、送信の成否と送り直し、タイマー、順位、画面に出す値、スコアのデータベースの全行が、例外メッセージに出る変数名1つを除いて同じです。実際のIRサーバーへの送信は試していません。
 
 ## 5-4. プレイ画面
 
