@@ -864,58 +864,6 @@ public final class MainController implements GameContext {
 		return timer;
 	}
 
-	public long getStartTime() {
-		return timer.getStartTime();
-	}
-
-	public long getStartMicroTime() {
-		return timer.getStartMicroTime();
-	}
-
-	public long getNowTime() {
-		return timer.getNowTime();
-	}
-
-	public long getNowTime(int id) {
-		return timer.getNowTime(id);
-	}
-
-	public long getNowMicroTime() {
-		return timer.getNowMicroTime();
-	}
-
-	public long getNowMicroTime(int id) {
-		return timer.getNowMicroTime(id);
-	}
-
-	public long getTimer(int id) {
-		return getMicroTimer(id) / 1000;
-	}
-
-	public long getMicroTimer(int id) {
-		return timer.getMicroTimer(id);
-	}
-
-	public boolean isTimerOn(int id) {
-		return getMicroTimer(id) != Long.MIN_VALUE;
-	}
-
-	public void setTimerOn(int id) {
-		timer.setTimerOn(id);
-	}
-
-	public void setTimerOff(int id) {
-		setMicroTimer(id, Long.MIN_VALUE);
-	}
-
-	public void setMicroTimer(int id, long microtime) {
-		timer.setMicroTimer(id, microtime);
-	}
-
-	public void switchTimer(int id, boolean on) {
-		timer.switchTimer(id, on);
-	}
-
 	/** 楽曲更新を依頼する。更新中なら、終わってから行う */
 	@Override
 	public void updateSong(String path) {
