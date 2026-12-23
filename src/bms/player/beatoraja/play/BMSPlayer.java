@@ -830,7 +830,8 @@ public class BMSPlayer extends MainState {
 		if (preparingSkinPreview || !canPreviewSkin()) return false;
 		preparingSkinPreview = true;
 		try {
-			return replacePracticeSkin(target, draft, loader);
+			return PracticeSkinSwitcher.replace((PlaySkin) getSkin(), getSkinType(), resource.getPlayerConfig(), resource.getPlaySide(),
+					target, draft, loader, this::installPracticeSkin);
 		} finally {
 			preparingSkinPreview = false;
 		}
@@ -838,30 +839,7 @@ public class BMSPlayer extends MainState {
 
 	public boolean isPreparingSkinPreview() { return preparingSkinPreview; }
 
-	private boolean replacePracticeSkin(SkinHeader target, SkinConfig.Property draft, BiFunction<SkinType, SkinConfig, Skin> loader) {
-		var previous = (PlaySkin) getSkin();
-		var saved = previous.getEditableNoteProperties();
-		var type = getSkinType();
-		if (type == null) return false;
-		var profile = resource.getPlayerConfig();
-		var side = resource.getPlaySide();
-		var configured = profile.getSkinConfig(type, side);
-		if (configured == null || configured.getProperties() != saved) return false;
-		if (target != null && (!SkinCatalog.supports(target, type) || target.getPath() == null)) return false;
-		String path = target == null ? configured.getPath() : target.getPath().toString();
-		boolean switching = !SkinCatalog.samePath(path, configured.getPath());
-		if (switching) {
-			var settings = historicalSkinProperties(profile, side, path);
-			draft = settings.candidateFor(settings.getPendingSelection());
-		}
-		var candidateConfig = new SkinConfig(path);
-		candidateConfig.setProperties(draft);
-		var loaded = loader.apply(type, candidateConfig);
-		if (!(loaded instanceof PlaySkin candidate) || (switching && !SkinCatalog.supports(candidate.header, type))) {
-			if (loaded != null) loaded.dispose();
-			Logger.getGlobal().warning("Practice skin preview could not load: " + path);
-			return false;
-		}
+	private boolean installPracticeSkin(PlaySkin candidate) {
 		RhythmTimerProcessor nextRhythm;
 		try {
 			var expansion = candidate.getNoteExpansionRate();
@@ -872,45 +850,8 @@ public class BMSPlayer extends MainState {
 			return false;
 		}
 		if (!tryReplaceSkin(candidate)) return false;
-
 		rhythm = nextRhythm;
-		if (switching) {
-			var selected = new SkinConfig(path);
-			selected.setProperties(draft.candidateFor(null));
-			rememberPracticeSkins(profile, side, configured, selected);
-			profile.setSkinConfig(type, side, selected);
-			candidate.setEditableNoteProperties(selected.getProperties());
-			return true;
-		}
-		saved.setOption(draft.getOption());
-		saved.setFile(draft.getFile());
-		saved.setOffset(draft.getOffset());
-		saved.setNumber(draft.getNumber());
-		saved.setPendingSelection(null);
-		candidate.setEditableNoteProperties(saved);
 		return true;
-	}
-
-	private static SkinConfig.Property historicalSkinProperties(PlayerConfig profile, PlaySide side, String path) {
-		var history = profile.getSkinHistory(side);
-		if (history != null) {
-			for (var skin : history)
-				if (skin != null && skin.getProperties() != null && SkinCatalog.samePath(skin.getPath(), path))
-					return skin.getProperties();
-		}
-		return new SkinConfig.Property();
-	}
-
-	private static void rememberPracticeSkins(PlayerConfig profile, PlaySide side, SkinConfig previous, SkinConfig selected) {
-		var history = new ArrayList<SkinConfig>();
-		history.add(selected);
-		history.add(previous);
-		if (profile.getSkinHistory(side) != null) {
-			for (var item : profile.getSkinHistory(side))
-				if (item != null && !SkinCatalog.samePath(item.getPath(), previous.getPath())
-						&& !SkinCatalog.samePath(item.getPath(), selected.getPath())) history.add(item);
-		}
-		profile.setSkinHistory(side, history.toArray(SkinConfig[]::new));
 	}
 
 	public KeyInputProccessor getKeyinput() {
