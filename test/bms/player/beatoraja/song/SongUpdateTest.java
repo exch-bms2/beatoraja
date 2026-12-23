@@ -245,8 +245,7 @@ public final class SongUpdateTest {
 	private static void verifySingleArchive(Path dir) throws Exception {
 		Path songs = Files.createDirectory(dir.resolve("songs")), archive = songs.resolve("pack.zip");
 		writeArchive(archive, "a");
-		var db = new SQLiteSongDatabaseAccessor(dir.resolve("songdata.db").toString(), roots(songs), null,
-				SQLiteSongDatabaseAccessor.SongUpdaterType.BATCHED, true);
+		var db = new SQLiteSongDatabaseAccessor(dir.resolve("songdata.db").toString(), roots(songs), null, true);
 		update(db, null, false, songs.toString());
 		check(count(dir, "song") == 1, "archive registered");
 		writeArchive(archive, "a", "b");

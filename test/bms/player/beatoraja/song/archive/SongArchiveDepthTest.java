@@ -76,8 +76,7 @@ public final class SongArchiveDepthTest {
 
         Path database = root.resolve("songdata.db");
         String[] roots = {songs.toString()};
-        var db = new SQLiteSongDatabaseAccessor(database.toString(), roots, null,
-                SQLiteSongDatabaseAccessor.SongUpdaterType.BATCHED, true);
+        var db = new SQLiteSongDatabaseAccessor(database.toString(), roots, null, true);
         db.updateSongDatas(null, roots, true, null);
         Path chartPath = SongArchives.virtualPath(archive, shallow, contents.rootDirectory());
         check(db.getSongDatas("path", chartPath.toString()).length == 1, "Register shallow chart: " + archive);
@@ -147,8 +146,7 @@ public final class SongArchiveDepthTest {
         Files.write(chart, chart("Local deep chart"));
         Path database = root.resolve("songdata.db");
         String[] roots = {songs.toString()};
-        var db = new SQLiteSongDatabaseAccessor(database.toString(), roots, null,
-                SQLiteSongDatabaseAccessor.SongUpdaterType.BATCHED, true);
+        var db = new SQLiteSongDatabaseAccessor(database.toString(), roots, null, true);
         db.updateSongDatas(null, roots, true, null);
         check(db.getSongDatas("path", chart.toString()).length == 1, "Local chart depth remains unlimited");
     }

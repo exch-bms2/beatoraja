@@ -142,8 +142,7 @@ public final class ArchiveIndexCacheTest {
         Files.setLastModifiedTime(archive, FileTime.fromMillis(1_000_000_000_000L));
 
         String[] roots = {songs.toString()};
-        var db = new SQLiteSongDatabaseAccessor(root.resolve("songdata.db").toString(), roots, null,
-                SQLiteSongDatabaseAccessor.SongUpdaterType.BATCHED, true);
+        var db = new SQLiteSongDatabaseAccessor(root.resolve("songdata.db").toString(), roots, null, true);
         long before = SongArchives.indexReadCount();
         db.updateSongDatas(null, roots, true, null);
         long reads = SongArchives.indexReadCount() - before;

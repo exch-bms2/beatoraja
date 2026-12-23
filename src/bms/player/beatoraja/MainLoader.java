@@ -68,8 +68,6 @@ public class MainLoader extends Application {
 	public static final String CONTINUE_SONG_UPDATE = "--continue-song-update=";
 
 	private static long continuedSongUpdate = -1;
-	// Change to BATCHED after comparing songdata.db update performance on target environments.
-	private static final SQLiteSongDatabaseAccessor.SongUpdaterType SONG_UPDATER_TYPE = SQLiteSongDatabaseAccessor.SongUpdaterType.BATCHED;
 
 	private static final Set<String> illegalSongs = new HashSet<String>();
 
@@ -442,7 +440,7 @@ public class MainLoader extends Application {
 					|| config.getSongArchiveExtractMode() != songArchiveExtractMode) {
 				Class.forName("org.sqlite.JDBC");
 				songdb = new SQLiteSongDatabaseAccessor(nextSongpath, config.getBmsroot(), nextReviewpath,
-						SONG_UPDATER_TYPE, config.isScanSongArchives(), config.getSongArchiveExtractMode());
+						config.isScanSongArchives(), config.getSongArchiveExtractMode());
 				songpath = nextSongpath;
 				reviewpath = nextReviewpath;
 				scanSongArchives = config.isScanSongArchives();

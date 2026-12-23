@@ -143,8 +143,7 @@ public final class ResourceCheckTest {
 		Files.createDirectory(song.resolve("wav"));
 		Path database = dir.resolve("songdata.db");
 		String[] roots = { songs.toString() };
-		var db = new SQLiteSongDatabaseAccessor(database.toString(), roots, null,
-				SQLiteSongDatabaseAccessor.SongUpdaterType.BATCHED, false);
+		var db = new SQLiteSongDatabaseAccessor(database.toString(), roots, null, false);
 
 		setModified(song, 1_000_000);
 		setModified(song.resolve("wav"), 1_000_000);
@@ -193,7 +192,7 @@ public final class ResourceCheckTest {
 		check(db.getResourceUncheckedPaths(10).isEmpty(), "no unchecked charts");
 		try (var connection = DriverManager.getConnection("jdbc:sqlite:" + database);
 				var statement = connection.createStatement()) {
-			statement.executeUpdate("UPDATE song SET content = content & ~" + SQLiteSongDatabaseAccessor.RESOURCE_CONTENT_MASK);
+			statement.executeUpdate("UPDATE song SET content = content & ~" + ResourceCheckStore.RESOURCE_CONTENT_MASK);
 		}
 		check(db.getResourceUncheckedPaths(10).equals(List.of(data.getPath())), "unchecked chart listed");
 
