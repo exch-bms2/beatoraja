@@ -2,8 +2,8 @@ package bms.player.beatoraja.skin;
 
 import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.SkinConfig;
-import bms.player.beatoraja.play.PlaySkin;
-import bms.player.beatoraja.play.SkinNote;
+import bms.player.beatoraja.play.skin.PlaySkin;
+import bms.player.beatoraja.play.skin.SkinNote;
 import com.badlogic.gdx.utils.Json;
 
 /** Config persistence/validation and the shared JSON/Lua/LR2 post-load override. */

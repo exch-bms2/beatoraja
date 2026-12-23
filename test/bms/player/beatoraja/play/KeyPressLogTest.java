@@ -4,6 +4,7 @@ import bms.model.BMSDecoder;
 import bms.model.BMSModel;
 import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.PlayerResource;
+import bms.player.beatoraja.play.keylog.KeyPressLog;
 
 import java.nio.charset.StandardCharsets;
 

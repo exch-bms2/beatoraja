@@ -6,7 +6,7 @@ import bms.player.beatoraja.skin.lua.ProbeableInteger;
 import bms.player.beatoraja.skin.lua.ProbeableFloat;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.play.BMSPlayer;
-import bms.player.beatoraja.play.KeyPressLog;
+import bms.player.beatoraja.play.keylog.KeyPressLog;
 import bms.player.beatoraja.TimerManager;
 import bms.player.beatoraja.skin.property.FloatProperty;
 import bms.player.beatoraja.skin.property.IntegerProperty;

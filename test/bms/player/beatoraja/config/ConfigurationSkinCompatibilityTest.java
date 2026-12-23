@@ -6,6 +6,9 @@ import java.nio.file.*;
 import java.util.*;
 
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.config.skin.KeyConfigurationSkin;
+import bms.player.beatoraja.config.skin.LR2KeyConfigSkinLoader;
+import bms.player.beatoraja.config.skin.SkinConfigurationSkin;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.select.MusicSelector;

@@ -2,7 +2,7 @@ package bms.player.beatoraja.skin;
 
 import bms.player.beatoraja.util.Resolution;
 import bms.player.beatoraja.SkinConfig;
-import bms.player.beatoraja.play.PlaySkin;
+import bms.player.beatoraja.play.skin.PlaySkin;
 import bms.player.beatoraja.skin.lua.LuaSkinLoader;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Files;

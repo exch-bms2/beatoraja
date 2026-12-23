@@ -1,10 +1,13 @@
 package bms.player.beatoraja.skin.lr2;
 
-import bms.player.beatoraja.play.LR2PlaySkinLoader;
+import bms.player.beatoraja.play.skin.LR2PlaySkinLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.play.*;
+import bms.player.beatoraja.play.skin.PlaySkin;
+import bms.player.beatoraja.play.skin.SkinJudge;
+import bms.player.beatoraja.play.skin.SkinNote;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.graphics.Texture;

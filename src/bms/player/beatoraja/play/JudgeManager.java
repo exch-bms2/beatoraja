@@ -8,6 +8,7 @@ import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.JudgeEventQueue;
 import bms.player.beatoraja.play.JudgeProperty.MissCondition;
 import bms.player.beatoraja.play.JudgeProperty.NoteType;
+import bms.player.beatoraja.play.keylog.KeyPressLog;
 import bms.player.beatoraja.skin.SkinPropertyMapper;
 
 /** The standard beatoraja judgment engine, including CN, HCN and autoplay. */

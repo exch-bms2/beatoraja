@@ -21,6 +21,8 @@ import bms.player.beatoraja.score.ScoreDataCache;
 import bms.player.beatoraja.score.ScoreDataProperty;
 import bms.player.beatoraja.score.ScoreDatabaseAccessor;
 import bms.player.beatoraja.select.bar.*;
+import bms.player.beatoraja.select.skin.MusicSelectSkin;
+import bms.player.beatoraja.select.skin.SkinBar;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinImage;
 import bms.player.beatoraja.skin.SkinObject;

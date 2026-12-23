@@ -22,6 +22,7 @@ import bms.player.beatoraja.preview.PreviewGuard;
 import bms.player.beatoraja.preview.PreviewSandbox;
 import bms.player.beatoraja.preview.PreviewStates;
 import bms.player.beatoraja.MainStateType;
+import bms.player.beatoraja.config.skin.SkinConfigurationSkin;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
 
 import java.io.IOException;

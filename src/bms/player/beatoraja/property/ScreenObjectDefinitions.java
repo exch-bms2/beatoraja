@@ -1,13 +1,13 @@
 package bms.player.beatoraja.property;
 
 import bms.player.beatoraja.config.SkinPreview;
-import bms.player.beatoraja.play.SkinGauge;
-import bms.player.beatoraja.play.SkinHitErrorVisualizer;
-import bms.player.beatoraja.play.SkinNoteDistributionGraph;
-import bms.player.beatoraja.play.SkinTimingVisualizer;
-import bms.player.beatoraja.result.SkinGaugeGraphObject;
-import bms.player.beatoraja.result.SkinTimingDistributionGraph;
-import bms.player.beatoraja.select.SkinDistributionGraph;
+import bms.player.beatoraja.play.skin.SkinGauge;
+import bms.player.beatoraja.play.skin.SkinHitErrorVisualizer;
+import bms.player.beatoraja.play.skin.SkinNoteDistributionGraph;
+import bms.player.beatoraja.play.skin.SkinTimingVisualizer;
+import bms.player.beatoraja.result.skin.SkinGaugeGraphObject;
+import bms.player.beatoraja.result.skin.SkinTimingDistributionGraph;
+import bms.player.beatoraja.select.skin.SkinDistributionGraph;
 import bms.player.beatoraja.skin.ScreenObjects;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.json.JsonSkin;

@@ -4,6 +4,7 @@ import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.model.TimeLine;
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.play.skin.PlaySkin;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinCatalog;
 import bms.player.beatoraja.skin.SkinImage;

@@ -5,6 +5,7 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.score.ScoreDataProperty;
+import bms.player.beatoraja.select.skin.SkinBar;
 import bms.player.beatoraja.song.SongData;
 import java.nio.file.*;
 import java.util.List;

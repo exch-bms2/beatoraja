@@ -9,6 +9,7 @@ import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.input.*;
+import bms.player.beatoraja.play.skin.PlaySkin;
 import bms.player.beatoraja.skin.property.BooleanPropertyFactory;
 import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
 

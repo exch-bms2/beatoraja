@@ -26,6 +26,7 @@ import com.badlogic.gdx.utils.GdxRuntimeException;
 import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.PlayModeConfig.*;
+import bms.player.beatoraja.config.skin.KeyConfigurationSkin;
 import bms.player.beatoraja.input.*;
 import bms.player.beatoraja.input.controller.BMControllerInputProcessor;
 import bms.player.beatoraja.input.midi.MidiInputProcessor;

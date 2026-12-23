@@ -26,6 +26,7 @@ import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
+import bms.player.beatoraja.result.skin.MusicResultSkin;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.ScoreDataProperty;
@@ -74,7 +75,7 @@ public class MusicResult extends AbstractResult {
 	}
 	public int[] getDisplayTimingJudgeArea() {
 		var timing = resource.getScoringTiming(currentTimingRuleId());
-		return timing != null ? timing.judgeArea() : bms.player.beatoraja.play.SkinTimingVisualizer.getJudgeArea(resource);
+		return timing != null ? timing.judgeArea() : bms.player.beatoraja.play.skin.SkinTimingVisualizer.getJudgeArea(resource);
 	}
 
 	private static final class SecondaryScoreDisplay {

@@ -6,9 +6,10 @@ import java.util.logging.Logger;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.play.JudgeProperty.JudgeWindow;
 import bms.player.beatoraja.play.JudgeProperty.NoteType;
-import bms.player.beatoraja.play.SkinNote.SkinLane;
+import bms.player.beatoraja.play.skin.SkinNote.SkinLane;
 
 import bms.model.*;
+import bms.player.beatoraja.play.skin.PlaySkin;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinObject;

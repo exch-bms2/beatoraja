@@ -1,9 +1,9 @@
 package bms.player.beatoraja.skin.json;
 
-import bms.player.beatoraja.play.JsonPlaySkinObjectLoader;
+import bms.player.beatoraja.play.skin.JsonPlaySkinObjectLoader;
 import java.nio.file.Path;
 import bms.player.beatoraja.SkinConfig;
-import bms.player.beatoraja.play.SkinNote;
+import bms.player.beatoraja.play.skin.SkinNote;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinType;

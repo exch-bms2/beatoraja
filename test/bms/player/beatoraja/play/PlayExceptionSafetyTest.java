@@ -37,6 +37,7 @@ import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.TestFiles;
 import bms.player.beatoraja.MainStateType;
+import bms.player.beatoraja.play.skin.PlaySkin;
 
 /** Unusual charts, options, audio files and skins must not end the game or silently stop judging during play. */
 public final class PlayExceptionSafetyTest {

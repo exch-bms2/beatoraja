@@ -2,6 +2,7 @@ package bms.player.beatoraja.play;
 
 import bms.model.*;
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.play.skin.SkinHitErrorVisualizer;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.ScoreDataProperty;
 import com.badlogic.gdx.utils.Json;

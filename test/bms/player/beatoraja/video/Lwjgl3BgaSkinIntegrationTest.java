@@ -25,7 +25,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ScissorStack;
 import com.badlogic.gdx.utils.BufferUtils;
 import bms.model.*;
 import bms.player.beatoraja.*;
-import bms.player.beatoraja.play.SkinBGA;
+import bms.player.beatoraja.play.skin.SkinBGA;
 import bms.player.beatoraja.play.bga.BGAProcessor;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;

@@ -18,7 +18,4 @@ config.SkinConfiguration -> preview.PreviewContext
 config.SkinConfiguration -> preview.PreviewStates
 config.SkinPreview -> preview.PreviewContext
 input.BMSPlayerInputDevice -> input.BMSPlayerInputProcessor
-ir.FavoriteReviewOverlay -> MainState
-ir.FavoriteReviewOverlay -> result.MusicResult
-ir.FavoriteReviewOverlay -> skin.text.SystemFontFactory
 select.BarManager -> MainLoader

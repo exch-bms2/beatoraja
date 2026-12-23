@@ -1,5 +1,6 @@
 package bms.player.beatoraja.result;
 
+import bms.player.beatoraja.result.skin.GaugeGraphs;
 import java.lang.reflect.Proxy;
 import java.util.List;
 
@@ -19,6 +20,9 @@ import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.GaugeProperty;
 import bms.player.beatoraja.play.GrooveGauge;
+import bms.player.beatoraja.result.skin.MusicResultSkin;
+import bms.player.beatoraja.result.skin.SkinGaugeGraphObject;
+import bms.player.beatoraja.result.skin.SkinTimingDistributionGraph;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.skin.property.FloatPropertyFactory;
 import bms.player.beatoraja.skin.property.BooleanPropertyFactory;
@@ -205,7 +209,7 @@ public final class MusicResultScoreDisplayTest {
         var timingField = timingGraph.getClass().getDeclaredField("distribution"); timingField.setAccessible(true);
         var initialDistribution = timingField.get(timingGraph);
         var gaugeNumber = FloatPropertyFactory.getFloatProperty("groovegauge_1p");
-        check(graph.updateGraphData(result) && gaugeNumber.get(result) == 80, "primary gauge data");
+        check(GaugeGraphs.update(graph, result) && gaugeNumber.get(result) == 80, "primary gauge data");
         check(score.get(result) == 190 && rank.get(result) && !rank.isStatic(result),
                 "primary is initially shown, rank destinations remain dynamic");
         checkScoreRates(result, 0.95f);
@@ -221,13 +225,13 @@ public final class MusicResultScoreDisplayTest {
                 "F7 switches signed distribution, statistics and judge-area graph cache");
         check(FloatPropertyFactory.getFloatProperty("timing_average").get(result) == 30, "Float timing mean follows F7 samples in ms");
         check(result.getDisplayGaugeHistory() == timedHistory && result.getGaugeType() == NORMAL
-                        && gaugeNumber.get(result) == 40 && graph.updateGraphData(result) && !graph.updateGraphData(result),
+                        && gaugeNumber.get(result) == 40 && GaugeGraphs.update(graph, result) && !GaugeGraphs.update(graph, result),
                 "F7 invalidates the graph even when both views use NORMAL");
         checkPartialPixels(graph);
         input.setKeyState(5, true, 5);
         result.input();
         input.setKeyState(5, false, 6);
-        check(result.getGaugeType() == HARD && graph.updateGraphData(result) && gaugeNumber.get(result) == 41,
+        check(result.getGaugeType() == HARD && GaugeGraphs.update(graph, result) && gaugeNumber.get(result) == 41,
                 "existing CHANGE_GRAPH key cycles the LR2 gauge histories");
         check(result.isShowingLr2Score() && score.get(result) == 60 && !rank.get(result)
                         && result.getJudgeCount(0, true) == 30 && clear.get(result) == ClearType.Failed.id
@@ -265,11 +269,11 @@ public final class MusicResultScoreDisplayTest {
         timingGraph.prepare(0, result);
         check(timingField.get(timingGraph) == initialDistribution && result.getTimingDistribution().getAverage() == -6,
                 "F7 restores primary timing graph without mixing samples");
-        check(result.getGaugeType() == NORMAL && graph.updateGraphData(result) && gaugeNumber.get(result) == 80
+        check(result.getGaugeType() == NORMAL && GaugeGraphs.update(graph, result) && gaugeNumber.get(result) == 80
                         && resource.getGrooveGauge() == primaryGauge && resource.getGauge() == primaryHistory,
                 "primary graph and gauge remain untouched");
         press(result, keyboard, states);
-        check(result.getGaugeType() == HARD && graph.updateGraphData(result), "LR2 gauge selection is retained");
+        check(result.getGaugeType() == HARD && GaugeGraphs.update(graph, result), "LR2 gauge selection is retained");
 
         var third = score(mode, 42, ClearType.Easy, rule);
         third.setGauge(NORMAL);
@@ -361,7 +365,7 @@ public final class MusicResultScoreDisplayTest {
                 new PlayerResource.GaugeHistory(primaryGauge, primaryHistory, new LongArray(new long[]{0, 1}), 1))));
         result.gaugeType = NORMAL;
         result.prepareScoreDisplay();
-        var particles = new bms.player.beatoraja.play.SkinGauge(new com.badlogic.gdx.graphics.g2d.TextureRegion[][]{
+        var particles = new bms.player.beatoraja.play.skin.SkinGauge(new com.badlogic.gdx.graphics.g2d.TextureRegion[][]{
                 new com.badlogic.gdx.graphics.g2d.TextureRegion[36]}, 0, 0, 50, 0, 0, 100);
         particles.setDestination(0, 0, 0, 100, 20, 0, 255, 255, 255, 255, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0);
         particles.prepare(1000, result);
@@ -429,7 +433,7 @@ public final class MusicResultScoreDisplayTest {
         GdxNativesLoader.load();
         var shape = new Pixmap(201, 100, Pixmap.Format.RGBA8888);
         try {
-            graph.drawTimedHistory(shape);
+            GaugeGraphs.drawTimedHistory(graph, shape);
             check((shape.getPixel(50, 38) & 0xff) != 0, "the terminal sample is drawn at one quarter of the song");
             for (int x = 51; x < shape.getWidth(); x++) {
                 for (int y = 0; y < shape.getHeight(); y++) {

@@ -15,26 +15,26 @@ public final class ScreenSkinLoadersTest {
         Map<SkinType, String> json = new EnumMap<>(SkinType.class);
         Map<SkinType, String> lr2 = new EnumMap<>(SkinType.class);
         for (SkinType type : SkinType.values()) {
-            if (type.isPlay()) json.put(type, "play.JsonPlaySkinObjectLoader");
+            if (type.isPlay()) json.put(type, "play.skin.JsonPlaySkinObjectLoader");
         }
         for (SkinType type : new SkinType[] {SkinType.PLAY_5KEYS, SkinType.PLAY_7KEYS, SkinType.PLAY_9KEYS,
                 SkinType.PLAY_10KEYS, SkinType.PLAY_14KEYS, SkinType.PLAY_5KEYS_BATTLE, SkinType.PLAY_7KEYS_BATTLE}) {
-            lr2.put(type, "play.LR2PlaySkinLoader");
+            lr2.put(type, "play.skin.LR2PlaySkinLoader");
         }
-        json.put(SkinType.MUSIC_SELECT, "select.JsonSelectSkinObjectLoader");
-        lr2.put(SkinType.MUSIC_SELECT, "select.LR2SelectSkinLoader");
+        json.put(SkinType.MUSIC_SELECT, "select.skin.JsonSelectSkinObjectLoader");
+        lr2.put(SkinType.MUSIC_SELECT, "select.skin.LR2SelectSkinLoader");
         json.put(SkinType.DECIDE, "decide.JsonDecideSkinObjectLoader");
         lr2.put(SkinType.DECIDE, "decide.LR2DecideSkinLoader");
-        json.put(SkinType.RESULT, "result.JsonResultSkinObjectLoader");
-        lr2.put(SkinType.RESULT, "result.LR2ResultSkinLoader");
-        json.put(SkinType.COURSE_RESULT, "result.JsonCourseResultSkinObjectLoader");
-        lr2.put(SkinType.COURSE_RESULT, "result.LR2CourseResultSkinLoader");
-        json.put(SkinType.SKIN_SELECT, "config.JsonSkinConfigurationSkinObjectLoader");
-        lr2.put(SkinType.SKIN_SELECT, "config.LR2SkinSelectSkinLoader");
-        json.put(SkinType.KEY_CONFIG, "config.JsonKeyConfigurationSkinObjectLoader");
-        lr2.put(SkinType.KEY_CONFIG, "config.LR2KeyConfigSkinLoader");
-        json.put(SkinType.SOUND_SET, "config.JsonKeyConfigurationSkinObjectLoader");
-        json.put(SkinType.THEME, "config.JsonKeyConfigurationSkinObjectLoader");
+        json.put(SkinType.RESULT, "result.skin.JsonResultSkinObjectLoader");
+        lr2.put(SkinType.RESULT, "result.skin.LR2ResultSkinLoader");
+        json.put(SkinType.COURSE_RESULT, "result.skin.JsonCourseResultSkinObjectLoader");
+        lr2.put(SkinType.COURSE_RESULT, "result.skin.LR2CourseResultSkinLoader");
+        json.put(SkinType.SKIN_SELECT, "config.skin.JsonSkinConfigurationSkinObjectLoader");
+        lr2.put(SkinType.SKIN_SELECT, "config.skin.LR2SkinSelectSkinLoader");
+        json.put(SkinType.KEY_CONFIG, "config.skin.JsonKeyConfigurationSkinObjectLoader");
+        lr2.put(SkinType.KEY_CONFIG, "config.skin.LR2KeyConfigSkinLoader");
+        json.put(SkinType.SOUND_SET, "config.skin.JsonKeyConfigurationSkinObjectLoader");
+        json.put(SkinType.THEME, "config.skin.JsonKeyConfigurationSkinObjectLoader");
 
         for (SkinType type : SkinType.values()) {
             ScreenSkinLoaders loaders = ScreenSkinLoaders.of(type);

@@ -1,6 +1,6 @@
 package bms.player.beatoraja.skin.json;
 
-import bms.player.beatoraja.play.JsonPlaySkinObjectLoader;
+import bms.player.beatoraja.play.skin.JsonPlaySkinObjectLoader;
 import bms.player.beatoraja.decide.JsonDecideSkinObjectLoader;
 import java.nio.file.Path;
 
@@ -79,7 +79,7 @@ public final class OffsetCenterLoaderTest {
         try {
             var note = playLoader.loadSkinObject(playSkin, definition, destination, Path.of("skin/test.json"));
             playSkin.add(note); playLoader.setDestination(playSkin, note, destination);
-            if (!(note instanceof bms.player.beatoraja.play.SkinNote) || note.getOffsetCenter() != expected)
+            if (!(note instanceof bms.player.beatoraja.play.skin.SkinNote) || note.getOffsetCenter() != expected)
                 throw new AssertionError("Note destination lost offsetcenter");
         } finally { playSkin.dispose(); texture.dispose(); }
     }

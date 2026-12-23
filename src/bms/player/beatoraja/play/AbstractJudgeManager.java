@@ -11,6 +11,8 @@ import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.JudgeEventQueue;
 import bms.player.beatoraja.play.JudgeProperty.JudgeWindow;
+import bms.player.beatoraja.play.keylog.KeyPressLog;
+import bms.player.beatoraja.play.skin.PlaySkin;
 import bms.player.beatoraja.skin.SkinPropertyMapper;
 
 /**

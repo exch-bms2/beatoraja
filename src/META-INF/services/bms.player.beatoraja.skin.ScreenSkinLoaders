@@ -1,5 +1,5 @@
-bms.player.beatoraja.config.ConfigSkinLoaders
+bms.player.beatoraja.config.skin.ConfigSkinLoaders
 bms.player.beatoraja.decide.DecideSkinLoaders
-bms.player.beatoraja.play.PlaySkinLoaders
-bms.player.beatoraja.result.ResultSkinLoaders
-bms.player.beatoraja.select.SelectSkinLoaders
+bms.player.beatoraja.play.skin.PlaySkinLoaders
+bms.player.beatoraja.result.skin.ResultSkinLoaders
+bms.player.beatoraja.select.skin.SelectSkinLoaders

@@ -12,7 +12,7 @@ import bms.player.beatoraja.Config;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.util.ResourcePool;
 import bms.player.beatoraja.play.BMSPlayer;
-import bms.player.beatoraja.play.SkinBGA;
+import bms.player.beatoraja.play.skin.SkinBGA;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.video.FFmpegProcessor;
 import bms.player.beatoraja.video.VideoFormat;

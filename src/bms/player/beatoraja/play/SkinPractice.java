@@ -3,6 +3,7 @@ package bms.player.beatoraja.play;
 import bms.model.Mode;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.MainState;
+import bms.player.beatoraja.play.skin.SkinNoteDistributionGraph;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.text.SystemFontFactory;
@@ -58,7 +59,7 @@ public final class SkinPractice extends SkinObject {
 	/**
 	 * Prepares the legacy Practice UI to be drawn in a BGA object's area.
 	 */
-	void prepareFallback(long time, BMSPlayer player, Rectangle region) {
+	public void prepareFallback(long time, BMSPlayer player, Rectangle region) {
 		this.player = player;
 		this.time = time;
 		this.region.set(region);

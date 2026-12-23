@@ -13,7 +13,7 @@ import bms.player.beatoraja.input.text.ime.MacOsIme;
 import bms.player.beatoraja.input.text.ime.WindowsImeTestSupport;
 import bms.player.beatoraja.input.text.ime.X11ImeTestSupport;
 import bms.player.beatoraja.result.MusicResult;
-import bms.player.beatoraja.result.MusicResultSkin;
+import bms.player.beatoraja.result.skin.MusicResultSkin;
 import bms.player.beatoraja.result.ResultKeyProperty;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
 import bms.player.beatoraja.skin.Skin;

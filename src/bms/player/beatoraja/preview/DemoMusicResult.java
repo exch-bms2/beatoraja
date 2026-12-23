@@ -7,7 +7,7 @@ import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.result.MusicResult;
-import bms.player.beatoraja.result.MusicResultSkin;
+import bms.player.beatoraja.result.skin.MusicResultSkin;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.property.EventDefinitions.EventType;

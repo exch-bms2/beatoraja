@@ -19,6 +19,7 @@ import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
+import bms.player.beatoraja.result.skin.CourseResultSkin;
 import bms.player.beatoraja.score.ReplayData;
 
 /**
