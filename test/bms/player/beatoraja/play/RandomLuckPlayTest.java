@@ -112,11 +112,11 @@ public final class RandomLuckPlayTest {
         set(resource, PlayerResource.class, "pconfig", new PlayerConfig());
         set(resource, PlayerResource.class, "mode", mode);
         if (course) set(resource, PlayerResource.class, "course", new BMSModel[]{model});
-        var player = allocate(BMSPlayer.class);
-        set(player, MainState.class, "resource", resource);
-        set(player, BMSPlayer.class, "model", model);
-        set(player, BMSPlayer.class, "playinfo", info);
-        var method = BMSPlayer.class.getDeclaredMethod("applyRandomLuck", Mode.class);
+        var player = allocate(PlayChartSetup.class);
+        set(player, PlayChartSetup.class, "resource", resource);
+        set(player, PlayChartSetup.class, "model", model);
+        set(player, PlayChartSetup.class, "playinfo", info);
+        var method = PlayChartSetup.class.getDeclaredMethod("applyRandomLuck", Mode.class);
         method.setAccessible(true);
         method.invoke(player, randomMode);
         return info;

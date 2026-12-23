@@ -122,8 +122,10 @@ public final class ReplayScoringSettingsTest {
     private static ReplayData prepare(KeyboardJudgeCompatibilityTest.Fixture fixture, ReplayData saved) throws Exception {
         var info = new ReplayData();
         set(fixture.player, BMSPlayer.class, "playinfo", info); set(fixture.player, BMSPlayer.class, "replay", saved);
-        var prepare = BMSPlayer.class.getDeclaredMethod("prepareScoringSettings", PlayerConfig.class); prepare.setAccessible(true);
-        prepare.invoke(fixture.player, fixture.playerConfig);
+        var setup = new PlayChartSetup(fixture.resource, null, fixture.input);
+        set(setup, PlayChartSetup.class, "playinfo", info); set(setup, PlayChartSetup.class, "replay", saved);
+        var prepare = PlayChartSetup.class.getDeclaredMethod("prepareScoringSettings"); prepare.setAccessible(true);
+        prepare.invoke(setup);
         return info;
     }
 

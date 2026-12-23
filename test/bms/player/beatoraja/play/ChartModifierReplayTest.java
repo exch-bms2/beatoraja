@@ -39,13 +39,14 @@ public final class ChartModifierReplayTest {
                 apply(reproduced, config, saved, BMSPlayerMode.REPLAY_1);
                 check(fingerprint(original).equals(fingerprint(reproduced)), "Replay restores notes, LN types, mines and scroll without current options");
                 var chartPlay = decode(file, saved.rand);
-                var chartPlayer = KeyboardQueueTestSupport.allocate(BMSPlayer.class);
+                var chartPlayer = KeyboardQueueTestSupport.allocate(PlayChartSetup.class);
                 var chartInfo = new ReplayData();
-                set(chartPlayer, BMSPlayer.class, "model", chartPlay); set(chartPlayer, BMSPlayer.class, "playinfo", chartInfo);
-                var restore = BMSPlayer.class.getDeclaredMethod("restoreReplayChart", ReplayData.class); restore.setAccessible(true);
+                set(chartPlayer, PlayChartSetup.class, "model", chartPlay); set(chartPlayer, PlayChartSetup.class, "playinfo", chartInfo);
+                var restore = PlayChartSetup.class.getDeclaredMethod("restoreReplayChart", ReplayData.class); restore.setAccessible(true);
                 restore.invoke(chartPlayer, saved);
-                var modify = BMSPlayer.class.getDeclaredMethod("applyChartModifiers", BMSPlayerMode.class, PlayerConfig.class); modify.setAccessible(true);
-                modify.invoke(chartPlayer, BMSPlayerMode.PLAY, config);
+                var modify = PlayChartSetup.class.getDeclaredMethod("applyChartModifiers"); modify.setAccessible(true);
+                set(chartPlayer, PlayChartSetup.class, "mode", BMSPlayerMode.PLAY); set(chartPlayer, PlayChartSetup.class, "config", config);
+                modify.invoke(chartPlayer);
                 check(fingerprint(original).equals(fingerprint(chartPlay)) && chartInfo.chartModifiers.seed == seed
                         && Arrays.equals(chartInfo.rand, saved.rand), "Chart-reproduction normal play retains saved modifiers, seed and branches");
                 check(config.getLongnoteMode() == 0 && config.getMineMode() == 0 && config.getScrollMode() == 0
@@ -79,14 +80,14 @@ public final class ChartModifierReplayTest {
     }
 
     private static void verifySevenToNine(Path file) throws Exception {
-        var factory = BMSPlayer.class.getDeclaredMethod("keyModeConvertModifier", KeyModeConvert.Setting.class, PlayerConfig.class, ReplayData.class);
+        var factory = PlayChartSetup.class.getDeclaredMethod("keyModeConvertModifier", KeyModeConvert.Setting.class, ReplayData.class);
         factory.setAccessible(true);
         for (int pattern : new int[]{0, 1, 6}) for (int type : new int[]{0, 1, 2}) {
             var config = new PlayerConfig(); configureSevenToNine(config, pattern); config.setSevenToNineType(type); config.setHranThresholdBPM(180);
             var chart = decode(file, new int[]{1});
-            var player = KeyboardQueueTestSupport.allocate(BMSPlayer.class); var info = new ReplayData();
-            set(player, BMSPlayer.class, "model", chart); set(player, BMSPlayer.class, "playinfo", info);
-            var convert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, config.getKeyModeConvertSetting(), config, null);
+            var player = KeyboardQueueTestSupport.allocate(PlayChartSetup.class); var info = new ReplayData();
+            set(player, PlayChartSetup.class, "config", config); set(player, PlayChartSetup.class, "model", chart); set(player, PlayChartSetup.class, "playinfo", info);
+            var convert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, config.getKeyModeConvertSetting(), null);
             bms.player.beatoraja.pattern.PatternModifier.create(1, 0, chart.getMode(), config.getHranThresholdBPM()).modify(chart);
             if (convert != null) convert.modify(chart);
             var saved = new Json().fromJson(ReplayData.class, new Json().toJson(info));
@@ -94,8 +95,8 @@ public final class ChartModifierReplayTest {
                     "Replay records the conversion pattern, scratch behavior and threshold");
             configureSevenToNine(config, pattern == 0 ? 6 : 0); config.setSevenToNineType((type + 1) % 3); config.setHranThresholdBPM(300);
             var reproduced = decode(file, new int[]{1});
-            set(player, BMSPlayer.class, "model", reproduced); set(player, BMSPlayer.class, "playinfo", new ReplayData());
-            var replayConvert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, replaySetting(config, saved), config, saved);
+            set(player, PlayChartSetup.class, "model", reproduced); set(player, PlayChartSetup.class, "playinfo", new ReplayData());
+            var replayConvert = (bms.player.beatoraja.pattern.ModeModifier) factory.invoke(player, replaySetting(config, saved), saved);
             bms.player.beatoraja.pattern.PatternModifier.create(1, 0, reproduced.getMode(), config.getHranThresholdBPM()).modify(reproduced);
             if (replayConvert != null) replayConvert.modify(reproduced);
             check(chart.getMode() == reproduced.getMode() && fingerprint(chart).equals(fingerprint(reproduced)),
@@ -115,9 +116,9 @@ public final class ChartModifierReplayTest {
         }
         var legacy = new Json().fromJson(ReplayData.class, "{sevenToNinePattern:0}");
         var config = new PlayerConfig(); configureSevenToNine(config, 6);
-        var player = KeyboardQueueTestSupport.allocate(BMSPlayer.class);
-        set(player, BMSPlayer.class, "model", decode(file, new int[]{1})); set(player, BMSPlayer.class, "playinfo", new ReplayData());
-        check(factory.invoke(player, replaySetting(config, legacy), config, legacy) == null, "Legacy 7KEY replay also ignores current conversion setting");
+        var player = KeyboardQueueTestSupport.allocate(PlayChartSetup.class);
+        set(player, PlayChartSetup.class, "config", config); set(player, PlayChartSetup.class, "model", decode(file, new int[]{1})); set(player, PlayChartSetup.class, "playinfo", new ReplayData());
+        check(factory.invoke(player, replaySetting(config, legacy), legacy) == null, "Legacy 7KEY replay also ignores current conversion setting");
     }
 
     /** pattern 0 turns KEY MODE CONVERT off; 1-6 select 7to9 with that scratch position. */
@@ -126,17 +127,18 @@ public final class ChartModifierReplayTest {
         if (pattern > 0) config.setSevenToNinePattern(pattern);
     }
 
-    /** Same resolution as BMSPlayer: a replay without a recorded conversion plays unconverted. */
+    /** Same resolution as PlayChartSetup: a replay without a recorded conversion plays unconverted. */
     private static KeyModeConvert.Setting replaySetting(PlayerConfig config, ReplayData saved) {
         return KeyModeConvert.Setting.fromReplay(saved, config.getKeyModeConvertSetting().withoutConvert());
     }
 
     private static ReplayData apply(BMSModel model, PlayerConfig config, ReplayData replay, BMSPlayerMode mode) throws Exception {
-        var player = KeyboardQueueTestSupport.allocate(BMSPlayer.class); var info = new ReplayData();
-        set(player, BMSPlayer.class, "model", model); set(player, BMSPlayer.class, "playinfo", info);
-        set(player, BMSPlayer.class, "replay", replay);
-        var apply = BMSPlayer.class.getDeclaredMethod("applyChartModifiers", BMSPlayerMode.class, PlayerConfig.class);
-        apply.setAccessible(true); apply.invoke(player, mode, config);
+        var player = KeyboardQueueTestSupport.allocate(PlayChartSetup.class); var info = new ReplayData();
+        set(player, PlayChartSetup.class, "model", model); set(player, PlayChartSetup.class, "playinfo", info);
+        set(player, PlayChartSetup.class, "replay", replay); set(player, PlayChartSetup.class, "mode", mode);
+        set(player, PlayChartSetup.class, "config", config);
+        var apply = PlayChartSetup.class.getDeclaredMethod("applyChartModifiers");
+        apply.setAccessible(true); apply.invoke(player);
         return info;
     }
 
