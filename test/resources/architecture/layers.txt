@@ -70,5 +70,6 @@ package preview
 package external
 package stream
 class MainController MainLoader DesktopLauncher MessageRenderer
+class BackgroundUpdates
 class StartupMonitor WindowModeController
 class diagnostics.MemoryDiagnostics diagnostics.PackagedRuntimeProbe
