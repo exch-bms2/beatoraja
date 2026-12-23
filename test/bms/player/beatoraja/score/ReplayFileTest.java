@@ -17,7 +17,7 @@ public final class ReplayFileTest {
 			output.write("{invalid".getBytes());
 		}
 		try {
-			if (PlayDataAccessor.readReplayFile(replay, ReplayData.class) != null) {
+			if (ReplayFiles.readFile(replay, ReplayData.class) != null) {
 				throw new AssertionError("Malformed replay must be ignored");
 			}
 		} finally {

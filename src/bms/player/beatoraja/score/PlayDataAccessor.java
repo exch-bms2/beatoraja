@@ -1,23 +1,13 @@
 package bms.player.beatoraja.score;
 
-import java.nio.charset.StandardCharsets;
-
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.sql.SQLException;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.stream.Stream;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.GZIPOutputStream;
 
 import bms.model.BMSModel;
 import bms.model.Mode;
@@ -36,10 +26,6 @@ import bms.player.beatoraja.score.ScoreLogDatabaseAccessor.ScoreLog;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.song.SongData;
-import bms.player.beatoraja.util.SafeFiles;
-
-import com.badlogic.gdx.utils.Json;
-import com.badlogic.gdx.utils.JsonWriter.OutputType;
 
 /**
  * プレイデータアクセス用クラス
@@ -72,16 +58,12 @@ public final class PlayDataAccessor {
 	 */
 	private ScoreDataLogDatabaseAccessor scoredatalogdb;
 	private final Map<SecondaryScoringRule, RuleScoreStore> ruleScores = new EnumMap<>(SecondaryScoringRule.class);
-
-
-	private static final String[] replay = { "", "C", "H" };
-	private static final DateTimeFormatter REPLAY_LOG_MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM", Locale.ROOT);
-	private static final DateTimeFormatter REPLAY_LOG_DAY_FORMATTER = DateTimeFormatter.ofPattern("dd", Locale.ROOT);
-	private static final DateTimeFormatter REPLAY_LOG_TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT);
+	private final ReplayFiles replays;
 
 	public PlayDataAccessor(Config config) {
 		this.player = config.getPlayername();
 		this.playerpath = config.getPlayerpath();
+		replays = new ReplayFiles(playerpath, player);
 
 		try {
 			Class.forName("org.sqlite.JDBC");
@@ -634,291 +616,55 @@ public final class PlayDataAccessor {
 	}
 
 	public boolean existsReplayData(BMSModel model, int lnmode, int index) {
-		boolean ln = model.containsUndefinedLongNote();
-		return Files.exists(Paths.get(this.getReplayDataFilePath(model.getSHA256(), ln, lnmode, index) + ".brd"));
+		return replays.exists(model, lnmode, index);
 	}
 
 	public boolean existsReplayData(String hash, boolean ln, int lnmode, int index) {
-		return Files.exists(Paths.get(this.getReplayDataFilePath(hash, ln, lnmode, index) + ".brd"));
+		return replays.exists(hash, ln, lnmode, index);
 	}
 
 	public boolean existsReplayData(BMSModel[] models, int lnmode, int index,
 			CourseData.CourseDataConstraint[] constraint) {
-		String[] hash = new String[models.length];
-		boolean ln = false;
-		for (int i = 0; i < models.length; i++) {
-			BMSModel model = models[i];
-			hash[i] = model.getSHA256();
-			ln |= model.containsUndefinedLongNote();
-		}
-		return Files.exists(Paths.get(this.getReplayDataFilePath(hash, ln, lnmode, index, constraint) + ".brd"));
+		return replays.exists(models, lnmode, index, constraint);
 	}
 
 	public boolean existsReplayData(String[] hash, boolean ln, int lnmode, int index,
 			CourseData.CourseDataConstraint[] constraint) {
-		return Files.exists(Paths.get(this.getReplayDataFilePath(hash, ln, lnmode, index, constraint) + ".brd"));
+		return replays.exists(hash, ln, lnmode, index, constraint);
 	}
 
-	/**
-	 * リプレイデータを読み込む
-	 * 
-	 * @param model
-	 *            対象のBMS
-	 * @param lnmode
-	 *            LNモード
-	 * @return リプレイデータ
-	 */
+	/** @return リプレイデータ。ないとき、壊れているときは null / the replay, or null when missing or broken */
 	public ReplayData readReplayData(BMSModel model, int lnmode, int index) {
-		if (existsReplayData(model, lnmode, index)) {
-			String path = this.getReplayDataFilePath(model, lnmode, index);
-			Path replayPath = Paths.get(path + ".brd");
-			ReplayData result = readReplayFile(replayPath, ReplayData.class);
-			if(isValidReplay(result, replayPath)) {
-				return result;
-			}
-		}
-		return null;
+		return replays.read(model, lnmode, index);
 	}
 
-	/**
-	 * Reads a compressed replay without allowing malformed local replay data to
-	 * interrupt selection or play startup.
-	 */
-	static <T> T readReplayFile(Path path, Class<T> type) {
-		Json json = new Json();
-		json.setIgnoreUnknownFields(true);
-		try (InputStream input = new BufferedInputStream(new GZIPInputStream(Files.newInputStream(path)))) {
-			return json.fromJson(type, input);
-		} catch (IOException | RuntimeException e) {
-			Logger.getGlobal().warning("リプレイデータ読み込み失敗 : " + path + " : " + e.getMessage());
-			return null;
-		}
-	}
-
-	private void writeReplayFile(Path path, Object replay) throws IOException {
-		Files.createDirectories(Paths.get(this.getReplayDataFolder()));
-		Json json = new Json();
-		json.setOutputType(OutputType.json);
-		var compressed = new ByteArrayOutputStream();
-		try (var writer = new OutputStreamWriter(new GZIPOutputStream(compressed), StandardCharsets.UTF_8)) {
-			writer.write(json.prettyPrint(replay));
-		}
-		SafeFiles.write(path, compressed.toByteArray());
-	}
-
-	private static boolean isValidReplay(ReplayData replay, Path path) {
-		if (replay == null) {
-			return false;
-		}
-		try {
-			return replay.validate();
-		} catch (RuntimeException e) {
-			Logger.getGlobal().warning("リプレイデータ検証失敗 : " + path + " : " + e.getMessage());
-			return false;
-		}
-	}
-
-	/**
-	 * リプレイデータを書き込む
-	 * 
-	 * @param rd
-	 *            リプレイデータ
-	 * @param model
-	 *            対象のBMS
-	 * @param lnmode
-	 *            LNモード
-	 */
-	public boolean wrireReplayData(ReplayData rd, BMSModel model, int lnmode, int index) {
-		if (bms.player.beatoraja.preview.PreviewGuard.blocks("replay write")) return false;
-		try {
-			String path = this.getReplayDataFilePath(model, lnmode, index) + ".brd";
-			rd.shrink();
-			writeReplayFile(Paths.get(path), rd);
-			return true;
-		} catch (IOException e) {
-			e.printStackTrace();
-			return false;
-		}
-
-	}
-
-	/**
-	 * Saves a per-play replay log under {@code replaylog/YYYY-MM/DD/} and returns its
-	 * player-relative path using forward slashes, or {@code null} when not saved.
-	 */
-	public String writeReplayLog(ReplayData rd) {
-		return writeReplayLog(rd, ZoneId.systemDefault());
-	}
-
-	String writeReplayLog(ReplayData rd, ZoneId zone) {
-		if (bms.player.beatoraja.preview.PreviewGuard.blocks("replay write")) return null;
-		if (rd == null) return null;
-		boolean hasKeylog = rd.keylog != null && rd.keylog.length > 0;
-		boolean hasKeyinput = rd.keyinput != null && !rd.keyinput.isEmpty();
-		if (!hasKeylog && !hasKeyinput) {
-			return null;
-		}
-		if (hasKeylog) {
-			rd.shrink();
-		}
-		if (rd.keyinput == null || rd.keyinput.isEmpty()) {
-			return null;
-		}
-
-		long epochSeconds = rd.date > 0 ? rd.date : Instant.now().getEpochSecond();
-		ZonedDateTime timestampZdt = Instant.ofEpochSecond(epochSeconds).atZone(zone != null ? zone : ZoneId.systemDefault());
-		String monthDir = REPLAY_LOG_MONTH_FORMATTER.format(timestampZdt);
-		String dayDir = REPLAY_LOG_DAY_FORMATTER.format(timestampZdt);
-		String timestamp = REPLAY_LOG_TIMESTAMP_FORMATTER.format(timestampZdt);
-
-		Path targetDir = Paths.get(playerpath, player, "replaylog", monthDir, dayDir);
-		try {
-			Files.createDirectories(targetDir);
-		} catch (IOException e) {
-			Logger.getGlobal().log(Level.WARNING, "リプレイ履歴ディレクトリ作成失敗 : " + targetDir, e);
-			return null;
-		}
-
-		Json json = new Json();
-		json.setOutputType(OutputType.json);
-		String payload = json.prettyPrint(rd);
-		String baseName = timestamp;
-		String fileName = baseName + ".brd";
-		Path target = targetDir.resolve(fileName);
-		for (int suffix = 1; Files.exists(target); suffix++) {
-			fileName = baseName + "_" + suffix + ".brd";
-			target = targetDir.resolve(fileName);
-		}
-
-		try (var writer = new OutputStreamWriter(
-				new BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(target))), StandardCharsets.UTF_8)) {
-			writer.write(payload);
-			return "replaylog/" + monthDir + "/" + dayDir + "/" + fileName;
-		} catch (IOException e) {
-			Logger.getGlobal().log(Level.WARNING, "リプレイ履歴保存失敗 : " + target, e);
-			return null;
-		}
-	}
-
+	/** @return コースのリプレイデータ。ないとき、壊れているときは null / the course replay, or null when missing or broken */
 	public ReplayData[] readReplayData(BMSModel[] models, int lnmode, int index,
 			CourseData.CourseDataConstraint[] constraint) {
-		String[] hashes = new String[models.length];
-		boolean ln = false;
-		for (int i = 0; i < models.length; i++) {
-			hashes[i] = models[i].getSHA256();
-			ln |= models[i].containsUndefinedLongNote();
-		}
-		return this.readReplayData(hashes, ln, lnmode, index, constraint);
+		return replays.read(models, lnmode, index, constraint);
 	}
 
-	/**
-	 * コースリプレイデータを読み込む
-	 * 
-	 * @param hash
-	 *            対象のBMSハッシュ群
-	 * @param lnmode
-	 *            LNモード
-	 * @return リプレイデータ
-	 */
-	public ReplayData[] readReplayData(String[] hash, boolean ln, int lnmode, int index,
-			CourseData.CourseDataConstraint[] constraint) {
-		if (existsReplayData(hash, ln, lnmode, index, constraint)) {
-			String path = this.getReplayDataFilePath(hash, ln, lnmode, index, constraint);
-			Path replayPath = Paths.get(path + ".brd");
-			ReplayData[] result = readReplayFile(replayPath, ReplayData[].class);
-			if(result != null && result.length > 0) {
-				for(ReplayData rd : result) {
-					if(!isValidReplay(rd, replayPath)) {
-						return null;
-					}
-				}
-				return result;
-			}
-		}
-		return null;
+	/** @return 保存できたかどうか / whether the replay was saved */
+	public boolean wrireReplayData(ReplayData rd, BMSModel model, int lnmode, int index) {
+		return replays.write(rd, model, lnmode, index);
 	}
 
+	/** @return 保存できたかどうか / whether the course replay was saved */
 	public boolean wrireReplayData(ReplayData[] rd, BMSModel[] models, int lnmode, int index,
 			CourseData.CourseDataConstraint[] constraint) {
-		if (bms.player.beatoraja.preview.PreviewGuard.blocks("replay write")) return false;
-		String[] hashes = new String[models.length];
-		boolean ln = false;
-		for (int i = 0; i < models.length; i++) {
-			hashes[i] = models[i].getSHA256();
-			ln |= models[i].containsUndefinedLongNote();
-		}
-		return this.wrireReplayData(rd, hashes, ln, lnmode, index, constraint);
-
+		return replays.write(rd, models, lnmode, index, constraint);
 	}
 
 	/**
-	 * コースリプレイデータを書き込む
-	 * 
-	 * @param rd
-	 *            リプレイデータ
-	 * @param hash
-	 *            対象のBMSハッシュ群
-	 * @param lnmode
-	 *            LNモード
+	 * プレイごとの履歴として保存する。 / Saves the replay in the per-play log.
+	 *
+	 * @return プレイヤーのフォルダからの相対パス。保存しなかったら null / path relative to the player folder, or null when not saved
 	 */
-	public boolean wrireReplayData(ReplayData[] rd, String[] hash, boolean ln, int lnmode, int index,
-			CourseData.CourseDataConstraint[] constraint) {
-		if (bms.player.beatoraja.preview.PreviewGuard.blocks("replay write")) return false;
-		try {
-			String path = this.getReplayDataFilePath(hash, ln, lnmode, index, constraint) + ".brd";
-			Stream.of(rd).forEach(ReplayData::shrink);
-			writeReplayFile(Paths.get(path), rd);
-			Logger.getGlobal().info("コースリプレイを保存:" + path);
-			return true;
-		} catch (IOException e) {
-			e.printStackTrace();
-			return false;
-		}
+	public String writeReplayLog(ReplayData rd) {
+		return replays.writeLog(rd);
 	}
 
 	public void deleteReplayData(BMSModel model, int lnmode, int index) {
-		if (bms.player.beatoraja.preview.PreviewGuard.blocks("replay write")) return;
-		if (existsReplayData(model, lnmode, index)) {
-			try {
-				Files.deleteIfExists(Paths.get(this.getReplayDataFilePath(model, lnmode, index) + ".brd"));
-			} catch (IOException e) {
-				e.printStackTrace();
-			}
-		}
-	}
-
-	private String getReplayDataFilePath(BMSModel model, int lnmode, int index) {
-		return getReplayDataFilePath(model.getSHA256(), model.containsUndefinedLongNote(), lnmode, index);
-	}
-
-	private String getReplayDataFilePath(String hash, boolean ln, int lnmode, int index) {
-		return this.getReplayDataFolder() + File.separatorChar
-				+ (ln ? replay[lnmode] : "") + hash + (index > 0 ? "_" + index : "");
-	}
-
-	private String getReplayDataFilePath(String[] hashes, boolean ln, int lnmode, int index,
-			CourseData.CourseDataConstraint[] constraint) {
-		StringBuilder hash = new StringBuilder();
-		for (String s : hashes) {
-			hash.append(s.substring(0, 10));
-		}
-		StringBuilder sb = new StringBuilder();
-		for (CourseData.CourseDataConstraint c : constraint) {
-			if (c != CLASS && c != MIRROR && c != RANDOM) {
-				for(int i = 0;i < CourseDataConstraint.values().length;i++) {
-					if(c == CourseDataConstraint.values()[i]) {
-						sb.append(String.format("%02d", i + 1));
-						break;
-					}
-				}
-			}
-		}
-		return this.getReplayDataFolder() + File.separatorChar
-				+ (ln ? replay[lnmode] : "") + hash + (sb.length() > 0 ? "_" + sb.toString() : "")
-				+ (index > 0 ? "_" + index : "");
-	}
-
-	private String getReplayDataFolder() {
-		return playerpath + File.separatorChar + player + File.separatorChar + "replay";
+		replays.delete(model, lnmode, index);
 	}
 }

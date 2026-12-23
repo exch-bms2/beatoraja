@@ -89,10 +89,12 @@ public final class ReplayLogPersistenceTest {
             var model = decodeChart("writer.bme");
             String sha = model.getSHA256();
 
-            Method writeMethod = PlayDataAccessor.class.getDeclaredMethod(
-                    "writeReplayLog", ReplayData.class, ZoneId.class);
+            var replaysField = PlayDataAccessor.class.getDeclaredField("replays");
+            replaysField.setAccessible(true);
+            Object replays = replaysField.get(data);
+            Method writeMethod = replays.getClass().getDeclaredMethod("writeLog", ReplayData.class, ZoneId.class);
             writeMethod.setAccessible(true);
-            Method readMethod = PlayDataAccessor.class.getDeclaredMethod("readReplayFile", Path.class, Class.class);
+            Method readMethod = replays.getClass().getDeclaredMethod("readFile", Path.class, Class.class);
             readMethod.setAccessible(true);
 
             // 2026-12-15T18:30:00Z -> 2026-12-16 03:30:00 in Asia/Tokyo (+09:00)
@@ -105,7 +107,7 @@ public final class ReplayLogPersistenceTest {
             String expectedPrefix = "replaylog/" + expectedMonth + "/" + expectedDay + "/" + expectedTs;
 
             var replay = sampleReplay(sha, epoch, 1, 777);
-            String firstPath = (String) writeMethod.invoke(data, replay, tokyo);
+            String firstPath = (String) writeMethod.invoke(replays, replay, tokyo);
             check((expectedPrefix + ".brd").equals(firstPath), "Expected replaylog path: " + firstPath);
             Path firstFile = profileDir.resolve(firstPath);
             check(Files.isRegularFile(firstFile), "Saved replay file exists");
@@ -118,10 +120,10 @@ public final class ReplayLogPersistenceTest {
                     "Saved replay retains keylog and metadata");
 
             // Same timestamp must collide-suffix instead of overwriting (both shrunk and fresh ReplayData).
-            String secondPath = (String) writeMethod.invoke(data, replay, tokyo);
+            String secondPath = (String) writeMethod.invoke(replays, replay, tokyo);
             check((expectedPrefix + "_1.brd").equals(secondPath), "Second collision uses _1: " + secondPath);
             var freshSecond = sampleReplay(sha, epoch, 2, 888);
-            String thirdPath = (String) writeMethod.invoke(data, freshSecond, tokyo);
+            String thirdPath = (String) writeMethod.invoke(replays, freshSecond, tokyo);
             check((expectedPrefix + "_2.brd").equals(thirdPath), "Third collision uses _2: " + thirdPath);
             check(Files.isRegularFile(profileDir.resolve(secondPath)) && Files.isRegularFile(profileDir.resolve(thirdPath)),
                     "Collision files both exist");
@@ -136,7 +138,7 @@ public final class ReplayLogPersistenceTest {
             var empty = new ReplayData();
             empty.sha256 = sha;
             empty.date = epoch;
-            check(writeMethod.invoke(data, empty, tokyo) == null, "Empty keylog is skipped");
+            check(writeMethod.invoke(replays, empty, tokyo) == null, "Empty keylog is skipped");
             check(countBrdFiles(profileDir.resolve("replaylog")) == 3, "Empty input creates no file");
 
             // PreviewGuard blocks writes.
@@ -144,7 +146,7 @@ public final class ReplayLogPersistenceTest {
             var guarded = sampleReplay(sha, epoch + 10, 0, 111);
             String blockedPath = PreviewGuard.call(sandbox, () -> {
                 try {
-                    return (String) writeMethod.invoke(data, guarded, tokyo);
+                    return (String) writeMethod.invoke(replays, guarded, tokyo);
                 } catch (ReflectiveOperationException e) {
                     throw new RuntimeException(e);
                 }
@@ -155,7 +157,7 @@ public final class ReplayLogPersistenceTest {
 
             // Idempotency with existing 4-slot wrireReplayData on the same ReplayData.
             var dual = sampleReplay(sha, epoch + 20, 0, 999);
-            String logPath = (String) writeMethod.invoke(data, dual, tokyo);
+            String logPath = (String) writeMethod.invoke(replays, dual, tokyo);
             check(logPath != null && data.wrireReplayData(dual, model, 0, 0),
                     "4-slot replay write succeeds after writeReplayLog on same ReplayData");
             var slotReplay = data.readReplayData(model, 0, 0);
