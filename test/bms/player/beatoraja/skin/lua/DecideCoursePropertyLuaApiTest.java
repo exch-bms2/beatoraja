@@ -293,7 +293,7 @@ public final class DecideCoursePropertyLuaApiTest {
                 f.resource.setTargetScoreData(target);
                 try {
                     check(pending.started.await(3, TimeUnit.SECONDS), "IR request started");
-                    check(pending.owner == owner && pending.song == originalSong, "IR load uses captured request context");
+                    check(pending.rivals == f.main.getRivalDataAccessor() && pending.song == originalSong, "IR load uses captured request context");
                     var result = new MusicResult(f.main);
                     var own = score(2, 2); own.setSha256(f.models[0].getSHA256());
                     result.getPrimaryScoreDataProperty().setTargetScore(0, 0, 2);
@@ -356,11 +356,11 @@ public final class DecideCoursePropertyLuaApiTest {
         final CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
         final IRScoreData[] scores;
         volatile boolean finished;
-        MainState owner;
+        RivalDataAccessor rivals;
         Object song;
         DelayedRanking(IRScoreData... scores) { this.scores = scores; }
-        @Override public void load(MainState owner, Object song, ScoreData localScore) {
-            this.owner = owner; this.song = song; started.countDown();
+        @Override public void load(bms.player.beatoraja.ir.IRStatus[] ir, RivalDataAccessor rivals, int lnmode, Object song, ScoreData localScore) {
+            this.rivals = rivals; this.song = song; started.countDown();
             try { if (!release.await(3, TimeUnit.SECONDS)) throw new AssertionError("test IR release timed out"); }
             catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new AssertionError(interrupted); }
             finished = true;

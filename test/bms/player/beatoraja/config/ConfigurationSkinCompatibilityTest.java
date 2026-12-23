@@ -866,7 +866,7 @@ public final class ConfigurationSkinCompatibilityTest {
     private static final class Fixture {
         final MainController main = allocate(MainController.class);
         final PlayerConfig player = new PlayerConfig();
-        final SkinObject.SkinOffset[] offsets = new SkinObject.SkinOffset[MainController.offsetCount];
+        final SkinOffset[] offsets = new SkinOffset[MainController.offsetCount];
         Fixture() throws Exception {
             var config = new Config(); config.setAudioConfig(new AudioConfig());
             var resource = allocate(PlayerResource.class);
@@ -874,7 +874,7 @@ public final class ConfigurationSkinCompatibilityTest {
             set(main, MainController.class, "resource", resource); set(main, MainController.class, "config", config);
             set(main, MainController.class, "player", player); set(main, MainController.class, "timer", new TimerManager());
             set(main, MainController.class, "input", input(player.getMode5().getKeyboardConfig()));
-            for (int i = 0; i < offsets.length; i++) offsets[i] = new SkinObject.SkinOffset();
+            for (int i = 0; i < offsets.length; i++) offsets[i] = new SkinOffset();
             set(main, MainController.class, "offset", offsets);
         }
     }

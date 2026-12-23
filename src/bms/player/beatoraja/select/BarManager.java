@@ -791,7 +791,7 @@ public final class BarManager {
 		@Override
 		public void run() {
 			if (stop) return;
-			final MainController main = select.main;
+			final GameContext main = select.main;
 			final PlayerConfig config = select.resource.getPlayerConfig();
 
 			List<SongData> songs = new ArrayList<>();

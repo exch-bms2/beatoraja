@@ -4,7 +4,7 @@ import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader.CustomOffset;
 import bms.player.beatoraja.skin.SkinObject;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 
 import java.util.ArrayList;
 import java.util.Arrays;

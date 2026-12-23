@@ -20,7 +20,7 @@ import bms.player.beatoraja.audio.AudioDriver;
  */
 public class SystemSoundManager {
 	
-	private final MainController main;
+	private final GameContext main;
 	/**
 	 * 検出されたBGMセットのディレクトリパス
 	 */
@@ -40,7 +40,7 @@ public class SystemSoundManager {
 	
 	private ObjectMap<SoundType, String> soundmap = new ObjectMap<>();
 
-	public SystemSoundManager(MainController main) {
+	public SystemSoundManager(GameContext main) {
 		this.main = main;
 		Config config = main.getConfig();
 		if(config.getBgmpath() != null && config.getBgmpath().length() > 0) {

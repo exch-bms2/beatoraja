@@ -47,10 +47,12 @@ package ir
 package video
 package download
 package tool
+class select.PreviewMusicProcessor select.BrewerClient select.BrewerCache select.PreviewTiming
 class CourseDataAccessor LocalTableFile PlayDataAccessor RivalDataAccessor RuleScoreStore TableDataAccessor
 class ScoreDatabaseAccessor ScoreDataLogDatabaseAccessor ScoreLogDatabaseAccessor
 
 layer state
+class GameContext MessageBoard skin.SkinOffset
 class MainState MainStateListener TimerManager PlayerResource BMSResource PixmapResourcePool SystemSoundManager
 
 layer skin

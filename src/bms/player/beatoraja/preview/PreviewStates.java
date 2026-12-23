@@ -1,6 +1,6 @@
 package bms.player.beatoraja.preview;
 
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.skin.SkinType;
 
@@ -21,7 +21,7 @@ public final class PreviewStates {
 		};
 	}
 
-	static MainState create(MainController main, PreviewContext context, SkinType type) {
+	static MainState create(GameContext main, PreviewContext context, SkinType type) {
 		return switch (type) {
 			case KEY_CONFIG -> new DemoKeyConfiguration(main, context);
 			case MUSIC_SELECT -> new DemoMusicSelector(main, context);

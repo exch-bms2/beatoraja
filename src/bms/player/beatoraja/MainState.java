@@ -4,7 +4,7 @@ import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.SkinConfig.Offset;
 import bms.player.beatoraja.skin.*;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
@@ -22,7 +22,7 @@ import java.util.Optional;
  */
 public abstract class MainState {
 	
-	public final MainController main;
+	public final GameContext main;
 	
 	public final MainStateType type;
 
@@ -39,7 +39,7 @@ public abstract class MainState {
 
 	private final ScoreDataProperty score = new ScoreDataProperty();
 
-	public MainState(MainController main, MainStateType type) {
+	public MainState(GameContext main, MainStateType type) {
 		this(main, type, main.getTimer(), main.getPlayerResource());
 	}
 
@@ -47,7 +47,7 @@ public abstract class MainState {
 	 * タイマーと PlayerResource を指定して作る。スキンプレビューのデモ画面が、本体と共有しない
 	 * タイマー(Timer=0 から開始)と PlayerResource を使うためのもの。
 	 */
-	protected MainState(MainController main, MainStateType type, TimerManager timer, PlayerResource resource) {
+	protected MainState(GameContext main, MainStateType type, TimerManager timer, PlayerResource resource) {
 		this.main = main;
 		this.type = type;
 		this.timer = timer;

@@ -156,7 +156,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 	void advancePassing(final long mtime) {
 		if (passingAdvanced && mtime == prevmtime) return;
 		passingAdvanced = true;
-		final MainController mc = main.main;
+		final GameContext mc = main.main;
 		final TimerManager timer = main.timer;
 		final BMSPlayerInputProcessor input = mc.getInputProcessor();
 		final Config config = main.resource.getConfig();

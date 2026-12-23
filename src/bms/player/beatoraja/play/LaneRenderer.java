@@ -10,7 +10,7 @@ import bms.player.beatoraja.play.SkinNote.SkinLane;
 
 import bms.model.*;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.SkinImage;
 import bms.player.beatoraja.skin.SystemFontFactory;

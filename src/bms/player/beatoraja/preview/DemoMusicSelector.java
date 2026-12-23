@@ -8,7 +8,7 @@ import java.util.Map;
 import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.CourseData;
 import bms.player.beatoraja.CourseData.TrophyData;
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.PlayerResource;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.SystemSoundManager.SoundType;
@@ -17,7 +17,7 @@ import bms.player.beatoraja.select.MusicSelectCommand;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.Skin;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 import bms.player.beatoraja.song.FolderData;
 import bms.player.beatoraja.song.SongData;
@@ -52,7 +52,7 @@ public final class DemoMusicSelector extends MusicSelector implements PreviewDem
 	/** 台本のうち実行済みのカーソル移動の回数 */
 	private int moved;
 
-	public DemoMusicSelector(MainController main, PreviewContext context) {
+	public DemoMusicSelector(GameContext main, PreviewContext context) {
 		super(main, context.timer(), context.resource());
 		this.context = context;
 		parent = new ContainerBar("Skin Preview", new Bar[0]);

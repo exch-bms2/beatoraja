@@ -1,5 +1,6 @@
 package bms.player.beatoraja;
 
+import java.util.function.Supplier;
 import java.io.File;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -70,8 +71,10 @@ public final class RivalDataAccessor implements AutoCloseable {
 	/**
 	 * ローカルライバルの読み込みとIRからのスコア同期をバックグラウンドで開始する。
 	 * 同期中に重複して呼ばれても、新しい同期は追加しない。
+	 *
+	 * @param ir ログイン済みのIR。同期の開始時に読む
 	 */
-	public void update(MainController main) {
+	public void update(Config config, Supplier<IRStatus[]> ir) {
 		if (!syncScheduled.compareAndSet(false, true)) {
 			return;
 		}
@@ -79,8 +82,8 @@ public final class RivalDataAccessor implements AutoCloseable {
 		try {
 			syncExecutor.execute(() -> {
 				try {
-					IRStatus[] statuses = main.getIRStatus();
-					updateInBackground(main.getConfig(), statuses.length > 0 ? statuses[0] : null);
+					IRStatus[] statuses = ir.get();
+					updateInBackground(config, statuses.length > 0 ? statuses[0] : null);
 				} finally {
 					syncScheduled.set(false);
 				}

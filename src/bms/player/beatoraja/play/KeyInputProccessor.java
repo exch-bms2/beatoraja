@@ -9,7 +9,7 @@ import java.util.logging.Logger;
 import bms.model.BMSModel;
 import bms.model.TimeLine;
 import bms.player.beatoraja.BMSPlayerMode;
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.KeyInputLog;
 import bms.player.beatoraja.skin.SkinPropertyMapper;
@@ -71,7 +71,7 @@ class KeyInputProccessor {
 	}
 
 	public void input() {
-		final MainController main = player.main;
+		final GameContext main = player.main;
 		final long now = player.timer.getNowTime();
 		final BMSPlayerInputProcessor input = main.getInputProcessor();
 		final long[] auto_presstime = player.getJudgeManager().getAutoPresstime();

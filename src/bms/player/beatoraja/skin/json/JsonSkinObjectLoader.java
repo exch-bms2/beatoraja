@@ -2,7 +2,7 @@ package bms.player.beatoraja.skin.json;
 
 import bms.player.beatoraja.Resolution;
 import bms.player.beatoraja.skin.*;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.json.JSONSkinLoader.SourceData;
 import bms.player.beatoraja.skin.property.BooleanProperty;
 import bms.player.beatoraja.skin.property.StringProperty;

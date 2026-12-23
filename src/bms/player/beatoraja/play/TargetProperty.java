@@ -8,7 +8,7 @@ import com.badlogic.gdx.Gdx;
 import bms.player.beatoraja.result.MusicResult;
 import com.badlogic.gdx.utils.Array;
 
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.PlayerInformation;
 import bms.player.beatoraja.RivalDataAccessor;
 import bms.player.beatoraja.ScoreData;
@@ -23,7 +23,7 @@ import bms.player.beatoraja.select.ScoreDataCache;
 public abstract class TargetProperty {
 
     /** A response may only update the exact play and target that requested it. */
-    record PendingTarget(MainController main, bms.player.beatoraja.PlayerResource resource, bms.model.BMSModel model,
+    record PendingTarget(GameContext main, bms.player.beatoraja.PlayerResource resource, bms.model.BMSModel model,
             bms.player.beatoraja.ReplayData replay, ScoreData target) {
         boolean active() {
             return main.getPlayerResource() == resource && resource.getBMSModel() == model && resource.getReplayData() == replay
@@ -55,16 +55,16 @@ public abstract class TargetProperty {
     protected final ScoreData targetScore = new ScoreData();
     protected ScoreData scoring;
 
-    public ScoreData getTarget(MainController main, ScoreData scoring) {
+    public ScoreData getTarget(GameContext main, ScoreData scoring) {
         this.scoring = scoring;
         return getTarget(main);
     }
 
-    protected int maximum(MainController main) {
+    protected int maximum(GameContext main) {
         return scoring != null ? scoring.getRuleMaxScore() : songNotes(main) * 2;
     }
 
-    protected void assignTarget(int value, MainController main) {
+    protected void assignTarget(int value, GameContext main) {
         targetScore.setNotes(scoring != null ? scoring.getNotes() : songNotes(main));
         targetScore.setEpg(value / 2); targetScore.setEgr(value % 2);
         if (scoring != null && scoring.getNativeScore() >= 0) {
@@ -92,7 +92,7 @@ public abstract class TargetProperty {
         return "";
     }
     
-    public static void setTargets(String[] s, MainController main) {
+    public static void setTargets(String[] s, GameContext main) {
     	if(s != null) {
     		targets = s;
     	}
@@ -117,7 +117,7 @@ public abstract class TargetProperty {
     	return target;
     }
 
-    protected int songNotes(MainController main) {
+    protected int songNotes(GameContext main) {
         var resource = main.getPlayerResource();
         var model = resource.getBMSModel();
         return model != null ? model.getTotalNotes() : resource.getSongdata() != null ? resource.getSongdata().getNotes() : 0;
@@ -152,21 +152,21 @@ public abstract class TargetProperty {
         destination.setOption(source.getOption());
     }
 
-    public abstract String getName(MainController main);
-    public abstract ScoreData getTarget(MainController main);    
+    public abstract String getName(GameContext main);
+    public abstract ScoreData getTarget(GameContext main);    
 
-    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+    public ScoreData getCourseTarget(GameContext main, ScoreData previousBest) {
         return courseScore(main, "NO DATA", 0);
     }
 
-    protected static int courseNotes(MainController main) {
+    protected static int courseNotes(GameContext main) {
         var resource = main.getPlayerResource();
         if (resource.getCourseScoreData() != null) return resource.getCourseScoreData().getNotes();
         var models = resource.getCourseBMSModels();
         return models != null ? Arrays.stream(models).mapToInt(model -> model.getTotalNotes()).sum() : 0;
     }
 
-    protected static ScoreData courseScore(MainController main, String name, int points) {
+    protected static ScoreData courseScore(GameContext main, String name, int points) {
         var score = new ScoreData();
         score.setNotes(courseNotes(main));
         score.setPlayer(name);
@@ -197,12 +197,12 @@ class StaticTargetProperty extends TargetProperty {
     }
 
 	@Override
-	public String getName(MainController main) {
+	public String getName(GameContext main) {
 		return name;
 	}
 
     @Override
-    public ScoreData getTarget(MainController main) {
+    public ScoreData getTarget(GameContext main) {
         resetTarget();
         int rivalscore = (int)Math.ceil(maximum(main) * rate / 100f);
 		targetScore.setPlayer(getName(main));
@@ -211,7 +211,7 @@ class StaticTargetProperty extends TargetProperty {
     }
 
     @Override
-    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+    public ScoreData getCourseTarget(GameContext main, ScoreData previousBest) {
         return courseScore(main, getName(main), (int) Math.ceil(courseNotes(main) * 2 * rate / 100f));
     }
     
@@ -273,7 +273,7 @@ class RivalTargetProperty extends TargetProperty {
     }
 
 	@Override
-	public String getName(MainController main) {
+	public String getName(GameContext main) {
     	final PlayerInformation info = main.getRivalDataAccessor().getRivalInformation(index);
     	switch(target) {
     	case INDEX:
@@ -287,7 +287,7 @@ class RivalTargetProperty extends TargetProperty {
 	}
 
     @Override
-    public ScoreData getTarget(MainController main) {
+    public ScoreData getTarget(GameContext main) {
         if (!main.getPlayerResource().getPrimaryScoringSelection().isStandard()) return null;
         resetTarget();
     	final PlayerInformation info = main.getRivalDataAccessor().getRivalInformation(index);
@@ -342,7 +342,7 @@ class RivalTargetProperty extends TargetProperty {
         return targetScore;
     }
     
-    private ScoreData[] createScoreArray(MainController main) {
+    private ScoreData[] createScoreArray(GameContext main) {
     	final RivalDataAccessor rivals = main.getRivalDataAccessor();
 		Array<ScoreData> scorearray = new Array<ScoreData>();
 		for(int i = 0;i < rivals.getRivalCount();i++) {
@@ -362,7 +362,7 @@ class RivalTargetProperty extends TargetProperty {
     }
 
     @Override
-    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+    public ScoreData getCourseTarget(GameContext main, ScoreData previousBest) {
         var rivals = main.getRivalDataAccessor();
         if (rivals == null) return courseScore(main, "NO RIVAL", 0);
         if (target == Target.INDEX) {
@@ -391,7 +391,7 @@ class RivalTargetProperty extends TargetProperty {
         return result;
     }
 
-    private ScoreData aggregateCourseRival(MainController main, RivalDataAccessor rivals, int rivalIndex) {
+    private ScoreData aggregateCourseRival(GameContext main, RivalDataAccessor rivals, int rivalIndex) {
         var course = main.getPlayerResource().getCourseData();
         if (course == null || rivalIndex < 0 || rivalIndex >= rivals.getRivalCount()) return null;
         var cache = rivals.getRivalScoreDataCache(rivalIndex);
@@ -456,12 +456,12 @@ class NextRankTargetProperty extends TargetProperty {
     }
 
 	@Override
-	public String getName(MainController main) {
+	public String getName(GameContext main) {
 		return "NEXT RANK";
 	}
 
     @Override
-    public ScoreData getTarget(MainController main) {
+    public ScoreData getTarget(GameContext main) {
         resetTarget();
         var resource = main.getPlayerResource();
         var model = resource.getBMSModel();
@@ -486,7 +486,7 @@ class NextRankTargetProperty extends TargetProperty {
     }
 
     @Override
-    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+    public ScoreData getCourseTarget(GameContext main, ScoreData previousBest) {
         int maximum = courseNotes(main) * 2;
         int best = previousBest != null ? previousBest.getExscore() : 0;
         for (int rank = 15; rank < 27; rank++) {
@@ -515,7 +515,7 @@ class InternetRankingTargetProperty extends TargetProperty {
     }
 
 	@Override
-	public String getName(MainController main) {
+	public String getName(GameContext main) {
     	switch(target) {
     	case NEXT:
     		return "IR NEXT " + value + "RANK";
@@ -530,7 +530,7 @@ class InternetRankingTargetProperty extends TargetProperty {
     private volatile long requestVersion;
 
     @Override
-    public ScoreData getTarget(MainController main) {
+    public ScoreData getTarget(GameContext main) {
         final long version = ++requestVersion;
         resetTarget();
         final var resource = main.getPlayerResource();
@@ -551,7 +551,7 @@ class InternetRankingTargetProperty extends TargetProperty {
         final var request = new PendingTarget(main, resource, model, resource.getReplayData(), targetScore);
         final var application = Gdx.app;
         Thread irprocess = new Thread(() -> {
-            ranking.load(owner, song, previous);
+            ranking.load(main.getIRStatus(), main.getRivalDataAccessor(), main.getPlayerConfig().getLnmode(), song, previous);
             while (ranking.getState() == RankingData.NONE || ranking.getState() == RankingData.ACCESS) {
                 if (resource.getBMSModel() != request.model() || resource.getReplayData() != request.replay()) return;
                 try { Thread.sleep(500); }
@@ -600,7 +600,7 @@ class InternetRankingTargetProperty extends TargetProperty {
     }
 
     @Override
-    public ScoreData getCourseTarget(MainController main, ScoreData previousBest) {
+    public ScoreData getCourseTarget(GameContext main, ScoreData previousBest) {
         var cache = main.getRankingDataCache();
         var course = main.getPlayerResource().getCourseData();
         var ranking = cache != null && course != null ? cache.get(course, main.getPlayerConfig().getLnmode()) : null;

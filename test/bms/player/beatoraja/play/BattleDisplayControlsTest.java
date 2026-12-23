@@ -5,7 +5,7 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.skin.*;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.property.*;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Rectangle;

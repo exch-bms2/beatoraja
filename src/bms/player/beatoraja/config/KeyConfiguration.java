@@ -151,12 +151,12 @@ public class KeyConfiguration extends MainState {
 	/** パネルを開いている間、押したキーをスキンに伝えるためのレーン */
 	private LaneProperty keyTestLanes;
 
-	public KeyConfiguration(MainController main) {
+	public KeyConfiguration(GameContext main) {
 		super(main, MainStateType.CONFIG);
 
 	}
 
-	protected KeyConfiguration(MainController main, TimerManager timer, PlayerResource resource) {
+	protected KeyConfiguration(GameContext main, TimerManager timer, PlayerResource resource) {
 		super(main, MainStateType.CONFIG, timer, resource);
 		controllers = new BMControllerInputProcessor[0];
 	}

@@ -664,8 +664,8 @@ public class EventDefinitions {
 				if (selector.getBarManager().handleLocalTableUpdate(selected)) return;
 				if (selected instanceof FolderBar) {
 					selector.main.updateSong(((FolderBar) selected).getFolderData().getPath());
-				} else if (selected instanceof TableBar) {
-					selector.main.updateTable((TableBar) selected);
+				} else if (selected instanceof TableBar table) {
+					selector.main.updateTable(table.getAccessor(), table::setTableData);
 				} else if (selected instanceof SongBar) {
 					final String path = ((SongBar) selected).getSongData().getPath();
 					if (path != null) {

@@ -15,7 +15,7 @@ import bms.player.beatoraja.audio.EqualizerSettings;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.play.BMSPlayer;
-import bms.player.beatoraja.skin.SkinObject;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinPropertyMapper;
 import bms.player.beatoraja.skin.property.*;
 import com.badlogic.gdx.Gdx;
@@ -437,7 +437,7 @@ public final class MainStatePropertyLuaApiExporter implements LuaApiExporter {
 		public LuaValue call(LuaValue value) {
 			int id = offsetId(value);
 			if (id < 0) return LuaValue.NIL;
-			SkinObject.SkinOffset offset = state.getOffsetValue(id);
+			SkinOffset offset = state.getOffsetValue(id);
 			LuaTable offsetTable = new LuaTable(0, 6);
 			offsetTable.set("x", offset.x);
 			offsetTable.set("y", offset.y);

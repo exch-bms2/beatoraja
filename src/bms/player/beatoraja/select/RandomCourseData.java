@@ -1,7 +1,7 @@
 package bms.player.beatoraja.select;
 
 import bms.player.beatoraja.CourseData;
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.song.SongData;
 
 import java.io.File;
@@ -84,7 +84,7 @@ public class RandomCourseData {
 		return courseData;
 	}
 
-	public void lotterySongDatas(final MainController main) {
+	public void lotterySongDatas(final GameContext main) {
 		boolean isDistinct = false;
 		for(RandomCourseDataConstraint rcon : rconstraint) {
 			if(rcon == RandomCourseDataConstraint.DISTINCT) {

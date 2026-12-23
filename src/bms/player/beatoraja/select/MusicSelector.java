@@ -116,7 +116,7 @@ public class MusicSelector extends MainState {
 	private int imageIndex;
 	private boolean firstCreation = true;
 
-	public MusicSelector(MainController main, boolean songUpdated) {
+	public MusicSelector(GameContext main, boolean songUpdated) {
 		super(main, MainStateType.MUSICSELECT);
 		this.config = main.getPlayerResource().getPlayerConfig();
 
@@ -145,7 +145,7 @@ public class MusicSelector extends MainState {
 	 * 本体と共有しないタイマー・PlayerResource で作る(スキンプレビューのデモ画面用)。
 	 * 楽曲 DB・スコア DB・難易度表・IR は使わない。表示するバーは {@link BarManager#setBars} で渡す
 	 */
-	protected MusicSelector(MainController main, TimerManager timer, PlayerResource resource) {
+	protected MusicSelector(GameContext main, TimerManager timer, PlayerResource resource) {
 		super(main, MainStateType.MUSICSELECT, timer, resource);
 		this.config = resource.getPlayerConfig();
 		scorecache = new ScoreDataCache() {
@@ -334,7 +334,7 @@ public class MusicSelector extends MainState {
 					irc = new RankingData();
 					main.getRankingDataCache().put(song, config.getLnmode(), irc);
 				}
-				irc.load(this, song);
+				irc.load(main.getIRStatus(), main.getRivalDataAccessor(), main.getPlayerConfig().getLnmode(), song, getScoreDataProperty().getScoreData());
 	            currentir = irc;
 			}				
 			if (current instanceof GradeBar && ((GradeBar) current).existsAllSongs() && play == null) {
@@ -344,7 +344,7 @@ public class MusicSelector extends MainState {
 					irc = new RankingData();
 					main.getRankingDataCache().put(course, config.getLnmode(), irc);
 				}
-				irc.load(this, course);
+				irc.load(main.getIRStatus(), main.getRivalDataAccessor(), main.getPlayerConfig().getLnmode(), course, getScoreDataProperty().getScoreData());
 	            currentir = irc;
 			}				
 		}

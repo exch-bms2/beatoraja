@@ -9,7 +9,7 @@ import bms.player.beatoraja.skin.SkinCatalog;
 import bms.player.beatoraja.skin.SkinImage;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.SkinType;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Pixmap;

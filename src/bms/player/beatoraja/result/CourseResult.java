@@ -32,12 +32,12 @@ public class CourseResult extends AbstractResult {
 
 	private ResultKeyProperty property;
 
-	public CourseResult(MainController main) {
+	public CourseResult(GameContext main) {
 		super(main, MainStateType.COURSERESULT);
 	}
 
 	/** タイマーと PlayerResource を指定して作る(スキンプレビューのデモ画面用) */
-	protected CourseResult(MainController main, TimerManager timer, PlayerResource resource) {
+	protected CourseResult(GameContext main, TimerManager timer, PlayerResource resource) {
 		super(main, MainStateType.COURSERESULT, timer, resource);
 	}
 

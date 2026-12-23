@@ -3,12 +3,12 @@ package bms.player.beatoraja.preview;
 import java.util.Arrays;
 import java.util.List;
 
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.skin.Skin;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 /**
@@ -24,7 +24,7 @@ public final class DemoCourseResult extends CourseResult implements PreviewDemo 
 	/**
 	 * @param best 自己ベスト(今回より前のコーススコア)
 	 */
-	public DemoCourseResult(MainController main, PreviewContext context, ScoreData best) {
+	public DemoCourseResult(GameContext main, PreviewContext context, ScoreData best) {
 		super(main, context.timer(), context.resource());
 		this.context = context;
 		load(best);

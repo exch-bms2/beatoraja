@@ -22,7 +22,7 @@ import bms.player.beatoraja.skin.SystemFontFactory;
  *
  * @author exch
  */
-public class MessageRenderer implements Disposable {
+public class MessageRenderer implements MessageBoard, Disposable {
 
 	private final Array<Message> messages = new Array<Message>();
 	/**
@@ -59,6 +59,7 @@ public class MessageRenderer implements Disposable {
 		}
 	}
 
+	@Override
 	public Message addMessage(String text, Color color, int type) {
 		return addMessage(text, 24 * 60 * 60 * 1000 , color, type);
 	}
@@ -73,6 +74,7 @@ public class MessageRenderer implements Disposable {
 		return addMessage(message);
 	}
 
+	@Override
 	public Message addMessage(String text, int time, Color color, int type) {
 		return addMessage(new Message(text, time, color, type));
 	}
@@ -126,7 +128,7 @@ public class MessageRenderer implements Disposable {
 	 *
 	 * @author exch
 	 */
-	public static class Message implements Disposable {
+	public static class Message implements Notice, Disposable {
 
 		private BitmapFont font;
 		private long time;
@@ -166,6 +168,7 @@ public class MessageRenderer implements Disposable {
 			this.text = text;
 		}
 
+		@Override
 		public void stop() {
 			time = -1;
 		}

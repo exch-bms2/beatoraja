@@ -4,12 +4,12 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 
 import bms.model.Note;
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.GrooveGauge;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 
@@ -40,11 +40,11 @@ public final class DemoBMSPlayer extends BMSPlayer implements PreviewDemo {
 	/** BATTLE スキンのデモか */
 	private final boolean battle;
 
-	public DemoBMSPlayer(MainController main, PreviewContext context, SkinType type) {
+	public DemoBMSPlayer(GameContext main, PreviewContext context, SkinType type) {
 		this(main, context, PreviewFixtures.play(context.resource(), type), type.isBattle());
 	}
 
-	private DemoBMSPlayer(MainController main, PreviewContext context, ScoreData[] scores, boolean battle) {
+	private DemoBMSPlayer(GameContext main, PreviewContext context, ScoreData[] scores, boolean battle) {
 		super(main, context.timer(), context.resource(), silentAudio());
 		this.context = context;
 		this.battle = battle;

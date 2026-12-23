@@ -1,6 +1,6 @@
 package bms.player.beatoraja.config;
 
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.MainState;
 import static bms.player.beatoraja.skin.SkinProperty.*;
 
@@ -10,7 +10,7 @@ import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 import bms.player.beatoraja.skin.*;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import com.badlogic.gdx.utils.IntMap;
 import bms.player.beatoraja.skin.json.JSONSkinLoader;
 import bms.player.beatoraja.skin.json.JsonSkin;
@@ -70,7 +70,7 @@ public class SkinConfiguration extends MainState {
 	private PreviewSandbox legacySandbox = new PreviewSandbox();
 	private PlayerConfig player;
 
-	public SkinConfiguration(MainController main, PlayerConfig player) {
+	public SkinConfiguration(GameContext main, PlayerConfig player) {
 		super(main, MainStateType.SKINCONFIG);
 		this.player = player;
 	}

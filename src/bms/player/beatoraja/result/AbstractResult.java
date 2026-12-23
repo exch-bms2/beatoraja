@@ -6,7 +6,7 @@ import java.util.Arrays;
 
 import com.badlogic.gdx.math.MathUtils;
 
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.PlayerResource;
 import bms.player.beatoraja.TimerManager;
@@ -70,13 +70,13 @@ public abstract class AbstractResult extends MainState {
 	 */
 	protected ScoreData oldscore = new ScoreData();
 
-	public AbstractResult(MainController main, MainStateType type) {
+	public AbstractResult(GameContext main, MainStateType type) {
 		super(main, type);
 		timingDistribution = new TimingDistribution(distRange);
 	}
 
 	/** タイマーと PlayerResource を指定して作る(スキンプレビューのデモ画面用) */
-	protected AbstractResult(MainController main, MainStateType type, TimerManager timer, PlayerResource resource) {
+	protected AbstractResult(GameContext main, MainStateType type, TimerManager timer, PlayerResource resource) {
 		super(main, type, timer, resource);
 		timingDistribution = new TimingDistribution(distRange);
 	}

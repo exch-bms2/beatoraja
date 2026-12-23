@@ -29,12 +29,12 @@ public class MusicDecide extends MainState {
 	/** Charts already warned about in this session. */
 	private final Set<String> missingResourceNotified = new HashSet<>();
 
-	public MusicDecide(MainController main) {
+	public MusicDecide(GameContext main) {
 		super(main, MainStateType.DECIDE);
 	}
 
 	/** スキンプレビューのデモ画面用 */
-	protected MusicDecide(MainController main, TimerManager timer, PlayerResource resource) {
+	protected MusicDecide(GameContext main, TimerManager timer, PlayerResource resource) {
 		super(main, MainStateType.DECIDE, timer, resource);
 	}
 

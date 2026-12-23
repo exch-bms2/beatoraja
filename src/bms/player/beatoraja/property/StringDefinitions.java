@@ -89,7 +89,7 @@ public class StringDefinitions {
 				&& bar.existsSong() && !bar.getSongData().getSha256().isEmpty() ? bar.getSongData() : null;
 	}
 
-	private static void writeReviewLevel(MainController main, SongDatabaseAccessor database, SongData song, int lnmode, String input) {
+	private static void writeReviewLevel(GameContext main, SongDatabaseAccessor database, SongData song, int lnmode, String input) {
 		if (input == null) return;
 		String value = input.strip();
 		if (value.length() > 1024) return;
@@ -117,14 +117,14 @@ public class StringDefinitions {
 			if (state instanceof MusicResult result) {
 				var target = result.getEditableLevelReview();
 				if (target == null) return null;
-				MainController main = result.main;
+				GameContext main = result.main;
 				return (owner, value) -> writeReviewLevel(main, main.getSongDatabase(), target.song(), target.lnmode(), value);
 			}
 			SongData song = selectedReviewChart(state);
 			if (song == null) return null;
 			SongDatabaseAccessor database = ((MusicSelector) state).getSongDatabase();
 			if (database == null) return null;
-			MainController main = state.main;
+			GameContext main = state.main;
 			int lnmode = main != null ? main.getReviewLnMode(song) : 0;
 			return (owner, value) -> writeReviewLevel(main, database, song, lnmode, value);
 		}
@@ -427,7 +427,7 @@ public class StringDefinitions {
 		tablename(1001, (state) -> (state.resource.getTablename())),
 		tablelevel(1002, (state) -> (state.resource.getTablelevel())),
 		tablefull(1003, (state) -> (state.resource.getTableFullname())),
-		version(1010, (state) -> (state.main.getVersion())),
+		version(1010, (state) -> (state.main.getVersionName())),
 		irname(1020, (state) -> {
 			final IRConfig[] irconfig = state.resource.getPlayerConfig().getIrconfig();
 			if (irconfig.length > 0) {

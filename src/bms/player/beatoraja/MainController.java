@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import bms.player.beatoraja.tool.ToolSettings;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
@@ -40,10 +41,9 @@ import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.PreviewMusicProcessor;
-import bms.player.beatoraja.select.bar.TableBar;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinLoader;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.SystemFontFactory;
@@ -61,7 +61,7 @@ import bms.player.beatoraja.tool.PreviewSetting;
  *
  * @author exch
  */
-public final class MainController {
+public final class MainController implements GameContext {
 
 	private static final String VERSION = "beatoraja 0.9.0";
 
@@ -81,6 +81,7 @@ public final class MainController {
 	private MusicSelector selector;
 	private final PreviewMusicProcessor.GameSession previewSession = new PreviewMusicProcessor.GameSession();
 
+	@Override
 	public PreviewMusicProcessor enterSongPreview() {
 		return previewSession.enter(audio, config);
 	}
@@ -222,7 +223,7 @@ public final class MainController {
 			createdReviewSync = IRReviewSync.forPrimary(player.getIrconfig(), ir);
 			createdFavoriteSync = IRFavoriteSync.forPrimary(player.getIrconfig(), ir, songdb);
 
-			rivals.update(this);
+			rivals.update(config, this::getIRStatus);
 
 			switch(config.getAudioConfig().getDriver()) {
 			case PortAudio:
@@ -264,48 +265,59 @@ public final class MainController {
 		favoriteSync = createdFavoriteSync;
 	}
 
+	@Override
 	public SkinOffset getOffset(int index) {
 		return offset[index];
 	}
 
+	@Override
 	public SongDatabaseAccessor getSongDatabase() {
 		return songdb;
 	}
 
+	@Override
 	public SongInformationAccessor getInfoDatabase() {
 		return infodb;
 	}
 
+	@Override
 	public PlayDataAccessor getPlayDataAccessor() {
 		return playdata;
 	}
 	
+	@Override
 	public RivalDataAccessor getRivalDataAccessor() {
 		return rivals;
 	}
 	
+	@Override
 	public RankingDataCache getRankingDataCache() {
 		return ircache;
 	}
 
+	@Override
 	public SpriteBatch getSpriteBatch() {
 		return sprite;
 	}
 
+	@Override
 	public PlayerResource getPlayerResource() {
 		return resource;
 	}
 
+	@Override
 	public Config getConfig() {
 		return config;
 	}
 
+	@Override
 	public void toggleScreenMode() {
 		if (windowMode != null && windowMode.toggle()) {
 			config.setDisplaymode(Gdx.graphics.isFullscreen() ? Config.DisplayMode.FULLSCREEN : Config.DisplayMode.WINDOW);
 		}
 	}
 
+	@Override
 	public void toggleVsync() {
 		if (Gdx.graphics == null) return;
 		boolean enabled = !config.isVsync();
@@ -313,10 +325,12 @@ public final class MainController {
 		config.setVsync(enabled);
 	}
 
+	@Override
 	public PlayerConfig getPlayerConfig() {
 		return player;
 	}
 
+	@Override
 	public void changeState(MainStateType state) {
 		if (bms.player.beatoraja.preview.PreviewGuard.blocks("state change")) return;
 		final long transitionStart = config.isMemoryDiagnostics() ? System.nanoTime() : 0;
@@ -451,6 +465,7 @@ public final class MainController {
 		}
 	}
 
+	@Override
 	public MainState getCurrentState() {
 		return current;
 	}
@@ -890,10 +905,12 @@ public final class MainController {
 		current.resume();
 	}
 
+	@Override
 	public void saveConfig(){
 		saveConfigAndReportPlayerResult();
 	}
 
+	@Override
 	public boolean saveConfigAndReportPlayerResult() {
 		Config.write(config);
 		boolean saved = PlayerConfig.writeWithResult(config.getPlayerpath(), player);
@@ -901,22 +918,27 @@ public final class MainController {
 		return saved;
 	}
 
+	@Override
 	public void exit() {
 		Gdx.app.exit();
 	}
 
+	@Override
 	public BMSPlayerInputProcessor getInputProcessor() {
 		return input;
 	}
 
+	@Override
 	public AudioDriver getAudioProcessor() {
 		return audio;
 	}
 
+	@Override
 	public IRStatus[] getIRStatus() {
 		return ir;
 	}
 
+	@Override
 	public void openFavoriteReview() {
 		if (favoriteOverlay != null || skinAdjustment != null) return;
 		SongData song = null; int lnmode = 0;
@@ -939,21 +961,25 @@ public final class MainController {
 		input.setOverlayInput(false); updateInputProcessor();
 	}
 
+	@Override
 	public void syncReviewLevel(String sha256, double level, int lnmode) {
 		if (reviewSync != null) reviewSync.offerLevel(sha256, level, lnmode);
 	}
 
+	@Override
 	public int getReviewLnMode(SongData song) {
 		if (!song.hasUndefinedLongNote()) return 0;
 		int fallback = player.getLnmode();
 		return playdata != null ? playdata.getLastPlayedLnMode(song.getSha256(), fallback) : fallback;
 	}
 
+	@Override
 	public SystemSoundManager getSoundManager() {
 		return sound;
 	}
 
 	/** 外部楽曲ダウンローダー。有効でなければ null */
+	@Override
 	public SongDownloadService getSongDownloadService() {
 		return download;
 	}
@@ -964,6 +990,7 @@ public final class MainController {
 	 * @param tableUrl 楽曲を選んだ難易度表のURL。なければ null
 	 * @return 要求を送った、または既に処理中なら true。ダウンローダーを使えなければ false
 	 */
+	@Override
 	public boolean requestSongDownload(SongData song, String tableUrl) {
 		if (download == null) {
 			return false;
@@ -1033,6 +1060,7 @@ public final class MainController {
 		return memoryDiagnostics;
 	}
 
+	@Override
 	public MessageRenderer getMessageRenderer() {
 		return messageRenderer;
 	}
@@ -1043,18 +1071,23 @@ public final class MainController {
 		}
 	}
 
+	@Override
 	public void obsPlayEnded() { if (obs != null) obs.playEnded(); }
+	@Override
 	public void obsReplaySaved() { if (obs != null) obs.keepRecording(false); }
 
+	@Override
 	public long getPlayTime() {
 		return System.currentTimeMillis() - boottime;
 	}
 
+	@Override
 	public Calendar getCurrnetTime() {
 		cl.setTimeInMillis(System.currentTimeMillis());
 		return cl;
 	}
 
+	@Override
 	public TimerManager getTimer() {
 		return timer;
 	}
@@ -1145,6 +1178,7 @@ public final class MainController {
 	}
 
 	/** 楽曲更新を依頼する。更新中なら、終わってから行う */
+	@Override
 	public void updateSong(String path) {
 		requestSongUpdate(path, SongUpdateTask.DIFFERENTIAL);
 	}
@@ -1229,13 +1263,19 @@ public final class MainController {
 		};
 	}
 
-	public void updateTable(TableBar reader) {
+	@Override
+	public void updateTable(TableDataAccessor.TableAccessor accessor, Consumer<TableData> updated) {
 		if (updateTable == null || !updateTable.isAlive()) {
-			updateTable = new TableUpdateThread(reader);
+			updateTable = new TableUpdateThread(accessor, updated);
 			updateTable.start();
 		} else {
 			Logger.getGlobal().warning("難易度表更新中のため、更新要求は取り消されました");
 		}
+	}
+
+	@Override
+	public String getVersionName() {
+		return VERSION;
 	}
 
 	public static String getVersion() {
@@ -1258,20 +1298,22 @@ public final class MainController {
 	 */
 	class TableUpdateThread extends UpdateThread {
 
-		private final TableBar accessor;
+		private final TableDataAccessor.TableAccessor accessor;
+		private final Consumer<TableData> updated;
 
-		public TableUpdateThread(TableBar bar) {
-			super("updating table : " + bar.getAccessor().name);
-			accessor = bar;
+		public TableUpdateThread(TableDataAccessor.TableAccessor accessor, Consumer<TableData> updated) {
+			super("updating table : " + accessor.name);
+			this.accessor = accessor;
+			this.updated = updated;
 		}
 
 		public void run() {
 			Message message = messageRenderer.addMessage(this.message, Color.CYAN, 1);
 			try {
-				TableData td = accessor.getAccessor().read();
+				TableData td = accessor.read();
 				if (td != null) {
-					accessor.getAccessor().write(td);
-					accessor.setTableData(td);
+					accessor.write(td);
+					updated.accept(td);
 				}
 			} catch (RuntimeException e) {
 				Logger.getGlobal().log(java.util.logging.Level.WARNING, "難易度表更新失敗", e);

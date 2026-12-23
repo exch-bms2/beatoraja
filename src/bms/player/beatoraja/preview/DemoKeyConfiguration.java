@@ -1,8 +1,8 @@
 package bms.player.beatoraja.preview;
 
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.config.KeyConfiguration;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 import java.util.List;
 
@@ -13,7 +13,7 @@ final class DemoKeyConfiguration extends KeyConfiguration implements PreviewDemo
 	private static final List<String> SCENES = List.of("7KEY", "14KEY", "24KEY DOUBLE",
 			"Waiting", "Controller selection", "Shortcuts", "Disconnected", "Long name");
 
-	DemoKeyConfiguration(MainController main, PreviewContext context) {
+	DemoKeyConfiguration(GameContext main, PreviewContext context) {
 		super(main, context.timer(), context.resource());
 		this.context = context;
 		setScenario(0);

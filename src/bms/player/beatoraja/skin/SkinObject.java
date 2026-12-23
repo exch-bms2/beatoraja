@@ -987,20 +987,6 @@ public abstract class SkinObject extends DisposableObject {
 	}
 	
 	/**
-	 * オフセット
-	 * 
-	 * @author exch
-	 */
-	public static class SkinOffset {
-		public float x;
-		public float y;
-		public float w;
-		public float h;
-		public float r;
-		public float a;
-	}
-
-	/**
 	 * IntegerPropertyからmin - max間の比率を表現するためのProperty
 	 *
 	 * @author exch

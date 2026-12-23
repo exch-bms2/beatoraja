@@ -61,7 +61,7 @@ public final class MusicSelectInputProcessor {
     }
 
     public void input() {
-    	final MainController main = select.main;
+    	final GameContext main = select.main;
         final BMSPlayerInputProcessor input = main.getInputProcessor();
         final var keyboard = input.getKeyBoardInputProcesseor();
         final PlayerResource resource = main.getPlayerResource();

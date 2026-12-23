@@ -25,7 +25,7 @@ import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinCatalog;
 import bms.player.beatoraja.skin.SkinHeader;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.SkinType;
 
@@ -126,7 +126,7 @@ public class BMSPlayer extends MainState {
 	 *
 	 * @param keysound 判定のキー音・ガイド SE の出力先
 	 */
-	protected BMSPlayer(MainController main, TimerManager timer, PlayerResource resource, AudioDriver keysound) {
+	protected BMSPlayer(GameContext main, TimerManager timer, PlayerResource resource, AudioDriver keysound) {
 		super(main, MainStateType.PLAY, timer, resource);
 		this.model = resource.getBMSModel();
 		this.keysoundDriver = keysound;
@@ -138,7 +138,7 @@ public class BMSPlayer extends MainState {
 		return keysoundDriver != null ? keysoundDriver : main.getAudioProcessor();
 	}
 
-	public BMSPlayer(MainController main, PlayerResource resource) {
+	public BMSPlayer(GameContext main, PlayerResource resource) {
 		super(main, MainStateType.PLAY);
 		this.model = resource.getBMSModel();
 		BMSPlayerMode autoplay = resource.getPlayMode();

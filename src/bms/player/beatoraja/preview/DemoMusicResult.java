@@ -3,13 +3,13 @@ package bms.player.beatoraja.preview;
 import java.util.Arrays;
 import java.util.List;
 
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.result.MusicResultSkin;
 import bms.player.beatoraja.skin.Skin;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 /**
@@ -25,7 +25,7 @@ public final class DemoMusicResult extends MusicResult implements PreviewDemo {
 	/**
 	 * @param best 自己ベスト(今回より前のスコア)
 	 */
-	public DemoMusicResult(MainController main, PreviewContext context, ScoreData best) {
+	public DemoMusicResult(GameContext main, PreviewContext context, ScoreData best) {
 		super(main, context.timer(), context.resource());
 		this.context = context;
 		load(best);

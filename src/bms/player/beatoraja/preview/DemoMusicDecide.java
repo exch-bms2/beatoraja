@@ -1,9 +1,9 @@
 package bms.player.beatoraja.preview;
 
-import bms.player.beatoraja.MainController;
+import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.decide.MusicDecide;
 import bms.player.beatoraja.skin.Skin;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 
 /**
@@ -14,7 +14,7 @@ public final class DemoMusicDecide extends MusicDecide {
 
 	private final PreviewContext context;
 
-	public DemoMusicDecide(MainController main, PreviewContext context) {
+	public DemoMusicDecide(GameContext main, PreviewContext context) {
 		super(main, context.timer(), context.resource());
 		this.context = context;
 	}

@@ -39,7 +39,7 @@ public class MusicResult extends AbstractResult {
 	private IRChartData resultChart;
 	private List<SecondaryScoreDisplay> alternateScores = List.of();
 	private int scoreDisplayIndex;
-	private MessageRenderer.Message scoreRuleNotice;
+	private MessageBoard.Notice scoreRuleNotice;
 	private final Map<PlayerResource.TimingData, TimingDistribution> scoringDistributions = new IdentityHashMap<>();
 	private final TimingDistribution emptyTimingDistribution = emptyTimingDistribution();
 	private TimingDistribution emptyTimingDistribution() {
@@ -94,12 +94,12 @@ public class MusicResult extends AbstractResult {
 	/** 前の結果の送信が終わる前に次の結果が加わることがある。 / The next result may be added while the previous one is still being sent. */
 	private final List<IRSendStatus> irSendStatus = new CopyOnWriteArrayList<>();
 
-	public MusicResult(MainController main) {
+	public MusicResult(GameContext main) {
 		super(main, MainStateType.RESULT);
 	}
 
 	/** タイマーと PlayerResource を指定して作る(スキンプレビューのデモ画面用) */
-	protected MusicResult(MainController main, TimerManager timer, PlayerResource resource) {
+	protected MusicResult(GameContext main, TimerManager timer, PlayerResource resource) {
 		super(main, MainStateType.RESULT, timer, resource);
 	}
 

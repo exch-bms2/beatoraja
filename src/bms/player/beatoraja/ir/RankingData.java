@@ -67,18 +67,20 @@ public class RankingData {
 	 */
 	private long lastUpdateTime;
 	
-	public void load(final MainState mainstate, Object song) {
-		load(mainstate, song, mainstate.getScoreDataProperty().getScoreData());
-	}
-
-	public void load(final MainState mainstate, Object song, ScoreData localScore) {
+	/**
+	 * IRからスコアをバックグラウンドで取得する
+	 *
+	 * @param ir ログイン済みのIR。先頭のものから取得する
+	 * @param song SongData または CourseData
+	 */
+	public void load(IRStatus[] ir, RivalDataAccessor rivals, int lnmode, Object song, ScoreData localScore) {
 		if(!(song instanceof SongData || song instanceof CourseData)) {
 			return;
 		}		
 		state = ACCESS;
 		Thread irprocess = new Thread(() -> {
 			try {
-				loadScores(mainstate, song, localScore);
+				loadScores(ir, rivals, lnmode, song, localScore);
 			} catch (RuntimeException | LinkageError e) {
 				// 例外で ACCESS のまま残すと、取得を待つ側が終わらない。 / Staying in ACCESS would keep the waiting side waiting forever.
 				Logger.getGlobal().warning("IRからのスコア取得失敗 : " + e);
@@ -89,16 +91,15 @@ public class RankingData {
 
 	}
 
-	private void loadScores(MainState mainstate, Object song, ScoreData localScore) {
-			final IRStatus[] ir = mainstate.main.getIRStatus();
+	private void loadScores(IRStatus[] ir, RivalDataAccessor rivals, int lnmode, Object song, ScoreData localScore) {
 	        IRResponse<IRScoreData[]> response = null;
 	        if(song instanceof SongData) {
 	        	 response = ir[0].connection.getPlayData(null, new IRChartData((SongData) song));
 	        } else if(song instanceof CourseData) {
-		        response = ir[0].connection.getCoursePlayData(null, new IRCourseData((CourseData) song, mainstate.main.getPlayerConfig().getLnmode()));
+		        response = ir[0].connection.getCoursePlayData(null, new IRCourseData((CourseData) song, lnmode));
 	        }
 	        if(response.isSucceeded()) {
-				updateScore(ir[0].player, mainstate.main.getRivalDataAccessor(), response.getData(), localScore);
+				updateScore(ir[0].player, rivals, response.getData(), localScore);
 	            Logger.getGlobal().fine("IRからのスコア取得成功 : " + response.getMessage());
 				state = FINISH;
 	        } else {

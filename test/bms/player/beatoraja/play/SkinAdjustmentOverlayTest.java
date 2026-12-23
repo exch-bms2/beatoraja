@@ -4,7 +4,7 @@ import bms.player.beatoraja.BMSPlayerMode.Mode;
 import bms.player.beatoraja.Resolution;
 import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.skin.SkinHeader;
-import bms.player.beatoraja.skin.SkinObject.SkinOffset;
+import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinSource;
 import bms.player.beatoraja.skin.SkinType;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
