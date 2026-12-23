@@ -1,6 +1,5 @@
 # Existing uses of a higher layer. Remove lines as they are resolved; do not add new ones.
 # 既存の逆依存。解消したら行を消す。新しい行は足さない。
-BMSResource -> MainLoader
 BMSResource -> play.bga.BGAProcessor
 IRConfig -> ir.IRConnectionManager
 MainState -> property.EventDefinitions
@@ -18,4 +17,3 @@ config.SkinConfiguration -> preview.PreviewContext
 config.SkinConfiguration -> preview.PreviewStates
 config.SkinPreview -> preview.PreviewContext
 input.BMSPlayerInputDevice -> input.BMSPlayerInputProcessor
-select.BarManager -> MainLoader

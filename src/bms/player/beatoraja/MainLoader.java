@@ -46,6 +46,7 @@ import bms.player.beatoraja.ir.IRConnectionManager;
 import bms.player.beatoraja.ir.IRResponse;
 import bms.player.beatoraja.ir.IRVersionInfo;
 import bms.player.beatoraja.launcher.PlayConfigurationView;
+import bms.player.beatoraja.song.IllegalSongs;
 import bms.player.beatoraja.song.SQLiteSongDatabaseAccessor;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
@@ -68,8 +69,6 @@ public class MainLoader extends Application {
 	public static final String CONTINUE_SONG_UPDATE = "--continue-song-update=";
 
 	private static long continuedSongUpdate = -1;
-
-	private static final Set<String> illegalSongs = new HashSet<String>();
 
 	private static Path bmsPath;
 
@@ -193,9 +192,9 @@ public class MainLoader extends Application {
 			try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.IR_CHART_CHECK)) {
 				timing.outcome(detectIllegalSongs(songdb, irStartup));
 			}
-			if(illegalSongs.size() > 0) {
+			if(IllegalSongs.count() > 0) {
 				irStartup.close();
-				String message = "This Application detects " + illegalSongs.size()
+				String message = "This Application detects " + IllegalSongs.count()
 						+ " illegal BMS songs. Remove them, update song database and restart.";
 				Logger.getGlobal().severe(message);
 				if (!Boolean.getBoolean(DesktopLauncher.GAME_PROCESS))
@@ -339,20 +338,21 @@ public class MainLoader extends Application {
 		return bmsPath;
 	}
 
+	// 外部IRのために残している。中身は IllegalSongs にある。 / Kept for external IRs; the list is in IllegalSongs.
 	public static void putIllegalSong(String hash) {
-		illegalSongs.add(hash);
+		IllegalSongs.add(hash);
 	}
 
 	public static String[] getIllegalSongs() {
-		return illegalSongs.toArray(new String[illegalSongs.size()]);
+		return IllegalSongs.getAll();
 	}
 
 	public static int getIllegalSongCount() {
-		return illegalSongs.size();
+		return IllegalSongs.count();
 	}
 
 	private static StartupDiagnostics.Outcome detectIllegalSongs(SongDatabaseAccessor songdb, IRStartup irStartup) {
-		illegalSongs.clear();
+		IllegalSongs.clear();
 
 		Set<String> hashes = new LinkedHashSet<>();
 		addIllegalSongHashes(hashes, SongUtils.illegalsongs);
@@ -368,7 +368,7 @@ public class MainLoader extends Application {
 		}
 		for(SongData song : matches) {
 			if(song != null && song.getSha256() != null && song.getSha256().length() > 0) {
-				MainLoader.putIllegalSong(song.getSha256());
+				IllegalSongs.add(song.getSha256());
 			}
 		}
 		return failed ? StartupDiagnostics.Outcome.FAILED : StartupDiagnostics.Outcome.OK;
