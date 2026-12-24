@@ -345,13 +345,13 @@ public final class ConfigurationSkinCompatibilityTest {
                 {2, 0, 109, 8}, {2, 0, 110, -1}, {2, 0, 112, 9}, {2, 0, 113, 10}, {2, 0, 121, -1},
                 {5, 0, 101, -1}, {6, 0, 121, -1}, {1, 0, 114, -1}, {1, 0, 140, -1}};
         for (int[] row : table) {
-            eq(KeyConfiguration.lr2ButtonRow(row[0], row[1] != 0, row[2]), row[3],
+            eq(Lr2KeyLayout.row(row[0], row[1] != 0, row[2]), row[3],
                     "LR2 button " + row[2] + " in mode " + row[0] + (row[1] != 0 ? " 2P" : ""));
         }
         var keys = (String[][]) staticField(KeyModes.class, "KEYS");
-        eq(keys[4][KeyConfiguration.lr2ButtonRow(4, false, 130)], "2P-F-SCR", "14K 2P SC LEFT label");
-        eq(keys[3][KeyConfiguration.lr2ButtonRow(3, false, 125)], "2P-5 KEY", "10K 2P KEY5 label");
-        eq(keys[0][KeyConfiguration.lr2ButtonRow(0, false, 111)], "R-SCR", "5K SC RIGHT label");
+        eq(keys[4][Lr2KeyLayout.row(4, false, 130)], "2P-F-SCR", "14K 2P SC LEFT label");
+        eq(keys[3][Lr2KeyLayout.row(3, false, 125)], "2P-5 KEY", "10K 2P KEY5 label");
+        eq(keys[0][Lr2KeyLayout.row(0, false, 111)], "R-SCR", "5K SC RIGHT label");
 
         invoke(view, "setMode", new Class<?>[]{int.class}, 1); // 7 KEYS
         set(view, KeyConfiguration.class, "cursorpos", 0);

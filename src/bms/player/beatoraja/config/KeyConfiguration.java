@@ -62,15 +62,6 @@ public class KeyConfiguration extends MainState {
 	public static final int KEY_ROWS = 64;
 	private static final String[] SLOT_NAME = { "Keyboard", "Controller 1", "Controller 2", "MIDI" };
 
-	/** LR2 のページ(0: 7KEY, 1: 9KEY, 2: 5KEY)ごとの割り当て対象ボタン。並びは選択中キー画像(140-142)のコマ順(先頭の NONE を除く) */
-	private static final int[][] LR2_PAGE_BUTTONS = {
-			{ 101, 102, 103, 104, 105, 106, 107, 110, 111, 112, 113,
-					121, 122, 123, 124, 125, 126, 127, 130, 131, 132, 133 },
-			{ 101, 102, 103, 104, 105, 106, 107, 108, 109, 112, 113 },
-			{ 101, 102, 103, 104, 105, 110, 111, 112, 113, 121, 122, 123, 124, 125, 130, 131, 132, 133 } };
-	/** MODE ごとの 1 プレイヤーあたりの鍵盤数(24KEYS 系は LR2 に対応ページがないので 0) */
-	private static final int[] LR2_KEYS = { 5, 7, 9, 5, 7, 0, 0 };
-
 	private int cursorpos = 0;
 	/** LR2 スキンで最後に選んだ割り当て対象ボタン。START/SELECT のように同じ行に複数のボタンがあるときの表示に使う */
 	private int cursorButton = 0;
@@ -452,7 +443,7 @@ public class KeyConfiguration extends MainState {
 
 	private boolean skipsMode(int slot) {
 		return getSkin() instanceof KeyConfigurationSkin skin && skin.isLr2Layout()
-				&& lr2Page(modeIdAt(slot, config.isIndependentPlaySides()) % KeyModes.NAMES.length) < 0;
+				&& Lr2KeyLayout.page(modeIdAt(slot, config.isIndependentPlaySides()) % KeyModes.NAMES.length) < 0;
 	}
 
 	/** 選択を行の順に前後へ移動する */
@@ -590,74 +581,19 @@ public class KeyConfiguration extends MainState {
 		}
 	}
 
-	/**
-	 * MODE の index に対応する LR2 のページ(0: 7KEY, 1: 9KEY, 2: 5KEY)。対応するページがないとき -1
-	 */
-	static int lr2Page(int mode) {
-		return switch (mode) {
-			case 1, 4 -> 0;
-			case 2 -> 1;
-			case 0, 3 -> 2;
-			default -> -1;
-		};
-	}
-
-	/**
-	 * LR2 の割り当て対象ボタン(101-113, 121-133)が指す行(KEYS / KEYSA の index)を返す。
-	 * 今のモードで使わないボタンは -1。
-	 * シングルプレイのモードでは 1P 側のボタンだけを使う。独立した 2P 側を編集中は 2P 側のボタンだけを使う。
-	 */
-	static int lr2ButtonRow(int mode, boolean rightSide, int button) {
-		final int player, code;
-		if (button >= SkinProperty.BUTTON_KEYCONFIG_1P_KEY1 && button <= SkinProperty.BUTTON_KEYCONFIG_1P_SELECT) {
-			player = 0;
-			code = button - SkinProperty.BUTTON_KEYCONFIG_1P_KEY1 + 1;
-		} else if (button >= SkinProperty.BUTTON_KEYCONFIG_2P_KEY1 && button <= SkinProperty.BUTTON_KEYCONFIG_2P_SELECT) {
-			player = 1;
-			code = button - SkinProperty.BUTTON_KEYCONFIG_2P_KEY1 + 1;
-		} else {
-			return -1;
-		}
-		if (mode < 0 || mode >= LR2_KEYS.length || LR2_KEYS[mode] == 0) return -1;
-		final boolean doublePlay = mode == 3 || mode == 4;
-		if (!doublePlay && player != (rightSide ? 1 : 0)) return -1;
-		final int rows = KeyModes.INDICES[mode].length;
-		if (code == 12) return rows - 2;
-		if (code == 13) return rows - 1;
-		final int keys = LR2_KEYS[mode];
-		final boolean scratch = mode != 2;
-		final int local;
-		if (code >= 1 && code <= keys) {
-			local = code - 1;
-		} else if (scratch && (code == 10 || code == 11)) {
-			local = keys + code - 10;
-		} else {
-			return -1;
-		}
-		return (doublePlay ? player * (keys + 2) : 0) + local;
-	}
-
 	/** LR2 のページ。キーコンフィグスキンの OPTION 400-402 と BUTTON 143 に使う */
 	public int getLr2Page() {
-		return lr2Page(mode);
+		return Lr2KeyLayout.page(mode);
 	}
 
 	private int currentLr2Button() {
-		if (cursorButton != 0 && lr2ButtonRow(mode, editingRightSide, cursorButton) == cursorpos) {
-			return cursorButton;
-		}
-		int page = lr2Page(mode);
-		if (page < 0) return 0;
-		for (int button : LR2_PAGE_BUTTONS[page]) {
-			if (lr2ButtonRow(mode, editingRightSide, button) == cursorpos) return button;
-		}
-		return 0;
+		return Lr2KeyLayout.buttonOf(mode, editingRightSide, cursorpos, cursorButton);
 	}
 
 	/** LR2 の割り当て対象ボタン(101-113, 121-133)を選ぶ */
 	public void selectLr2Button(int button) {
 		if (assignments == null || shortcuts.isOpen() || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
-		int row = lr2ButtonRow(mode, editingRightSide, button);
+		int row = Lr2KeyLayout.row(mode, editingRightSide, button);
 		if (row < 0) return;
 		cursorpos = row;
 		cursorButton = button;
@@ -666,26 +602,12 @@ public class KeyConfiguration extends MainState {
 	/** LR2 のページのコマ順で選択を前後に移動する。LR2 のページがないモードでは行の順に移動する */
 	public void moveLr2Cursor(int direction) {
 		if (assignments == null || shortcuts.isOpen() || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
-		int page = lr2Page(mode);
-		if (page < 0) {
+		if (Lr2KeyLayout.page(mode) < 0) {
 			moveCursor(direction);
 			return;
 		}
-		int[] buttons = LR2_PAGE_BUTTONS[page];
-		int current = 0;
-		int position = -1;
-		for (int i = 0; i < buttons.length; i++) {
-			if (buttons[i] == currentLr2Button()) position = i;
-		}
-		for (int i = 1; i <= buttons.length; i++) {
-			int next = Math.floorMod(position + (direction >= 0 ? i : -i), buttons.length);
-			if (position < 0 && direction < 0) next = Math.floorMod(-i, buttons.length);
-			if (lr2ButtonRow(mode, editingRightSide, buttons[next]) >= 0) {
-				current = buttons[next];
-				break;
-			}
-		}
-		if (current != 0) selectLr2Button(current);
+		int next = Lr2KeyLayout.nextButton(mode, editingRightSide, currentLr2Button(), direction);
+		if (next != 0) selectLr2Button(next);
 	}
 
 	/**
@@ -698,21 +620,7 @@ public class KeyConfiguration extends MainState {
 			if (!isSlotAvailable(slot)) return Integer.MIN_VALUE;
 			return keyinput && captureSlot == slot ? 1 : 0;
 		}
-		int page = lr2Page(mode);
-		if (id == SkinProperty.BUTTON_KEYCONFIG_MODE) {
-			return page >= 0 ? page : Integer.MIN_VALUE;
-		}
-		if (id >= SkinProperty.BUTTON_KEYCONFIG_CURSOR_7KEY && id <= SkinProperty.BUTTON_KEYCONFIG_CURSOR_5KEY) {
-			if (page != id - SkinProperty.BUTTON_KEYCONFIG_CURSOR_7KEY) return Integer.MIN_VALUE;
-			int button = currentLr2Button();
-			int[] buttons = LR2_PAGE_BUTTONS[page];
-			for (int i = 0; i < buttons.length; i++) {
-				if (buttons[i] == button) return i + 1;
-			}
-			return 0;
-		}
-		if (lr2ButtonRow(mode, editingRightSide, id) < 0) return Integer.MIN_VALUE;
-		return id == currentLr2Button() ? 1 : 0;
+		return Lr2KeyLayout.imageIndex(mode, editingRightSide, currentLr2Button(), id);
 	}
 
 	/** スロットに対応するデバイスがあるか(#0 キーボード, #1 コントローラー1, #2 コントローラー2(DP など), #3 MIDI) */
