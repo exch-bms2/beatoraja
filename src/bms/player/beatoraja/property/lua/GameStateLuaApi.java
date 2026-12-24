@@ -6,6 +6,7 @@ import bms.player.beatoraja.PlaySide;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.*;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;

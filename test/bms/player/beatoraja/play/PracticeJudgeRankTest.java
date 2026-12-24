@@ -7,6 +7,9 @@ import bms.model.BMSDecoder;
 import bms.model.BMSModel;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
+import bms.player.beatoraja.play.judge.AbstractJudgeManager;
+import bms.player.beatoraja.play.judge.KeyboardJudgeCompatibilityTest;
 
 /**
  * 練習モードの JUDGERANK 設定が判定幅に効くことを確かめる。

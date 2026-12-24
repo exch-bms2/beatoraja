@@ -18,7 +18,7 @@ import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.BMSPlayerRule;
-import bms.player.beatoraja.play.GrooveGauge;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
@@ -156,7 +156,7 @@ public class MusicResult extends AbstractResult {
 	public PlayerResource.GaugeHistory getDisplayGaugeHistory() {
 		return scoreDisplay.gaugeHistory();
 	}
-	@Override public bms.player.beatoraja.play.AbstractGrooveGauge getDisplayGauge() {
+	@Override public bms.player.beatoraja.play.judge.AbstractGrooveGauge getDisplayGauge() {
 		var history = getDisplayGaugeHistory();
 		return history != null ? history.gauge() : super.getDisplayGauge();
 	}

@@ -1,5 +1,7 @@
 package bms.player.beatoraja.play;
 
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
+
 /** Registry of implemented rules that may run alongside beatoraja scoring. */
 public enum SecondaryScoringRule {
 	LR2("lr2", "Lunatic Rave 2", BMSPlayerRule.LunaticRave2),

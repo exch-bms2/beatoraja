@@ -5,6 +5,7 @@ import static bms.player.beatoraja.skin.SkinProperty.TIMER_GAUGE_MAX_2P;
 import com.badlogic.gdx.utils.FloatArray;
 
 import bms.player.beatoraja.TimerManager;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 
 /**
  * BATTLE の 2P のゲージと、0.5秒ごとのその記録

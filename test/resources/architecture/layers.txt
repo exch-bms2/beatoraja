@@ -28,13 +28,13 @@ class input.keyboard.KeyboardShortcut input.keyboard.ControlKeys input.keyboard.
 class audio.EffectSettings audio.EffectTarget audio.EffectType audio.EqualizerSettings
 class tool.PreviewSetting tool.ToolId external.discord.DiscordWebhookOptions external.obs.ObsControlCommand
 class select.BarSorter select.DifficultyFilter select.ModeFilter skin.SkinType
-class play.BMSPlayerRule play.BMSPlayerRuleSet play.JudgeAlgorithm play.JudgeProperty play.LaneProperty play.NoteVisibility
+class play.BMSPlayerRule play.BMSPlayerRuleSet play.JudgeAlgorithm play.judge.JudgeProperty play.LaneProperty play.NoteVisibility
 class play.SecondaryScoringRule play.ChartScoringPlan
-class play.AbstractGrooveGauge play.GrooveGauge play.GaugeProperty play.GaugeConditions
-class play.AngolmoisChart play.AngolmoisEngine play.AngolmoisGrooveGauge play.BmsSourceLines
-class play.ScrollJudgeChart play.ScrollJudgeEngine
-class play.LunaticRave2GrooveGauge play.LunaticRave2NoteTimes play.LunaticRave2Rules
-class play.PulsusGrooveGauge play.PulsusNoteRules
+class play.judge.AbstractGrooveGauge play.judge.GrooveGauge play.judge.GaugeProperty play.judge.GaugeConditions
+class play.judge.AngolmoisChart play.judge.AngolmoisEngine play.judge.AngolmoisGrooveGauge play.judge.BmsSourceLines
+class play.judge.ScrollJudgeChart play.judge.ScrollJudgeEngine
+class play.judge.LunaticRave2GrooveGauge play.judge.LunaticRave2NoteTimes play.judge.LunaticRave2Rules
+class play.judge.PulsusGrooveGauge play.judge.PulsusNoteRules
 
 layer config
 class Config PlayerConfig PlayModeConfig SkinConfig IRConfig AudioConfig

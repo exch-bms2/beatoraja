@@ -20,9 +20,9 @@ import bms.player.beatoraja.pattern.ModeModifier;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.ir.IRScoreData;
 import bms.player.beatoraja.ir.RankingData;
-import bms.player.beatoraja.play.AbstractGrooveGauge;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 import bms.player.beatoraja.play.BMSPlayerRule;
-import bms.player.beatoraja.play.GrooveGauge;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.song.SongData;
 
 /**

@@ -4,6 +4,8 @@ import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.*;
+import bms.player.beatoraja.play.judge.AbstractJudgeManager;
+import bms.player.beatoraja.play.judge.JudgeManager;
 import bms.player.beatoraja.song.SongData;
 import com.badlogic.gdx.utils.Json;
 import static bms.player.beatoraja.input.KeyboardQueueTestSupport.*;

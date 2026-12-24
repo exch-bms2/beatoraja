@@ -1,8 +1,8 @@
 package bms.player.beatoraja.play;
 
 import bms.model.*;
-import bms.player.beatoraja.play.JudgeProperty.JudgeWindow;
-import bms.player.beatoraja.play.JudgeProperty.NoteType;
+import bms.player.beatoraja.play.judge.JudgeProperty.JudgeWindow;
+import bms.player.beatoraja.play.judge.JudgeProperty.NoteType;
 
 /**
  * 判定アルゴリズム

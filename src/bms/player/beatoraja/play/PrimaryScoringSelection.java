@@ -5,6 +5,9 @@ import bms.model.LongNote;
 import bms.model.Mode;
 import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.PlayerResource;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
+import bms.player.beatoraja.play.judge.AngolmoisChart;
+import bms.player.beatoraja.play.judge.AngolmoisEngine;
 import bms.player.beatoraja.score.ReplayData;
 
 /** Frozen before play. The effective rule owns note consumption, sound, gauges and closure for the whole song. */

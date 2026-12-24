@@ -22,6 +22,8 @@ import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.ir.IRScoreData;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.*;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
+import bms.player.beatoraja.play.judge.AbstractJudgeManager;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.AbstractResult.TimingDistribution;
 import bms.player.beatoraja.result.CourseResult;

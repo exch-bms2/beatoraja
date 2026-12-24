@@ -12,6 +12,8 @@ import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.KeyInputLog;
+import bms.player.beatoraja.play.judge.AbstractJudgeManager;
+import bms.player.beatoraja.play.judge.SecondaryJudgingGroup;
 import bms.player.beatoraja.skin.SkinPropertyMapper;
 
 /**

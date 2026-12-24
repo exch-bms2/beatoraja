@@ -4,6 +4,8 @@ import bms.model.BMSModel;
 import bms.model.Mode;
 import bms.model.NormalNote;
 import bms.model.TimeLine;
+import bms.player.beatoraja.play.judge.GaugeProperty;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 
 import java.io.IOException;
 import java.nio.file.Files;

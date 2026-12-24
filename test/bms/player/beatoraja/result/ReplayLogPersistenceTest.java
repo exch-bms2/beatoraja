@@ -8,6 +8,10 @@ import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.launcher.PlayConfigurationView;
 import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.*;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
+import bms.player.beatoraja.play.judge.AbstractJudgeManager;
+import bms.player.beatoraja.play.judge.GaugeProperty;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.preview.PreviewGuard;
 import bms.player.beatoraja.preview.PreviewSandbox;
 import bms.player.beatoraja.score.PlayDataAccessor;
@@ -353,7 +357,7 @@ public final class ReplayLogPersistenceTest {
         var parameters = BMSPlayerRule.ChartParameters.fromBms(model);
         BMSPlayerRule.validate(model);
 
-        Class<?> fixtureClass = Class.forName("bms.player.beatoraja.play.KeyboardJudgeCompatibilityTest$Fixture");
+        Class<?> fixtureClass = Class.forName("bms.player.beatoraja.play.judge.KeyboardJudgeCompatibilityTest$Fixture");
         var fixtureCtor = fixtureClass.getDeclaredConstructor(BMSModel.class, boolean.class, BMSPlayerRule.class,
                 BMSPlayerRule.ChartParameters.class, int.class);
         fixtureCtor.setAccessible(true);

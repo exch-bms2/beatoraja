@@ -6,7 +6,7 @@ import com.badlogic.gdx.utils.*;
 
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.PlayerResource.GaugeHistory;
-import bms.player.beatoraja.play.AbstractGrooveGauge.Gauge;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge.Gauge;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.CourseResult;
 import bms.player.beatoraja.result.MusicResult;
@@ -167,7 +167,7 @@ public class SkinGaugeGraphObject extends SkinObject {
 		return false;
 	}
 
-	private boolean updateGraphData(bms.player.beatoraja.play.AbstractGrooveGauge gauge, FloatArray[] source, int type,
+	private boolean updateGraphData(bms.player.beatoraja.play.judge.AbstractGrooveGauge gauge, FloatArray[] source, int type,
 			GaugeHistory timed) {
 
 		if (currentType != type || currentSource != source || timedHistory != timed) {

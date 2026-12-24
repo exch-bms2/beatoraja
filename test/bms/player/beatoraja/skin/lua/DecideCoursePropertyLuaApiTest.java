@@ -15,6 +15,8 @@ import bms.player.beatoraja.CourseData.CourseDataConstraint;
 import bms.player.beatoraja.decide.MusicDecide;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.play.*;
+import bms.player.beatoraja.play.judge.GaugeProperty;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.result.*;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.score.PlayerData;

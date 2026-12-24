@@ -18,8 +18,8 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor;
 import bms.player.beatoraja.play.BMSPlayerRule;
-import bms.player.beatoraja.play.GaugeProperty;
-import bms.player.beatoraja.play.GrooveGauge;
+import bms.player.beatoraja.play.judge.GaugeProperty;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.result.skin.MusicResultSkin;
 import bms.player.beatoraja.result.skin.SkinGaugeGraphObject;
 import bms.player.beatoraja.result.skin.SkinTimingDistributionGraph;
@@ -31,8 +31,8 @@ import bms.player.beatoraja.skin.property.EventFactory;
 
 import static bms.player.beatoraja.input.KeyboardQueueTestSupport.set;
 import static bms.player.beatoraja.skin.SkinProperty.*;
-import static bms.player.beatoraja.play.AbstractGrooveGauge.HARD;
-import static bms.player.beatoraja.play.AbstractGrooveGauge.NORMAL;
+import static bms.player.beatoraja.play.judge.AbstractGrooveGauge.HARD;
+import static bms.player.beatoraja.play.judge.AbstractGrooveGauge.NORMAL;
 
 public final class MusicResultScoreDisplayTest {
     public static void main(String[] args) throws Exception {
@@ -351,9 +351,9 @@ public final class MusicResultScoreDisplayTest {
                 "F7 native display uses native score/rate/update, scoring notes, own duration and hides incompatible targets");
         press(result, keyboard, states);
         check(result.getDisplayScore() == selectedPrimary, "No duplicate selected primary in F7 cycle");
-        var constructor = Class.forName("bms.player.beatoraja.play.AngolmoisGrooveGauge").getDeclaredConstructor();
+        var constructor = Class.forName("bms.player.beatoraja.play.judge.AngolmoisGrooveGauge").getDeclaredConstructor();
         constructor.setAccessible(true);
-        var angGauge = (bms.player.beatoraja.play.AbstractGrooveGauge) constructor.newInstance();
+        var angGauge = (bms.player.beatoraja.play.judge.AbstractGrooveGauge) constructor.newInstance();
         angGauge.setValue(35);
         resource.setGrooveGauge(angGauge);
         resource.setGauge(new FloatArray[]{FloatArray.with(35), FloatArray.with(35), FloatArray.with(35)});

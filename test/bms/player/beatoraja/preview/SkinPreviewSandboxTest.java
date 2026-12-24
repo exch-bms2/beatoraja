@@ -24,7 +24,7 @@ import bms.model.Note;
 import bms.model.TimeLine;
 import bms.player.beatoraja.decide.MusicDecide;
 import bms.player.beatoraja.play.BMSPlayer;
-import bms.player.beatoraja.play.GrooveGauge;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.play.skin.PlaySkin;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.CourseResult;

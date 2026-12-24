@@ -9,6 +9,7 @@ import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.pattern.*;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.score.ReplayData;
 

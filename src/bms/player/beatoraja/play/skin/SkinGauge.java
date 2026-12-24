@@ -2,13 +2,13 @@ package bms.player.beatoraja.play.skin;
 
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.PlayerResource;
-import bms.player.beatoraja.play.AbstractGrooveGauge;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 import bms.player.beatoraja.play.BMSPlayer;
-import bms.player.beatoraja.play.GaugeProperty.GaugeElementProperty;
+import bms.player.beatoraja.play.judge.GaugeProperty.GaugeElementProperty;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.MusicResult;
 
-import static bms.player.beatoraja.play.AbstractGrooveGauge.*;
+import static bms.player.beatoraja.play.judge.AbstractGrooveGauge.*;
 
 import java.util.Optional;
 

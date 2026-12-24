@@ -2,13 +2,15 @@ package bms.player.beatoraja.play;
 
 import bms.model.*;
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.play.judge.KeyboardJudgeCompatibilityTest;
+import bms.player.beatoraja.play.judge.SecondaryJudgingGroup;
 import bms.player.beatoraja.play.skin.SkinHitErrorVisualizer;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.ScoreDataProperty;
 import com.badlogic.gdx.utils.Json;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import static bms.player.beatoraja.play.AbstractGrooveGauge.*;
+import static bms.player.beatoraja.play.judge.AbstractGrooveGauge.*;
 
 public final class PrimaryScoringTest {
     private static BMSModel model() {
@@ -53,7 +55,7 @@ public final class PrimaryScoringTest {
             var areaField = hitError.getClass().getDeclaredField("judgeArea"); areaField.setAccessible(true);
             check(Arrays.equals((int[]) areaField.get(hitError), f.judge.getTimingJudgeArea()), "Hit-error colors use active judge windows: " + rule);
             f.playerConfig.setSecondaryScoringRuleIds(new String[]{rule.id(), "lr2"});
-            var group = SecondaryJudgingGroup.create(f.player, chart, f.resource, 6_000_000);
+            var group = SecondaryJudgingGroup.create(f.player, chart, f.resource, 6_000_000, f.playerConfig.getGauge());
             f.input.setKeyState(6, true, 2_017_000);
             f.judge.update(2_018_001, group);
             check(chart.getAllTimeLines()[1].getNote(6).getState() != 0, "Primary consumes actual notes: " + rule);
@@ -99,7 +101,7 @@ public final class PrimaryScoringTest {
         BMSPlayerRule.validate(dp);
         var f = new KeyboardJudgeCompatibilityTest.Fixture(dp, true, BMSPlayerRule.LunaticRave2, parameters, NORMAL);
         f.resource.setPrimaryScoringSelection(new PrimaryScoringSelection(SecondaryScoringRule.LR2, SecondaryScoringRule.LR2, ""));
-        var group = SecondaryJudgingGroup.create(f.player, dp, f.resource, 6_000_000);
+        var group = SecondaryJudgingGroup.create(f.player, dp, f.resource, 6_000_000, f.playerConfig.getGauge());
         f.input.setKeyState(6, true, 2_017_000); f.input.setKeyState(15, true, 2_017_000);
         f.judge.update(2_020_001, group);
         check(f.judge.getJudgeCount(0) == 2, "LR2 DP primary path consumes FIFO once");

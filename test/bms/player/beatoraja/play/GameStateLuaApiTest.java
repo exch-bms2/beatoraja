@@ -4,6 +4,8 @@ import bms.model.BMSDecoder;
 import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.pattern.KeyModeConvert;
+import bms.player.beatoraja.play.judge.JudgeTestSupport;
+import bms.player.beatoraja.play.judge.KeyboardJudgeCompatibilityTest;
 import bms.player.beatoraja.result.*;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.select.*;
@@ -36,7 +38,7 @@ public final class GameStateLuaApiTest {
 		f.judge.update(2_003_001);
 		check(player, "m.lane(7).hit_count==1 and m.lane(7).last_timing==-3 and m.judge_history()[1].lane==7");
 		var log = f.judge.getSkinJudgments();
-		for (int i = 0; i < 300; i++) log.record(0, 0, 1, i * 1000, (i % 2 == 0 ? 1 : -1) * 1500);
+		for (int i = 0; i < 300; i++) JudgeTestSupport.record(log, 0, 0, 1, i * 1000, (i % 2 == 0 ? 1 : -1) * 1500);
 		check(player, "#m.judge_history(500)==256 and m.judge_history(1)[1].time==299 and #m.judge_history(-1)==0");
 		check(player, "m.lane(1).fast==150 and m.lane(1).slow==150 and math.abs(m.lane(1).stddev-1.5)<0.001");
 		f.judge.init(model, f.resource);
@@ -70,7 +72,7 @@ public final class GameStateLuaApiTest {
 		f.judge.init(model, f.resource);
 		check(player, "m.play_context().battle and m.play_context().player_count==2 and m.play_context().key_mode_convert=='BATTLE'");
 		check(player, "m.play_context().mode~=m.play_context().lane_mode and #m.play_context().scores==2");
-		f.judge.getSkinJudgments().record(14, 1, 2, 2000000, 1234);
+		JudgeTestSupport.record(f.judge.getSkinJudgments(), 14, 1, 2, 2000000, 1234);
 		check(player, "m.lane(15).side==2 and m.lane(15).judge==2 and m.lane(7).judge==nil and m.judge_history()[1].side==2");
 	}
 

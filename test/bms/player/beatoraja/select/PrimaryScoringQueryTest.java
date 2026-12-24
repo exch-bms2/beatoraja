@@ -3,6 +3,7 @@ package bms.player.beatoraja.select;
 import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.play.*;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.song.*;
 import java.nio.file.*;

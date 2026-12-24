@@ -5,6 +5,7 @@ import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.score.ScoreDatabaseAccessor.ScoreDataCollector;
 import bms.player.beatoraja.play.*;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.score.ScoreDataCache;
 import bms.player.beatoraja.song.*;

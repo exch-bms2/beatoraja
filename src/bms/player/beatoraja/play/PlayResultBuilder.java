@@ -8,6 +8,10 @@ import bms.model.BMSModel;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.pattern.KeyModeConvert;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
+import bms.player.beatoraja.play.judge.AbstractJudgeManager;
+import bms.player.beatoraja.play.judge.AngolmoisEngine;
+import bms.player.beatoraja.play.judge.SecondaryJudgingGroup;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.ScoreTrophies;
 

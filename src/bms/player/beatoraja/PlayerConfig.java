@@ -11,7 +11,7 @@ import java.util.logging.Logger;
 
 import bms.player.beatoraja.ir.IRConnectionManager;
 import bms.player.beatoraja.pattern.*;
-import bms.player.beatoraja.play.GrooveGauge;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.select.BarSorter;
 import bms.player.beatoraja.select.DifficultyFilter;

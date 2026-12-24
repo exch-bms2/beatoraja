@@ -262,7 +262,7 @@ public abstract class AbstractResult extends MainState {
 	public int getGaugeType() {
 		return gaugeType;
 	}
-	public bms.player.beatoraja.play.AbstractGrooveGauge getDisplayGauge() { return resource.getGrooveGauge(); }
+	public bms.player.beatoraja.play.judge.AbstractGrooveGauge getDisplayGauge() { return resource.getGrooveGauge(); }
 	public com.badlogic.gdx.utils.FloatArray[] getDisplayGaugeSamples() { return resource.getGauge(); }
 
 	public float getDisplayGaugeValue() {

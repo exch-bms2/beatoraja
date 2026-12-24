@@ -8,7 +8,7 @@ import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.play.BMSPlayer;
-import bms.player.beatoraja.play.GrooveGauge;
+import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.property.EventDefinitions.EventType;

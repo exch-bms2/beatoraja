@@ -21,7 +21,7 @@ import bms.player.beatoraja.input.controller.JInputControllerCompatibilityTest;
 import bms.player.beatoraja.util.DesktopActionsTest;
 import bms.player.beatoraja.input.InputDiagnosticsTest;
 import bms.player.beatoraja.input.keyboard.KeyboardEventQueueTest;
-import bms.player.beatoraja.play.KeyboardJudgeCompatibilityTest;
+import bms.player.beatoraja.play.judge.KeyboardJudgeCompatibilityTest;
 
 /** Verify the thin-JAR distribution without opening windows or using player data. */
 public final class DistributionSmokeTest {

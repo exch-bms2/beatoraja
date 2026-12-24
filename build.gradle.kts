@@ -301,7 +301,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.launcher.TableReloadTest",
     "bms.player.beatoraja.play.KeySoundProcessorTest",
     "bms.player.beatoraja.play.IRNextTargetTest",
-    "bms.player.beatoraja.play.NotesDisplayTimingAutoAdjustTest",
+    "bms.player.beatoraja.play.judge.NotesDisplayTimingAutoAdjustTest",
     "bms.player.beatoraja.stream.command.StreamRequestCommandTest",
     "bms.player.beatoraja.play.ControlInputProcessorTest",
     "bms.player.beatoraja.play.BattleDisplayControlsTest",
@@ -375,38 +375,38 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.SkinCustomizationTest",
     "bms.player.beatoraja.input.WindowDiagnosticsTest",
     "bms.player.beatoraja.input.mouse.WaylandCompatibilityTest",
-    "bms.player.beatoraja.play.KeyboardJudgeCompatibilityTest",
-    "bms.player.beatoraja.play.KeyPressLogTest",
+    "bms.player.beatoraja.play.judge.KeyboardJudgeCompatibilityTest",
+    "bms.player.beatoraja.play.judge.KeyPressLogTest",
     "bms.player.beatoraja.play.keylog.KeyPressStatsTest",
     "bms.player.beatoraja.play.keylog.KeyDensityRegistryTest",
     "bms.player.beatoraja.property.lua.KeyPressLogLuaApiTest",
     "bms.player.beatoraja.play.GameStateLuaApiTest",
     "bms.player.beatoraja.skin.lua.KeyDensityLuaApiTest",
-    "bms.player.beatoraja.play.LunaticRave2ComparisonTest",
-    "bms.player.beatoraja.play.AngolmoisComparisonTest",
+    "bms.player.beatoraja.play.judge.LunaticRave2ComparisonTest",
+    "bms.player.beatoraja.play.judge.AngolmoisComparisonTest",
     "bms.player.beatoraja.play.PrimaryScoringTest",
     "bms.player.beatoraja.play.PrimaryZeroJudgmentTest",
     "bms.player.beatoraja.BestScoreNoteCountTest",
-    "bms.player.beatoraja.play.ScoringEligibilityTest",
+    "bms.player.beatoraja.play.judge.ScoringEligibilityTest",
     "bms.player.beatoraja.select.PrimaryScoreDataCacheTest",
     "bms.player.beatoraja.select.PrimaryScoringQueryTest",
     "bms.player.beatoraja.play.ChartScoringPlanTest",
     "bms.player.beatoraja.play.ChartModifierReplayTest",
-    "bms.player.beatoraja.play.ReplayScoringSettingsTest",
+    "bms.player.beatoraja.play.judge.ReplayScoringSettingsTest",
     "bms.player.beatoraja.skin.lua.ScoringLuaApiTest",
     "bms.player.beatoraja.result.PrimaryResultPersistenceTest",
     "bms.player.beatoraja.result.ReplayLogPersistenceTest",
     "bms.player.beatoraja.score.AngolmoisScoreDatabaseTest",
-    "bms.player.beatoraja.play.LunaticRave2LongNoteComparisonTest",
-    "bms.player.beatoraja.play.LunaticRave2MineComparisonTest",
-    "bms.player.beatoraja.play.LunaticRave2NoteTimesTest",
-    "bms.player.beatoraja.play.LunaticRave2ModeComparisonTest",
-    "bms.player.beatoraja.play.LunaticRave2DpOrderTest",
-    "bms.player.beatoraja.play.SecondaryJudgingTest",
-    "bms.player.beatoraja.play.PulsusComparisonTest",
-    "bms.player.beatoraja.play.Nanasi1552ComparisonTest",
-    "bms.player.beatoraja.play.ScrollJudgeEngineTest",
-    "bms.player.beatoraja.play.JudgeSweepTest",
+    "bms.player.beatoraja.play.judge.LunaticRave2LongNoteComparisonTest",
+    "bms.player.beatoraja.play.judge.LunaticRave2MineComparisonTest",
+    "bms.player.beatoraja.play.judge.LunaticRave2NoteTimesTest",
+    "bms.player.beatoraja.play.judge.LunaticRave2ModeComparisonTest",
+    "bms.player.beatoraja.play.judge.LunaticRave2DpOrderTest",
+    "bms.player.beatoraja.play.judge.SecondaryJudgingTest",
+    "bms.player.beatoraja.play.judge.PulsusComparisonTest",
+    "bms.player.beatoraja.play.judge.Nanasi1552ComparisonTest",
+    "bms.player.beatoraja.play.judge.ScrollJudgeEngineTest",
+    "bms.player.beatoraja.play.judge.JudgeSweepTest",
     "bms.player.beatoraja.score.LunaticRave2ScoreDatabaseTest",
     "bms.player.beatoraja.input.keyboard.KeyboardEventQueueTest",
     "bms.player.beatoraja.input.keyboard.KeyboardTimingTraceTest",
@@ -559,7 +559,7 @@ tasks.register<JavaExec>("openLr2Compare") {
     description = "Compare random plays with LR2 (-PopenLr2=... [-Pseed=1] [-Pcount=1000] [-Pcharts=/path/to/charts])."
     dependsOn(tasks.testClasses, openLr2Oracle)
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("bms.player.beatoraja.play.OpenLr2Comparison")
+    mainClass.set("bms.player.beatoraja.play.judge.OpenLr2Comparison")
     systemProperty("java.awt.headless", "true")
     val output = layout.buildDirectory.dir("openlr2-compare").get().asFile
     args(output.resolve("openlr2-oracle").path, output.resolve("cases").path,
@@ -582,7 +582,7 @@ tasks.register<JavaExec>("exportNanasi1552Fixtures") {
     description = "Export Nanasi 1.552 BMS charts, WAV cues and fixed input vectors."
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("bms.player.beatoraja.play.Nanasi1552ComparisonTest")
+    mainClass.set("bms.player.beatoraja.play.judge.Nanasi1552ComparisonTest")
     args("--export", layout.buildDirectory.dir("nanasi-1552").get().asFile.absolutePath)
 }
 tasks.register<JavaExec>("exportJudgeSweepFixtures") {
@@ -590,7 +590,7 @@ tasks.register<JavaExec>("exportJudgeSweepFixtures") {
     description = "Export charts and an input tool that measure the judge windows of other players."
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("bms.player.beatoraja.play.JudgeSweepTest")
+    mainClass.set("bms.player.beatoraja.play.judge.JudgeSweepTest")
     workingDir(projectDir)
     args("--export", layout.buildDirectory.dir("judge-sweep").get().asFile.absolutePath)
 }

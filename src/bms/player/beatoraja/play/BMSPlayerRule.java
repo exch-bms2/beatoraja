@@ -6,6 +6,10 @@ import bms.model.MineNote;
 import bms.model.Mode;
 import bms.model.NormalNote;
 import bms.player.beatoraja.BMSPlayerMode;
+import bms.player.beatoraja.play.judge.GaugeProperty;
+import bms.player.beatoraja.play.judge.GrooveGauge;
+import bms.player.beatoraja.play.judge.JudgeProperty;
+import bms.player.beatoraja.play.judge.LunaticRave2NoteTimes;
 
 /**
  * プレイヤールール
@@ -45,7 +49,7 @@ public enum BMSPlayerRule {
         }
     }
 
-    static BMSPlayerRule select(BMSPlayerRule requested, BMSModel model, Mode originalMode,
+    public static BMSPlayerRule select(BMSPlayerRule requested, BMSModel model, Mode originalMode,
                                 BMSPlayerMode playMode, boolean course, int gauge, ChartParameters chart) {
         if (requested == LunaticRave2 && originalMode == model.getMode() && LunaticRave2.supports(originalMode)
                 && playMode != null && playMode.mode == BMSPlayerMode.Mode.PLAY && !course && chart != null

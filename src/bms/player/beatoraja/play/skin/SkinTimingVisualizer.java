@@ -12,7 +12,7 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.BMSPlayerRule;
-import bms.player.beatoraja.play.JudgeProperty;
+import bms.player.beatoraja.play.judge.JudgeProperty;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 
 /**

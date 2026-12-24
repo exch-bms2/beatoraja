@@ -1,6 +1,9 @@
 package bms.player.beatoraja.play;
 
 import bms.model.*;
+import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
+import bms.player.beatoraja.play.judge.KeyboardJudgeCompatibilityTest;
+import bms.player.beatoraja.play.judge.SecondaryJudgingGroup;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
 import bms.player.beatoraja.result.MusicResult;
@@ -32,7 +35,7 @@ public final class PrimaryZeroJudgmentTest {
         fixture.resource.setUpdateScore(true);
         fixture.resource.setPrimaryScoringSelection(new PrimaryScoringSelection(SecondaryScoringRule.PULSUS, SecondaryScoringRule.PULSUS, ""));
         check(player.createScoreData() == null, "No-input behavior remains unchanged when neither rule has judgments");
-        var group = SecondaryJudgingGroup.create(player, model, fixture.resource, 4_000_000);
+        var group = SecondaryJudgingGroup.create(player, model, fixture.resource, 4_000_000, fixture.playerConfig.getGauge());
         fixture.input.setKeyState(6, true, 2_205_000); fixture.judge.update(2_205_001, group);
         var judgment = group.finish(true).stream().filter(result -> result.rule() == SecondaryScoringRule.BEATORAJA).findFirst().orElseThrow().judgment();
         check(fixture.judge.getJudgeCount(0) + fixture.judge.getJudgeCount(1) + fixture.judge.getJudgeCount(2) + fixture.judge.getJudgeCount(3) == 0,
