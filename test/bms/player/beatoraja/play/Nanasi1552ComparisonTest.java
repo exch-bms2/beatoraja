@@ -230,7 +230,7 @@ public final class Nanasi1552ComparisonTest {
         System.out.println("Exported Nanasi fixtures: " + directory.toAbsolutePath());
     }
 
-    private static byte[] tone(int frequency, int durationMs) {
+    static byte[] tone(int frequency, int durationMs) {
         int rate = 44_100;
         int samples = rate * durationMs / 1_000;
         var wav = ByteBuffer.allocate(44 + samples * 2).order(ByteOrder.LITTLE_ENDIAN);

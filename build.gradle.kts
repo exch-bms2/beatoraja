@@ -398,6 +398,8 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.play.SecondaryJudgingTest",
     "bms.player.beatoraja.play.PulsusComparisonTest",
     "bms.player.beatoraja.play.Nanasi1552ComparisonTest",
+    "bms.player.beatoraja.play.ScrollJudgeEngineTest",
+    "bms.player.beatoraja.play.JudgeSweepTest",
     "bms.player.beatoraja.LunaticRave2ScoreDatabaseTest",
     "bms.player.beatoraja.input.keyboard.KeyboardEventQueueTest",
     "bms.player.beatoraja.input.keyboard.KeyboardTimingTraceTest",
@@ -514,6 +516,9 @@ val regressionTasks = regressionClasses.map { className ->
         if (className.endsWith(".Nanasi1552ComparisonTest")) {
             providers.gradleProperty("nanasi1552Observations").orNull?.let { args("--observations", it) }
         }
+        if (className.endsWith(".JudgeSweepTest")) {
+            providers.gradleProperty("judgeSweepObservations").orNull?.let { args("--observations", it) }
+        }
     }
 }
 // Opt-in: requires a prepared installation with a supported parser.
@@ -569,6 +574,15 @@ tasks.register<JavaExec>("exportNanasi1552Fixtures") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("bms.player.beatoraja.play.Nanasi1552ComparisonTest")
     args("--export", layout.buildDirectory.dir("nanasi-1552").get().asFile.absolutePath)
+}
+tasks.register<JavaExec>("exportJudgeSweepFixtures") {
+    group = "verification"
+    description = "Export charts and an input tool that measure the judge windows of other players."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.play.JudgeSweepTest")
+    workingDir(projectDir)
+    args("--export", layout.buildDirectory.dir("judge-sweep").get().asFile.absolutePath)
 }
 tasks.register<JavaExec>("tableEditorWindowTest") {
     group = "verification"
