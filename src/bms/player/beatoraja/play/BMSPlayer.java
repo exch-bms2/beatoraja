@@ -578,7 +578,7 @@ public class BMSPlayer extends MainState implements JudgeHost {
 			
 			// BATTLE は 1P と 2P の両方が落ちたら閉店する。片方だけ落ちたらそのまま続ける
 			final boolean battleFailed = updateBattleGauge(ptime);
-			if (updateGaugeAutoShift(p.gauge, resource.getScoringConfig(), gaugeFailed) && battleFailed) {
+			if (GaugeAutoShift.update(p.gauge, resource.getScoringConfig(), gaugeFailed) && battleFailed) {
 				state = STATE_FAILED;
 				playTimeTracker.stop(micronow, timer.getNowMicroTime(TIMER_PLAY));
 				timer.setTimerOn(TIMER_FAILED);
@@ -1052,28 +1052,6 @@ public class BMSPlayer extends MainState implements JudgeHost {
 	 */
 	private boolean updateBattleGauge(long ptime) {
 		return battle2P == null || battle2P.update(ptime, timer);
-	}
-
-	static boolean updateGaugeAutoShift(AbstractGrooveGauge gauge, PlayerConfig config, boolean failureForClosure) {
-		if (gauge instanceof AngolmoisGrooveGauge) return failureForClosure;
-		final int autoShift = config.getGaugeAutoShift();
-		switch (autoShift) {
-			case PlayerConfig.GAUGEAUTOSHIFT_NONE:
-				return failureForClosure;
-			case PlayerConfig.GAUGEAUTOSHIFT_SURVIVAL_TO_GROOVE:
-				if (!gauge.isCourseGauge() && gauge.isFailed()) {
-					gauge.setType(GrooveGauge.NORMAL);
-				}
-				break;
-			case PlayerConfig.GAUGEAUTOSHIFT_BESTCLEAR:
-			case PlayerConfig.GAUGEAUTOSHIFT_SELECT_TO_UNDER:
-				gauge.selectAutoShiftGauge(config.getGauge(), config.getBottomShiftableGauge(),
-						autoShift == PlayerConfig.GAUGEAUTOSHIFT_BESTCLEAR);
-				break;
-			default:
-				break;
-		}
-		return false;
 	}
 
 	public void stopPlay() {

@@ -122,7 +122,7 @@ final class SecondaryJudging implements SecondaryJudgingGroup.Run {
 			} else if (judge instanceof JudgeManager timing) {
 				timing.processCapturedInput(nowUs, batch, legacyKeys, legacyTimes, legacyPressed, legacySize);
 			}
-			if (BMSPlayer.updateGaugeAutoShift(gauge, config, gauge.isFailed())) {
+			if (GaugeAutoShift.update(gauge, config, gauge.isFailed())) {
 				outcome = Outcome.FAILED;
 			} else if (nowUs >= endUs) {
 				outcome = Outcome.FINISHED;

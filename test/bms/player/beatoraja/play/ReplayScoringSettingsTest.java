@@ -142,7 +142,7 @@ public final class ReplayScoringSettingsTest {
             if (time == 2_510_000) fixture.input.setKeyState(7, true, time);
             if (time == 2_600_000) fixture.input.setKeyState(7, false, time);
             fixture.judge.update(time + 1, group);
-            BMSPlayer.updateGaugeAutoShift(fixture.gauge, fixture.resource.getScoringConfig(), fixture.gauge.isFailed());
+            GaugeAutoShift.update(fixture.gauge, fixture.resource.getScoringConfig(), fixture.gauge.isFailed());
             for (var judge : new AbstractJudgeManager[]{fixture.judge, other}) {
                 values.add(judge.getScoreData().getRuleScore());
                 for (int j = 0; j < 6; j++) { values.add(judge.getJudgeCount(j, true)); values.add(judge.getJudgeCount(j, false)); }

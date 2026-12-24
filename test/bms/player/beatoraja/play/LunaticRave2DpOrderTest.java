@@ -60,7 +60,7 @@ public final class LunaticRave2DpOrderTest {
         nextTick.input.setKeyState(RIGHT, true, TICK + 1_000);
         nextTick.judge.update(TICK + 1_000);
         check(nextTick.gauge.getValue() == 1 && nextTick.judge.getJudgeCount(0) == 0
-                        && BMSPlayer.updateGaugeAutoShift(nextTick.gauge, nextTick.playerConfig, true),
+                        && GaugeAutoShift.update(nextTick.gauge, nextTick.playerConfig, true),
                 "a later tick cannot score after failure, even in the same FIFO drain");
 
         var exactFloor = fixture(LunaticRave2, HARD, 12);
@@ -127,7 +127,7 @@ public final class LunaticRave2DpOrderTest {
             check(f.gauge.getValue() == 1 && f.gauge.isFailed()
                             && f.judge.playEnd(2_127, 2_126) == PLAYING,
                     "HARD dies without closing the DP judge in auto shift mode " + option);
-            check(!BMSPlayer.updateGaugeAutoShift(f.gauge, f.playerConfig, false),
+            check(!GaugeAutoShift.update(f.gauge, f.playerConfig, false),
                     "auto shift keeps playing in mode " + option);
             int expected = switch (option) {
                 case GAUGEAUTOSHIFT_CONTINUE -> HARD;

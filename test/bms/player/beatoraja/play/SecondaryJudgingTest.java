@@ -142,7 +142,7 @@ public final class SecondaryJudgingTest {
     }
 
     private static void checkShift(Fixture primary, AbstractGrooveGauge gauge, int expected) {
-        check(!BMSPlayer.updateGaugeAutoShift(gauge, primary.playerConfig, gauge.isFailed())
+        check(!GaugeAutoShift.update(gauge, primary.playerConfig, gauge.isFailed())
                         && gauge.getType() == expected, "auto shift should select gauge type " + expected);
     }
 
@@ -163,7 +163,7 @@ public final class SecondaryJudgingTest {
             check(((BMSPlayer) baseline.player).getState() == ((BMSPlayer) primary.player).getState(), "secondary altered primary state");
             if (lr2Running) {
                 drive(lr2, null, tick);
-                lr2Running = !BMSPlayer.updateGaugeAutoShift(lr2.gauge, lr2.playerConfig, lr2.gauge.isFailed());
+                lr2Running = !GaugeAutoShift.update(lr2.gauge, lr2.playerConfig, lr2.gauge.isFailed());
             }
         }
         var result = secondary.finish();
