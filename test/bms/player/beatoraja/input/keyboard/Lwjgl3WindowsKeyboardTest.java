@@ -12,8 +12,10 @@ import bms.player.beatoraja.PlayModeConfig.KeyboardConfig;
 import bms.player.beatoraja.PlayModeConfig.ControllerConfig;
 import bms.player.beatoraja.PlayModeConfig.MidiConfig;
 import bms.player.beatoraja.score.ReplayData;
+import bms.player.beatoraja.PlayModeConfig;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.config.KeyConfiguration;
+import bms.player.beatoraja.config.KeyConfigurationTestSupport;
 import bms.player.beatoraja.MainStateType;
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.Input.Keys;
@@ -66,11 +68,9 @@ public final class Lwjgl3WindowsKeyboardTest {
         source.update();
         var screen = KeyboardQueueTestSupport.allocate(KeyConfiguration.class);
         var player = new PlayerConfig();
-        KeyboardQueueTestSupport.set(screen, KeyConfiguration.class, "config", player);
+        KeyConfigurationTestSupport.edit(screen, player,
+                new PlayModeConfig(config, new ControllerConfig[0], new MidiConfig(Mode.BEAT_7K, false)), 1);
         KeyboardQueueTestSupport.set(screen, KeyConfiguration.class, "keyboard", keyboard);
-        KeyboardQueueTestSupport.set(screen, KeyConfiguration.class, "keyboardConfig", config);
-        KeyboardQueueTestSupport.set(screen, KeyConfiguration.class, "controllerConfigs", new ControllerConfig[0]);
-        KeyboardQueueTestSupport.set(screen, KeyConfiguration.class, "midiconfig", new MidiConfig(Mode.BEAT_7K, false));
         var assign = KeyConfiguration.class.getDeclaredMethod("setKeyboardKeyAssign", int.class);
         assign.setAccessible(true);
 

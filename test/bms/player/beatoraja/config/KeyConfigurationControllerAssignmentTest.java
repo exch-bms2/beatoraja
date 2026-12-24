@@ -37,17 +37,17 @@ public final class KeyConfigurationControllerAssignmentTest {
         second.setKeyAssign(new int[]{9});
         var slots = new ControllerConfig[]{first, second};
 
-        check(KeyConfiguration.assignController(slots, 0, "Other device", 30,
+        check(KeyAssignments.assignController(slots, 0, "Other device", 30,
                 ignored -> { throw new AssertionError("An unselected device must not clear a binding"); }) == -1,
                 "Unselected device keeps assignment pending");
         check(first.getKeyAssign()[0] == 7 && second.getKeyAssign()[0] == 9, "Existing bindings stay intact");
-        check(KeyConfiguration.assignController(slots, 0, "Controller-2", 39,
+        check(KeyAssignments.assignController(slots, 0, "Controller-2", 39,
                 index -> { first.getKeyAssign()[index] = -1; second.getKeyAssign()[index] = -1; }) == 1,
                 "A selected device can bind after rejection; keep the disambiguated name");
-        check(KeyConfiguration.assignController(slots, -1, "Controller-2", 2, ignored -> {}) == 1, "START");
-        check(KeyConfiguration.assignController(slots, -2, "Controller-2", 3, ignored -> {}) == 1, "SELECT");
+        check(KeyAssignments.assignController(slots, -1, "Controller-2", 2, ignored -> {}) == 1, "START");
+        check(KeyAssignments.assignController(slots, -2, "Controller-2", 3, ignored -> {}) == 1, "SELECT");
         var json = new Json();
-        KeyConfiguration.selectController(slots, 1, "New device");
+        KeyAssignments.selectController(slots, 1, "New device");
         check("Controller".equals(first.getName()) && "New device".equals(second.getName()),
                 "Selection changes only the requested slot");
         var reloaded = json.fromJson(ControllerConfig.class, json.toJson(second));
@@ -59,37 +59,36 @@ public final class KeyConfigurationControllerAssignmentTest {
         var player = new PlayerConfig();
         var layout = player.getPlayInputConfig(Mode.BEAT_7K, PlaySide.P1).getKeyboardConfig();
         for (int target : new int[]{0, -1, -2}) {
-            check(KeyConfiguration.keyboardAssignmentRejection(player, layout, target, Keys.NUM_2) == null,
+            check(KeyAssignments.rejection(player, layout, target, Keys.NUM_2) == null,
                     "Numeric select shortcut can be reused in play for lanes, START and SELECT");
-            check(KeyConfiguration.keyboardAssignmentRejection(player, layout, target, Keys.F1) != null,
+            check(KeyAssignments.rejection(player, layout, target, Keys.F1) != null,
                     "An active global shortcut conflicts with every target");
-            check(KeyConfiguration.keyboardAssignmentRejection(player, layout, target, Keys.ESCAPE) != null,
+            check(KeyAssignments.rejection(player, layout, target, Keys.ESCAPE) != null,
                     "Fixed recovery control remains reserved");
         }
         check(player.setShortcutBinding(KeyboardShortcut.SHOW_FPS, KeyboardShortcut.DISABLED), "Disable F1");
         for (int target : new int[]{0, -1, -2})
-            check(KeyConfiguration.keyboardAssignmentRejection(player, layout, target, Keys.F1) == null,
+            check(KeyAssignments.rejection(player, layout, target, Keys.F1) == null,
                     "Released function key can be assigned to any target");
         check(player.setShortcutBinding(KeyboardShortcut.SHOW_FPS, Keys.A), "Remap global shortcut");
-        check(KeyConfiguration.keyboardAssignmentRejection(player, layout, -1, Keys.A).contains("shortcut"),
+        check(KeyAssignments.rejection(player, layout, -1, Keys.A).contains("shortcut"),
                 "New shortcut binding is checked, not only default function keys");
         check(player.setShortcutBinding(KeyboardShortcut.SHOW_FPS,
                 KeyboardShortcut.chord(Keys.A, KeyboardShortcut.MASK_CTRL)), "Modified shortcut");
-        check(KeyConfiguration.keyboardAssignmentRejection(player, layout, -2, Keys.A) != null,
+        check(KeyAssignments.rejection(player, layout, -2, Keys.A) != null,
                 "A modifier chord also conflicts with the underlying gameplay key");
         check(!player.setShortcutBinding(KeyboardShortcut.SHOW_FPS, Keys.NUM_2),
                 "Existing validation disallows global shortcuts on numeric gameplay keys");
         check(player.setShortcutBinding(KeyboardShortcut.SHOW_FPS, Keys.A), "Restore remapped global shortcut");
         layout.setStart(Keys.NUM_2);
-        check(KeyConfiguration.keyboardAssignmentRejection(player, layout, -1, Keys.NUM_2) == null
-                && KeyConfiguration.keyboardAssignmentRejection(player, layout, -2, Keys.NUM_2) != null
-                && KeyConfiguration.keyboardAssignmentRejection(player, layout, 0, Keys.NUM_2) != null,
+        check(KeyAssignments.rejection(player, layout, -1, Keys.NUM_2) == null
+                && KeyAssignments.rejection(player, layout, -2, Keys.NUM_2) != null
+                && KeyAssignments.rejection(player, layout, 0, Keys.NUM_2) != null,
                 "Numeric START does not conflict with itself, but cannot overlap SELECT or a lane");
         var input = KeyboardQueueTestSupport.input(layout);
         var keyboard = input.getKeyBoardInputProcesseor();
         var view = new KeyConfiguration(KeyboardQueueTestSupport.allocate(MainController.class));
-        KeyboardQueueTestSupport.set(view, KeyConfiguration.class, "config", player);
-        KeyboardQueueTestSupport.set(view, KeyConfiguration.class, "keyboardConfig", layout);
+        KeyConfigurationTestSupport.edit(view, player, player.getPlayInputConfig(Mode.BEAT_7K, PlaySide.P1), 1);
         KeyboardQueueTestSupport.set(view, KeyConfiguration.class, "keyboard", keyboard);
         var assign = KeyConfiguration.class.getDeclaredMethod("setKeyboardKeyAssign", int.class);
         assign.setAccessible(true);
@@ -131,8 +130,7 @@ public final class KeyConfigurationControllerAssignmentTest {
             }
         };
         KeyboardQueueTestSupport.set(view, KeyConfiguration.class, "input", input);
-        KeyboardQueueTestSupport.set(view, KeyConfiguration.class, "config", player);
-        KeyboardQueueTestSupport.set(view, KeyConfiguration.class, "pc", bindings);
+        KeyConfigurationTestSupport.edit(view, player, bindings, 1);
         // No GL or skin: any attempt to continue rendering after the transition fails.
         view.render();
         check(transitions[0] == 1, "Esc exits KeyConfig, independent sides=" + independentSides);

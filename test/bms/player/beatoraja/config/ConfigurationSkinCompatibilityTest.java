@@ -347,7 +347,7 @@ public final class ConfigurationSkinCompatibilityTest {
             eq(KeyConfiguration.lr2ButtonRow(row[0], row[1] != 0, row[2]), row[3],
                     "LR2 button " + row[2] + " in mode " + row[0] + (row[1] != 0 ? " 2P" : ""));
         }
-        var keys = (String[][]) staticField(KeyConfiguration.class, "KEYS");
+        var keys = (String[][]) staticField(KeyModes.class, "KEYS");
         eq(keys[4][KeyConfiguration.lr2ButtonRow(4, false, 130)], "2P-F-SCR", "14K 2P SC LEFT label");
         eq(keys[3][KeyConfiguration.lr2ButtonRow(3, false, 125)], "2P-5 KEY", "10K 2P KEY5 label");
         eq(keys[0][KeyConfiguration.lr2ButtonRow(0, false, 111)], "R-SCR", "5K SC RIGHT label");
@@ -390,7 +390,7 @@ public final class ConfigurationSkinCompatibilityTest {
         eq((int) field(view, "cursorpos"), 0, "target by name");
 
         // Slots: #0 keyboard, #1 controller 1, #2 controller 2 (DP), #3 MIDI, #4- unused.
-        var keyboard = (PlayModeConfig.KeyboardConfig) field(view, "keyboardConfig");
+        var keyboard = ((KeyAssignments) field(view, "assignments")).getKeyboard();
         eq(StringPropertyFactory.getStringProperty(40).get(view),
                 com.badlogic.gdx.Input.Keys.toString(keyboard.getKeyAssign()[0]), "keyboard slot text");
         eq(StringPropertyFactory.getStringProperty(44).get(view), "", "unused slot text");
@@ -424,8 +424,8 @@ public final class ConfigurationSkinCompatibilityTest {
         var configs = new PlayModeConfig.ControllerConfig[]{new PlayModeConfig.ControllerConfig(), new PlayModeConfig.ControllerConfig()};
         configs[0].setName("A"); configs[1].setName("B");
         configs[0].setKeyAssign(new int[]{-1}); configs[1].setKeyAssign(new int[]{-1});
-        eq(KeyConfiguration.assignController(configs, 0, "A", 3, i -> {}, 1), -1, "wrong controller for slot");
-        eq(KeyConfiguration.assignController(configs, 0, "B", 3, i -> {}, 1), 1, "controller for slot");
+        eq(KeyAssignments.assignController(configs, 0, "A", 3, i -> {}, 1), -1, "wrong controller for slot");
+        eq(KeyAssignments.assignController(configs, 0, "B", 3, i -> {}, 1), 1, "controller for slot");
         eq(configs[1].getKeyAssign()[0], 3, "slot assignment");
 
         // LR2 pages: 9 KEYS and 5 KEYS, and skipping 24 KEYS modes for LR2 skins.
@@ -467,7 +467,7 @@ public final class ConfigurationSkinCompatibilityTest {
                         : method.getReturnType() == float.class ? 0f : null);
         try {
             var input = bms.player.beatoraja.input.KeyboardQueueTestSupport.input(
-                    (PlayModeConfig.KeyboardConfig) field(view, "keyboardConfig"));
+                    ((KeyAssignments) field(view, "assignments")).getKeyboard());
             set(view, KeyConfiguration.class, "keyboard", field(input, "kbinput"));
             verifyShortcutEditorEvents(view);
         } finally {
@@ -676,7 +676,7 @@ public final class ConfigurationSkinCompatibilityTest {
 
         invoke(view, "setMode", new Class<?>[]{int.class}, 1); // 7 KEYS
         set(view, KeyConfiguration.class, "cursorpos", 0);
-        var keyboard = (PlayModeConfig.KeyboardConfig) field(view, "keyboardConfig");
+        var keyboard = ((KeyAssignments) field(view, "assignments")).getKeyboard();
         eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_KEY1_KEYBOARD + 2).get(view),
                 com.badlogic.gdx.Input.Keys.toString(keyboard.getKeyAssign()[2]), "key 3 keyboard");
         eq(StringPropertyFactory.getStringProperty("keyconfig_key3_keyboard").get(view),
@@ -716,7 +716,7 @@ public final class ConfigurationSkinCompatibilityTest {
         check(BooleanPropertyFactory.getBooleanProperty("keyconfig_row1_selected").get(view), "row 1 selected");
         eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_ROW1_LABEL + 7).get(view), "F-SCR", "row 8 label");
         eq(StringPropertyFactory.getStringProperty("keyconfig_row8_label").get(view), "F-SCR", "row label by name");
-        var keyboard = (PlayModeConfig.KeyboardConfig) field(view, "keyboardConfig");
+        var keyboard = ((KeyAssignments) field(view, "assignments")).getKeyboard();
         eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_ROW1_KEYBOARD + 2).get(view),
                 com.badlogic.gdx.Input.Keys.toString(keyboard.getKeyAssign()[2]), "row 3 keyboard");
         eq(StringPropertyFactory.getStringProperty("keyconfig_row3_controller2").get(view), "", "no controller 2 in SP");
@@ -744,7 +744,7 @@ public final class ConfigurationSkinCompatibilityTest {
         set(view, KeyConfiguration.class, "scrollpos", 0);
         for (int i = 0; i < 20; i++) EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_CURSOR).exec(view, 1, 0);
         check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_ROW1_SELECTED + 15).get(view), "cursor on last line");
-        var keys = (String[][]) staticField(KeyConfiguration.class, "KEYS");
+        var keys = (String[][]) staticField(KeyModes.class, "KEYS");
         eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_ROW1_LABEL).get(view), keys[6][5], "list scrolled");
         EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_CURSOR).exec(view, -1, 0);
         EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_CURSOR).exec(view, -1, 0);
@@ -813,7 +813,7 @@ public final class ConfigurationSkinCompatibilityTest {
         for (int i = 1; i <= shapes.length(); i++) {
             imageActs.put(shapes.get(i).get("id").tojstring(), shapes.get(i).get("act").optint(0));
         }
-        var keys = (String[][]) staticField(KeyConfiguration.class, "KEYS");
+        var keys = (String[][]) staticField(KeyModes.class, "KEYS");
         for (int mode = 0; mode < keys.length; mode++) {
             int modeOption = SkinProperty.OPTION_KEYCONFIG_MODE_5KEYS + mode;
             var rows = new java.util.TreeSet<Integer>();
