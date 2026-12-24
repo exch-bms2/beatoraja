@@ -31,7 +31,8 @@ class select.BarSorter select.DifficultyFilter select.ModeFilter skin.SkinType
 class play.BMSPlayerRule play.BMSPlayerRuleSet play.JudgeAlgorithm play.JudgeProperty play.LaneProperty play.NoteVisibility
 class play.SecondaryScoringRule play.ChartScoringPlan
 class play.AbstractGrooveGauge play.GrooveGauge play.GaugeProperty play.GaugeConditions
-class play.AngolmoisChart play.AngolmoisEngine play.AngolmoisGrooveGauge
+class play.AngolmoisChart play.AngolmoisEngine play.AngolmoisGrooveGauge play.BmsSourceLines
+class play.ScrollJudgeChart play.ScrollJudgeEngine
 class play.LunaticRave2GrooveGauge play.LunaticRave2NoteTimes play.LunaticRave2Rules
 class play.PulsusGrooveGauge play.PulsusNoteRules
 
