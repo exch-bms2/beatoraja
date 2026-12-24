@@ -113,12 +113,8 @@ public final class SelectExceptionSafetyTest {
 			config.setRandom(3);
 			config.setLnmode(1);
 			var resource = new PlayerResource(null, new Config(), config);
-			var selector = KeyboardQueueTestSupport.allocate(MusicSelector.class);
-			set(selector, MainState.class, "resource", resource);
-			set(selector, MusicSelector.class, "config", config);
-			var read = MusicSelector.class.getDeclaredMethod("_readCourse", BMSPlayerMode.class, GradeBar.class);
-			read.setAccessible(true);
-			check(Boolean.FALSE.equals(read.invoke(selector, BMSPlayerMode.PLAY, new GradeBar(course))),
+			var starter = new PlayStarter(null, resource, config, null, null, () -> PlaySide.P1);
+			check(!starter.loadCourse(BMSPlayerMode.PLAY, new GradeBar(course)),
 					"Failed first load stays in selection");
 			check(config.getRandom() == 3 && config.getLnmode() == 1, "Failed course restores options");
 			check(resource.getCourseBMSModels() == null && course.getSong()[0] == song, "Failed course keeps the original list");

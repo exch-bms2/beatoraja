@@ -7,9 +7,7 @@ import static bms.player.beatoraja.input.keyboard.KeyboardShortcut.MASK_CTRL;
 import java.nio.file.*;
 import java.util.logging.Logger;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.*;
 
 import bms.player.beatoraja.pattern.KeyModeConvert;
@@ -29,7 +27,6 @@ import bms.player.beatoraja.input.keyboard.ControlKeys;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.score.PlayerData;
 import bms.player.beatoraja.score.PlayerInformation;
-import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.RivalDataAccessor;
 import bms.player.beatoraja.score.ScoreDataCache;
 import bms.player.beatoraja.score.ScoreDataProperty;
@@ -94,15 +91,15 @@ public class MusicSelector extends MainState {
 	
 	private final SelectedRanking ranking = new SelectedRanking(main, resource.getPlayerConfig(), timer);
 
+	private final PlayStarter playStarter = new PlayStarter(main, resource, resource.getPlayerConfig(), manager, ranking,
+			this::getSelectedPlaySide);
+
 	private PlayerInformation rival;
 	
 	private int panelstate;
 	private int clickPanel;
 
 	private BMSPlayerMode play = null;
-
-	private SongData playedsong = null;
-	private CourseData playedcourse = null;
 
 	private PixmapResourcePool banners;
 
@@ -236,18 +233,7 @@ public class MusicSelector extends MainState {
 		if (playerdata != null) {
 			resource.setPlayerData(playerdata);
 		}
-		if (playedsong != null) {
-			config.refreshChartScoringPlan(playedsong.getSha256());
-			scorecache.update(playedsong, config.getLnmode());
-			playedsong = null;
-		}
-		if (playedcourse != null) {
-			for (SongData sd : playedcourse.getSong()) {
-				config.refreshChartScoringPlan(sd.getSha256());
-				scorecache.update(sd, config.getLnmode());
-			}
-			playedcourse = null;
-		}
+		playStarter.refreshPlayedScores(scorecache);
 
 		// Building the initial bars may fire callbacks before the screen is ready.
 		preview = null;
@@ -323,39 +309,10 @@ public class MusicSelector extends MainState {
 		ranking.update(current, play != null, () -> getScoreDataProperty().getScoreData());
 
 		if (play != null) {
-			if (current instanceof SongBar) {
-				SongData song = ((SongBar) current).getSongData();
-				if (((SongBar) current).existsSong()) {
-					readChart(song, current);					
-				} else {
-					execute(MusicSelectCommand.DOWNLOAD_SONG);
-				}
-			} else if (current instanceof ExecutableBar) {
-				readChart(((ExecutableBar) current).getSongData(), current);					
-			}else if (current instanceof GradeBar) {
-				if (play.mode == BMSPlayerMode.Mode.PRACTICE) {
-					play = BMSPlayerMode.PLAY;
-				}
-				readCourse(play);
-			} else if (current instanceof RandomCourseBar) {
-				if (play.mode == BMSPlayerMode.Mode.PRACTICE) {
-					play = BMSPlayerMode.PLAY;
-				}
-				readRandomCourse(play);
-			} else if (current instanceof DirectoryBar) {
-				if(play.mode == BMSPlayerMode.Mode.AUTOPLAY) {
-					final Path[] paths = Stream.of(((DirectoryBar) current).getChildren())
-						.filter(bar -> (bar instanceof SongBar && ((SongBar) bar).getSongData() != null && ((SongBar) bar).getSongData().getPath() != null))
-						.map(bar -> Paths.get(((SongBar) bar).getSongData().getPath())).toArray(Path[]::new);
-					if(paths.length > 0) {
-						resource.clear();
-						resource.setPlaySide(getSelectedPlaySide());
-						resource.setAutoPlaySongs(paths, false);
-						if(resource.nextSong()) {
-							main.changeState(MainStateType.DECIDE);
-						}
-					}
-				}
+			if (current instanceof SongBar song && !song.existsSong()) {
+				execute(MusicSelectCommand.DOWNLOAD_SONG);
+			} else {
+				playStarter.start(current, play);
 			}
 			play = null;
 		}
@@ -453,202 +410,6 @@ public class MusicSelector extends MainState {
 
 	public void execute(MusicSelectCommand command) {
 		command.function.accept(this);
-	}
-
-	private void readChart(SongData song, Bar current) {
-		resource.clear();
-		resource.setPlaySide(getSelectedPlaySide());
-		if (resource.setBMSFile(Paths.get(song.getPath()), play)) {
-			// TODO 表名、フォルダ名をPlayerResource上でも重複実施している
-			final Queue<DirectoryBar> dir = manager.getDirectory();
-			if(dir.size > 0 && !(dir.last() instanceof SameFolderBar)) {
-				Array<String> urls = new Array<String>(resource.getConfig().getTableURL());
-
-				boolean isdtable = false;
-				for (DirectoryBar bar : dir) {
-					if (bar instanceof TableBar) {
-						String currenturl = ((TableBar) bar).getUrl();
-						if (currenturl != null && urls.contains(currenturl, false)) {
-							isdtable = true;
-							resource.setTablename(bar.getTitle());
-						}
-					}
-					if (bar instanceof HashBar && isdtable) {
-						resource.setTablelevel(bar.getTitle());
-						break;
-					}
-				}
-			}
-			
-			ranking.prepare(song);
-			resource.setRankingData(ranking.get());
-			ScoreData rival = current.getRivalScore();
-			resource.setRivalScoreData(rival);
-			ReplayData chartOption = null;
-			ReplayData replay;
-			switch(ChartReplicationMode.get(config.getChartReplicationMode())) {
-			// TODO 通常オプションもここに入れて渡す？
-				case NONE -> {}
-				case RIVALCHART -> {
-					if(rival != null) {
-						chartOption = new ReplayData();
-						chartOption.randomoption = rival.getOption() % 10;
-						chartOption.randomoption2 = (rival.getOption() / 10) % 10;
-						chartOption.doubleoption = rival.getOption() / 100;
-						chartOption.randomoptionseed = rival.getSeed() % (65536 * 256);
-						chartOption.randomoption2seed = rival.getSeed() / (65536 * 256);
-	//					chartOption.rand = rival.getRandom();
-					}
-				}
-				case RIVALOPTION -> {
-					if(rival != null) {
-						chartOption = new ReplayData();
-						chartOption.randomoption = rival.getOption() % 10;
-						chartOption.randomoption2 = (rival.getOption() / 10) % 10;
-						chartOption.doubleoption = rival.getOption() / 100;
-					}
-				}
-				case REPLAYCHART -> {
-					replay = main.getPlayDataAccessor().readReplayData(resource.getBMSModel(), config.getLnmode(), play.id);
-					if (replay != null) {
-						chartOption = new ReplayData();
-						chartOption.randomoption = replay.randomoption;
-						chartOption.randomoptionseed = replay.randomoptionseed;
-						chartOption.randomLuck = replay.randomLuck;
-						chartOption.randomoption2 = replay.randomoption2;
-						chartOption.randomoption2seed = replay.randomoption2seed;
-						chartOption.doubleoption = replay.doubleoption;
-						KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.NONE).writeTo(chartOption);
-						chartOption.rand = replay.rand;
-					}
-				}
-				case REPLAYOPTION -> {
-					replay = main.getPlayDataAccessor().readReplayData(resource.getBMSModel(), config.getLnmode(), play.id);
-					if (replay != null) {
-						chartOption = new ReplayData();
-						chartOption.randomoption = replay.randomoption;
-						chartOption.randomoption2 = replay.randomoption2;
-						chartOption.doubleoption = replay.doubleoption;
-						KeyModeConvert.Setting.fromReplay(replay, KeyModeConvert.Setting.NONE).writeTo(chartOption);
-					}
-				}
-			}
-			resource.setChartOption(chartOption);
-			
-			playedsong = song;
-			main.changeState(MainStateType.DECIDE);
-		} else {
-			main.getMessageRenderer().addMessage("Failed to loading BMS : Song not found, or Song has error", 1200, Color.RED, 1);
-		}
-	}
-	
-	private void readCourse(BMSPlayerMode mode) {
-		final GradeBar gradeBar = (GradeBar) manager.getSelected();
-		if (!gradeBar.existsAllSongs()) {
-			Logger.getGlobal().info("段位の楽曲が揃っていません");
-			return;
-		}
-
-		if (!_readCourse(mode, gradeBar)) {
-			main.getMessageRenderer().addMessage("Failed to loading Course : Some of songs not found", 1200, Color.RED, 1);
-			Logger.getGlobal().info("段位の楽曲が揃っていません");
-		}
-	}
-
-	private void readRandomCourse(BMSPlayerMode mode) {
-		final RandomCourseBar randomCourseBar = (RandomCourseBar) manager.getSelected();
-		if (!randomCourseBar.existsAllSongs()) {
-			Logger.getGlobal().info("ランダムコースの楽曲が揃っていません");
-			return;
-		}
-
-		randomCourseBar.getCourseData().lotterySongDatas(main);
-		final GradeBar gradeBar = new GradeBar(randomCourseBar.getCourseData().createCourseData());
-		if (!gradeBar.existsAllSongs()) {
-			main.getMessageRenderer().addMessage("Failed to loading Random Course : Some of songs not found", 1200, Color.RED, 1);
-			Logger.getGlobal().info("ランダムコースの楽曲が揃っていません");
-			return;
-		}
-
-		if (_readCourse(mode, gradeBar)) {
-			manager.addRandomCourse(gradeBar, manager.getDirectoryString());
-			manager.updateBar();
-			manager.setSelected(gradeBar);
-		} else {
-			main.getMessageRenderer().addMessage("Failed to loading Random Course : Some of songs not found", 1200, Color.RED, 1);
-			Logger.getGlobal().info("ランダムコースの楽曲が揃っていません");
-		}
-	}
-
-	private boolean _readCourse(BMSPlayerMode mode, GradeBar gradeBar) {
-		resource.clear();
-		resource.setPlaySide(getSelectedPlaySide());
-		final SongData[] songs = gradeBar.getSongDatas();
-		final Path[] files = Stream.of(songs).map(song -> Paths.get(song.getPath())).toArray(Path[]::new);
-		if (resource.setCourseBMSFiles(files)) {
-			int random = config.getRandom(), random2 = config.getRandom2();
-			int doubleOption = config.getDoubleoption(), lnmode = config.getLnmode();
-			if (mode.mode == BMSPlayerMode.Mode.PLAY || mode.mode == BMSPlayerMode.Mode.AUTOPLAY) {
-				for (CourseData.CourseDataConstraint constraint : gradeBar.getCourseData().getConstraint()) {
-					switch (constraint) {
-						case CLASS -> {
-							config.setRandom(0);
-							config.setRandom2(0);
-							config.setDoubleoption(0);
-						}
-						case MIRROR -> {
-							if (config.getRandom() == 1) {
-								config.setRandom2(1);
-								config.setDoubleoption(1);
-							} else {
-								config.setRandom(0);
-								config.setRandom2(0);
-								config.setDoubleoption(0);
-							}
-						}
-						case RANDOM -> {
-							if (config.getRandom() > 5) {
-								config.setRandom(0);
-							}
-							if (config.getRandom2() > 5) {
-								config.setRandom2(0);
-							}
-						}
-						case LN -> config.setLnmode(0);
-						case CN -> config.setLnmode(1);
-						case HCN -> config.setLnmode(2);
-						default -> {}
-					}
-				}
-			}
-			// The first chart is decoded again with the course options. It may no longer be readable.
-			if (!resource.setBMSFile(files[0], mode)) {
-				config.setRandom(random);
-				config.setRandom2(random2);
-				config.setDoubleoption(doubleOption);
-				config.setLnmode(lnmode);
-				resource.clear();
-				return false;
-			}
-			gradeBar.getCourseData().setSong(resource.getCourseBMSModels());
-			resource.setCourseData(gradeBar.getCourseData());
-			playedcourse = gradeBar.getCourseData();
-
-			ranking.prepare(gradeBar.getCourseData());
-			
-			RankingData songrank = main.getRankingDataCache().get(songs[0], config.getLnmode());
-			if(main.getIRStatus().length > 0 && songrank == null) {
-				songrank = new RankingData();
-				main.getRankingDataCache().put(songs[0], config.getLnmode(), songrank);
-			}
-			resource.setRankingData(songrank);
-			resource.setRivalScoreData(null);
-			resource.setChartOption(null);
-
-			main.changeState(MainStateType.DECIDE);
-			return true;
-		}
-		return false;
 	}
 
 	public int getSort() {
