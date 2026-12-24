@@ -19,6 +19,7 @@ import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.result.*;
 import bms.player.beatoraja.select.BarManager;
 import bms.player.beatoraja.select.MusicSelector;
+import bms.player.beatoraja.select.MusicSelectorTestSupport;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.skin.property.*;
 import bms.player.beatoraja.skin.Skin;
@@ -83,6 +84,7 @@ public final class PropertyNullSafetyLuaApiTest {
         set(selector, MusicSelector.class, "config", f.player);
         var manager = new BarManager(selector);
         set(selector, MusicSelector.class, "manager", manager);
+        MusicSelectorTestSupport.createParts(selector);
         scan(selector); // No bars have been built yet.
         var api = api(selector);
         for (int id : new int[]{75, 76, 77, 78, 79, 105, 174, 177}) {
@@ -240,6 +242,7 @@ public final class PropertyNullSafetyLuaApiTest {
         target.setEpg(20); target.setEgr(10); target.setEgd(5); target.setEbd(3); target.setEpr(2);
         var selector = allocate(MusicSelector.class); f.initialize(selector);
         var manager = new BarManager(selector); set(selector, MusicSelector.class, "manager", manager);
+        MusicSelectorTestSupport.createParts(selector);
         var bar = new SongBar(new SongData()); bar.setRivalScore(selectedRival);
         set(manager, BarManager.class, "currentsongs", new Bar[]{bar});
         // Decide reads the selected rival; results read the played target, not the selected rival.

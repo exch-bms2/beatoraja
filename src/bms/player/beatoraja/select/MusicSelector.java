@@ -85,11 +85,6 @@ public class MusicSelector extends MainState {
 	 */
 	private final int notesGraphDuration = 350;
 	
-	private final int rankingDuration = 5000;
-	private final int rankingReloadDuration = 10 * 60 * 1000;
-	
-	private long currentRankingDuration = -1;
-
 	private SelectionGraphLoader graphLoader;
 	private boolean showNoteGraph = false;
 
@@ -97,15 +92,7 @@ public class MusicSelector extends MainState {
 	private int scoringContext;
 	private ScoreDataCache rivalcache;
 	
-	protected RankingData currentir;
-	/**
-	 * ランキング表示位置
-	 */
-	protected int rankingOffset = 0;
-	/**
-	 * スキンの一覧に一度に表示するランキングの行数。一覧がなければ0
-	 */
-	private int rankingRows;
+	private final SelectedRanking ranking = new SelectedRanking(main, resource.getPlayerConfig(), timer);
 
 	private PlayerInformation rival;
 	
@@ -281,7 +268,7 @@ public class MusicSelector extends MainState {
 		}
 
 		try (var timing = StartupDiagnostics.measure(StartupDiagnostics.Step.SELECT_SKIN_LOAD, initial)) {
-			rankingRows = 0;
+			ranking.clearRows();
 			loadSkin(SkinType.MUSIC_SELECT);
 			timing.outcome(getSkin() != null ? StartupDiagnostics.Outcome.OK : StartupDiagnostics.Outcome.FAILED);
 		}
@@ -333,34 +320,7 @@ public class MusicSelector extends MainState {
 			}
 			showNoteGraph = true;
 		}
-		// get ir ranking
-		if (currentRankingDuration != -1 && timer.getNowTime() > timer.getTimer(TIMER_SONGBAR_CHANGE) + currentRankingDuration) {
-			currentRankingDuration = -1;
-			if (current instanceof SongBar && ((SongBar) current).existsSong() && play == null) {
-				SongData song = ((SongBar) current).getSongData();
-				RankingData irc = main.getRankingDataCache().get(song, config.getLnmode());
-				if(irc == null) {
-					irc = new RankingData();
-					main.getRankingDataCache().put(song, config.getLnmode(), irc);
-				}
-				irc.load(main.getIRStatus(), main.getRivalDataAccessor(), main.getPlayerConfig().getLnmode(), song, getScoreDataProperty().getScoreData());
-	            currentir = irc;
-			}				
-			if (current instanceof GradeBar && ((GradeBar) current).existsAllSongs() && play == null) {
-				CourseData course = ((GradeBar) current).getCourseData();
-				RankingData irc = main.getRankingDataCache().get(course, config.getLnmode());
-				if(irc == null) {
-					irc = new RankingData();
-					main.getRankingDataCache().put(course, config.getLnmode(), irc);
-				}
-				irc.load(main.getIRStatus(), main.getRivalDataAccessor(), main.getPlayerConfig().getLnmode(), course, getScoreDataProperty().getScoreData());
-	            currentir = irc;
-			}				
-		}
-		final int irstate = currentir != null ? currentir.getState() : -1;
-		timer.switchTimer(TIMER_IR_CONNECT_BEGIN, irstate == RankingData.ACCESS);
-		timer.switchTimer(TIMER_IR_CONNECT_SUCCESS, irstate == RankingData.FINISH);
-		timer.switchTimer(TIMER_IR_CONNECT_FAIL, irstate == RankingData.FAIL);
+		ranking.update(current, play != null, () -> getScoreDataProperty().getScoreData());
 
 		if (play != null) {
 			if (current instanceof SongBar) {
@@ -520,11 +480,8 @@ public class MusicSelector extends MainState {
 				}
 			}
 			
-			if(main.getIRStatus().length > 0 && currentir == null) {
-				currentir = new RankingData();
-				main.getRankingDataCache().put(song, config.getLnmode(), currentir);
-			}
-			resource.setRankingData(currentir);
+			ranking.prepare(song);
+			resource.setRankingData(ranking.get());
 			ScoreData rival = current.getRivalScore();
 			resource.setRivalScoreData(rival);
 			ReplayData chartOption = null;
@@ -677,10 +634,7 @@ public class MusicSelector extends MainState {
 			resource.setCourseData(gradeBar.getCourseData());
 			playedcourse = gradeBar.getCourseData();
 
-			if(main.getIRStatus().length > 0 && currentir == null) {
-				currentir = new RankingData();
-				main.getRankingDataCache().put(gradeBar.getCourseData(), config.getLnmode(), currentir);
-			}
+			ranking.prepare(gradeBar.getCourseData());
 			
 			RankingData songrank = main.getRankingDataCache().get(songs[0], config.getLnmode());
 			if(main.getIRStatus().length > 0 && songrank == null) {
@@ -852,22 +806,7 @@ public class MusicSelector extends MainState {
 		}
 		showNoteGraph = false;
 
-		final Bar current = manager.getSelected();
-		if(main.getIRStatus().length > 0) {
-			if(current instanceof SongBar && ((SongBar) current).existsSong()) {
-				currentir = main.getRankingDataCache().get(((SongBar) current).getSongData(), config.getLnmode());
-				currentRankingDuration = (currentir != null ? Math.max(rankingReloadDuration - (System.currentTimeMillis() - currentir.getLastUpdateTime()) ,0) : 0) + rankingDuration;
-			} else if(current instanceof GradeBar && ((GradeBar) current).existsAllSongs()) {
-				currentir = main.getRankingDataCache().get(((GradeBar) current).getCourseData(), config.getLnmode());
-				currentRankingDuration = (currentir != null ? Math.max(rankingReloadDuration - (System.currentTimeMillis() - currentir.getLastUpdateTime()) ,0) : 0) + rankingDuration;
-			} else {
-				currentir = null;
-				currentRankingDuration = -1;			
-			}
-		} else {
-			currentir = null;
-			currentRankingDuration = -1;			
-		}
+		ranking.selectionChanged(manager.getSelected());
 	}
 
 	public void loadSelectedSongImages() {
@@ -933,34 +872,36 @@ public class MusicSelector extends MainState {
     }
 
 	public RankingData getCurrentRankingData() {
-		return currentir;
+		return ranking.get();
 	}
-	
+
+	/** 読み込みを待たずに、表示するランキングを決める(スキンプレビューのデモ画面用) */
+	protected final void showRanking(RankingData data) {
+		ranking.set(data);
+	}
+
 	public long getCurrentRankingDuration() {
-		return currentRankingDuration;
+		return ranking.getLoadDelay();
 	}
-	
+
 	public int getRankingOffset() {
-		return rankingOffset;
+		return ranking.getOffset();
 	}
-	
+
 	public void setRankingOffset(int offset) {
-		rankingOffset = Math.max(0, offset);
+		ranking.setOffset(offset);
 	}
 
 	public void setRankingRows(int rows) {
-		rankingRows = Math.max(1, rows);
+		ranking.setRows(rows);
 	}
 
 	public float getRankingPosition() {
-		return currentir != null ? currentir.getPosition(rankingOffset, rankingRows) : rankingOffset;
+		return ranking.getPosition();
 	}
-	
+
 	public void setRankingPosition(float value) {
-		// 一覧がないときの1は、最後の行より後を指す
-		if (value >= 0 && (rankingRows > 0 ? value <= 1 : value < 1)) {
-			rankingOffset = currentir != null ? currentir.getOffset(value, rankingRows) : 0;
-		}
+		ranking.setPosition(value);
 	}
 
 	public enum ChartReplicationMode {

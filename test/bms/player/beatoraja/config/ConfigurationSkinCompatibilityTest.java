@@ -12,6 +12,7 @@ import bms.player.beatoraja.config.skin.SkinConfigurationSkin;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.select.MusicSelector;
+import bms.player.beatoraja.select.MusicSelectorTestSupport;
 import bms.player.beatoraja.skin.json.*;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
 import bms.player.beatoraja.skin.property.*;
@@ -37,10 +38,10 @@ public final class ConfigurationSkinCompatibilityTest {
     private static void verifyScrollAndButtons(Fixture f) throws Exception {
         var view = new SkinConfiguration(f.main, f.player);
         var selector = allocate(MusicSelector.class);
-        set(selector, MusicSelector.class, "currentir", new RankingData() {
+        MusicSelectorTestSupport.showRanking(selector, new RankingData() {
             @Override public int getPlayerType(int index) { return index; }
         });
-        set(selector, MusicSelector.class, "rankingOffset", 10);
+        selector.setRankingOffset(10);
         for (int i = 0; i < 3; i++) {
             eq(IntegerPropertyFactory.getImageIndexProperty(386 + i).get(selector), 16 + i, "ranking index");
             eq(IntegerPropertyFactory.getImageIndexProperty("playertype_ranking" + (7 + i)).get(selector),

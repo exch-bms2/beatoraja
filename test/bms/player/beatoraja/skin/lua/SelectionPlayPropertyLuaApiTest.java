@@ -112,7 +112,7 @@ public final class SelectionPlayPropertyLuaApiTest {
         set(manager, BarManager.class, "currentsongs", new Bar[]{new RandomCourseBar(random)});
         verifyTitle(api, "Random course");
         var ranking = new RankingData();
-        set(selector, MusicSelector.class, "currentir", ranking);
+        MusicSelectorTestSupport.showRanking(selector, ranking);
         for (int state : new int[]{RankingData.NONE, RankingData.ACCESS, RankingData.FINISH, RankingData.FAIL}) {
             set(ranking, RankingData.class, "state", state);
             check(api.get("option").call(LuaValue.valueOf(608)).toboolean() == (state == RankingData.ACCESS), "IR busy by ID");

@@ -223,7 +223,7 @@ public final class DemoMusicSelector extends MusicSelector implements PreviewDem
 		final long sinceChange = timer.getNowTime(TIMER_SONGBAR_CHANGE);
 		final boolean access = ranking != null && sinceChange >= IR_ACCESS && sinceChange < IR_FINISH;
 		final boolean finished = ranking != null && sinceChange >= IR_FINISH;
-		currentir = finished ? ranking : null;
+		showRanking(finished ? ranking : null);
 		timer.switchTimer(TIMER_IR_CONNECT_BEGIN, access);
 		timer.switchTimer(TIMER_IR_CONNECT_SUCCESS, finished);
 		timer.switchTimer(TIMER_IR_CONNECT_FAIL, false);
@@ -232,8 +232,8 @@ public final class DemoMusicSelector extends MusicSelector implements PreviewDem
 	@Override
 	public void selectedBarMoved() {
 		timer.setTimerOn(TIMER_SONGBAR_CHANGE);
-		currentir = null;
-		rankingOffset = 0;
+		showRanking(null);
+		setRankingOffset(0);
 		final Bar current = getBarManager().getSelected();
 		resource.setSongdata(current instanceof SongBar song ? song.getSongData() : null);
 		resource.setCourseData(current instanceof GradeBar grade ? grade.getCourseData() : null);

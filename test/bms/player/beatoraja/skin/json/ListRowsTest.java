@@ -184,7 +184,7 @@ public final class ListRowsTest {
 		var result = allocate(Result.class);
 		set(result, AbstractResult.class, "oldscore", score(20));
 		var selector = selector(1);
-		set(selector, MusicSelector.class, "currentir", data);
+		MusicSelectorTestSupport.showRanking(selector, data);
 		for (MainState state : new MainState[]{result, selector}) {
 			var type = state == result ? SkinType.RESULT : SkinType.MUSIC_SELECT;
 			var skin = definition("ranking", "visibleRows:3", "name", null);
@@ -234,7 +234,7 @@ public final class ListRowsTest {
 		var result = allocate(Result.class);
 		set(result, AbstractResult.class, "ranking", data);
 		var selector = selector(1);
-		set(selector, MusicSelector.class, "currentir", data);
+		MusicSelectorTestSupport.showRanking(selector, data);
 		for (MainState state : new MainState[]{result, selector}) {
 			var value = FloatPropertyFactory.getRateProperty("ranking_position");
 			var writer = FloatPropertyFactory.getRateWriter("ranking_position");
