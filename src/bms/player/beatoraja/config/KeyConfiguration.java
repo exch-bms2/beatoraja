@@ -6,21 +6,14 @@ import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.SkinPropertyMapper;
 import bms.player.beatoraja.skin.SkinType;
-import bms.player.beatoraja.skin.text.SystemFontFactory;
 
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
-import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer.ShapeType;
-import com.badlogic.gdx.utils.GdxRuntimeException;
 
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.PlayModeConfig.*;
@@ -40,9 +33,8 @@ import bms.player.beatoraja.util.Resolution;
  */
 public class KeyConfiguration extends MainState {
 
-	// TODO スキンベースへ移行
-
-	private BitmapFont titlefont;
+	/** スキンが描かないときの文字だけの画面 */
+	private PlainKeyConfigView plainView;
 
 	private static final String[] SELECTKEY = { "7 KEYS", "9 KEYS", "14 KEYS" };
 
@@ -81,8 +73,6 @@ public class KeyConfiguration extends MainState {
 			0, KeyModes.NAMES.length, 1, KeyModes.NAMES.length + 1, 2, 3, 4, 5, KeyModes.NAMES.length + 5, 6
 	};
 	private boolean editingRightSide;
-
-	private ShapeRenderer shape;
 
 	private BMSPlayerInputProcessor input;
 	private KeyBoardInputProcesseor keyboard;
@@ -147,21 +137,7 @@ public class KeyConfiguration extends MainState {
 			this.setSkin(new KeyConfigurationSkin(header));
 		}
 
-		try {
-			// 機器名などシステムフォントにない文字は、必要になったとき代替フォントから作る。
-			// Characters the system font lacks (device names, ...) are built from the fallback fonts on demand.
-			FreeTypeFontParameter parameter = new FreeTypeFontParameter();
-			parameter.size = (int) (20 * getSkin().getScaleY());
-			titlefont = SystemFontFactory.createFont(
-					Gdx.files.internal(main.getConfig().getSystemfontpath()), parameter);
-		} catch (GdxRuntimeException e) {
-			Logger.getGlobal().severe("Font読み込み失敗");
-		}
-		if (titlefont == null) {
-			titlefont = new BitmapFont();
-		}
-
-		shape = new ShapeRenderer();
+		plainView = new PlainKeyConfigView(main.getConfig().getSystemfontpath(), getSkin());
 
 		input = main.getInputProcessor();
 		keyboard = input.getKeyBoardInputProcesseor();
@@ -337,88 +313,17 @@ public class KeyConfiguration extends MainState {
 		} else if (cursorpos - scrollpos > 24) {
 			scrollpos = cursorpos - 24;
 		}
-		if (drawsLegacyView()) {
-			drawLegacyView(keys, keysa);
+		if (drawsPlainView()) {
+			plainView.drawKeys(main.getSpriteBatch(), getSkin(), assignments, new PlainKeyConfigView.KeyList(getModeName(), keys, keysa,
+					cursorpos, scrollpos, keyinput, getMusicSelectInputName(), assignmentDevice, assignmentResult));
 		}
 	}
 
 	/**
 	 * スキンが描画オブジェクトを持たないときだけ、従来の文字だけの画面を描く。
 	 */
-	private boolean drawsLegacyView() {
+	private boolean drawsPlainView() {
 		return !(getSkin() instanceof KeyConfigurationSkin skin) || !skin.drawsKeyConfiguration();
-	}
-
-	private void drawLegacyView(String[] keys, int[] keysa) {
-		final SpriteBatch sprite = main.getSpriteBatch();
-		final float scaleX = (float) getSkin().getScaleX();
-		final float scaleY = (float) getSkin().getScaleY();
-		sprite.begin();
-		if(titlefont != null) {
-			titlefont.setColor(Color.CYAN);
-			titlefont.draw(sprite, "<-- " + KeyModes.NAMES[mode] + (editingRightSide ? " (2P)" : "") + " -->", 80 * scaleX, 650 * scaleY);
-			titlefont.setColor(Color.YELLOW);
-			titlefont.draw(sprite, "Keyboard", 180 * scaleX, 620 * scaleY);
-			titlefont.draw(sprite, "Controller1", 330 * scaleX, 620 * scaleY);
-			titlefont.draw(sprite, "MIDI", 630 * scaleX, 620 * scaleY);
-			titlefont.setColor(Color.ORANGE);
-			titlefont.draw(sprite, "Music Select Input (press [1] to change) :   ", 750 * scaleX, 620 * scaleY);
-			titlefont.draw(sprite, SELECTKEY[config.getMusicselectinput()], 780 * scaleX, 590 * scaleY);
-
-			titlefont.draw(sprite, "Controller 1 ([2] Next / [4] Select by press)", 750 * scaleX, 500 * scaleY);
-			titlefont.draw(sprite, assignments.getControllers()[0].getName(), 780 * scaleX, 470 * scaleY);
-			if (assignments.getControllers().length > 1) {
-				titlefont.setColor(Color.YELLOW);
-				titlefont.draw(sprite, "Controller2", 480 * scaleX, 620 * scaleY);
-				titlefont.setColor(Color.ORANGE);
-				titlefont.draw(sprite, "Controller 2 ([3] Next / [5] Select by press)", 750 * scaleX, 300 * scaleY);
-				titlefont.draw(sprite, assignments.getControllers()[1].getName(), 780 * scaleX, 270 * scaleY);
-			}
-
-			titlefont.draw(sprite, "[7] Restore to Default (Keyboard)", 750 * scaleX, 150 * scaleY);
-			titlefont.draw(sprite, "[8] Restore to Default (Controller)", 750 * scaleX, 120 * scaleY);
-			titlefont.draw(sprite, "[9] Restore to Default (MIDI)", 750 * scaleX, 90 * scaleY);
-			titlefont.draw(sprite, "[0] Shortcut Keys", 750 * scaleX, 60 * scaleY);
-			if (!assignmentResult.isEmpty()) {
-				titlefont.setColor(keyinput ? Color.YELLOW : Color.WHITE);
-				titlefont.draw(sprite, assignmentDevice, 750 * scaleX, 420 * scaleY, 0, assignmentDevice.length(),
-						500 * scaleX, com.badlogic.gdx.utils.Align.left, false, "...");
-				titlefont.draw(sprite, assignmentResult, 750 * scaleX, 390 * scaleY);
-				if (keyinput) titlefont.draw(sprite, "Waiting for input (Esc to cancel)", 750 * scaleX, 360 * scaleY);
-			}
-		}
-
-		sprite.end();
-		for (int i = scrollpos; i < keys.length; i++) {
-			int y = 576 - (i - scrollpos) * 24;
-			if (i == cursorpos) {
-				shape.begin(ShapeType.Filled);
-				shape.setColor(keyinput ? Color.RED : Color.BLUE);
-				shape.rect(200 * scaleX, y * scaleY, 80 * scaleX, 24 * scaleY);
-				shape.rect(350 * scaleX, y * scaleY, 80 * scaleX, 24 * scaleY);
-				shape.rect(650 * scaleX, y * scaleY, 80 * scaleX, 24 * scaleY);
-				shape.end();
-			}
-			sprite.begin();
-			if(titlefont != null) {
-				titlefont.setColor(Color.WHITE);
-				titlefont.draw(sprite, keys[i], 50 * scaleX, (y + 22) * scaleY);
-				titlefont.draw(sprite, assignments.getMouseScratchText(keysa[i], assignments.getKey(keysa[i]) != -1 ? 
-					KeyAssignments.keyName(assignments.getKey(keysa[i])) : "----"), 202 * scaleX, (y + 22) * scaleY);
-				titlefont.draw(sprite, assignments.getButton(0, keysa[i]) != -1
-						? BMKeys.toString(assignments.getButton(0, keysa[i])) : "----",
-						352 * scaleX, (y + 22) * scaleY);
-				if (assignments.getControllers().length > 1) {
-					titlefont.draw(sprite, assignments.getButton(1, keysa[i]) != -1 ?
-							BMKeys.toString(assignments.getButton(1, keysa[i])) : "----", 502 * scaleX,
-							(y + 22) * scaleY);
-				}
-				titlefont.draw(sprite,
-						assignments.getMidi(keysa[i]) != null ? assignments.getMidi(keysa[i]).toString() : "----",
-						652 * scaleX, (y + 22) * scaleY);				
-			}
-			sprite.end();
-		}
 	}
 
 	// ---- スキンのイベント・キー操作から使う操作 ----
@@ -835,26 +740,9 @@ public class KeyConfiguration extends MainState {
 
 		Gdx.gl.glClearColor(0, 0, 0, 1);
 		Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-		if (titlefont == null || skinDrawsShortcuts()) return;
-		var sprite = main.getSpriteBatch();
-		float sx = (float) getSkin().getScaleX(), sy = (float) getSkin().getScaleY();
-		sprite.begin();
-		titlefont.setColor(Color.CYAN);
-		titlefont.draw(sprite, "Shortcut Keys", 80 * sx, 650 * sy);
-		titlefont.draw(sprite, shortcuts.getPosition(), 1010 * sx, 650 * sy);
-		for (int line = 0; shortcuts.hasRow(line); line++) {
-			float y = (590 - line * 39) * sy;
-			titlefont.setColor(shortcuts.isSelected(line) ? Color.YELLOW : Color.WHITE);
-			titlefont.draw(sprite, (shortcuts.isSelected(line) ? "> " : "   ") + shortcuts.getLabel(line), 80 * sx, y);
-			titlefont.draw(sprite, shortcuts.getBinding(line, config), 570 * sx, y);
-			titlefont.draw(sprite, shortcuts.getScope(line), 855 * sx, y);
+		if (plainView != null && !skinDrawsShortcuts()) {
+			plainView.drawShortcuts(main.getSpriteBatch(), getSkin(), shortcuts, config);
 		}
-		titlefont.setColor(Color.WHITE);
-		titlefont.draw(sprite, shortcuts.getStatus(), 80 * sx, 175 * sy);
-		titlefont.draw(sprite, "[Enter] Assign   [Delete] Disable   [Left] Default   [Right] Reset all   [Esc] Back",
-				80 * sx, 112 * sy);
-		titlefont.draw(sprite, "Open KeyConfig: Ctrl+6 (fixed fallback)", 80 * sx, 78 * sy);
-		sprite.end();
 	}
 
 	// ---- ショートカット編集(スキンのイベント・キー操作から使う) ----
@@ -1061,13 +949,9 @@ public class KeyConfiguration extends MainState {
 	private void releaseView() {
 		finishDeviceSelection();
 		stopAssignmentTrace();
-		if (titlefont != null) {
-			titlefont.dispose();
-			titlefont = null;
-		}
-		if (shape != null) {
-			shape.dispose();
-			shape = null;
+		if (plainView != null) {
+			plainView.dispose();
+			plainView = null;
 		}
 	}
 }
