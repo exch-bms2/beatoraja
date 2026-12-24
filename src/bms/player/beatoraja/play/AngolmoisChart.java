@@ -7,11 +7,8 @@ import bms.model.NormalNote;
 import bms.model.TimeLine;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.Comparator;
 import java.util.HashSet;
 
@@ -21,47 +18,16 @@ final class AngolmoisChart {
 
     static AngolmoisEngine create(BMSModel model) throws IOException {
         if (model.getBase() != 36) throw new IllegalArgumentException("Angolmois requires base-36 BMS");
-        var info = model.getChartInformation();
-        if (info == null || info.source == null || info.source.location().toLowerCase(Locale.ROOT).endsWith(".bmson")) {
-            throw new IllegalArgumentException("Angolmois requires a BMS source");
-        }
-        String text;
-        try (var stream = info.source.openStream()) {
-            // All metadata read here is ASCII, irrespective of the title/artist encoding.
-            text = new String(stream.readAllBytes(), StandardCharsets.ISO_8859_1);
-        }
         double[] lengths = new double[1000];
         Arrays.fill(lengths, 1);
-        int rank = 2, randomIndex = 0;
-        var active = new ArrayList<String>();
-        var random = new ArrayDeque<Integer>();
-        var skip = new ArrayDeque<Boolean>();
-        for (String raw : text.split("\\R")) {
-            String line = raw.strip().toUpperCase(Locale.ROOT);
-            if (!line.startsWith("#")) continue;
+        int rank = 2;
+        var active = BmsSourceLines.read(model);
+        for (String line : active) {
             String[] command = line.split("\\s+", 2);
-            if (command[0].equals("#RANDOM")) {
-                if (info.selectedRandoms == null || randomIndex >= info.selectedRandoms.length) {
-                    throw new IllegalArgumentException("Missing selected BMS random branch");
-                }
-                random.push(info.selectedRandoms[randomIndex++]);
-            } else if (command[0].equals("#IF")) {
-                skip.push(random.isEmpty() || random.peek() != Integer.parseInt(command[1]));
-            } else if (command[0].equals("#ENDIF")) {
-                if (!skip.isEmpty()) skip.pop();
-            } else if (command[0].equals("#ENDRANDOM")) {
-                if (!random.isEmpty()) random.pop();
-            } else if (command[0].equals("#ELSE") || command[0].equals("#ELSEIF")
-                    || command[0].equals("#SETRANDOM")) {
-                // The shared decoder does not implement these branches. Do not pretend its notes match C's parser.
-                throw new IllegalArgumentException("Unsupported BMS branch for Angolmois: " + command[0]);
-            } else if (skip.isEmpty() || !skip.peek()) {
-                active.add(line);
-                if (command[0].equals("#RANK") && command.length == 2) rank = Integer.parseInt(command[1]);
-                if (line.matches("#[0-9]{3}02:.*")) {
-                    double rate = Double.parseDouble(line.substring(7).strip());
-                    lengths[Integer.parseInt(line.substring(1, 4))] = rate > .001 ? rate : 1;
-                }
+            if (command[0].equals("#RANK") && command.length == 2) rank = Integer.parseInt(command[1]);
+            if (line.matches("#[0-9]{3}02:.*")) {
+                double rate = Double.parseDouble(line.substring(7).strip());
+                lengths[Integer.parseInt(line.substring(1, 4))] = rate > .001 ? rate : 1;
             }
         }
         var boundaries = Arrays.stream(model.getAllTimeLines()).filter(TimeLine::getSectionLine).toArray(TimeLine[]::new);
