@@ -81,7 +81,7 @@ public final class LunaticRave2DpOrderTest {
     private static void checkSecondaryDpOrder(Mode mode, int scratch, int right) throws Exception {
         for (boolean reverse : new boolean[]{false, true}) {
             var primary = fixture(mode, BMSPlayerRule.getBMSPlayerRule(mode), NORMAL, 100);
-            var secondary = Objects.requireNonNull(SecondaryJudging.create(primary.judge.main, primary.model,
+            var secondary = Objects.requireNonNull(SecondaryJudging.create(primary.player, primary.model,
                     primary.resource, TICK + 20_000));
             secondary.gauge().setValue(NORMAL, 100);
             var group = SecondaryJudgingTest.group(secondary);
@@ -99,7 +99,7 @@ public final class LunaticRave2DpOrderTest {
         }
 
         var primary = fixture(mode, BMSPlayerRule.getBMSPlayerRule(mode), HARD, 100);
-        var secondary = Objects.requireNonNull(SecondaryJudging.create(primary.judge.main, primary.model,
+        var secondary = Objects.requireNonNull(SecondaryJudging.create(primary.player, primary.model,
                 primary.resource, TICK + 20_000));
         secondary.gauge().setValue(HARD, 11);
         var group = SecondaryJudgingTest.group(secondary);

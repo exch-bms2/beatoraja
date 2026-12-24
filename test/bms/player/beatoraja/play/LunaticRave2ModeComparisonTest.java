@@ -79,7 +79,7 @@ public final class LunaticRave2ModeComparisonTest {
                 var standalone = fixture(chart, LunaticRave2, NORMAL, queued);
                 long end = 6_500_000;
                 var secondary = Objects.requireNonNull(SecondaryJudging.create(
-                        primary.judge.main, primary.model, primary.resource, end), chart + " secondary eligible");
+                        primary.player, primary.model, primary.resource, end), chart + " secondary eligible");
                 var group = SecondaryJudgingTest.group(secondary);
                 for (var f : List.of(primary, baseline, standalone)) {
                     boolean shadow = f == primary;

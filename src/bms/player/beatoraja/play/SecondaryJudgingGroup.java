@@ -67,11 +67,11 @@ final class SecondaryJudgingGroup {
 		this.broken = new boolean[this.entries.length];
 	}
 
-	static SecondaryJudgingGroup create(BMSPlayer player, BMSModel model, PlayerResource resource, long endUs) {
-		return create(player, model, resource, endUs, resource.getPlayerConfig().getGauge());
+	static SecondaryJudgingGroup create(JudgeHost host, BMSModel model, PlayerResource resource, long endUs) {
+		return create(host, model, resource, endUs, resource.getPlayerConfig().getGauge());
 	}
 
-	static SecondaryJudgingGroup create(BMSPlayer player, BMSModel model, PlayerResource resource, long endUs, int beatorajaGauge) {
+	static SecondaryJudgingGroup create(JudgeHost host, BMSModel model, PlayerResource resource, long endUs, int beatorajaGauge) {
 		var ids = resource.getPlayerConfig().getSecondaryScoringRuleIds();
 		var selected = new java.util.LinkedHashSet<String>(java.util.Arrays.asList(ids));
 		var primary = resource.getPrimaryScoringSelection();
@@ -85,10 +85,10 @@ final class SecondaryJudgingGroup {
 			if (rule == null) continue;
 			try {
 				Run run = switch (rule) {
-					case BEATORAJA -> SecondaryJudging.createBeatoraja(player, model, resource, endUs, beatorajaGauge);
-					case LR2 -> SecondaryJudging.create(player, model, resource, endUs);
-					case ANGOLMOIS -> AngolmoisSecondary.create(player, model, resource, endUs);
-					case PULSUS, RAINDROP, BEMUSE -> SecondaryJudging.createTimingProfile(player, model, resource, endUs, rule);
+					case BEATORAJA -> SecondaryJudging.createBeatoraja(host, model, resource, endUs, beatorajaGauge);
+					case LR2 -> SecondaryJudging.create(host, model, resource, endUs);
+					case ANGOLMOIS -> AngolmoisSecondary.create(host, model, resource, endUs);
+					case PULSUS, RAINDROP, BEMUSE -> SecondaryJudging.createTimingProfile(host, model, resource, endUs, rule);
 				};
 				if (run != null) entries.add(new Entry(rule, run));
 			} catch (RuntimeException e) {

@@ -105,7 +105,7 @@ public final class DemoBMSPlayer extends BMSPlayer implements PreviewDemo {
 	}
 
 	@Override
-	protected boolean autoplayPresses(Note note) {
+	public boolean autoplayPresses(Note note) {
 		if (scenario == AUTO) {
 			return true;
 		}

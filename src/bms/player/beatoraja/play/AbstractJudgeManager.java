@@ -12,7 +12,6 @@ import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.JudgeEventQueue;
 import bms.player.beatoraja.play.JudgeProperty.JudgeWindow;
 import bms.player.beatoraja.play.keylog.KeyPressLog;
-import bms.player.beatoraja.play.skin.PlaySkin;
 import bms.player.beatoraja.skin.SkinPropertyMapper;
 
 /**
@@ -22,7 +21,7 @@ import bms.player.beatoraja.skin.SkinPropertyMapper;
  */
 public abstract class AbstractJudgeManager {
 
-	final BMSPlayer main;
+	final JudgeHost host;
 	final AudioDriver keysound;
 	private final AbstractGrooveGauge scoringGauge;
 	/**
@@ -136,14 +135,14 @@ public abstract class AbstractJudgeManager {
 	private NotesDisplayTimingAutoAdjuster timingAdjuster;
 	private int pendingPressJudge = KeyPressLog.JUDGE_NONE;
 	private long pendingPressFast;
-	AbstractJudgeManager(BMSPlayer main) {
-		this(main, null);
+	AbstractJudgeManager(JudgeHost host) {
+		this(host, null);
 	}
 
-	AbstractJudgeManager(BMSPlayer main, AbstractGrooveGauge scoringGauge) {
-		this.main = main;
+	AbstractJudgeManager(JudgeHost host, AbstractGrooveGauge scoringGauge) {
+		this.host = host;
 		this.scoringGauge = scoringGauge;
-		this.keysound = scoringGauge == null ? main.getKeysoundDriver() : null;
+		this.keysound = scoringGauge == null ? host.getKeysoundDriver() : null;
 	}
 
 	final boolean isHeadless() {
@@ -151,23 +150,23 @@ public abstract class AbstractJudgeManager {
 	}
 
 	final AbstractGrooveGauge gauge() {
-		return isHeadless() ? scoringGauge : main.getGauge();
+		return isHeadless() ? scoringGauge : host.getGauge();
 	}
 
 	/**
 	 * レーンのプレイヤー側のゲージ。BATTLE の 2P のレーンは 2P のゲージ
 	 */
 	final AbstractGrooveGauge gauge(LaneState state) {
-		return battle2P != null && state.player == 1 ? main.getGauge(1) : gauge();
+		return battle2P != null && state.player == 1 ? host.getGauge(1) : gauge();
 	}
 
-	static AbstractJudgeManager create(BMSPlayer main, BMSPlayerRule rule) {
-		if (rule == BMSPlayerRule.LunaticRave2) return new LunaticRave2JudgeManager(main);
-		if (rule == BMSPlayerRule.Angolmois) return new AngolmoisJudgeManager(main);
-		if (rule == BMSPlayerRule.Pulsus) return new JudgeManager(main, null, rule,
-				PulsusNoteRules.forRank(main.resource.getChartRuleParameters().rank()));
-		if (rule == BMSPlayerRule.Raindrop || rule == BMSPlayerRule.Bemuse) return new JudgeManager(main, null, rule, null);
-		return new JudgeManager(main);
+	static AbstractJudgeManager create(JudgeHost host, BMSPlayerRule rule, BMSPlayerRule.ChartParameters chart) {
+		if (rule == BMSPlayerRule.LunaticRave2) return new LunaticRave2JudgeManager(host);
+		if (rule == BMSPlayerRule.Angolmois) return new AngolmoisJudgeManager(host);
+		if (rule == BMSPlayerRule.Pulsus) return new JudgeManager(host, null, rule,
+				PulsusNoteRules.forRank(chart.rank()));
+		if (rule == BMSPlayerRule.Raindrop || rule == BMSPlayerRule.Bemuse) return new JudgeManager(host, null, rule, null);
+		return new JudgeManager(host);
 	}
 	boolean usesChartJudgeRank() { return !isHeadless(); }
 
@@ -178,7 +177,7 @@ public abstract class AbstractJudgeManager {
 		final Mode orgmode = resource.getOriginalMode();
 		final BMSPlayerRule playerRule = ruleFor(orgmode);
 		prevmtime = 0;
-		final int judgeregion = !isHeadless() && main.getSkin() instanceof PlaySkin skin ? skin.getJudgeregion() : 0;
+		final int judgeregion = isHeadless() ? 0 : host.getJudgeRegions();
 		judgenow = new int[judgeregion];
 		judgecombo = new int[judgeregion];
 		judgefast = new long[judgeregion];
@@ -186,12 +185,12 @@ public abstract class AbstractJudgeManager {
 		Arrays.fill(splitJudgements, null);
 		if (!isHeadless()) {
 			for (int id = TIMER_JUDGE_1P_KEYS; id <= TIMER_JUDGE_3P_SCRATCH; id++) {
-				main.timer.setTimerOff(id);
+				host.getTimer().setTimerOff(id);
 			}
 		}
 		score = new ScoreData(orgmode);
 		// BATTLE は 1P/2P で判定を分ける(表示用の判定だけ。副判定は全レーンを 1 人分として数える)
-		final boolean battle = !isHeadless() && main.isBattle() && model.getMode().player == 2;
+		final boolean battle = !isHeadless() && host.isBattle() && model.getMode().player == 2;
 		int scoringNotes = battle ? BattleSides.notes(model, 0) : scoringNoteCount(model);
 		score.setNotes(scoringNotes);
 		score.setSha256(model.getSHA256());
@@ -215,7 +214,7 @@ public abstract class AbstractJudgeManager {
 			battle2P.score.setRule(playerRule);
 		}
 		combocond = rule.combo;
-		final LaneProperty lanes = main.getLaneProperty();
+		final LaneProperty lanes = host.getLaneProperty();
 		keyassign = lanes.getKeyLaneAssign();
 		judge = new int[model.getMode().player][model.getMode().key / model.getMode().player + 1];
 		auto_presstime = new long[keyassign.length];
@@ -285,7 +284,7 @@ public abstract class AbstractJudgeManager {
 	}
 
 	final void update(long mtime, SecondaryJudgingGroup secondary) {
-		final BMSPlayerInputProcessor input = main.main.getInputProcessor();
+		final BMSPlayerInputProcessor input = host.getInputProcessor();
 		final JudgeEventQueue queue = input.getJudgeEventQueue();
 		queue.drain(eventBatch);
 		if (secondary != null && secondary.isRunning()) {
@@ -533,8 +532,8 @@ public abstract class AbstractJudgeManager {
 
 		if (judge != 4)
 			this.judge[state.player][state.offset] = judge == 0 ? 1 : judge * 2 + (mfast > 0 ? 0 : 1);
-		if (judge <= ((PlaySkin) main.getSkin()).getJudgetimer()) {
-			main.timer.setTimerOn(state.timerBomb);
+		if (judge <= host.getBombJudge()) {
+			host.getTimer().setTimerOn(state.timerBomb);
 		}
 
 		final int lanelength = states.length;
@@ -543,16 +542,16 @@ public abstract class AbstractJudgeManager {
 			// 割り切れないレーン数でも範囲内に収める(7KEY に 3 領域のスキンなど)。 / Stay in range when the lanes do not divide evenly.
 			final int judgeindex = Math.min(state.lane * judgenow.length / lanelength, JUDGE_TIMER.length - 1);
 			splitRegion = judgeindex;
-			main.timer.setTimerOn(JUDGE_TIMER[judgeindex]);
+			host.getTimer().setTimerOn(JUDGE_TIMER[judgeindex]);
 			if (judgenow.length >= 3) {
 				for (int i = 0; i < COMBO_TIMER.length; i++) {
 					if (i != judgeindex)
-						main.timer.setTimerOff(COMBO_TIMER[i]);
+						host.getTimer().setTimerOff(COMBO_TIMER[i]);
 				}
 			}
-			main.timer.setTimerOn(COMBO_TIMER[judgeindex]);
+			host.getTimer().setTimerOn(COMBO_TIMER[judgeindex]);
 			judgenow[judgeindex] = judge + 1;
-			judgecombo[judgeindex] = side2P != null ? side2P.combo : main.getJudgeManager().getCourseCombo();
+			judgecombo[judgeindex] = side2P != null ? side2P.combo : coursecombo;
 			judgefast[judgeindex] = mfast / 1000;
 			mjudgefast[judgeindex] = mfast;
 		}
@@ -560,13 +559,13 @@ public abstract class AbstractJudgeManager {
 		if (splitRegion < SPLIT_JUDGE_REGIONS) {
 			final int slot = splitJudgeSlot(splitRegion, state.sckey >= 0);
 			splitJudgements[slot] = new DisplayJudgement(judge + 1, (int) (mfast / 1000));
-			main.timer.setTimerOn(TIMER_JUDGE_1P_KEYS + slot);
+			host.getTimer().setTimerOn(TIMER_JUDGE_1P_KEYS + slot);
 		}
 		lastJudgmentDelta = mfast;
 		if (side2P != null) {
-			main.updateBattle2P(judge, mtime / 1000);
+			host.updateBattle2P(judge, mtime / 1000);
 		} else {
-			main.update(judge, mtime / 1000);
+			host.update(judge, mtime / 1000);
 		}
 		if (playGuideSE) {
 			keysound.play(judge, mfast >= 0);

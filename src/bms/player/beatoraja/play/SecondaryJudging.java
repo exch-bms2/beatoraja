@@ -42,7 +42,7 @@ final class SecondaryJudging implements SecondaryJudgingGroup.Run {
 	private int legacySize;
 	private Outcome outcome = Outcome.RUNNING;
 
-	static SecondaryJudging create(BMSPlayer player, BMSModel model, PlayerResource resource, long endUs) {
+	static SecondaryJudging create(JudgeHost host, BMSModel model, PlayerResource resource, long endUs) {
 		var config = resource.getScoringConfig();
 		int startGauge = LunaticRave2GrooveGauge.mapBeatorajaGauge(config.getGauge());
 		if (BMSPlayerRule.select(BMSPlayerRule.LunaticRave2, model,
@@ -50,21 +50,21 @@ final class SecondaryJudging implements SecondaryJudgingGroup.Run {
 				startGauge, resource.getChartRuleParameters()) != BMSPlayerRule.LunaticRave2) {
 			return null;
 		}
-		return new SecondaryJudging(player, model, resource, endUs, startGauge, BMSPlayerRule.LunaticRave2);
+		return new SecondaryJudging(host, model, resource, endUs, startGauge, BMSPlayerRule.LunaticRave2);
 	}
 
-	static SecondaryJudging createBeatoraja(BMSPlayer player, BMSModel model, PlayerResource resource, long endUs, int gauge) {
-		return new SecondaryJudging(player, model, resource, endUs, gauge, null);
+	static SecondaryJudging createBeatoraja(JudgeHost host, BMSModel model, PlayerResource resource, long endUs, int gauge) {
+		return new SecondaryJudging(host, model, resource, endUs, gauge, null);
 	}
 
-	static SecondaryJudging createTimingProfile(BMSPlayer player, BMSModel model, PlayerResource resource, long endUs,
+	static SecondaryJudging createTimingProfile(JudgeHost host, BMSModel model, PlayerResource resource, long endUs,
 			SecondaryScoringRule rule) {
 		if (resource.getPlayMode() == null || resource.getPlayMode().mode != BMSPlayerMode.Mode.PLAY
 				|| resource.getCourseBMSModels() != null) return null;
-		return new SecondaryJudging(player, model, resource, endUs, resource.getScoringConfig().getGauge(), rule.scoreRule());
+		return new SecondaryJudging(host, model, resource, endUs, resource.getScoringConfig().getGauge(), rule.scoreRule());
 	}
 
-	private SecondaryJudging(BMSPlayer player, BMSModel model, PlayerResource resource, long endUs, int startGauge,
+	private SecondaryJudging(JudgeHost host, BMSModel model, PlayerResource resource, long endUs, int startGauge,
 			BMSPlayerRule rule) {
 		config = resource.getScoringConfig();
 		this.resource = resource;
@@ -75,7 +75,7 @@ final class SecondaryJudging implements SecondaryJudgingGroup.Run {
 		var chart = copyChart(model);
 		if (rule == BMSPlayerRule.LunaticRave2) {
 			gauge = new LunaticRave2GrooveGauge(chart, startGauge, resource.getChartRuleParameters());
-			judge = new LunaticRave2JudgeManager(player, gauge);
+			judge = new LunaticRave2JudgeManager(host, gauge);
 		} else {
 			var pulsusRules = rule == BMSPlayerRule.Pulsus && model.getMode() == Mode.BEAT_7K
 					&& resource.getOriginalMode() == Mode.BEAT_7K
@@ -83,12 +83,12 @@ final class SecondaryJudging implements SecondaryJudgingGroup.Run {
 			gauge = pulsusRules != null
 					? new PulsusGrooveGauge(model, startGauge, resource.getChartRuleParameters())
 					: new GrooveGauge(chart, startGauge, BMSPlayerRule.getBMSPlayerRule(chart.getMode()).gauge);
-			judge = new JudgeManager(player, gauge, rule, pulsusRules);
+			judge = new JudgeManager(host, gauge, rule, pulsusRules);
 		}
 		gaugeSamples = new FloatArray[gauge.getGaugeTypeLength()];
 		for (int i = 0; i < gaugeSamples.length; i++) gaugeSamples[i] = new FloatArray();
 		judge.init(chart, resource);
-		int keys = player.getLaneProperty().getKeyLaneAssign().length;
+		int keys = host.getLaneProperty().getKeyLaneAssign().length;
 		legacyKeys = new int[keys];
 		legacyTimes = new long[keys];
 		legacyPressed = new boolean[keys];

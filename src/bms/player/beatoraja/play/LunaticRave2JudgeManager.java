@@ -27,12 +27,12 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 	private LunaticRave2Rules rules;
 	@Override public int[] getTimingJudgeArea() { return rules.judgeArea(); }
 
-	LunaticRave2JudgeManager(BMSPlayer main) {
-		super(main);
+	LunaticRave2JudgeManager(JudgeHost host) {
+		super(host);
 	}
 
-	LunaticRave2JudgeManager(BMSPlayer main, AbstractGrooveGauge scoringGauge) {
-		super(main, scoringGauge);
+	LunaticRave2JudgeManager(JudgeHost host, AbstractGrooveGauge scoringGauge) {
+		super(host, scoringGauge);
 	}
 
 	@Override
@@ -114,13 +114,13 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 	void processKeyEvent(int key, long pmtime, boolean pressed, long mtime) {
 		if (key >= 0 && key < keyassign.length && keyassign[key] >= 0) {
 			processLunaticRave2Event(states[keyassign[key]], key, pressed, pmtime, mtime,
-					main.resource.getConfig().getAudioConfig().getKeyvolume());
+					host.getKeyVolume());
 		}
 	}
 
 	@Override
 	void finishTime(long mtime) {
-		if (!failed) advanceThrough(mtime / 1_000, main.resource.getConfig().getAudioConfig().getKeyvolume());
+		if (!failed) advanceThrough(mtime / 1_000, host.getKeyVolume());
 	}
 
 	@Override
@@ -149,7 +149,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 
 	private void processBatch(long nowMs, Batch batch, int count, BMSPlayerInputProcessor input, JudgeEventQueue queue) {
 		Arrays.sort(events, 0, count);
-		float volume = main.resource.getConfig().getAudioConfig().getKeyvolume();
+		float volume = host.getKeyVolume();
 		for (int from = 0; from < count && !failed;) {
 			long tick = events[from] >> EVENT_BITS;
 			int to = from + 1;
@@ -211,7 +211,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 
 	private void completeTick(long tick) {
 		// Only latch a terminal failure when auto shift cannot keep the song running.
-		failed = main.resource.getScoringConfig().getGaugeAutoShift() == PlayerConfig.GAUGEAUTOSHIFT_NONE
+		failed = host.getScoringConfig().getGaugeAutoShift() == PlayerConfig.GAUGEAUTOSHIFT_NONE
 				&& gauge().isFailed();
 		processedMs = Math.max(processedMs, tick);
 	}
@@ -242,7 +242,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 					processLunaticRave2Press(state, inputMs, nowUs, volume);
 				}
 			}
-			if (!isHeadless()) main.getKeyinput().inputKeyOn(state.lane);
+			if (!isHeadless()) host.lightKeyBeam(state.lane);
 		} else if (state.sckey < 0 && state.processing != null) {
 			releaseLunaticRave2LongNote(state, inputMs, nowUs);
 		}
@@ -284,7 +284,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 					state.lnstartJudge = result;
 					state.lnstartDuration = earlyMs * 1_000;
 					setLaneJudgement(state, 8);
-					if (!isHeadless()) main.timer.setTimerOn(state.timerHold);
+					if (!isHeadless()) host.getTimer().setTimerOn(state.timerHold);
 					return;
 				}
 				if (consumed) advanceLunaticRave2Note(state);
@@ -319,7 +319,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 		LongNote head = state.processing.getPair();
 		state.processing = null;
 		state.releasetime = Long.MIN_VALUE;
-		if (!isHeadless()) main.timer.setTimerOff(state.timerHold);
+		if (!isHeadless()) host.getTimer().setTimerOff(state.timerHold);
 		advanceLunaticRave2Note(state);
 		if (earlyRelease && !isHeadless()) keysound.stop(head);
 		updateMicro(state, head, nowUs, earlyRelease ? 3 : state.lnstartJudge, state.lnstartDuration, true);

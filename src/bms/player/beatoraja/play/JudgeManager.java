@@ -47,12 +47,12 @@ public final class JudgeManager extends AbstractJudgeManager {
 	private final PulsusNoteRules pulsusRules;
 	private boolean[] capturedHeld;
 
-	JudgeManager(BMSPlayer main) {
-		this(main, null, null, null);
+	JudgeManager(JudgeHost host) {
+		this(host, null, null, null);
 	}
 
-	JudgeManager(BMSPlayer main, AbstractGrooveGauge gauge, BMSPlayerRule timingProfile, PulsusNoteRules pulsusRules) {
-		super(main, gauge);
+	JudgeManager(JudgeHost host, AbstractGrooveGauge gauge, BMSPlayerRule timingProfile, PulsusNoteRules pulsusRules) {
+		super(host, gauge);
 		this.timingProfile = timingProfile;
 		this.pulsusRules = pulsusRules;
 	}
@@ -139,8 +139,8 @@ public final class JudgeManager extends AbstractJudgeManager {
 		if (capturedHeld != null && key >= 0 && key < capturedHeld.length) capturedHeld[key] = pressed;
 	}
 
-	private void playNote(Note note, Config config) {
-		if (!isHeadless()) keysound.play(note, config.getAudioConfig().getKeyvolume(), 0);
+	private void playNote(Note note) {
+		if (!isHeadless()) keysound.play(note, host.getKeyVolume(), 0);
 	}
 
 	@Override
@@ -157,10 +157,8 @@ public final class JudgeManager extends AbstractJudgeManager {
 	void advancePassing(final long mtime) {
 		if (passingAdvanced && mtime == prevmtime) return;
 		passingAdvanced = true;
-		final GameContext mc = main.main;
-		final TimerManager timer = main.timer;
-		final BMSPlayerInputProcessor input = mc.getInputProcessor();
-		final Config config = main.resource.getConfig();
+		final TimerManager timer = host.getTimer();
+		final BMSPlayerInputProcessor input = host.getInputProcessor();
 		final long now = isHeadless() ? mtime / 1000 : timer.getNowTime();
 		// 通過系の判定
 		for (StandardLane state : states) {
@@ -193,21 +191,21 @@ public final class JudgeManager extends AbstractJudgeManager {
 					// 地雷ノート判定
 					gauge(state).addValue((float) -mnote.getDamage());
 //					System.out.println("Mine Damage : " + (float) mnote.getDamage());
-					playNote(note, config);
+					playNote(note);
 				}
 
 				if (autoplay) {
 					// ここにオートプレイ処理を入れる
-					if (note instanceof NormalNote && note.getState() == 0 && main.autoplayPresses(note)) {
+					if (note instanceof NormalNote && note.getState() == 0 && host.autoplayPresses(note)) {
 						setAutoPresstime(state.laneassign[0], now);
-						playNote(note, config);
+						playNote(note);
 						this.updateMicro(state, note, mtime, 0, 0, true);
 						recordAutoPress(state, mtime, 0);
 					}
 					if (note instanceof LongNote ln) {
-						if (!ln.isEnd() && ln.getState() == 0 && state.processing == null && main.autoplayPresses(ln)) {
+						if (!ln.isEnd() && ln.getState() == 0 && state.processing == null && host.autoplayPresses(ln)) {
 							setAutoPresstime(state.laneassign[0], now);
-							playNote(note, config);
+							playNote(note);
 							if ((lntype == BMSModel.LNTYPE_LONGNOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
 									|| ln.getType() == LongNote.TYPE_LONGNOTE) {
 								state.mpassingcount = 0;
@@ -232,7 +230,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 									setAutoPresstime(state.laneassign[1], now);
 								}
 								this.updateMicro(state, ln, mtime, 0, 0, true);
-								playNote(state.processing, config);
+								playNote(state.processing);
 								state.processing = null;
 							}
 						}
@@ -274,7 +272,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 				if (!isHeadless()) timer.switchTimer(state.timerActive, true);
 				if (!isHeadless()) timer.setTimerOff(state.timerDamage);
 				if(state.passing.getPair().getState() > 3) {
-					if (!isHeadless()) keysound.setVolume(state.passing, config.getAudioConfig().getKeyvolume());
+					if (!isHeadless()) keysound.setVolume(state.passing, host.getKeyVolume());
 				}
 			} else {
 				state.mpassingcount -= (mtime - prevmtime);
@@ -304,7 +302,6 @@ public final class JudgeManager extends AbstractJudgeManager {
 				processPulsusInput(state, pmtime, pressed);
 				return;
 			}
-			final Config config = main.resource.getConfig();
 			state.lanemodel.reset();
 			final int sc = state.sckey;
 			if (pressed) {
@@ -318,7 +315,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 							final long dmtime = state.processing.getMicroTime() - pmtime;
 							final int judge = getJudgeWindow().getJudge(NoteType.LONGSCRATCH_END, dmtime);
 
-							playNote(state.processing, config);
+							playNote(state.processing);
 							this.updateMicro(state, state.processing, mtime, judge, dmtime, true);
 //							 System.out.println("BSS終端判定 - Time : " + ptime + " Judge : " + j + " LN : " + processing[lane].hashCode());
 							state.processing = null;
@@ -383,7 +380,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 						if (tnote instanceof LongNote ln) {
 							// ロングノート処理
 							final long dmtime = tnote.getMicroTime() - pmtime;
-							playNote(tnote, config);
+							playNote(tnote);
 							if ((lntype == BMSModel.LNTYPE_LONGNOTE && ln.getType() == LongNote.TYPE_UNDEFINED)
 									|| ln.getType() == LongNote.TYPE_LONGNOTE) {
 								// LN処理
@@ -417,7 +414,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 								this.updateMicro(state, ln, mtime, judge, dmtime, judgeVanish[judge]);
 							}
 						} else {
-							playNote(tnote, config);
+							playNote(tnote);
 							// 通常ノート処理
 							final long dmtime = tnote.getMicroTime() - pmtime;
 							this.updateMicro(state, tnote, mtime, judge, dmtime, judgeVanish[judge]);
@@ -447,11 +444,11 @@ public final class JudgeManager extends AbstractJudgeManager {
 						}
 
 						if (n != null && state.passing == null && !(n instanceof MineNote)) {
-							playNote(n, config);
+							playNote(n);
 						}
 					}
 				}
-				if (!isHeadless()) main.getKeyinput().inputKeyOn(lane);
+				if (!isHeadless()) host.lightKeyBeam(lane);
 			} else {
 				// キーが離されたときの処理
 				if (state.processing != null) {
@@ -478,7 +475,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 								state.lnendJudge = judge;
 							} else {
 								this.updateMicro(state, state.processing, mtime, judge, dmtime, true);
-								playNote(state.processing, config);
+								playNote(state.processing);
 								state.processing = null;
 								state.releasetime = Long.MIN_VALUE;
 								state.lnendJudge = Integer.MIN_VALUE;
@@ -505,7 +502,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 								state.lnendJudge = judge >= 3 ? 3 : judge;
 							} else {
 								this.updateMicro(state, state.processing.getPair(), mtime, judge, dmtime, true, !guideSEAtLNStart);
-								playNote(state.processing, config);
+								playNote(state.processing);
 								state.processing = null;
 								state.releasetime = Long.MIN_VALUE;
 								state.lnendJudge = Integer.MIN_VALUE;
@@ -599,8 +596,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 			expirePulsusNotes(mtime);
 			return;
 		}
-		final TimerManager timer = main.timer;
-		final Config config = main.resource.getConfig();
+		final TimerManager timer = host.getTimer();
 		// ノート通過系判定
 		for (StandardLane state : states) {
 			final NoteType noteType = state.sckey >= 0 ? NoteType.SCRATCH : NoteType.NOTE;
@@ -614,7 +610,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 						if (!isHeadless()) keysound.setVolume(state.processing.getPair(), 0.0f);
 						this.updateMicro(state, state.processing.getPair(), mtime, state.lnendJudge,
 								state.processing.getMicroTime() - state.releasetime, true, !guideSEAtLNStart);
-						playNote(state.processing, config);
+						playNote(state.processing);
 						state.processing = null;
 						state.releasetime = Long.MIN_VALUE;
 						state.lnendJudge = Integer.MIN_VALUE;
@@ -622,7 +618,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 						final int judge = state.lnendJudge != Integer.MIN_VALUE ? state.lnendJudge : state.lnstartJudge;
 						final long duration = state.lnendJudge != Integer.MIN_VALUE ? state.processing.getMicroTime() - state.releasetime : state.lnstartDuration;
 						this.updateMicro(state, state.processing.getPair(), mtime, judge, duration, true, !guideSEAtLNStart);
-						playNote(state.processing, config);
+						playNote(state.processing);
 						state.processing = null;
 						state.releasetime = Long.MIN_VALUE;
 						state.lnendJudge = Integer.MIN_VALUE;
@@ -633,7 +629,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 							if (!isHeadless()) keysound.setVolume(state.processing.getPair(), 0.0f);
 						}
 						this.updateMicro(state, state.processing, mtime, state.lnendJudge, state.processing.getMicroTime() - state.releasetime, true);
-						playNote(state.processing, config);
+						playNote(state.processing);
 						state.processing = null;
 						state.releasetime = Long.MIN_VALUE;
 						state.lnendJudge = Integer.MIN_VALUE;

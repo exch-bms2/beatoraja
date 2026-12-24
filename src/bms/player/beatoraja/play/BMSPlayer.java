@@ -39,7 +39,7 @@ import bms.player.beatoraja.skin.SkinType;
  *
  * @author exch
  */
-public class BMSPlayer extends MainState {
+public class BMSPlayer extends MainState implements JudgeHost {
 
 	private BMSModel model;
 
@@ -131,8 +131,41 @@ public class BMSPlayer extends MainState {
 		playRule = BMSPlayerRule.getBMSPlayerRule(model.getMode());
 	}
 
-	AudioDriver getKeysoundDriver() {
+	// ---- 判定が使うもの(JudgeHost) ----
+
+	@Override
+	public TimerManager getTimer() {
+		return timer;
+	}
+
+	@Override
+	public PlayerConfig getScoringConfig() {
+		return resource.getScoringConfig();
+	}
+
+	@Override
+	public AudioDriver getKeysoundDriver() {
 		return keysoundDriver != null ? keysoundDriver : main.getAudioProcessor();
+	}
+
+	@Override
+	public float getKeyVolume() {
+		return resource.getConfig().getAudioConfig().getKeyvolume();
+	}
+
+	@Override
+	public int getJudgeRegions() {
+		return getSkin() instanceof PlaySkin skin ? skin.getJudgeregion() : 0;
+	}
+
+	@Override
+	public int getBombJudge() {
+		return ((PlaySkin) getSkin()).getJudgetimer();
+	}
+
+	@Override
+	public void lightKeyBeam(int lane) {
+		getKeyinput().inputKeyOn(lane);
 	}
 
 	public BMSPlayer(GameContext main, PlayerResource resource) {
@@ -219,6 +252,7 @@ public class BMSPlayer extends MainState {
 	/**
 	 * KEY MODE CONVERT の BATTLE でプレイしているか(1P/2P 対戦。BATTLE スキンを使う)
 	 */
+	@Override
 	public boolean isBattle() {
 		return KeyModeConvert.isBattle(playinfo);
 	}
@@ -236,7 +270,7 @@ public class BMSPlayer extends MainState {
 		final FloatArray[] gaugelog = createGaugeLog(gauge);
 		createBattleGauge(replay != null ? (replay.gauge2P >= 0 ? replay.gauge2P : replay.gauge) : config.getGauge2P());
 
-		final AbstractJudgeManager judge = AbstractJudgeManager.create(this, playRule);
+		final AbstractJudgeManager judge = AbstractJudgeManager.create(this, playRule, resource.getChartRuleParameters());
 		control = new ControlInputProcessor(this, autoplay);
 		keyinput = new KeyInputProccessor(this, laneProperty);
 
@@ -706,7 +740,7 @@ public class BMSPlayer extends MainState {
 		final AbstractGrooveGauge gauge = createPlayGauge(0, gaugeType);
 		final FloatArray[] gaugelog = createGaugeLog(gauge);
 		createBattleGauge(gaugeType);
-		final AbstractJudgeManager judge = AbstractJudgeManager.create(this, playRule);
+		final AbstractJudgeManager judge = AbstractJudgeManager.create(this, playRule, resource.getChartRuleParameters());
 		keyinput = new KeyInputProccessor(this, laneProperty);
 		final LaneRenderer lanerender;
 		if (players[0] != null) {
@@ -732,7 +766,8 @@ public class BMSPlayer extends MainState {
 	 * オートプレイで、このノーツを押すか。スキンプレビューのデモ画面が、ミスや閉店を見せるときに false を返す
 	 * (押さなかったノーツは、本物と同じように見逃し POOR になる)
 	 */
-	protected boolean autoplayPresses(Note note) {
+	@Override
+	public boolean autoplayPresses(Note note) {
 		return true;
 	}
 
@@ -918,6 +953,7 @@ public class BMSPlayer extends MainState {
         return base;
     }
 
+	@Override
 	public LaneProperty getLaneProperty() {
 		return laneProperty;
 	}
@@ -1190,6 +1226,7 @@ public class BMSPlayer extends MainState {
 		return playinfo;
 	}
 
+	@Override
 	public void update(int judge, long time) {
 		update(0, judge, time);
 	}
@@ -1221,6 +1258,7 @@ public class BMSPlayer extends MainState {
 		((PlaySkin)getSkin()).pomyu.PMcharaJudge = judge + 1;
 	}
 
+	@Override
 	public AbstractGrooveGauge getGauge() {
 		return getGauge(0);
 	}
@@ -1230,6 +1268,7 @@ public class BMSPlayer extends MainState {
 	 *
 	 * @param player 0:1P 1:2P
 	 */
+	@Override
 	public AbstractGrooveGauge getGauge(int player) {
 		if (player == 1 && battle2P != null) {
 			return battle2P.gauge();
@@ -1255,7 +1294,8 @@ public class BMSPlayer extends MainState {
 	/**
 	 * BATTLE の 2P の判定を反映する(ゲージ・フルコンボ・ライバル(ターゲット)としての 2P のスコア)
 	 */
-	void updateBattle2P(int judge, long time) {
+	@Override
+	public void updateBattle2P(int judge, long time) {
 		final AbstractJudgeManager judgem = players[0].judge;
 		battle2P.gauge().updateJudgment(judge, judgem.lastJudgmentDelta());
 		final ScoreData score = judgem.getScoreData(1);

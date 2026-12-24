@@ -27,7 +27,7 @@ final class AngolmoisSecondary implements SecondaryJudgingGroup.Run {
     private long totalDuration;
     private int timedNotes;
 
-    static AngolmoisSecondary create(BMSPlayer player, BMSModel model, PlayerResource resource, long endUs) {
+    static AngolmoisSecondary create(JudgeHost host, BMSModel model, PlayerResource resource, long endUs) {
         if (model.getMode() != Mode.BEAT_7K || resource.getOriginalMode() != Mode.BEAT_7K
                 || resource.getPlayMode() == null || resource.getPlayMode().mode != BMSPlayerMode.Mode.PLAY
                 || resource.getCourseBMSModels() != null) return null;
@@ -35,7 +35,7 @@ final class AngolmoisSecondary implements SecondaryJudgingGroup.Run {
             var engine = AngolmoisChart.create(model);
             if (engine.notes == 0) return null;
             var run = new AngolmoisSecondary(engine, endUs, engine.originDelayUs - resource.getMarginTime() * 1_000,
-                    player.getLaneProperty().getKeyLaneAssign());
+                    host.getLaneProperty().getKeyLaneAssign());
             run.resource = resource;
             return run;
         } catch (IOException e) {

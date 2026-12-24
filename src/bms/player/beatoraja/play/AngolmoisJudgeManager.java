@@ -11,7 +11,7 @@ final class AngolmoisJudgeManager extends AbstractJudgeManager implements Angolm
     private LaneState[] lanes;
     private long offsetUs;
 
-    AngolmoisJudgeManager(BMSPlayer player) { super(player); }
+    AngolmoisJudgeManager(JudgeHost host) { super(host); }
     @Override public int[] getTimingJudgeArea() { return AngolmoisEngine.judgeArea(); }
     @Override BMSPlayerRule ruleFor(Mode mode) { return BMSPlayerRule.Angolmois; }
     @Override JudgeAlgorithm judgeAlgorithm(PlayerResource resource) { return JudgeAlgorithm.Lowest; }
@@ -80,6 +80,6 @@ final class AngolmoisJudgeManager extends AbstractJudgeManager implements Angolm
         lanes[object.lane].processing = null;
     }
     @Override public void sound(AngolmoisEngine.ChartObject object) {
-        if (object.note != null) keysound.play(object.note, main.resource.getConfig().getAudioConfig().getKeyvolume(), 0);
+        if (object.note != null) keysound.play(object.note, host.getKeyVolume(), 0);
     }
 }

@@ -160,7 +160,7 @@ public final class SecondaryJudgingTest {
                             && Arrays.equals(baseline.judge.getGhost(), primary.judge.getGhost())
                             && baseline.audioEvents.equals(primary.audioEvents),
                     "primary differs at " + tick.time);
-            check(baseline.judge.main.getState() == primary.judge.main.getState(), "secondary altered primary state");
+            check(((BMSPlayer) baseline.player).getState() == ((BMSPlayer) primary.player).getState(), "secondary altered primary state");
             if (lr2Running) {
                 drive(lr2, null, tick);
                 lr2Running = !BMSPlayer.updateGaugeAutoShift(lr2.gauge, lr2.playerConfig, lr2.gauge.isFailed());
@@ -215,7 +215,7 @@ public final class SecondaryJudgingTest {
     }
 
     private static SecondaryJudging makeSecondary(Fixture f) {
-        return Objects.requireNonNull(SecondaryJudging.create(f.judge.main, f.model, f.resource, END));
+        return Objects.requireNonNull(SecondaryJudging.create(f.player, f.model, f.resource, END));
     }
 
     private static SecondaryJudging makeSecondary(Fixture f, float hp) {
@@ -273,7 +273,7 @@ public final class SecondaryJudgingTest {
 
     private static void checkConfiguration() throws Exception {
         var f = fixture(Beatoraja_7, true, GAUGEAUTOSHIFT_NONE, 100);
-        check(SecondaryJudgingGroup.create(f.judge.main, f.model, f.resource, END) == null, "Opt-in is off by default");
+        check(SecondaryJudgingGroup.create(f.player, f.model, f.resource, END) == null, "Opt-in is off by default");
         f.playerConfig.setSecondaryScoringRuleIds(new String[]{null, "lr2", "unknown", "lr2"});
         var json = new Json();
         var saved = json.fromJson(PlayerConfig.class, json.toJson(f.playerConfig));
@@ -282,13 +282,13 @@ public final class SecondaryJudgingTest {
         var ids = saved.getSecondaryScoringRuleIds();
         ids[0] = "invalid";
         check(saved.getSecondaryScoringRuleIds()[0].equals("lr2"), "Callers cannot modify the saved array");
-        check(SecondaryJudgingGroup.create(f.judge.main, f.model, f.resource, END) != null, "Selected LR2 runs for eligible songs");
+        check(SecondaryJudgingGroup.create(f.player, f.model, f.resource, END) != null, "Selected LR2 runs for eligible songs");
         f.resource.setPlayMode(BMSPlayerMode.PRACTICE);
-        check(SecondaryJudgingGroup.create(f.judge.main, f.model, f.resource, END) == null, "Practice remains excluded");
+        check(SecondaryJudgingGroup.create(f.player, f.model, f.resource, END) == null, "Practice remains excluded");
         f.resource.setPlayMode(BMSPlayerMode.PLAY);
         bms.player.beatoraja.input.KeyboardQueueTestSupport.set(f.resource, bms.player.beatoraja.PlayerResource.class,
                 "course", new BMSModel[]{f.model});
-        check(SecondaryJudgingGroup.create(f.judge.main, f.model, f.resource, END) == null, "Course remains excluded");
+        check(SecondaryJudgingGroup.create(f.player, f.model, f.resource, END) == null, "Course remains excluded");
     }
 
     private static void checkMultipleRuns() throws Exception {
@@ -316,7 +316,7 @@ public final class SecondaryJudgingTest {
             primary.playerConfig.setCustomJudge(true);
             primary.playerConfig.setKeyJudgeWindowRatePerfectGreat(10);
             var group = Objects.requireNonNull(SecondaryJudgingGroup.create(
-                    primary.judge.main, primary.model, primary.resource, END));
+                    primary.player, primary.model, primary.resource, END));
             for (var tick : List.of(
                     new Tick(981_000, true), new Tick(990_000, false),
                     new Tick(1_979_000, true), new Tick(1_990_000, false),
@@ -345,7 +345,7 @@ public final class SecondaryJudgingTest {
         var primary = timingFixture(true);
         primary.playerConfig.setSecondaryScoringRuleIds(new String[]{"bemuse"});
         var group = Objects.requireNonNull(SecondaryJudgingGroup.create(
-                primary.judge.main, primary.model, primary.resource, END));
+                primary.player, primary.model, primary.resource, END));
         driveGroup(primary, group, new Tick(795_000, true));
         check(group.finish(false).get(0).judgment().judgeCounts().get(10) == 0,
                 "An early press beyond the Bemuse BAD window does not become an empty POOR");
