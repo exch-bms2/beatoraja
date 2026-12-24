@@ -96,8 +96,7 @@ public class MusicSelector extends MainState {
 
 	private PlayerInformation rival;
 	
-	private int panelstate;
-	private int clickPanel;
+	private final SelectPanels panels = new SelectPanels(timer, this::play);
 
 	private BMSPlayerMode play = null;
 
@@ -431,12 +430,9 @@ public class MusicSelector extends MainState {
 		stagefiles.dispose();
 	}
 
-	/** LR2スキンのパネル数(1 - 7) */
-	public static final int PANEL_COUNT = 7;
-
 	@Override
 	public int getPanelState() {
-		return panelstate;
+		return panels.getState();
 	}
 
 	/**
@@ -444,38 +440,28 @@ public class MusicSelector extends MainState {
 	 * キー操作で開くパネルと違い、閉じる操作をするまで開いたままになる。
 	 */
 	public int getClickPanel() {
-		return clickPanel;
+		return panels.getClicked();
 	}
 
 	/**
 	 * パネルをクリック操作で開く。別のパネルが開いていれば切り替える
 	 */
 	public void openPanel(int panel) {
-		if (panel < 1 || panel > PANEL_COUNT || clickPanel == panel) {
-			return;
-		}
-		clickPanel = panel;
-		setPanelState(panel);
-		play(OPTION_OPEN);
+		panels.open(panel);
 	}
 
 	/**
 	 * クリック操作で開いたパネルを閉じる
 	 */
 	public void closePanel() {
-		if (clickPanel == 0) {
-			return;
-		}
-		clickPanel = 0;
-		setPanelState(0);
-		play(OPTION_CLOSE);
+		panels.close();
 	}
 
 	/**
 	 * キー操作でパネルを開くとき、クリックで開いたパネルを音を鳴らさずに解除する
 	 */
 	void releaseClickPanel() {
-		clickPanel = 0;
+		panels.releaseClicked();
 	}
 
 	/**
@@ -483,28 +469,18 @@ public class MusicSelector extends MainState {
 	 */
 	@Override
 	public void mousePressedOutside(int button, int x, int y) {
-		if (clickPanel == 0) {
+		if (panels.getClicked() == 0) {
 			return;
 		}
 		final var skin = getSkin();
-		if (button == 0 && skin != null && skin.containsObjectWithTimer(TIMER_PANEL1_ON + clickPanel - 1, x, y)) {
+		if (button == 0 && skin != null && skin.containsObjectWithTimer(TIMER_PANEL1_ON + panels.getClicked() - 1, x, y)) {
 			return;
 		}
 		closePanel();
 	}
 
 	public void setPanelState(int panelstate) {
-		if (this.panelstate != panelstate) {
-			if (this.panelstate != 0) {
-				timer.setTimerOn(TIMER_PANEL1_OFF + this.panelstate - 1);
-				timer.setTimerOff(TIMER_PANEL1_ON + this.panelstate - 1);
-			}
-			if (panelstate != 0) {
-				timer.setTimerOn(TIMER_PANEL1_ON + panelstate - 1);
-				timer.setTimerOff(TIMER_PANEL1_OFF + panelstate - 1);
-			}
-		}
-		this.panelstate = panelstate;
+		panels.setState(panelstate);
 	}
 
 	public SongDatabaseAccessor getSongDatabase() {

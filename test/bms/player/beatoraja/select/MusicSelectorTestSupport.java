@@ -11,6 +11,8 @@ public final class MusicSelectorTestSupport {
 	public static void createParts(MusicSelector selector) throws Exception {
 		KeyboardQueueTestSupport.set(selector, MusicSelector.class, "ranking",
 				new SelectedRanking(selector.main, null, selector.timer));
+		KeyboardQueueTestSupport.set(selector, MusicSelector.class, "panels",
+				new SelectPanels(selector.timer, selector::play));
 	}
 
 	/** Creates the parts and shows the ranking from its first player. */

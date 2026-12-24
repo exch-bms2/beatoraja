@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.ObjectMap;
 
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.select.MusicSelector;
+import bms.player.beatoraja.select.MusicSelectorTestSupport;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.skin.lr2.LR2SkinCSVLoader;
 import bms.player.beatoraja.skin.property.BooleanPropertyFactory;
@@ -170,6 +171,7 @@ public final class SelectPanelTest {
 		set(selector, MainState.class, "main", main);
 		set(selector, MainState.class, "resource", resource);
 		set(selector, MainState.class, "timer", main.getTimer());
+		MusicSelectorTestSupport.createParts(selector);
 		return selector;
 	}
 

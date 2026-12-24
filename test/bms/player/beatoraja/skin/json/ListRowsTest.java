@@ -56,6 +56,7 @@ public final class ListRowsTest {
 			bars[i] = new SongBar(song);
 		}
 		set(manager, BarManager.class, "currentsongs", bars);
+		MusicSelectorTestSupport.createParts(selector);
 		return selector;
 	}
 
