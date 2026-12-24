@@ -23,11 +23,11 @@ public final class KeyConfigurationControllerAssignmentTest {
         verifyEscape(true);
         keyboardAssignments();
         var layouts = new PlayerConfig();
-        check(KeyConfiguration.conflictsWithLayout(layouts, KeyboardShortcut.SHOW_FPS, Keys.Z),
+        check(ShortcutEditor.conflictsWithLayout(layouts, KeyboardShortcut.SHOW_FPS, Keys.Z),
                 "A global shortcut must not take a note key");
-        check(KeyConfiguration.conflictsWithLayout(layouts, KeyboardShortcut.SORT, Keys.Q),
+        check(ShortcutEditor.conflictsWithLayout(layouts, KeyboardShortcut.SORT, Keys.Q),
                 "Select cannot bind over keyboard START");
-        check(!KeyConfiguration.conflictsWithLayout(layouts, KeyboardShortcut.SWITCH_SKIN_SIDE, Keys.Z),
+        check(!ShortcutEditor.conflictsWithLayout(layouts, KeyboardShortcut.SWITCH_SKIN_SIDE, Keys.Z),
                 "A skin configuration shortcut may reuse a key from a disjoint layout");
         var first = new ControllerConfig();
         first.setName("Controller");

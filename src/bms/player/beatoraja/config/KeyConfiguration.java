@@ -1,7 +1,6 @@
 package bms.player.beatoraja.config;
 
 import bms.player.beatoraja.input.keyboard.KeyBoardInputProcesseor;
-import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinProperty;
@@ -23,7 +22,6 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer.ShapeType;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 
-import bms.model.Mode;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.PlayModeConfig.*;
 import bms.player.beatoraja.config.skin.KeyConfigurationSkin;
@@ -105,14 +103,9 @@ public class KeyConfiguration extends MainState {
 	private KeyAssignments assignments;
 
 	private boolean deletepressed = false;
-	private static final KeyboardShortcut[] SHORTCUTS = KeyboardShortcut.values();
 	/** スキンのショートカット一覧に表示する行数 */
-	public static final int SHORTCUT_VISIBLE_ROWS = 10;
-	private boolean editingShortcuts;
-	private boolean capturingShortcut;
-	private int shortcutCursor;
-	private int shortcutScroll;
-	private String shortcutStatus = "";
+	public static final int SHORTCUT_VISIBLE_ROWS = ShortcutEditor.VISIBLE_ROWS;
+	private final ShortcutEditor shortcuts = new ShortcutEditor();
 	/** LR2 スキンの BUTTON 1 - 7 で開いているパネル。0 なら開いていない */
 	private int panel;
 	/** パネルを開いている間、押したキーをスキンに伝えるためのレーン */
@@ -129,7 +122,7 @@ public class KeyConfiguration extends MainState {
 	}
 
 	/** デモ専用。実機のキャプチャやプレイヤー設定の更新を行わない。 */
-	protected final void previewLayout(int mode, boolean waiting, boolean selecting, boolean shortcuts, String name) {
+	protected final void previewLayout(int mode, boolean waiting, boolean selecting, boolean editingShortcuts, String name) {
 		PlayerConfig fixture = new PlayerConfig();
 		fixture.setIndependentPlaySides(false);
 		cursorpos = cursorButton = scrollpos = 0;
@@ -137,7 +130,8 @@ public class KeyConfiguration extends MainState {
 		keyinput = waiting;
 		captureSlot = waiting ? SLOT_KEYBOARD : -1;
 		deviceSelectionSlot = selecting ? 0 : -1;
-		editingShortcuts = shortcuts;
+		if (editingShortcuts) shortcuts.open(config, null);
+		else shortcuts.hide();
 		assignments.getControllers()[0].setName(name);
 		assignmentDevice = name;
 		assignmentResult = selecting ? "Press a controller button" : "";
@@ -145,9 +139,7 @@ public class KeyConfiguration extends MainState {
 
 	public void create() {
 		keyinput = false;
-		editingShortcuts = capturingShortcut = false;
-		shortcutCursor = shortcutScroll = 0;
-		shortcutStatus = "";
+		shortcuts.reset();
 		deviceSelectionSlot = -1;
 		assignmentDevice = "";
 		assignmentResult = "";
@@ -193,7 +185,7 @@ public class KeyConfiguration extends MainState {
 	}
 
 	public void render() {
-		if (editingShortcuts) {
+		if (shortcuts.isOpen()) {
 			renderShortcuts();
 			return;
 		}
@@ -213,7 +205,7 @@ public class KeyConfiguration extends MainState {
 		}
 		if (!keyinput && deviceSelectionSlot < 0 && input.isControlKeyPressed(ControlKeys.NUM0)) {
 			openShortcuts();
-			if (editingShortcuts) renderShortcuts();
+			if (shortcuts.isOpen()) renderShortcuts();
 			return;
 		}
 		var detectedControllers = input.getBMInputProcessor();
@@ -442,13 +434,13 @@ public class KeyConfiguration extends MainState {
 
 	/** 入力・スキンの準備ができていて、ほかの操作の途中でもないとき true */
 	private boolean idle() {
-		return input != null && controllers != null && midiinput != null && !editingShortcuts && !keyinput
+		return input != null && controllers != null && midiinput != null && !shortcuts.isOpen() && !keyinput
 				&& deviceSelectionSlot < 0 && panel == 0;
 	}
 
 	/** 編集するモードを切り替える。LR2 スキンでは LR2 にページのない 24KEYS 系を飛ばす */
 	public void changeMode(int direction) {
-		if (config == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
+		if (config == null || shortcuts.isOpen() || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
 		int count = modeCount();
 		int slot = modeSlot;
 		for (int i = 0; i < count; i++) {
@@ -465,7 +457,7 @@ public class KeyConfiguration extends MainState {
 
 	/** 選択を行の順に前後へ移動する */
 	public void moveCursor(int direction) {
-		if (assignments == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0) return;
+		if (assignments == null || shortcuts.isOpen() || keyinput || deviceSelectionSlot >= 0) return;
 		int length = KeyModes.KEYS[mode].length;
 		cursorpos = Math.floorMod(cursorpos + (direction >= 0 ? 1 : -1), length);
 	}
@@ -512,7 +504,7 @@ public class KeyConfiguration extends MainState {
 
 	public void openShortcuts() {
 		if (!idle()) return;
-		editingShortcuts = true;
+		shortcuts.open(config, keyboard);
 		keyboard.setShortcutEditorActive(true);
 	}
 
@@ -664,7 +656,7 @@ public class KeyConfiguration extends MainState {
 
 	/** LR2 の割り当て対象ボタン(101-113, 121-133)を選ぶ */
 	public void selectLr2Button(int button) {
-		if (assignments == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
+		if (assignments == null || shortcuts.isOpen() || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
 		int row = lr2ButtonRow(mode, editingRightSide, button);
 		if (row < 0) return;
 		cursorpos = row;
@@ -673,7 +665,7 @@ public class KeyConfiguration extends MainState {
 
 	/** LR2 のページのコマ順で選択を前後に移動する。LR2 のページがないモードでは行の順に移動する */
 	public void moveLr2Cursor(int direction) {
-		if (assignments == null || editingShortcuts || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
+		if (assignments == null || shortcuts.isOpen() || keyinput || deviceSelectionSlot >= 0 || panel != 0) return;
 		int page = lr2Page(mode);
 		if (page < 0) {
 			moveCursor(direction);
@@ -931,32 +923,7 @@ public class KeyConfiguration extends MainState {
 	}
 
 	private void renderShortcuts() {
-		var action = SHORTCUTS[shortcutCursor];
-		if (capturingShortcut) {
-			int key = keyboard.getLastPressedKey();
-			boolean cancel = input.isControlKeyPressed(ControlKeys.ESCAPE);
-			if (cancel || key == Keys.ESCAPE) {
-				cancelShortcutCapture();
-			} else if (key != -1 && !KeyboardShortcut.isModifier(key)) {
-				setShortcut(action, KeyboardShortcut.chord(key, keyboard.getLastPressedModifiers()));
-			}
-			if (key != -1) keyboard.setLastPressedKey(-1);
-		} else if (input.isControlKeyPressed(ControlKeys.ESCAPE)) {
-			closeShortcuts();
-			return;
-		} else if (input.isControlKeyPressed(ControlKeys.UP)) {
-			moveShortcutCursor(-1);
-		} else if (input.isControlKeyPressed(ControlKeys.DOWN)) {
-			moveShortcutCursor(1);
-		} else if (input.isControlKeyPressed(ControlKeys.ENTER)) {
-			startShortcutCapture();
-		} else if (input.isControlKeyPressed(ControlKeys.DEL)) {
-			disableShortcut();
-		} else if (input.isControlKeyPressed(ControlKeys.LEFT)) {
-			restoreShortcutDefault();
-		} else if (input.isControlKeyPressed(ControlKeys.RIGHT)) {
-			resetAllShortcuts();
-		}
+		if (!shortcuts.update(input)) return;
 
 		Gdx.gl.glClearColor(0, 0, 0, 1);
 		Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
@@ -966,19 +933,16 @@ public class KeyConfiguration extends MainState {
 		sprite.begin();
 		titlefont.setColor(Color.CYAN);
 		titlefont.draw(sprite, "Shortcut Keys", 80 * sx, 650 * sy);
-		titlefont.draw(sprite, getShortcutPosition(), 1010 * sx, 650 * sy);
-		int top = shortcutListTop();
-		for (int i = top; i < Math.min(SHORTCUTS.length, top + SHORTCUT_VISIBLE_ROWS); i++) {
-			var shortcut = SHORTCUTS[i];
-			int binding = config.getShortcutBinding(shortcut);
-			float y = (590 - (i - top) * 39) * sy;
-			titlefont.setColor(i == shortcutCursor ? Color.YELLOW : Color.WHITE);
-			titlefont.draw(sprite, (i == shortcutCursor ? "> " : "   ") + shortcut.label(), 80 * sx, y);
-			titlefont.draw(sprite, formatShortcut(binding), 570 * sx, y);
-			titlefont.draw(sprite, shortcut.scopeLabel(), 855 * sx, y);
+		titlefont.draw(sprite, shortcuts.getPosition(), 1010 * sx, 650 * sy);
+		for (int line = 0; shortcuts.hasRow(line); line++) {
+			float y = (590 - line * 39) * sy;
+			titlefont.setColor(shortcuts.isSelected(line) ? Color.YELLOW : Color.WHITE);
+			titlefont.draw(sprite, (shortcuts.isSelected(line) ? "> " : "   ") + shortcuts.getLabel(line), 80 * sx, y);
+			titlefont.draw(sprite, shortcuts.getBinding(line, config), 570 * sx, y);
+			titlefont.draw(sprite, shortcuts.getScope(line), 855 * sx, y);
 		}
 		titlefont.setColor(Color.WHITE);
-		titlefont.draw(sprite, shortcutStatus, 80 * sx, 175 * sy);
+		titlefont.draw(sprite, shortcuts.getStatus(), 80 * sx, 175 * sy);
 		titlefont.draw(sprite, "[Enter] Assign   [Delete] Disable   [Left] Default   [Right] Reset all   [Esc] Back",
 				80 * sx, 112 * sy);
 		titlefont.draw(sprite, "Open KeyConfig: Ctrl+6 (fixed fallback)", 80 * sx, 78 * sy);
@@ -996,172 +960,80 @@ public class KeyConfiguration extends MainState {
 
 	/** 今の画面でスキンを描くか。ショートカット編集中は、スキンが対応しているときだけ描く */
 	public boolean drawsSkin() {
-		return !editingShortcuts || skinDrawsShortcuts();
-	}
-
-	private boolean editingShortcutsIdle() {
-		return editingShortcuts && !capturingShortcut && config != null;
+		return !shortcuts.isOpen() || skinDrawsShortcuts();
 	}
 
 	public void moveShortcutCursor(int direction) {
-		if (!editingShortcutsIdle()) return;
-		shortcutCursor = Math.floorMod(shortcutCursor + (direction >= 0 ? 1 : -1), SHORTCUTS.length);
+		shortcuts.moveCursor(direction);
 	}
 
 	/** 選択中のショートカットのキー入力待ちにする */
 	public void startShortcutCapture() {
-		if (!editingShortcutsIdle()) return;
-		keyboard.setLastPressedKey(-1);
-		capturingShortcut = true;
-		shortcutStatus = "Press a key with optional Ctrl, Shift or Alt (Esc to cancel)";
+		shortcuts.startCapture();
 	}
 
 	public void cancelShortcutCapture() {
-		if (!editingShortcuts || !capturingShortcut) return;
-		capturingShortcut = false;
-		shortcutStatus = "Assignment cancelled";
-		keyboard.suppressHeldControlKeys();
+		shortcuts.cancelCapture();
 	}
 
 	public void disableShortcut() {
-		if (!editingShortcutsIdle()) return;
-		setShortcut(SHORTCUTS[shortcutCursor], KeyboardShortcut.DISABLED);
+		shortcuts.disable();
 	}
 
 	public void restoreShortcutDefault() {
-		if (!editingShortcutsIdle()) return;
-		var action = SHORTCUTS[shortcutCursor];
-		setShortcut(action, action.defaultBinding());
+		shortcuts.restoreDefault();
 	}
 
 	public void resetAllShortcuts() {
-		if (!editingShortcutsIdle()) return;
-		config.resetShortcuts();
-		shortcutStatus = "All shortcuts restored";
+		shortcuts.resetAll();
 	}
 
 	/** ショートカット編集を閉じてキーコンフィグに戻る */
 	public void closeShortcuts() {
-		if (!editingShortcutsIdle()) return;
-		editingShortcuts = false;
-		shortcutStatus = "";
-		keyboard.suppressHeldControlKeys();
-		keyboard.setShortcutEditorActive(false);
-	}
-
-	/** 一覧の先頭に表示するショートカット。選択中のものが一覧に入るように動かす */
-	private int shortcutListTop() {
-		shortcutScroll = Math.max(shortcutCursor - SHORTCUT_VISIBLE_ROWS + 1, Math.min(shortcutCursor, shortcutScroll));
-		return shortcutScroll;
-	}
-
-	private int shortcutListRow(int line) {
-		int row = shortcutListTop() + line;
-		return line >= 0 && line < SHORTCUT_VISIBLE_ROWS && row < SHORTCUTS.length ? row : -1;
+		shortcuts.close();
 	}
 
 	public boolean hasShortcutRow(int line) {
-		return shortcutListRow(line) >= 0;
+		return shortcuts.hasRow(line);
 	}
 
 	public boolean isShortcutRowSelected(int line) {
-		int row = shortcutListRow(line);
-		return row >= 0 && row == shortcutCursor;
+		return shortcuts.isSelected(line);
 	}
 
 	public String getShortcutRowLabel(int line) {
-		int row = shortcutListRow(line);
-		return row >= 0 ? SHORTCUTS[row].label() : "";
+		return shortcuts.getLabel(line);
 	}
 
 	public String getShortcutRowBinding(int line) {
-		int row = shortcutListRow(line);
-		if (row < 0) return "";
+		if (!shortcuts.hasRow(line)) return "";
 		if (config == null) setMode(modeSlot);
-		return formatShortcut(config.getShortcutBinding(SHORTCUTS[row]));
+		return shortcuts.getBinding(line, config);
 	}
 
 	public String getShortcutRowScope(int line) {
-		int row = shortcutListRow(line);
-		return row >= 0 ? SHORTCUTS[row].scopeLabel() : "";
+		return shortcuts.getScope(line);
 	}
 
 	/** 一覧の表示行を選ぶ。選択中の行をもう一度選ぶと、キー入力待ちにする */
 	public void selectShortcutRow(int line) {
-		if (!editingShortcutsIdle()) return;
-		int row = shortcutListRow(line);
-		if (row < 0) return;
-		if (row == shortcutCursor) {
-			startShortcutCapture();
-		} else {
-			shortcutCursor = row;
-		}
+		shortcuts.select(line);
 	}
 
 	public boolean isCapturingShortcut() {
-		return editingShortcuts && capturingShortcut;
+		return shortcuts.isCapturing();
 	}
 
 	public String getShortcutStatus() {
-		return shortcutStatus;
+		return shortcuts.getStatus();
 	}
 
 	public String getShortcutPosition() {
-		return (shortcutCursor + 1) + " / " + SHORTCUTS.length;
+		return shortcuts.getPosition();
 	}
 
 	public boolean isEditingShortcuts() {
-		return editingShortcuts;
-	}
-
-	static String formatShortcut(int binding) {
-		if (binding == KeyboardShortcut.DISABLED) return "Disabled";
-		int mods = KeyboardShortcut.modifiers(binding);
-		return ((mods & KeyboardShortcut.MASK_CTRL) != 0 ? "Ctrl+" : "")
-				+ ((mods & KeyboardShortcut.MASK_SHIFT) != 0 ? "Shift+" : "")
-				+ ((mods & KeyboardShortcut.MASK_ALT) != 0 ? "Alt+" : "")
-				+ KeyAssignments.keyName(KeyboardShortcut.key(binding));
-	}
-
-	private void setShortcut(KeyboardShortcut action, int binding) {
-		var conflict = config.getShortcutConflict(action, binding);
-		if (conflict != null) {
-			shortcutStatus = "Already assigned: " + conflict.label();
-		} else if (binding >= 0 && conflictsWithLayout(config, action, KeyboardShortcut.key(binding))) {
-			shortcutStatus = "Already used by a keyboard layout in this screen";
-		} else if (config.setShortcutBinding(action, binding)) {
-			capturingShortcut = false;
-			shortcutStatus = binding == KeyboardShortcut.DISABLED ? "Shortcut disabled" : "Shortcut updated";
-			keyboard.suppressHeldControlKeys();
-		} else {
-			shortcutStatus = "This key is reserved";
-		}
-	}
-
-	static boolean conflictsWithLayout(PlayerConfig config, KeyboardShortcut action, int key) {
-		if (action.activeIn(MainStateType.MUSICSELECT) && conflictsWithSelectLayout(config, key)) return true;
-		if (action.activeIn(MainStateType.PLAY) || action.activeIn(MainStateType.RESULT)
-				|| action.activeIn(MainStateType.COURSERESULT)) {
-			for (Mode mode : KeyModes.MODES) {
-				if (usesKeyboardKey(config.getPlayInputConfig(mode, PlaySide.P1).getKeyboardConfig(), key)
-						|| (config.isIndependentPlaySides()
-								&& usesKeyboardKey(config.getPlayInputConfig(mode, PlaySide.P2).getKeyboardConfig(), key))) return true;
-			}
-		}
-		return false;
-	}
-
-	static boolean conflictsWithSelectLayout(PlayerConfig config, int key) {
-		if (key < 0 || KeyboardShortcut.isDigit(key)) return false;
-		return usesKeyboardKey(config.getMusicSelectInputConfig(PlaySide.P1).getKeyboardConfig(), key)
-				|| (config.isIndependentPlaySides() && usesKeyboardKey(
-						config.getMusicSelectInputConfig(PlaySide.P2).getKeyboardConfig(), key));
-	}
-
-	private static boolean usesKeyboardKey(KeyboardConfig config, int key) {
-		if (config.getStart() == key || config.getSelect() == key) return true;
-		for (int assigned : config.getKeyAssign()) if (assigned == key) return true;
-		return false;
+		return shortcuts.isOpen();
 	}
 
 	void returnToMusicSelect() {
@@ -1173,7 +1045,7 @@ public class KeyConfiguration extends MainState {
 	
 	public void setKeyAssignMode(final int index) {
 		if (index < 0 || index >= KeyModes.INDICES[mode].length || input == null || controllers == null || midiinput == null
-				|| deviceSelectionSlot >= 0 || editingShortcuts) return;
+				|| deviceSelectionSlot >= 0 || shortcuts.isOpen()) return;
 		input.getKeyBoardInputProcesseor().setLastPressedKey(-1);
 		input.getKeyBoardInputProcesseor().getMouseScratchInput().setLastMouseScratch(-1);
 		for (BMControllerInputProcessor bmc : controllers) {

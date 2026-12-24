@@ -184,7 +184,7 @@ public class SkinPreview extends SkinObject {
 	}
 
 	private static String key(PlayerConfig player, KeyboardShortcut action) {
-		return KeyConfiguration.formatShortcut(player.getShortcutBinding(action));
+		return ShortcutEditor.format(player.getShortcutBinding(action));
 	}
 
 	private BitmapFont createOverlayFont(int size) {

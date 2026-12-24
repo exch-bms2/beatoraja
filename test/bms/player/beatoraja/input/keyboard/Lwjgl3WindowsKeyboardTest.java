@@ -282,10 +282,8 @@ public final class Lwjgl3WindowsKeyboardTest {
         check(batch.size == 2 && batch.pressed[0] && !batch.pressed[1], "Fresh conversion tap after IME is accepted");
 
         input.endKeyboardJudge();
-        var shortcut = KeyConfiguration.class.getDeclaredMethod("setShortcut", KeyboardShortcut.class, int.class);
-        shortcut.setAccessible(true);
-        shortcut.invoke(screen, KeyboardShortcut.SEARCH, NONCONVERT);
-        shortcut.invoke(screen, KeyboardShortcut.SORT, CONVERT);
+        KeyConfigurationTestSupport.setShortcut(player, keyboard, KeyboardShortcut.SEARCH, NONCONVERT);
+        KeyConfigurationTestSupport.setShortcut(player, keyboard, KeyboardShortcut.SORT, CONVERT);
         keyboard.setShortcutContext(player, MainStateType.MUSICSELECT, false);
         edge(handle, GLFW.GLFW_KEY_UNKNOWN, 0x7b, GLFW.GLFW_PRESS);
         source.update();

@@ -319,10 +319,11 @@ public final class ConfigurationSkinCompatibilityTest {
         check((boolean) field(view, "keyinput"), "last assignment capture");
         eq((int) field(view, "cursorpos"), 53, "last assignment row");
         set(view, KeyConfiguration.class, "keyinput", false);
-        set(view, KeyConfiguration.class, "editingShortcuts", true);
+        var editor = (ShortcutEditor) field(view, "shortcuts");
+        editor.open((PlayerConfig) field(view, "config"), null);
         EventFactory.getEvent("keyassign1").exec(view);
         check(!(boolean) field(view, "keyinput"), "shortcut editor keeps input capture");
-        set(view, KeyConfiguration.class, "editingShortcuts", false);
+        editor.hide();
         check(StringPropertyFactory.getStringProperty("key1") != null, "row name key1");
         check(StringPropertyFactory.getStringProperty("key54") != null, "row name key54");
         check(StringPropertyFactory.getStringProperty(48) == null && StringPropertyFactory.getStringProperty(240) == null,
@@ -479,12 +480,13 @@ public final class ConfigurationSkinCompatibilityTest {
     private static void verifyShortcutEditorEvents(KeyConfiguration view) throws Exception {
         var shortcuts = bms.player.beatoraja.input.keyboard.KeyboardShortcut.values();
         var player = (PlayerConfig) field(view, "config");
+        var state = field(view, "shortcuts");
         check(!BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_EDITOR).get(view), "not editing");
         check(!BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_ROW1).get(view), "no rows outside editor");
         EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_ASSIGN).exec(view);
-        check(!(boolean) field(view, "capturingShortcut"), "shortcut events wait for the editor");
-        set(view, KeyConfiguration.class, "shortcutCursor", 0);
-        set(view, KeyConfiguration.class, "shortcutScroll", 0);
+        check(!(boolean) field(state, "capturing"), "shortcut events wait for the editor");
+        set(state, ShortcutEditor.class, "cursor", 0);
+        set(state, ShortcutEditor.class, "scroll", 0);
         EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUTS).exec(view);
         check(view.isEditingShortcuts(), "open shortcut editor");
         check(BooleanPropertyFactory.getBooleanProperty("keyconfig_shortcut_editor").get(view), "editor option");
@@ -493,28 +495,28 @@ public final class ConfigurationSkinCompatibilityTest {
         eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_SHORTCUT_ROW1_LABEL).get(view),
                 shortcuts[0].label(), "first shortcut label");
         eq(StringPropertyFactory.getStringProperty("keyconfig_shortcut1_binding").get(view),
-                KeyConfiguration.formatShortcut(player.getShortcutBinding(shortcuts[0])), "first shortcut binding");
+                ShortcutEditor.format(player.getShortcutBinding(shortcuts[0])), "first shortcut binding");
         eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_SHORTCUT_ROW1_SCOPE + 1).get(view),
                 shortcuts[1].scopeLabel(), "second shortcut scope");
         eq(StringPropertyFactory.getStringProperty(SkinProperty.STRING_KEYCONFIG_SHORTCUT_POSITION).get(view),
                 "1 / " + shortcuts.length, "shortcut position");
         check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_ROW1_SELECTED).get(view), "first row selected");
         EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_ROW1 + 2).exec(view);
-        eq((int) field(view, "shortcutCursor"), 2, "row click selects");
-        check(!(boolean) field(view, "capturingShortcut"), "first click only selects");
+        eq((int) field(state, "cursor"), 2, "row click selects");
+        check(!(boolean) field(state, "capturing"), "first click only selects");
         EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_DISABLE).exec(view);
         eq(player.getShortcutBinding(shortcuts[2]), bms.player.beatoraja.input.keyboard.KeyboardShortcut.DISABLED, "disable");
         EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_DEFAULT).exec(view);
         eq(player.getShortcutBinding(shortcuts[2]), shortcuts[2].defaultBinding(), "default");
         EventFactory.getEvent("keyconfig_shortcut3").exec(view);
-        check((boolean) field(view, "capturingShortcut"), "second click captures");
+        check((boolean) field(state, "capturing"), "second click captures");
         check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_CAPTURING).get(view), "capturing option");
         EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_CURSOR).exec(view, 1, 0);
-        eq((int) field(view, "shortcutCursor"), 2, "cursor locked while capturing");
+        eq((int) field(state, "cursor"), 2, "cursor locked while capturing");
         EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_CLOSE).exec(view);
-        check(!(boolean) field(view, "capturingShortcut") && view.isEditingShortcuts(), "close cancels capture first");
+        check(!(boolean) field(state, "capturing") && view.isEditingShortcuts(), "close cancels capture first");
         for (int i = 0; i < 12; i++) EventFactory.getEvent(SkinProperty.BUTTON_KEYCONFIG_SHORTCUT_CURSOR).exec(view, 1, 0);
-        int cursor = (int) field(view, "shortcutCursor");
+        int cursor = (int) field(state, "cursor");
         int top = Math.max(0, cursor - KeyConfiguration.SHORTCUT_VISIBLE_ROWS + 1);
         check(BooleanPropertyFactory.getBooleanProperty(SkinProperty.OPTION_KEYCONFIG_SHORTCUT_ROW1_SELECTED + cursor - top).get(view),
                 "selected row follows scrolling");
