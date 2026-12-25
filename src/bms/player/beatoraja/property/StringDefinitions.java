@@ -431,6 +431,12 @@ public class StringDefinitions {
 		tablefull(1003, (state) -> (state.resource.getTableFullname())),
 		version(1010, (state) -> (state.main.getVersionName())),
 		irname(1020, (state) -> {
+			// ランキングやユーザー名と同じIRを示す。設定の先頭のIRは、ログインに失敗していることがある
+			// The IR of the ranking and the user name; the first configured one may have failed to log in.
+			final IRStatus[] ir = state.main.getIRStatus();
+			if (ir.length > 0) {
+				return ir[0].config.getIrname();
+			}
 			final IRConfig[] irconfig = state.resource.getPlayerConfig().getIrconfig();
 			if (irconfig.length > 0) {
 				return irconfig[0].getIrname();

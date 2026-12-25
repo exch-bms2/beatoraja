@@ -25,6 +25,7 @@ import bms.player.beatoraja.skin.property.*;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.song.SongData;
+import bms.player.beatoraja.ir.IRPlayerData;
 import bms.player.beatoraja.ir.IRStatus;
 import bms.player.beatoraja.play.judge.AbstractJudgeManager;
 import bms.player.beatoraja.play.judge.GaugeProperty;
@@ -52,6 +53,7 @@ public final class PropertyNullSafetyLuaApiTest {
                     new Class<?>[]{Graphics.class}, (proxy, method, arguments) -> 0);
             var fixture = new Fixture();
             verifyConfiguration(fixture);
+            verifyIRNames(fixture);
             verifySelection(fixture);
             verifyPlay(fixture);
             verifyResults(fixture);
@@ -80,6 +82,30 @@ public final class PropertyNullSafetyLuaApiTest {
         eq(api(keys).get("text").call(LuaValue.valueOf("key1")).tojstring(), "A", "named assignment");
         scan(keys);
         scan(new MusicDecide(f.main));
+    }
+
+    /** The IR name and the user name always belong to the same IR, even when the first configured IR failed to log in. */
+    private static void verifyIRNames(Fixture f) throws Exception {
+        var first = new IRConfig(); first.setIrname("first");
+        var second = new IRConfig(); second.setIrname("second");
+        var configured = f.player.getIrconfig();
+        f.player.setIrconfig(new IRConfig[]{first, second});
+        var api = api(new MusicDecide(f.main));
+        try {
+            eq(read(api, "text", 1020).tojstring(), "first", "configured IR while none is logged in");
+            eq(read(api, "text", 1021).tojstring(), "", "no user while none is logged in");
+            var one = new IRStatus(first, null, new IRPlayerData("1", "first user", ""));
+            var two = new IRStatus(second, null, new IRPlayerData("2", "second user", ""));
+            set(f.main, MainController.class, "ir", new IRStatus[]{one, two});
+            eq(read(api, "text", 1020).tojstring(), "first", "Primary IR");
+            eq(read(api, "text", 1021).tojstring(), "first user", "user of the Primary IR");
+            set(f.main, MainController.class, "ir", new IRStatus[]{two});
+            eq(read(api, "text", 1020).tojstring(), "second", "IR in use after the Primary failed to log in");
+            eq(read(api, "text", 1021).tojstring(), "second user", "user of the IR in use");
+        } finally {
+            f.player.setIrconfig(configured);
+            set(f.main, MainController.class, "ir", new IRStatus[0]);
+        }
     }
 
     private static void verifySelection(Fixture f) throws Exception {
