@@ -109,6 +109,7 @@ public class BMSPlayer extends MainState {
 
 	private PracticeConfiguration practice = new PracticeConfiguration();
 	private long starttimeoffset;
+	private boolean measureAutoplay;
 
 	private RhythmTimerProcessor rhythm;
 	private boolean preparingSkinPreview;
@@ -220,7 +221,8 @@ public class BMSPlayer extends MainState {
 			}
 		}
 
-		boolean score = true;
+		measureAutoplay = autoplay.startMeasure >= 0;
+		boolean score = !measureAutoplay;
 
 		// RANDOM構文処理
 		if (model.getRandom() != null && model.getRandom().length > 0) {
@@ -245,6 +247,11 @@ public class BMSPlayer extends MainState {
 		}
 		// 通常プレイの場合は最後のノーツ、オートプレイの場合はBG/BGAを含めた最後のノーツ
 		playtime = (autoplay.mode == BMSPlayerMode.Mode.AUTOPLAY ? model.getLastTime() : model.getLastNoteTime()) + TIME_MARGIN;
+
+		if (measureAutoplay) {
+			starttimeoffset = measureStartTime(model, autoplay.startMeasure);
+			Logger.getGlobal().info("AUTOPLAY start measure: " + autoplay.startMeasure + ", time(ms): " + starttimeoffset);
+		}
 
 		if (autoplay.mode == BMSPlayerMode.Mode.REPLAY) applyChartModifiers(autoplay, config);
 
@@ -358,6 +365,11 @@ public class BMSPlayer extends MainState {
 
 		}
 
+		if (measureAutoplay && starttimeoffset > 0) {
+			// Prevent the first autoplay update from sounding every earlier note.
+			PracticeModifier.moveOutsideRangeToBackground(model, starttimeoffset, Long.MAX_VALUE);
+		}
+
 		if(HSReplay != null && HSReplay.config != null) {
 			//保存されたHSオプションログからHSオプション再現
 			config.getPlayConfig(model.getMode()).setPlayconfig(HSReplay.config);
@@ -394,6 +406,15 @@ public class BMSPlayer extends MainState {
 		final int difficulty = resource.getSongdata() != null ? resource.getSongdata().getDifficulty() : 0;
 		resource.getSongdata().setBMSModel(model);
 		resource.getSongdata().setDifficulty(difficulty);
+	}
+
+	private static long measureStartTime(BMSModel model, int measure) {
+		if (measure == 0) return 0;
+		int current = 0;
+		for (TimeLine tl : model.getAllTimeLines()) {
+			if (tl.getSectionLine() && current++ == measure) return tl.getMilliTime();
+		}
+		return model.getLastTime();
 	}
 
 	/** Replay modifiers are restored without changing the user's current configuration. */
@@ -661,7 +682,7 @@ public class BMSPlayer extends MainState {
 							p.lanerender.init(model);							
 						}
 					}
-					bga.prepare(this);
+					bga.prepare(this, measureAutoplay && starttimeoffset > 0);
 					final long mem = Runtime.getRuntime().freeMemory();
 					System.gc();
 					final long cmem = Runtime.getRuntime().freeMemory();
@@ -1286,6 +1307,7 @@ public class BMSPlayer extends MainState {
 	}
 
 	public ScoreData createScoreData(int player) {
+		if (measureAutoplay) return null;
 		final AbstractJudgeManager judge = players[player].judge;
 		final AbstractGrooveGauge gauge = players[player].gauge;
 		final PlayerConfig config = resource.getPlayerConfig();
@@ -1412,6 +1434,8 @@ public class BMSPlayer extends MainState {
 	private void stopJudging() {
 		if (keyinput == null) return;
 		var results = keyinput.stopJudge(state == STATE_FINISHED);
+		// Secondary attempts and key press statistics are saved independently of the result screen.
+		if (measureAutoplay) return;
 		saveKeyPressStats();
 		if (results.isEmpty()) return;
 		var display = new ArrayList<PlayerResource.AlternateResultScore>(results.size());

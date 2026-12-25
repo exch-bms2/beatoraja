@@ -68,6 +68,9 @@ public final class BGAProcessor {
 	private Layer misslayer = null;
 
 	private long time;
+	private boolean seekMovies;
+	private long bgaStart;
+	private long layerStart;
 
 	private BGImageProcessor cache;
 
@@ -201,6 +204,11 @@ public final class BGAProcessor {
 	 * BGAの初期データをあらかじめキャッシュする
 	 */
 	public void prepare(BMSPlayer player) {
+		prepare(player, false);
+	}
+
+	public void prepare(BMSPlayer player, boolean seekMovies) {
+		this.seekMovies = seekMovies;
 		pos = 0;
 		if(cache != null && timelines != null) {
 			cache.prepare(timelines);			
@@ -211,7 +219,7 @@ public final class BGAProcessor {
 			}
 		}
 		resetCurrentlyPlayingBGA();
-		time = 0;		
+		time = seekMovies ? -1 : 0;
 	}
 
 	private void resetCurrentlyPlayingBGA() {
@@ -228,7 +236,11 @@ public final class BGAProcessor {
 
 		if(movies[id] != null) {
 			if (!cont) {
-				movies[id].play(time, false);
+				if (seekMovies && movies[id] instanceof FFmpegProcessor movie) {
+					movie.playFrom(time);
+				} else {
+					movies[id].play(time, false);
+				}
 			}
 			return movies[id].getFrame(time);
 		}
@@ -253,6 +265,7 @@ public final class BGAProcessor {
 					rbga = false;
 				} else if (bga >= 0) {
 					playingbgaid = bga;
+					bgaStart = tl.getTime();
 					rbga = false;
 				}
 				
@@ -262,6 +275,7 @@ public final class BGAProcessor {
 					rlayer = false;
 				} else if (layer >= 0) {
 					playinglayerid = layer;
+					layerStart = tl.getTime();
 					rlayer = false;
 				}
 
@@ -314,7 +328,7 @@ public final class BGAProcessor {
 			}
 		} else {
 			// draw BGA
-			final Texture playingbgatex = getBGAData(time, playingbgaid, rbga);
+			final Texture playingbgatex = getBGAData(seekMovies ? time - bgaStart : time, playingbgaid, rbga);
 			rbga = true;
 			if (playingbgatex != null) {
 				sprite.setType(movies[playingbgaid] != null ? SkinObjectRenderer.TYPE_FFMPEG : SkinObjectRenderer.TYPE_LINEAR);
@@ -323,7 +337,7 @@ public final class BGAProcessor {
 				sprite.draw(blankTexture(), r.x, r.y, r.width, r.height);
 			}
 			// draw layer
-			final Texture playinglayertex = getBGAData(time, playinglayerid, rlayer);
+			final Texture playinglayertex = getBGAData(seekMovies ? time - layerStart : time, playinglayerid, rlayer);
 			rlayer = true;
 			if (playinglayertex != null) {
 				sprite.setType(movies[playinglayerid] != null ? SkinObjectRenderer.TYPE_FFMPEG : SkinObjectRenderer.TYPE_LAYER);

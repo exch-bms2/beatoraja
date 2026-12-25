@@ -85,7 +85,18 @@ public class MainLoader extends Application {
 
 		BMSPlayerMode auto = null;
 		boolean gameRequested = Arrays.asList(args).contains("--game");
-		for (String s : args) {
+		int measure = -1;
+		for (int i = 0; i < args.length; i++) {
+			String s = args[i];
+			if (s.equals("--measure")) {
+				if (++i >= args.length || !args[i].matches("[0-9]{1,3}")) {
+					System.err.println("Usage: --measure {0-999} <chart>");
+					System.exit(1);
+					return;
+				}
+				measure = Integer.parseInt(args[i]);
+				continue;
+			}
 			if (s.startsWith("-")) {
 				if (s.startsWith(CONTINUE_SONG_UPDATE)) {
 					try {
@@ -124,6 +135,15 @@ public class MainLoader extends Application {
 		}
 
 
+
+		if (measure >= 0) {
+			if (bmsPath == null) {
+				System.err.println("--measure requires a chart path");
+				System.exit(1);
+				return;
+			}
+			auto = BMSPlayerMode.autoplayFromMeasure(measure);
+		}
 
 		if (gameRequested || (Files.exists(Config.configpath) && (bmsPath != null || auto != null))) {
 			if (!Boolean.getBoolean(DesktopLauncher.GAME_PROCESS)) {
