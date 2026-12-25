@@ -9,7 +9,7 @@ import com.badlogic.gdx.InputMultiplexer;
 
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
-import bms.player.beatoraja.ir.IRFavoriteSync;
+import bms.player.beatoraja.ir.IRFavorites;
 import bms.player.beatoraja.play.BMSPlayer;
 import bms.player.beatoraja.play.skin.PlaySkin;
 import bms.player.beatoraja.play.skin.SkinAdjustmentOverlay;
@@ -30,7 +30,7 @@ final class ScreenOverlays {
 	private final Config config;
 	private final PlayerConfig player;
 	private final BMSPlayerInputProcessor input;
-	private final IRFavoriteSync favoriteSync;
+	private final IRFavorites favorites;
 	private final IntFunction<SkinOffset> offsets;
 	private final ToIntFunction<SongData> reviewLnMode;
 	private final Runnable adjustmentClosed;
@@ -43,17 +43,17 @@ final class ScreenOverlays {
 	private boolean adjustmentWasOpen;
 
 	/**
-	 * @param favoriteSync     お気に入りを送るIR。なければ null / the IR for favorites, or null
+	 * @param favorites        お気に入りを送るIR。なければ null / the IRs for favorites, or null
 	 * @param offsets          スキンのオフセット / the live skin offsets
 	 * @param reviewLnMode     譜面の評価に使うLNモード / the LN mode used for the review of a chart
 	 * @param adjustmentClosed スキン調整を閉じたときに呼ぶ / called when the skin adjustment closes
 	 */
-	ScreenOverlays(Config config, PlayerConfig player, BMSPlayerInputProcessor input, IRFavoriteSync favoriteSync,
+	ScreenOverlays(Config config, PlayerConfig player, BMSPlayerInputProcessor input, IRFavorites favorites,
 			IntFunction<SkinOffset> offsets, ToIntFunction<SongData> reviewLnMode, Runnable adjustmentClosed) {
 		this.config = config;
 		this.player = player;
 		this.input = input;
-		this.favoriteSync = favoriteSync;
+		this.favorites = favorites;
 		this.offsets = offsets;
 		this.reviewLnMode = reviewLnMode;
 		this.adjustmentClosed = adjustmentClosed;
@@ -163,7 +163,7 @@ final class ScreenOverlays {
 			if (target != null) { song = target.song(); lnmode = target.lnmode(); }
 		}
 		if (song == null || song.getSha256() == null || song.getSha256().isEmpty()) return;
-		favoriteOverlay = new FavoriteReviewOverlay(current, song, lnmode, favoriteSync, config.getSystemfontpath());
+		favoriteOverlay = new FavoriteReviewOverlay(current, song, lnmode, favorites, config.getSystemfontpath());
 		input.setOverlayInput(true); updateInputProcessor(current);
 		if (Gdx.input.isCursorCatched()) Gdx.input.setCursorCatched(false);
 	}

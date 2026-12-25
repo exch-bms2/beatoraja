@@ -110,7 +110,7 @@ public final class MainController implements GameContext {
 
 	private IRStatus[] ir;
 	private final IRReviewSync reviewSync;
-	private final IRFavoriteSync favoriteSync;
+	private final IRFavorites favorites;
 	private ScreenOverlays overlays;
 
 	private RivalDataAccessor rivals = new RivalDataAccessor();
@@ -208,11 +208,11 @@ public final class MainController implements GameContext {
 		}
 
 		IRReviewSync createdReviewSync = null;
-		IRFavoriteSync createdFavoriteSync = null;
+		IRFavorites createdFavorites = null;
 		boolean constructed = false;
 		try {
 			createdReviewSync = IRReviewSync.forEnabled(ir);
-			createdFavoriteSync = IRFavoriteSync.forPrimary(player.getIrconfig(), ir, songdb);
+			createdFavorites = IRFavorites.forEnabled(ir, songdb);
 
 			rivals.update(config, player.getIrconfig(), this::getIRStatus);
 
@@ -247,13 +247,13 @@ public final class MainController implements GameContext {
 		} finally {
 			if (!constructed) {
 				if (createdReviewSync != null) createdReviewSync.close();
-				if (createdFavoriteSync != null) createdFavoriteSync.close();
+				if (createdFavorites != null) createdFavorites.close();
 				rivals.close();
 				closeIRConnections();
 			}
 		}
 		reviewSync = createdReviewSync;
-		favoriteSync = createdFavoriteSync;
+		favorites = createdFavorites;
 	}
 
 	@Override
@@ -539,7 +539,7 @@ public final class MainController implements GameContext {
 	}
 
 	private void createOverlays() {
-		overlays = new ScreenOverlays(config, player, input, favoriteSync, this::getOffset, this::getReviewLnMode,
+		overlays = new ScreenOverlays(config, player, input, favorites, this::getOffset, this::getReviewLnMode,
 				() -> mouseMovedTime = System.currentTimeMillis());
 	}
 
@@ -716,7 +716,7 @@ public final class MainController implements GameContext {
 		bms.player.beatoraja.skin.lua.LuaCallDiagnostics.shutdown();
 		DrawDiagnostics.shutdown();
 		if (overlays != null) overlays.closeFavoriteReview(current);
-		if (favoriteSync != null) favoriteSync.close();
+		if (favorites != null) favorites.close();
 		if (overlays != null) overlays.finishSkinAdjustment(current, false);
 		disposeInput();
 		if (obs != null) obs.close();

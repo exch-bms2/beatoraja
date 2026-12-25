@@ -1,12 +1,11 @@
 package bms.player.beatoraja.ir;
 
-import bms.player.beatoraja.IRConfig;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Primary-only, account-scoped reaction requests; never replays an uncertain write. */
-public final class IRFavoriteSync implements AutoCloseable {
+/** Account-scoped reaction requests to one IR; never replays an uncertain write. */
+final class IRFavoriteSync implements AutoCloseable {
     private record Target(String sha256, int lnmode) { }
     private record Operation(Target target, int flag) { }
     private record Cached(IRReviewState state, long fetched) { }
@@ -23,20 +22,8 @@ public final class IRFavoriteSync implements AutoCloseable {
     });
     private final LinkedHashMap<Operation, Pending> pending = new LinkedHashMap<>();
     private final Map<Target, Cached> cache = new HashMap<>();
-    private boolean draining, closed;
+    private boolean draining, closed, unsupported;
     private long lastRequest;
-
-    public static IRFavoriteSync forPrimary(IRConfig[] configured, IRStatus[] loggedIn, SongDatabaseAccessor database) {
-        if (configured == null || configured.length == 0 || configured[0] == null || !configured[0].isSyncFavorite()) return null;
-        for (var status : loggedIn) {
-            if (status.config == configured[0] && status.player != null) {
-                String endpoint = status.connection.getPlayerURL(status.player);
-                String account = status.config.getIrname() + "|" + (endpoint != null ? endpoint : status.player.id);
-                return new IRFavoriteSync(status.connection, database, account, 1000);
-            }
-        }
-        return null;
-    }
 
     IRFavoriteSync(IRConnection connection, SongDatabaseAccessor database, String account, long spacingMillis) {
         this.connection = connection; this.database = database; this.account = account; this.spacingMillis = spacingMillis;
@@ -60,6 +47,7 @@ public final class IRFavoriteSync implements AutoCloseable {
     private synchronized CompletableFuture<IRResponse<IRReviewState>> enqueue(Target target, IRFavoriteUpdate update) {
         var future = new CompletableFuture<IRResponse<IRReviewState>>();
         var key = new Operation(target, update != null ? update.flag() : 0);
+        if (unsupported && !closed) { future.complete(IRReviewState.UNSUPPORTED); return future; }
         if (closed || (pending.size() >= 128 && !pending.containsKey(key))) {
             future.complete(failure(closed ? "Review sync closed" : "Review queue is full")); return future;
         }
@@ -96,7 +84,9 @@ public final class IRFavoriteSync implements AutoCloseable {
                     } else response = failure(result != null ? result.getMessage() : "Missing review response");
                 }
                 IRReviewState state = response != null ? response.getData() : null;
-                if (response == null || !response.isSucceeded() || state == null
+                if (response == IRReviewState.UNSUPPORTED) {
+                    synchronized (this) { unsupported = true; }
+                } else if (response == null || !response.isSucceeded() || state == null
                         || !state.sha256().equals(target.sha256) || state.lnmode() != target.lnmode
                         || (request.update != null && ((state.favorite() & request.update.flag()) != 0) != request.update.selected())) {
                     response = failure(response != null && !response.getMessage().isBlank() ? response.getMessage() : "Invalid review response");
