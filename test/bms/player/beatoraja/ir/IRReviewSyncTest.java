@@ -13,7 +13,6 @@ public final class IRReviewSyncTest {
         var primary = json.fromJson(IRConfig.class, "{irname:primary}");
         var secondary = new IRConfig();
         secondary.setIrname("secondary");
-        secondary.setSyncReviewLevel(true);
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var calls = new LinkedBlockingQueue<IRReview>();
@@ -36,20 +35,21 @@ public final class IRReviewSyncTest {
                 return new SimpleIRResponse<>(true, "", null);
             }
         };
-        var wrong = new IRStatus(secondary, new TestIRConnectionBase() {
+        var secondaryCalls = new LinkedBlockingQueue<IRReview>();
+        var other = new IRStatus(secondary, new TestIRConnectionBase() {
             @Override public IRResponse<Object> setReview(IRReview review) {
-                throw new AssertionError("Never upload to a secondary IR");
+                check(secondary.isSyncReviewLevel(), "Never upload to an IR that did not opt in");
+                secondaryCalls.add(review);
+                return new SimpleIRResponse<>(true, "", null);
             }
         }, null);
         var right = new IRStatus(primary, connection, null);
-        var configured = new IRConfig[]{primary, secondary};
-        check(!primary.isSyncReviewLevel() && IRReviewSync.forPrimary(configured, new IRStatus[]{right}) == null,
+        check(!primary.isSyncReviewLevel() && IRReviewSync.forEnabled(new IRStatus[]{right, other}) == null,
                 "Older configurations default to opt-out");
         primary.setSyncReviewLevel(true);
         check(new Json().fromJson(IRConfig.class, json.toJson(primary)).isSyncReviewLevel(), "Opt-in is persisted");
-        check(IRReviewSync.forPrimary(configured, new IRStatus[]{wrong}) == null,
-                "A failed Primary login never falls back");
-        var sync = IRReviewSync.forPrimary(configured, new IRStatus[]{wrong, right});
+        check(IRReviewSync.forEnabled(new IRStatus[]{other}) == null, "Only IRs that opted in synchronize");
+        var sync = IRReviewSync.forEnabled(new IRStatus[]{other, right});
         try (sync) {
             sync.offerLevel(a.toUpperCase(java.util.Locale.ROOT), 1.0, 0);
             check(entered.await(5, TimeUnit.SECONDS), "First review entered the sender");
@@ -66,7 +66,28 @@ public final class IRReviewSyncTest {
         }
         sync.offerLevel(a, 10, 0);
         check(calls.isEmpty(), "Closed synchronizer cannot accept edits");
-        System.out.println("IRReviewSyncTest passed (opt-in, configured Primary only, async ordering, latest pending value, no retry)");
+        severalIRs(other, secondary, secondaryCalls, primary, a);
+        System.out.println("IRReviewSyncTest passed (opt-in, every enabled IR, async ordering, latest pending value, no retry)");
+    }
+
+    /** A stuck or unsupported IR does not keep the level from the others. */
+    private static void severalIRs(IRStatus working, IRConfig workingConfig, LinkedBlockingQueue<IRReview> received,
+            IRConfig stuckConfig, String sha256) throws Exception {
+        workingConfig.setSyncReviewLevel(true);
+        var release = new CountDownLatch(1);
+        var stuck = new IRStatus(stuckConfig, new TestIRConnectionBase() {
+            @Override public IRResponse<Object> setReview(IRReview review) {
+                try { release.await(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                return IRReview.UNSUPPORTED;
+            }
+        }, null);
+        try (var sync = IRReviewSync.forEnabled(new IRStatus[]{stuck, working})) {
+            sync.offerLevel(sha256, 3.0, 0);
+            check(take(received).level() == 3.0, "The other IR receives the level at once");
+            release.countDown();
+            sync.offerLevel(sha256, 4.0, 0);
+            check(take(received).level() == 4.0, "An unsupported IR does not stop the others");
+        } finally { release.countDown(); }
     }
 
     private static IRReview take(LinkedBlockingQueue<IRReview> calls) throws InterruptedException {

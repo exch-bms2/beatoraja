@@ -148,7 +148,7 @@ public class CourseResult extends AbstractResult {
 						try {
 							IRResponse<bms.player.beatoraja.ir.IRScoreData[]> response = ir[0].connection.getCoursePlayData(null, new IRCourseData(resource.getCourseData(), lnmode));
 							if (response.isSucceeded()) {
-								ranking.updateScore(ir[0].player, main.getRivalDataAccessor(), response.getData(), newscore.getExscore() > oldscore.getExscore() ? newscore : oldscore);
+								ranking.updateScore(ir[0], main.getRivalDataAccessor(), response.getData(), newscore.getExscore() > oldscore.getExscore() ? newscore : oldscore);
 								updateCourseTarget();
 								rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
 								Logger.getGlobal().info("IRからのスコア取得成功 : " + response.getMessage());

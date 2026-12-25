@@ -9,11 +9,10 @@ import bms.player.beatoraja.result.MusicResult;
 import com.badlogic.gdx.utils.Array;
 
 import bms.player.beatoraja.MainController;
-import bms.player.beatoraja.PlayerInformation;
 import bms.player.beatoraja.RivalDataAccessor;
+import bms.player.beatoraja.RivalDataAccessor.RivalData;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ir.RankingData;
-import bms.player.beatoraja.select.ScoreDataCache;
 
 /**
  * スコアターゲット
@@ -100,6 +99,16 @@ public abstract class TargetProperty {
     			.map(target -> target != null ? target.getName(main) : "").toArray(String[]::new);
     }
     
+    /** 並び順が変わっても同じライバルを指すターゲットID / A target ID that keeps naming the same rival when the order changes. */
+    public static String rivalTargetId(String rivalKey) {
+        return RivalTargetProperty.KEY_PREFIX + rivalKey;
+    }
+
+    /** @return ライバルの番号(0から)を指す旧形式のIDなら、その番号。違えば -1 / Index named by the former RIVAL_n form, or -1. */
+    public static int legacyRivalIndex(String id) {
+        return RivalTargetProperty.getTargetProperty(id) instanceof RivalTargetProperty rival ? rival.legacyIndex() : -1;
+    }
+
     public static TargetProperty getTargetProperty(String id) {
     	TargetProperty target = StaticTargetProperty.getTargetProperty(id);
     	if(target == null) {
@@ -262,22 +271,44 @@ class StaticTargetProperty extends TargetProperty {
  */
 class RivalTargetProperty extends TargetProperty {
 
+	static final String KEY_PREFIX = "RIVAL_ID_";
+
 	private final Target target;
    
     private final int index;
+    /** ライバルの識別子。番号で指す場合は null / The rival named by the target; null if it is named by number. */
+    private final String rivalKey;
 
     public RivalTargetProperty(Target target, int index) {
     	super("RIVAL_" + (index + 1));
     	this.target = target;
         this.index = index;
+        rivalKey = null;
+    }
+
+    private RivalTargetProperty(String rivalKey) {
+        super(rivalTargetId(rivalKey));
+        target = Target.INDEX;
+        index = -1;
+        this.rivalKey = rivalKey;
+    }
+
+    int legacyIndex() {
+        return target == Target.INDEX ? index : -1;
+    }
+
+    private RivalData selectedRival(RivalDataAccessor accessor) {
+        if (rivalKey != null) return accessor.findRival(rivalKey);
+        var rivals = accessor.getRivals();
+        return index >= 0 && index < rivals.size() ? rivals.get(index) : null;
     }
 
 	@Override
 	public String getName(MainController main) {
-    	final PlayerInformation info = main.getRivalDataAccessor().getRivalInformation(index);
     	switch(target) {
     	case INDEX:
-    		return info != null ? "RIVAL " + info.getName() : "NO RIVAL";
+    		final RivalData rival = selectedRival(main.getRivalDataAccessor());
+    		return rival != null ? "RIVAL " + rival.information().getName() : "NO RIVAL";
     	case RANK:
     		return index > 0 ? "RIVAL RANK " + (index + 1) : "RIVAL TOP";
     	case NEXT:
@@ -290,16 +321,16 @@ class RivalTargetProperty extends TargetProperty {
     public ScoreData getTarget(MainController main) {
         if (!main.getPlayerResource().getPrimaryScoringSelection().isStandard()) return null;
         resetTarget();
-    	final PlayerInformation info = main.getRivalDataAccessor().getRivalInformation(index);
-    	final ScoreDataCache cache = main.getRivalDataAccessor().getRivalScoreDataCache(index);
-    	
     	String name = null;
     	ScoreData score = null;
     	ScoreData[] scores = null;
     	switch(target) {
     	case INDEX:
-    		name = info != null ? info.getName() : name;
-    		score = cache != null ? cache.readScoreData(main.getPlayerResource().getSongdata(), main.getPlayerConfig().getLnmode()) : score;
+    		final RivalData rival = selectedRival(main.getRivalDataAccessor());
+    		if(rival != null) {
+    			name = rival.information().getName();
+    			score = rival.scores().readScoreData(main.getPlayerResource().getSongdata(), main.getPlayerConfig().getLnmode());
+    		}
         	break;
     	case RANK:
     		scores = createScoreArray(main);
@@ -343,12 +374,11 @@ class RivalTargetProperty extends TargetProperty {
     }
     
     private ScoreData[] createScoreArray(MainController main) {
-    	final RivalDataAccessor rivals = main.getRivalDataAccessor();
 		Array<ScoreData> scorearray = new Array<ScoreData>();
-		for(int i = 0;i < rivals.getRivalCount();i++) {
-			ScoreData sd = rivals.getRivalScoreDataCache(i).readScoreData(main.getPlayerResource().getSongdata(), main.getPlayerConfig().getLnmode());
+		for(RivalData rival : main.getRivalDataAccessor().getRivals()) {
+			ScoreData sd = rival.scores().readScoreData(main.getPlayerResource().getSongdata(), main.getPlayerConfig().getLnmode());
 			if(sd != null) {
-				sd.setPlayer(rivals.getRivalInformation(i).getName());
+				sd.setPlayer(rival.information().getName());
 				scorearray.add(sd);
 			}
 		}
@@ -366,12 +396,12 @@ class RivalTargetProperty extends TargetProperty {
         var rivals = main.getRivalDataAccessor();
         if (rivals == null) return courseScore(main, "NO RIVAL", 0);
         if (target == Target.INDEX) {
-            var score = aggregateCourseRival(main, rivals, index);
+            var score = aggregateCourseRival(main, selectedRival(rivals));
             return score != null ? score : courseScore(main, "NO DATA", 0);
         }
         var scores = new Array<ScoreData>();
-        for (int i = 0; i < rivals.getRivalCount(); i++) {
-            var score = aggregateCourseRival(main, rivals, i);
+        for (var rival : rivals.getRivals()) {
+            var score = aggregateCourseRival(main, rival);
             if (score != null) scores.add(score);
         }
         if (previousBest != null) scores.add(previousBest);
@@ -391,12 +421,11 @@ class RivalTargetProperty extends TargetProperty {
         return result;
     }
 
-    private ScoreData aggregateCourseRival(MainController main, RivalDataAccessor rivals, int rivalIndex) {
+    private ScoreData aggregateCourseRival(MainController main, RivalData rival) {
         var course = main.getPlayerResource().getCourseData();
-        if (course == null || rivalIndex < 0 || rivalIndex >= rivals.getRivalCount()) return null;
-        var cache = rivals.getRivalScoreDataCache(rivalIndex);
-        var info = rivals.getRivalInformation(rivalIndex);
-        if (cache == null || info == null) return null;
+        if (course == null || rival == null) return null;
+        var cache = rival.scores();
+        var info = rival.information();
         var total = courseScore(main, info.getName(), 0);
         boolean first = true;
         for (var song : course.getSong()) {
@@ -413,7 +442,9 @@ class RivalTargetProperty extends TargetProperty {
     }
     
     public static TargetProperty getTargetProperty(String id) {
-    	if(id.startsWith("RIVAL_NEXT_")) {
+    	if(id.startsWith(KEY_PREFIX)) {
+    		return new RivalTargetProperty(id.substring(KEY_PREFIX.length()));
+    	} else if(id.startsWith("RIVAL_NEXT_")) {
     		try {
         		int index = Integer.parseInt(id.substring(11));
         		if(index > 0) {

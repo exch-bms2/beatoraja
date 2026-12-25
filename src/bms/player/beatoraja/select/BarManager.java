@@ -47,6 +47,8 @@ public final class BarManager {
 	private TableBar localTable;
 	private DirectoryBar openLocalTable;
 	private final IRTableLoader irTables = new IRTableLoader();
+	/** Bars made from the tables of each IR, by the position of the IR. */
+	private final SortedMap<Integer, List<IRTableBar>> irTableBars = new TreeMap<>();
 	private boolean disposed;
 	private boolean suspended;
 
@@ -202,7 +204,7 @@ public final class BarManager {
 		}
 
 		commands = l.toArray(Bar.class);
-		if (select.main.getIRStatus().length > 0) irTables.start(select.main.getIRStatus()[0].connection);
+		irTables.start(select.main.getIRStatus());
 	}
 
 	private TableBar createLocalTable(TableData data) {
@@ -253,22 +255,45 @@ public final class BarManager {
 	/** Applies completed metadata on the selection/render thread only. */
 	void updateIRTables() {
 		if (disposed) return;
-		IRTableData[] received = irTables.take();
-		if (received == null) return;
-		List<TableBar> combined = new ArrayList<>(Arrays.asList(tables));
-		for (IRTableData entry : received) {
-			try {
-				TableData data = toTableData(entry);
-				if (data.validate()) combined.add(new TableBar(select, data,
-						new TableDataAccessor.DifficultyTableAccessor(select.resource.getConfig().getTablepath(), data.getUrl())));
-			} catch (RuntimeException e) {
-				Logger.getGlobal().warning("IRテーブルを無視します : " + e.getClass().getSimpleName());
+		var arrived = irTables.take();
+		if (arrived.isEmpty()) return;
+		var others = new ArrayList<>(Arrays.asList(tables));
+		irTableBars.values().forEach(bars -> bars.forEach(table -> others.remove(table.bar)));
+		for (var received : arrived) {
+			var bars = new ArrayList<IRTableBar>();
+			for (IRTableData entry : received.tables()) {
+				try {
+					TableData data = toTableData(entry);
+					if (data.validate()) bars.add(new IRTableBar(received.irname(), data.getName(), data, new TableBar(select, data,
+							new TableDataAccessor.DifficultyTableAccessor(select.resource.getConfig().getTablepath(), data.getUrl()))));
+				} catch (RuntimeException e) {
+					Logger.getGlobal().warning("IRテーブルを無視します : " + e.getClass().getSimpleName());
+				}
 			}
+			irTableBars.put(received.index(), bars);
 		}
+		nameIRTables(others);
+
+		// The order of the IRs decides, not which of them answered first.
+		List<TableBar> combined = new ArrayList<>(others);
+		irTableBars.values().forEach(bars -> bars.forEach(table -> combined.add(table.bar)));
 		if (combined.size() == tables.length) return;
 		tables = combined.toArray(TableBar[]::new);
 		// Do not navigate out of a folder or rebuild its contents when metadata arrives.
 		if (dir.size == 0) updateBar();
+	}
+
+	/** Tells tables of the same name apart by their IR. */
+	private void nameIRTables(List<TableBar> others) {
+		var sources = new HashMap<String, Set<String>>();
+		others.forEach(bar -> sources.computeIfAbsent(bar.getTitle(), name -> new HashSet<>()).add(""));
+		irTableBars.values().forEach(bars -> bars.forEach(
+				table -> sources.computeIfAbsent(table.name, name -> new HashSet<>()).add(table.irname)));
+		irTableBars.values().forEach(bars -> bars.forEach(table -> table.data.setName(
+				sources.get(table.name).size() > 1 ? table.name + " (" + table.irname + ")" : table.name)));
+	}
+
+	private record IRTableBar(String irname, String name, TableData data, TableBar bar) {
 	}
 
 	public void dispose() { disposed = true; stopLoader(); irTables.close(); }

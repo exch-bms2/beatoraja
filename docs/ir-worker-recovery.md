@@ -45,8 +45,10 @@ the legacy API cannot provide that guarantee.
 
 ## Optional tables
 
-The first IR's table request runs once on an independent daemon loader, not inside
-BarManager's synchronous startup. Only metadata is produced in the worker thread.
+The table request of every logged-in IR runs once on its own daemon thread, not inside
+BarManager's synchronous startup, so a slow IR does not delay the others. Tables are
+listed in the order of the IRs, not of their answers; tables of the same name show the
+name of their IR. Only metadata is produced in the worker thread.
 MusicSelector.render drains completion on the selection/render thread, builds
 TableBars there and appends them after local tables. At the root it refreshes bars
 using existing cursor preservation; inside a folder it does not navigate or rebuild

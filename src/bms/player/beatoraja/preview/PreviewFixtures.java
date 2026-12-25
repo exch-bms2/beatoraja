@@ -584,7 +584,7 @@ public final class PreviewFixtures {
 			scores.add(new IRScoreData(mine));
 		}
 		final RankingData ranking = new RankingData();
-		ranking.updateScore(new IRPlayerData(RANKING_PLAYER_ID, "YOU", ""), NO_RIVALS,
+		ranking.updateScore("", new IRPlayerData(RANKING_PLAYER_ID, "YOU", ""), NO_RIVALS,
 				scores.toArray(IRScoreData[]::new), mine);
 		return ranking;
 	}

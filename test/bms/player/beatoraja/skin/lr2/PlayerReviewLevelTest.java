@@ -128,8 +128,7 @@ public final class PlayerReviewLevelTest {
                 return null; // Even a failed response must not roll back the saved level.
             }
         };
-        try (var sync = IRReviewSync.forPrimary(new IRConfig[]{primary},
-                new IRStatus[]{new IRStatus(primary, connection, null)})) {
+        try (var sync = IRReviewSync.forEnabled(new IRStatus[]{new IRStatus(primary, connection, null)})) {
             var main = KeyboardQueueTestSupport.allocate(MainController.class);
             var player = new PlayerConfig();
             player.setLnmode(2);

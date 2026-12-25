@@ -418,7 +418,7 @@ public class MusicResult extends AbstractResult {
 						try {
 							IRResponse<bms.player.beatoraja.ir.IRScoreData[]> response = ir[0].connection.getPlayData(null, resultChart);
 							if(response.isSucceeded()) {
-									ranking.updateScore(ir[0].player, main.getRivalDataAccessor(), response.getData(),
+									ranking.updateScore(ir[0], main.getRivalDataAccessor(), response.getData(),
 											irScore.score().getExscore() > irScore.previousBest().getExscore() ? irScore.score() : irScore.previousBest());
 								rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
 								Logger.getGlobal().info("IRからのスコア取得成功 : " + response.getMessage());
