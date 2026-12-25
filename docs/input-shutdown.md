@@ -19,7 +19,7 @@ analog scratch and replay event formats are not changed by shutdown handling.
 LWJGL3 disposes lifecycle listeners before the application's `dispose()`. The
 JInput manager therefore invokes the same stop/join hook before releasing its
 resources, without holding its polling monitor. `MainController.dispose()` stops
-input before destroying states and other application resources. `MainLoader`
+input before destroying states and other application resources. `GameRunner`
 also closes input in `finally` when application startup/rendering fails.
 Repeated shutdown, shutdown before start, and partial initialization are safe.
 

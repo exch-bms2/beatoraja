@@ -22,11 +22,16 @@ import bms.player.beatoraja.MainController;
  *
  * Keeps classes from using a layer above their own. Known cases are listed, and a listed case that is gone
  * fails too, so the list only shrinks. Reads compiled classes: a constant that javac inlines is not a dependency here.
+ *
+ * JavaFX はランチャーだけが使い、ランチャーは MainLoader だけが起動する。ゲームを JavaFX なしで動かせるようにするため。
+ * Only the launcher uses JavaFX, and only MainLoader opens the launcher, so that the game runs without JavaFX.
  */
 public final class LayerDependencyTest {
     private static final String ROOT = "bms.player.beatoraja.";
     private static final String RESOURCES = "/architecture/";
     private static final String KNOWN = "reverse-dependencies.txt";
+    private static final String LAUNCHER = "launcher.";
+    private static final String LAUNCHER_ENTRY = "MainLoader";
 
     record Dependency(String from, String to) {
         @Override public String toString() { return from + " -> " + to; }
@@ -39,10 +44,13 @@ public final class LayerDependencyTest {
         SortedSet<String> known = new TreeSet<>(lines(KNOWN));
 
         SortedSet<String> names = classNames(classes);
-        List<Dependency> dependencies = dependencies(classes);
+        List<Dependency> all = dependencies(classes);
+        List<Dependency> dependencies = all.stream().filter(dependency -> !isJavaFx(dependency.to)).toList();
         // jdeps の出力を読めなくなったときに、検査が素通りしないようにする。 / Never pass because nothing was read.
-        if (names.size() < 400 || dependencies.size() < 2000)
-            throw new AssertionError("Too little was read: " + names.size() + " classes, " + dependencies.size() + " dependencies");
+        int javaFx = all.size() - dependencies.size();
+        if (names.size() < 400 || dependencies.size() < 2000 || javaFx < 100)
+            throw new AssertionError("Too little was read: " + names.size() + " classes, " + dependencies.size()
+                    + " dependencies, " + javaFx + " on JavaFX");
 
         List<String> problems = new ArrayList<>(layers.unknownNames(names));
         for (String name : names) {
@@ -51,6 +59,7 @@ public final class LayerDependencyTest {
         SortedSet<String> found = layers.reverse(dependencies);
         difference(found, known).forEach(line -> problems.add("New reverse dependency: " + line));
         difference(known, found).forEach(line -> problems.add("Resolved, remove it from " + KNOWN + ": " + line));
+        launcherLeaks(all).forEach(line -> problems.add("The game must not need JavaFX or the launcher: " + line));
         if (!problems.isEmpty())
             throw new AssertionError(problems.size() + " layer problem(s):\n" + String.join("\n", problems));
         System.out.println("LayerDependencyTest passed: " + dependencies.size() + " dependencies, "
@@ -65,7 +74,24 @@ public final class LayerDependencyTest {
         check(layers.reverse(List.of(new Dependency("a.X", "b.X"), new Dependency("b.X", "a.X"),
                 new Dependency("a.X", "b.Low"), new Dependency("b.X", "Top"))).equals(new TreeSet<>(List.of("a.X -> b.X"))), "reverse");
         check(layers.unknownNames(new TreeSet<>(List.of("a.X", "b.Low", "b.X"))).size() == 1, "stale names");
+        check(launcherLeaks(List.of(new Dependency("launcher.X", "javafx.scene.Node"), new Dependency("launcher.X", "launcher.Y"),
+                new Dependency("MainLoader", "launcher.X"), new Dependency("MainLoader", "javafx.scene.Node"),
+                new Dependency("a.X", "launcher.X"))).equals(new TreeSet<>(List.of("MainLoader -> javafx.scene.Node", "a.X -> launcher.X"))), "launcher");
         check(simpleName("bms.player.beatoraja.play.Judge$Inner$1").equals("play.Judge"), "nested classes");
+    }
+
+    private static boolean isJavaFx(String name) {
+        return name.startsWith("javafx.") || name.startsWith("com.sun.javafx.");
+    }
+
+    private static SortedSet<String> launcherLeaks(List<Dependency> dependencies) {
+        SortedSet<String> result = new TreeSet<>();
+        for (Dependency dependency : dependencies) {
+            if (dependency.from.startsWith(LAUNCHER)) continue;
+            if (isJavaFx(dependency.to) || dependency.to.startsWith(LAUNCHER) && !dependency.from.equals(LAUNCHER_ENTRY))
+                result.add(dependency.toString());
+        }
+        return result;
     }
 
     private static final class Layers {
@@ -136,8 +162,9 @@ public final class LayerDependencyTest {
         writer.flush();
         if (exit != 0) throw new AssertionError("jdeps failed: " + exit + "\n" + output);
         return output.toString().lines().map(line -> line.trim().split("\\s+"))
-                .filter(words -> words.length > 2 && words[1].equals("->") && words[0].startsWith(ROOT) && words[2].startsWith(ROOT))
-                .map(words -> new Dependency(simpleName(words[0]), simpleName(words[2])))
+                .filter(words -> words.length > 2 && words[1].equals("->") && words[0].startsWith(ROOT)
+                        && (words[2].startsWith(ROOT) || isJavaFx(words[2])))
+                .map(words -> new Dependency(simpleName(words[0]), isJavaFx(words[2]) ? words[2] : simpleName(words[2])))
                 .filter(dependency -> !dependency.from.equals(dependency.to)).distinct().toList();
     }
 

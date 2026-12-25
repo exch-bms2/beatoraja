@@ -35,9 +35,9 @@ public final class Lwjgl3MigrationTest {
         verifyNvidiaWaylandConfig();
 
         Graphics.DisplayMode[] modes = {mode(1280,720,60), mode(1920,1080,60), mode(1920,1080,144)};
-        check(MainLoader.selectDisplayMode(modes, 1920, 1080).refreshRate == 144, "Highest matching refresh rate");
-        check(MainLoader.selectDisplayMode(modes, 640, 480) == null, "Missing fullscreen mode fallback");
-        check(MainLoader.getAvailableDisplayMode().length > 0 && MainLoader.getDesktopDisplayMode().width > 0,
+        check(StartupMonitor.selectDisplayMode(modes, 1920, 1080).refreshRate == 144, "Highest matching refresh rate");
+        check(StartupMonitor.selectDisplayMode(modes, 640, 480) == null, "Missing fullscreen mode fallback");
+        check(DesktopLauncher.getAvailableDisplayMode().length > 0 && DesktopLauncher.getDesktopDisplayMode().width > 0,
                 "Launcher screen query without GLFW");
         var config = new Config();
         config.setAudioConfig(new AudioConfig());
@@ -45,19 +45,19 @@ public final class Lwjgl3MigrationTest {
         config.setVsync(false);
         config.setMaxFramePerSecond(240);
         config.getAudioConfig().setDriver(AudioConfig.DriverType.PortAudio);
-        var translated = MainLoader.createApplicationConfiguration(config);
+        var translated = GameRunner.createApplicationConfiguration(config);
         check((boolean) field(translated, "disableAudio"), "PortAudio disables backend audio");
         check((int) field(translated, "foregroundFPS") == 240, "Frame limiter retained");
         check(field(translated, "hdpiMode") == HdpiMode.Logical, "Logical skin/input coordinates");
         config.getAudioConfig().setDriver(AudioConfig.DriverType.AudioDevice);
         config.getAudioConfig().setDeviceBufferSize(512);
-        translated = MainLoader.createApplicationConfiguration(config);
+        translated = GameRunner.createApplicationConfiguration(config);
         check(!(boolean) field(translated, "disableAudio") && (int) field(translated, "audioDeviceBufferSize") == 4096,
                 "AudioDevice buffer compatibility");
         for (boolean vsync : new boolean[] {false, true}) {
             for (int fps : new int[] {0, 30, 60, 144, 240}) {
                 config.setVsync(vsync); config.setMaxFramePerSecond(fps);
-                translated = MainLoader.createApplicationConfiguration(config);
+                translated = GameRunner.createApplicationConfiguration(config);
                 check((boolean) field(translated, "vSyncEnabled") == vsync
                         && (int) field(translated, "foregroundFPS") == fps
                         && (int) field(translated, "idleFPS") == Math.max(1, fps)

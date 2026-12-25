@@ -46,7 +46,7 @@ so a 1024-frame stereo block has length 2048. PortAudio writes stereo float data
 but its native write length is **frames**, i.e. float-array length divided by two.
 Neither conversion is modified by diagnostics.
 
-MainLoader still configures nine backend AudioDevice buffers. For AudioDevice,
+GameRunner still configures nine backend AudioDevice buffers. For AudioDevice,
 each backend buffer is `max(configuredFrames * 4, 4096)` bytes, unchanged from
 LWJGL2. At 44100 Hz, 4096 bytes of stereo 16-bit PCM represent 1024 frames;
 9216 queued frames represent about 209 ms nominal capacity. This is **not a

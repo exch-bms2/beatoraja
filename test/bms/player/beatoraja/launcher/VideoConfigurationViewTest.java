@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 
 import bms.player.beatoraja.Config;
-import bms.player.beatoraja.MainLoader;
+import bms.player.beatoraja.DesktopLauncher;
 import bms.player.beatoraja.StartupMonitor;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -42,7 +42,7 @@ public final class VideoConfigurationViewTest {
             }
             check(config.getStartupMonitor() == null && monitor.getSelectionModel().getSelectedIndex() == 0,
                     "Default automatic selection in " + locale);
-            var screens = MainLoader.getLauncherScreenInfo();
+            var screens = DesktopLauncher.getLauncherScreenInfo();
             check(screens.monitors.length > 0, "Real GLFW child monitor enumeration");
             for (int i = 0; i < screens.monitors.length; i++) {
                 monitor.getSelectionModel().select(i + 1); view.commit(config);
