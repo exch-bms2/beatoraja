@@ -1,7 +1,6 @@
 package bms.player.beatoraja.launcher;
 
 import bms.player.beatoraja.Config;
-import bms.player.beatoraja.MainLoader;
 import bms.player.beatoraja.PlayerConfig;
 import bms.player.beatoraja.Resolution;
 import bms.player.beatoraja.DesktopLauncher;
@@ -53,7 +52,7 @@ public class VideoConfigurationView implements Initializable {
 		boolean linux = "Linux".equals(System.getProperty("os.name"));
 		nvidiaWaylandWorkaround.setVisible(linux);
 		nvidiaWaylandWorkaround.setManaged(linux);
-		screens = MainLoader.getLauncherScreenInfo();
+		screens = DesktopLauncher.getLauncherScreenInfo();
 		populateMonitors(null);
 		displayMode.getItems().setAll(Config.DisplayMode.values());
 		displayMode.valueProperty().addListener((observable, oldValue, value) -> updateResolutions());

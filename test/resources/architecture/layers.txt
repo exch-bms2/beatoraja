@@ -71,5 +71,5 @@ package launcher
 package preview
 package external
 package stream
-class MainController MainLoader DesktopLauncher IRStartup MemoryDiagnostics MessageRenderer
+class MainController MainLoader GameRunner AsyncLogHandler DesktopLauncher IRStartup MemoryDiagnostics MessageRenderer
 class StartupMonitor WindowModeController PackagedRuntimeProbe

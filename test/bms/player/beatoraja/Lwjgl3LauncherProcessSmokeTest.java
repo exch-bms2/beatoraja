@@ -22,7 +22,7 @@ public final class Lwjgl3LauncherProcessSmokeTest {
 
     public static final class Probe extends Application {
         @Override public void start(Stage stage) throws Exception {
-            if (MainLoader.getAvailableDisplayMode().length == 0 || MainLoader.getDesktopDisplayMode().width <= 0)
+            if (DesktopLauncher.getAvailableDisplayMode().length == 0 || DesktopLauncher.getDesktopDisplayMode().width <= 0)
                 throw new AssertionError("JavaFX display-mode query");
             stage.setTitle("beatoraja Launcher process smoke test");
             bms.player.beatoraja.launcher.ObsConfigurationViewTest.verify();

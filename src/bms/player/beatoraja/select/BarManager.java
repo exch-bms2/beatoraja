@@ -29,6 +29,7 @@ import bms.player.beatoraja.ir.IRTableData;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.select.bar.ExecutableBar.RandomFolder;
 import bms.player.beatoraja.skin.property.EventFactory.EventType;
+import bms.player.beatoraja.song.IllegalSongs;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongInformationAccessor;
 
@@ -338,8 +339,8 @@ public final class BarManager {
 		boolean isSortable = true;
 
 		// 起動後に削除・非表示にされて 1 曲も出せないときは、通常の一覧を出す。 / Shows the normal list when none of them can be shown any more.
-		final SongData[] illegalSongs = MainLoader.getIllegalSongCount() > 0
-				? Stream.of(select.getSongDatabase().getSongDatas(MainLoader.getIllegalSongs()))
+		final SongData[] illegalSongs = IllegalSongs.count() > 0
+				? Stream.of(select.getSongDatabase().getSongDatas(IllegalSongs.hashes()))
 						.filter(song -> song != null && song.getPath() != null && (song.getSongReview().getFavorite()
 								& (SongData.INVISIBLE_SONG | SongData.INVISIBLE_CHART)) == 0).toArray(SongData[]::new)
 				: new SongData[0];

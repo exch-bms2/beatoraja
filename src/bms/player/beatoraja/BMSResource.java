@@ -6,6 +6,7 @@ import java.util.logging.Logger;
 import bms.model.BMSModel;
 import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.play.bga.BGAProcessor;
+import bms.player.beatoraja.song.IllegalSongs;
 import bms.player.beatoraja.song.SongResource;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -102,7 +103,7 @@ public class BMSResource {
 			bgaloaders.removeFirst();
 		}
 		
-		if(MainLoader.getIllegalSongCount() == 0) {
+		if(IllegalSongs.count() == 0) {
 			// Audio, BGAともキャッシュがあるため、何があっても全リロードする
 			final BMSModel bgamodel = config.getBga() == Config.BGA_ON || (config.getBga() == Config.BGA_AUTO && (mode.mode == BMSPlayerMode.Mode.AUTOPLAY || mode.mode == BMSPlayerMode.Mode.REPLAY)) ? model : null;
 			Thread bgaloader = new Thread(() -> {

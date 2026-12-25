@@ -288,7 +288,6 @@ public class PlayConfigurationView implements Initializable {
 	private Config config;
 	private PlayerConfig player;
 
-	private MainLoader loader;
 
 	private SongDatabaseAccessorResolver songDatabaseAccessorResolver;
 
@@ -426,8 +425,8 @@ public class PlayConfigurationView implements Initializable {
 
 	private void checkNewVersion() {
 		Runnable newVersionCheckRunnable = () -> {
-			final String message = MainLoader.getVersionChecker().getMessage();
-			final String downloadURL = MainLoader.getVersionChecker().getDownloadURL();
+			final String message = VersionCheckers.get().getMessage();
+			final String downloadURL = VersionCheckers.get().getDownloadURL();
 			Platform.runLater(() -> {
 				newversion.setText(message);
 				if(downloadURL != null) {
@@ -443,10 +442,6 @@ public class PlayConfigurationView implements Initializable {
 		};
 
 		new Thread(newVersionCheckRunnable).start();
-	}
-
-	public void setBMSInformationLoader(MainLoader loader) {
-		this.loader = loader;
 	}
 
 	public void setSongDatabaseAccessorResolver(SongDatabaseAccessorResolver songDatabaseAccessorResolver) {
@@ -843,7 +838,7 @@ public class PlayConfigurationView implements Initializable {
 		}
 		// 全ルートの差分更新は、フォルダ単位の依頼も含む。 / A differential update of every root covers single folders too.
 		final long rebuildTime = unfinished.stream().mapToLong(SongUpdateTask::rebuildTime).max().getAsLong();
-		return new String[]{"-s", "--song-updated", MainLoader.CONTINUE_SONG_UPDATE + rebuildTime};
+		return new String[]{"-s", "--song-updated", DesktopLauncher.CONTINUE_SONG_UPDATE + rebuildTime};
 	}
 
     @FXML

@@ -8,6 +8,8 @@ import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.launcher.VersionChecker;
+import bms.player.beatoraja.launcher.VersionCheckers;
 import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -48,7 +50,7 @@ final class PackagedGameAgentDriver {
         String role = game ? "game" : "launcher";
         Files.writeString(evidence.resolve(role + ".pid"), Long.toString(ProcessHandle.current().pid()));
         // No GitHub/IR network call is needed to validate the Launcher/game boundary.
-        MainLoader.setVersionChecker(new MainLoader.VersionChecker() {
+        VersionCheckers.set(new VersionChecker() {
             public String getMessage() { return ""; }
             public String getDownloadURL() { return ""; }
         });

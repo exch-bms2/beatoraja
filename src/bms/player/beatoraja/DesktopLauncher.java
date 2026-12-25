@@ -9,6 +9,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
@@ -19,6 +21,11 @@ public final class DesktopLauncher {
     static final String GAME_PROCESS = "beatoraja.gameProcess";
     static final String GAME_JFR = "beatoraja.gameJfr";
     private static final String NVIDIA_THREADED_OPTIMIZATIONS = "__GL_THREADED_OPTIMIZATIONS";
+
+    /** ランチャーで中断した楽曲更新をゲームで続ける引数。後ろに SongUpdateTask の rebuildTime が付く。 / Continues an update the launcher stopped; followed by its rebuildTime. */
+    public static final String CONTINUE_SONG_UPDATE = "--continue-song-update=";
+
+    private static ScreenInfo launcherScreenInfo;
 
     private DesktopLauncher() { }
 
@@ -51,6 +58,42 @@ public final class DesktopLauncher {
             bms.player.beatoraja.skin.SkinLoadRecording.startIfRequested();
         }
         MainLoader.main(args);
+    }
+
+    public static Graphics.DisplayMode[] getAvailableDisplayMode() {
+        return Arrays.stream(getLauncherScreenInfo().available).map(ModeData::toDisplayMode)
+                .toArray(Graphics.DisplayMode[]::new);
+    }
+
+    public static Graphics.DisplayMode getDesktopDisplayMode() {
+        return getLauncherScreenInfo().desktop.toDisplayMode();
+    }
+
+    public static synchronized ScreenInfo getLauncherScreenInfo() {
+        if (launcherScreenInfo == null) {
+            if (Boolean.getBoolean("java.awt.headless")) return launcherScreenInfo = fallbackScreenInfo();
+            try {
+                launcherScreenInfo = queryScreenInfo();
+                if (launcherScreenInfo == null || launcherScreenInfo.desktop == null || launcherScreenInfo.available == null
+                        || launcherScreenInfo.available.length == 0) throw new IOException("Empty display-mode probe result");
+            } catch (IOException | RuntimeException | InterruptedException error) {
+                if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+                Logger.getGlobal().log(Level.WARNING, "Display-mode probe failed; using fallback resolution", error);
+                launcherScreenInfo = fallbackScreenInfo();
+            }
+        }
+        return launcherScreenInfo;
+    }
+
+    private static ScreenInfo fallbackScreenInfo() {
+        var info = new ScreenInfo();
+        info.desktop = new ModeData(fallbackDisplayMode());
+        info.available = new ModeData[]{info.desktop};
+        return info;
+    }
+
+    private static Graphics.DisplayMode fallbackDisplayMode() {
+        return new Graphics.DisplayMode(1280, 720, 60, 32) { };
     }
 
     static ScreenInfo queryScreenInfo() throws IOException, InterruptedException {

@@ -20,6 +20,7 @@ import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinImage;
 import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.property.EventFactory;
+import bms.player.beatoraja.song.IllegalSongs;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.stream.command.StreamRequestCommand;
@@ -269,15 +270,13 @@ public final class SelectExceptionSafetyTest {
 	/** Charts reported at startup may be removed from the database, or hidden, while the game runs. */
 	private static void illegalSongsGone() throws Exception {
 		var fixture = new Fixture();
-		var illegal = MainLoader.class.getDeclaredField("illegalSongs");
-		illegal.setAccessible(true);
-		MainLoader.putIllegalSong("f".repeat(64));
+		IllegalSongs.add("f".repeat(64));
 		try {
 			fixture.manager.updateBar(null);
 			throw new AssertionError("No bars shown");
 		} catch (Published expected) {
 		} finally {
-			((java.util.Set<?>) illegal.get(null)).clear();
+			IllegalSongs.clear();
 		}
 		check(fixture.manager.currentsongs.length > 0, "Shows the root folder");
 	}

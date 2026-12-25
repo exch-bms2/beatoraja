@@ -25,7 +25,7 @@ public final class Lwjgl3StartupMonitorSmokeTest {
                 if (resolution.width == current.width && resolution.height == current.height) config.setResolution(resolution);
             }
         }
-        var target = MainLoader.createApplicationConfiguration(config);
+        var target = GameRunner.createApplicationConfiguration(config);
         target.setTitle("beatoraja startup monitor verification"); target.setForegroundFPS(60);
         new Lwjgl3Application(new ApplicationAdapter() {
             int frames;

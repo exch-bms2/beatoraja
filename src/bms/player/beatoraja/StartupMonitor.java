@@ -1,6 +1,7 @@
 package bms.player.beatoraja;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.Graphics;
@@ -95,7 +96,7 @@ public final class StartupMonitor {
             Logger.getGlobal().warning("Startup monitor placement is unavailable on Wayland; compositor chooses the window output");
         }
         if (config.getDisplaymode() == Config.DisplayMode.FULLSCREEN) {
-            var mode = MainLoader.selectDisplayMode(modes, width, height);
+            var mode = selectDisplayMode(modes, width, height);
             if (mode != null) target.setFullscreenMode(mode);
             else Logger.getGlobal().warning("Requested fullscreen resolution unavailable on " + monitor.name
                     + "; using windowed mode: " + width + "x" + height);
@@ -109,5 +110,11 @@ public final class StartupMonitor {
         int h = monitor.workHeight > 0 ? monitor.workHeight : monitor.desktop.height;
         return new WindowModeController.Bounds(x + Math.max(0, (w - width) / 2),
                 y + Math.max(0, (h - height) / 2), width, height);
+    }
+
+    static Graphics.DisplayMode selectDisplayMode(Graphics.DisplayMode[] modes, int width, int height) {
+        return Arrays.stream(modes).filter(m -> m.width == width && m.height == height)
+                .max(Comparator.comparingInt((Graphics.DisplayMode m) -> m.refreshRate).thenComparingInt(m -> m.bitsPerPixel))
+                .orElse(null);
     }
 }
