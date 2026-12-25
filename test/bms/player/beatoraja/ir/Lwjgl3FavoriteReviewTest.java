@@ -23,9 +23,11 @@ public final class Lwjgl3FavoriteReviewTest {
         config.setWindowedMode(800, 600); config.disableAudio(true); config.setForegroundFPS(60);
         new Lwjgl3Application(new ApplicationAdapter() {
             FavoriteReviewOverlay overlay;
-            IRFavoriteSync sync;
+            IRFavorites sync;
             int step, frames;
             final AtomicInteger state = new AtomicInteger(32);
+            /** Also has 発想, which the first IR lacks. */
+            final AtomicInteger secondState = new AtomicInteger(32 | 8);
             final AtomicInteger writes = new AtomicInteger();
             final AtomicBoolean fail = new AtomicBoolean();
             @Override public void create() {
@@ -55,7 +57,21 @@ public final class Lwjgl3FavoriteReviewTest {
                         return new SimpleIRResponse<>(true, "", new IRReviewState(review.sha256(), 2, state.get()));
                     }
                 };
-                sync = new IRFavoriteSync(connection, null, "fixture", 0);
+                var second = new TestIRConnectionBase() {
+                    @Override public IRResponse<IRReviewState> getReview(String sha, int mode) {
+                        return fail.get() ? new SimpleIRResponse<>(false, "fixture lookup failure", null)
+                                : new SimpleIRResponse<>(true, "", new IRReviewState(sha, mode, secondState.get()));
+                    }
+                    @Override public IRResponse<Object> setReview(IRReview review) {
+                        var change = review.favorite();
+                        secondState.set(change.selected() ? secondState.get() | change.flag() : secondState.get() & ~change.flag());
+                        return new SimpleIRResponse<>(true, "", new IRReviewState(review.sha256(), 2, secondState.get()));
+                    }
+                };
+                var irs = new LinkedHashMap<String, IRFavoriteSync>();
+                irs.put("First IR", new IRFavoriteSync(connection, null, "fixture", 0));
+                irs.put("Second IR", new IRFavoriteSync(second, null, "fixture", 0));
+                sync = new IRFavorites(irs, 5000);
                 overlay = new FavoriteReviewOverlay(owner, song, 2, sync, font);
                 check(reaction(overlay, "音楽").isDisabled(), "Await initial lookup before enabling votes");
                 Gdx.input.setInputProcessor(overlay.stage());
@@ -66,9 +82,11 @@ public final class Lwjgl3FavoriteReviewTest {
                 var music = reaction(overlay, "音楽");
                 if (step == 0 && !music.isDisabled()) {
                     check(reaction(overlay, "また遊びたい").isChecked(), "Render fetched server selection");
+                    var idea = reaction(overlay, "発想");
+                    check(!idea.isChecked() && idea.getText().toString().startsWith("△"), "Selected on one IR only is shown as such");
                     music.getClickListener().clicked(new com.badlogic.gdx.scenes.scene2d.InputEvent(), 5, 5); check(music.isDisabled() && music.isChecked(), "Pending change is visible and cannot be repeated while in flight"); step++;
                 } else if (step == 1 && !music.isDisabled()) {
-                    check(writes.get() == 1 && music.isChecked(), "Successful vote is confirmed");
+                    check(writes.get() == 1 && (secondState.get() & 1) != 0 && music.isChecked(), "Successful vote is confirmed");
                     String screenshot = System.getProperty("beatoraja.favoriteScreenshot");
                     if (screenshot != null) {
                         Pixmap image = Pixmap.createFromFrameBuffer(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
@@ -76,7 +94,7 @@ public final class Lwjgl3FavoriteReviewTest {
                     }
                     music.getClickListener().clicked(new com.badlogic.gdx.scenes.scene2d.InputEvent(), 5, 5); step++;
                 } else if (step == 2 && !music.isDisabled()) {
-                    check(writes.get() == 2 && !music.isChecked() && reaction(overlay, "また遊びたい").isChecked(), "Clear only the selected item");
+                    check(writes.get() == 2 && (secondState.get() & 1) == 0 && !music.isChecked() && reaction(overlay, "また遊びたい").isChecked(), "Clear only the selected item");
                     fail.set(true); buttons(overlay.stage().getRoot()).stream().filter(button -> button.getText().toString().equals("再取得")).findFirst().orElseThrow().getClickListener().clicked(new com.badlogic.gdx.scenes.scene2d.InputEvent(), 5, 5); step++;
                 } else if (step == 3 && !buttons(overlay.stage().getRoot()).stream().filter(button -> button.getText().toString().equals("再取得")).findFirst().orElseThrow().isDisabled()) {
                     check(music.isDisabled() && writes.get() == 2, "Failed fetch leaves display read-only"); Gdx.app.exit(); step++;

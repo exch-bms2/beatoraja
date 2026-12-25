@@ -1,10 +1,8 @@
 package bms.player.beatoraja.result;
 
 import bms.player.beatoraja.MainState;
-import bms.player.beatoraja.ir.IRFavoriteSync;
+import bms.player.beatoraja.ir.IRFavorites;
 import bms.player.beatoraja.ir.IRFavoriteUpdate;
-import bms.player.beatoraja.ir.IRResponse;
-import bms.player.beatoraja.ir.IRReviewState;
 import bms.player.beatoraja.skin.text.SystemFontFactory;
 import bms.player.beatoraja.song.SongData;
 import com.badlogic.gdx.Gdx;
@@ -16,6 +14,7 @@ import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.*;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import java.util.stream.Collectors;
 
 /** Skin-independent, render-thread-only editor. No network work runs on the rendering thread. */
 public final class FavoriteReviewOverlay implements AutoCloseable {
@@ -23,19 +22,21 @@ public final class FavoriteReviewOverlay implements AutoCloseable {
     private final MainState owner;
     private final String sha256;
     private final int lnmode;
-    private final IRFavoriteSync sync;
+    private final IRFavorites favorites;
     private final Stage stage = new Stage(new ScreenViewport());
     private final BitmapFont font;
     private final Texture pixel;
     private final TextButton[] buttons = new TextButton[6];
     private final Label status;
     private final TextButton refresh;
-    private IRReviewState confirmed;
-    private int displayed;
+    /** 確認できたIRがなければ null / null unless the state of at least one IR is known. */
+    private IRFavorites.State confirmed;
+    /** 全てのIRで選択中のものと、いずれかのIRで選択中のもの / Selected on every IR, and on at least one. */
+    private int everywhere, anywhere;
     private boolean busy, closed, closeRequested;
 
-    public FavoriteReviewOverlay(MainState owner, SongData song, int lnmode, IRFavoriteSync sync, String fontPath) {
-        this.owner = owner; this.sha256 = song.getSha256(); this.lnmode = lnmode; this.sync = sync;
+    public FavoriteReviewOverlay(MainState owner, SongData song, int lnmode, IRFavorites favorites, String fontPath) {
+        this.owner = owner; this.sha256 = song.getSha256(); this.lnmode = lnmode; this.favorites = favorites;
         var parameter = new FreeTypeFontParameter(); parameter.size = 22;
         font = SystemFontFactory.createFont(Gdx.files.internal(fontPath), parameter);
         Pixmap image = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
@@ -58,10 +59,12 @@ public final class FavoriteReviewOverlay implements AutoCloseable {
             buttons[i] = button;
             button.addListener(new ChangeListener() { @Override public void changed(ChangeEvent event, Actor actor) {
                 if (busy || confirmed == null) return;
-                boolean selected = (confirmed.favorite() & flag) == 0;
-                displayed = selected ? confirmed.favorite() | flag : confirmed.favorite() & ~flag;
+                // 一部のIRだけで選択されていれば、残りのIRでも選択して揃える / Selected on some IRs only: select it on the rest.
+                boolean selected = (everywhere & flag) == 0;
+                everywhere = selected ? everywhere | flag : everywhere & ~flag;
+                anywhere = selected ? anywhere | flag : anywhere & ~flag;
                 setBusy("送信中…");
-                sync.update(sha256, lnmode, new IRFavoriteUpdate(flag, selected)).whenComplete((result, error) ->
+                favorites.update(confirmed, new IRFavoriteUpdate(flag, selected)).whenComplete((result, error) ->
                         Gdx.app.postRunnable(() -> complete(result, error)));
             }});
             root.add(button).width(275).height(46); if ((i & 1) == 1) root.row();
@@ -73,36 +76,48 @@ public final class FavoriteReviewOverlay implements AutoCloseable {
         var close = new TextButton("閉じる", style);
         close.addListener(new ChangeListener() { @Override public void changed(ChangeEvent event, Actor actor) { closeRequested = true; }});
         root.add(refresh).width(275).height(46); root.add(close).width(275).height(46);
-        if (sync == null) {
-            status.setText("Primary IRの「ここが好き」同期を有効にし、対応するIRにログインしてください。");
+        if (favorites == null) {
+            status.setText("設定画面のIRタブで「ここが好き」の同期を有効にし、対応するIRにログインしてください。");
             refresh.setDisabled(true); updateButtons();
         } else {
-            var cached = sync.cached(sha256, lnmode); displayed = cached != null ? cached.favorite() : 0;
+            display(favorites.cached(sha256, lnmode));
             query(owner instanceof bms.player.beatoraja.result.MusicResult);
         }
     }
 
     private void query(boolean force) {
         setBusy("取得中…");
-        sync.query(sha256, lnmode, force).whenComplete((result, error) -> Gdx.app.postRunnable(() -> complete(result, error)));
+        favorites.query(sha256, lnmode, force).whenComplete((result, error) -> Gdx.app.postRunnable(() -> complete(result, error)));
     }
     private void setBusy(String text) { busy = true; status.setText(text); refresh.setDisabled(true); updateButtons(); }
-    private void complete(IRResponse<IRReviewState> result, Throwable error) {
+    private void complete(IRFavorites.State result, Throwable error) {
         if (closed) return;
         busy = false; refresh.setDisabled(false);
-        if (error == null && result != null && result.isSucceeded() && result.getData() != null) {
-            confirmed = result.getData(); displayed = confirmed.favorite(); status.setText("選択するとMochaに反映されます。再度選択すると解除します。");
-        } else {
-            confirmed = null;
-            status.setText("反映を確認できません。再取得して状態を確認してください。\n" +
-                    (result != null ? result.getMessage() : "通信に失敗しました。"));
-        }
+        confirmed = error == null && !result.confirmed().isEmpty() ? result : null;
+        if (confirmed != null) display(confirmed);
+        status.setText(error != null ? "反映を確認できません。再取得して状態を確認してください。\n通信に失敗しました。" : describe(result));
         updateButtons();
+    }
+    private static String describe(IRFavorites.State state) {
+        String failures = state.failures().entrySet().stream().map(failure -> failure.getKey() + ": " + failure.getValue())
+                .collect(Collectors.joining("\n"));
+        if (state.confirmed().isEmpty()) {
+            return failures.isEmpty() ? "ログイン中のIRは「ここが好き」に対応していません。"
+                    : "反映を確認できません。再取得して状態を確認してください。\n" + failures;
+        }
+        String text = "選択すると" + String.join("、", state.confirmed().keySet()) + "に反映されます。再度選択すると解除します。";
+        if (state.selectedEverywhere() != state.selectedAnywhere()) text += "\n△は一部のIRだけで選択中です。押すと残りのIRでも選択します。";
+        if (!failures.isEmpty()) text += "\n次のIRには反映されません。再取得して状態を確認してください。\n" + failures;
+        return text;
+    }
+    private void display(IRFavorites.State state) {
+        everywhere = state.selectedEverywhere(); anywhere = state.selectedAnywhere();
     }
     private void updateButtons() {
         for (int i=0; i<buttons.length; i++) {
-            buttons[i].setChecked((displayed & (1 << i)) != 0);
-            buttons[i].setText(((displayed & (1 << i)) != 0 ? "● " : "○ ") + LABELS[i]);
+            int flag = 1 << i;
+            buttons[i].setChecked((everywhere & flag) != 0);
+            buttons[i].setText(((everywhere & flag) != 0 ? "● " : (anywhere & flag) != 0 ? "△ " : "○ ") + LABELS[i]);
             buttons[i].setDisabled(busy || confirmed == null);
         }
     }
