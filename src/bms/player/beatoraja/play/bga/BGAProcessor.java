@@ -68,6 +68,9 @@ public final class BGAProcessor {
 	private Layer misslayer = null;
 
 	private long time;
+	private long playbackStart;
+	private long bgaStart;
+	private long layerStart;
 
 	private BGImageProcessor cache;
 
@@ -201,6 +204,11 @@ public final class BGAProcessor {
 	 * BGAの初期データをあらかじめキャッシュする
 	 */
 	public void prepare(BMSPlayer player) {
+		prepare(player, 0);
+	}
+
+	public void prepare(BMSPlayer player, long playbackStart) {
+		this.playbackStart = playbackStart;
 		pos = 0;
 		if(cache != null && timelines != null) {
 			cache.prepare(timelines);			
@@ -211,7 +219,7 @@ public final class BGAProcessor {
 			}
 		}
 		resetCurrentlyPlayingBGA();
-		time = 0;		
+		time = playbackStart > 0 ? -1 : 0;
 	}
 
 	private void resetCurrentlyPlayingBGA() {
@@ -221,12 +229,18 @@ public final class BGAProcessor {
 		misslayer = null;
 	}
 
-	private Texture getBGAData(long time, int id, boolean cont) {
+	private Texture getBGAData(int id, boolean cont, long triggerTime) {
 		if (progress != 1 || id == -1) {
 			return null;
 		}
 
 		if(movies[id] != null) {
+			// Only movies triggered before the designated measure need a movie-relative clock.
+			if (playbackStart > 0 && triggerTime < playbackStart && movies[id] instanceof FFmpegProcessor movie) {
+				final long elapsed = time - triggerTime;
+				if (!cont) movie.playFrom(elapsed);
+				return movie.getFrame(elapsed);
+			}
 			if (!cont) {
 				movies[id].play(time, false);
 			}
@@ -253,6 +267,7 @@ public final class BGAProcessor {
 					rbga = false;
 				} else if (bga >= 0) {
 					playingbgaid = bga;
+					bgaStart = tl.getTime();
 					rbga = false;
 				}
 				
@@ -262,6 +277,7 @@ public final class BGAProcessor {
 					rlayer = false;
 				} else if (layer >= 0) {
 					playinglayerid = layer;
+					layerStart = tl.getTime();
 					rlayer = false;
 				}
 
@@ -306,7 +322,7 @@ public final class BGAProcessor {
 			final Sequence[] seq = misslayer.sequence[0];
 			final int index = seq[(int) ((seq.length - 1) * (time - misslayertime) / getMisslayerduration)].id;
 			if(index != Integer.MIN_VALUE) {
-				Texture miss = getBGAData(time, index, true);
+				Texture miss = getBGAData(index, true, time);
 				if (miss != null) {
 					sprite.setType(SkinObjectRenderer.TYPE_LINEAR);
 					drawBGAFixRatio(dst, sprite, r, miss);
@@ -314,7 +330,7 @@ public final class BGAProcessor {
 			}
 		} else {
 			// draw BGA
-			final Texture playingbgatex = getBGAData(time, playingbgaid, rbga);
+			final Texture playingbgatex = getBGAData(playingbgaid, rbga, bgaStart);
 			rbga = true;
 			if (playingbgatex != null) {
 				sprite.setType(movies[playingbgaid] != null ? SkinObjectRenderer.TYPE_FFMPEG : SkinObjectRenderer.TYPE_LINEAR);
@@ -323,7 +339,7 @@ public final class BGAProcessor {
 				sprite.draw(blankTexture(), r.x, r.y, r.width, r.height);
 			}
 			// draw layer
-			final Texture playinglayertex = getBGAData(time, playinglayerid, rlayer);
+			final Texture playinglayertex = getBGAData(playinglayerid, rlayer, layerStart);
 			rlayer = true;
 			if (playinglayertex != null) {
 				sprite.setType(movies[playinglayerid] != null ? SkinObjectRenderer.TYPE_FFMPEG : SkinObjectRenderer.TYPE_LAYER);

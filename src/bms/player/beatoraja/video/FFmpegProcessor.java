@@ -96,6 +96,13 @@ public class FFmpegProcessor implements VideoProcessor {
 		movieseek.exec(loop ? Command.LOOP : Command.PLAY);
 	}
 
+	/** Start a non-looping chart movie on its own elapsed clock. */
+	public void playFrom(long elapsedMillis) {
+		if (processorStatus == ProcessorStatus.DISPOSED) return;
+		time = elapsedMillis;
+		movieseek.exec(Command.SEEK);
+	}
+
 	public void stop() {
 		if (processorStatus == ProcessorStatus.DISPOSED) return;
 		movieseek.exec(Command.STOP);
@@ -268,6 +275,11 @@ public class FFmpegProcessor implements VideoProcessor {
 								phase = "seek";
 								restart();
 							}
+							case SEEK -> {
+								loop = false;
+								phase = "seek";
+								seek();
+							}
 							case LOOP -> {
 								loop = true;
 								phase = "seek";
@@ -416,6 +428,25 @@ public class FFmpegProcessor implements VideoProcessor {
 			}
 		}
 		
+		private void seek() throws Exception {
+			final long target = Math.max(0, time * 1000);
+			final long duration = grabber.getLengthInTime();
+			if (duration > 0 && target >= duration) {
+				eof = true;
+				return;
+			}
+			try {
+				grabber.setTimestamp(target);
+			} catch (Exception e) {
+				// Decode forward from the beginning if the stream cannot seek.
+				logFailure("seek-reopen", e);
+				reopenGrabber();
+			}
+			offset = 0;
+			framecount = 0;
+			eof = false;
+		}
+
 		private void restart() throws Exception {
 			if (setVideoFrameNumber != null) {
 				try {
@@ -485,7 +516,7 @@ public class FFmpegProcessor implements VideoProcessor {
 	}
 
 	enum Command {
-		PLAY, LOOP, STOP, HALT;
+		PLAY, SEEK, LOOP, STOP, HALT;
 	}
 	
 	public interface TimerObserver {

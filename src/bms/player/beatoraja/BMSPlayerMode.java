@@ -22,12 +22,25 @@ public class BMSPlayerMode {
 	 */
 	public final Mode mode;
 	public final int id;
+	public final int startMeasure;
 	
 	public BMSPlayerMode(Mode mode) {
 		this(mode, 0);
 	}
 	
 	public BMSPlayerMode(Mode mode, int id) {
+		this(mode, id, -1);
+	}
+
+	public static BMSPlayerMode autoplayFromMeasure(int measure) {
+		if (measure < 0 || measure > 999) {
+			throw new IllegalArgumentException("Measure must be in 0..999");
+		}
+		return new BMSPlayerMode(Mode.AUTOPLAY, 0, measure);
+	}
+
+	private BMSPlayerMode(Mode mode, int id, int startMeasure) {
+		this.startMeasure = startMeasure;
 		this.mode = mode;
 		this.id = id;
 	}

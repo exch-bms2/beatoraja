@@ -30,18 +30,21 @@ public class PracticeModifier extends PatternModifier {
 	@Override
 	public void modify(BMSModel model) {
 		int totalnotes = model.getTotalNotes();
-		final TimeLine[] tls = model.getAllTimeLines();
-		for (TimeLine tl : tls) {
-			for (int i = 0; i < model.getMode().key; i++) {
-				if(tl.getTime() < start || tl.getTime() >= end) {
-					moveToBackground(tls, tl, i);
-				}
-			}
-		}
+		moveOutsideRangeToBackground(model, start, end);
 
 		// NORMALゲージ以下の時にTOTAL補正をかける
 		if(gaugetype < 3) {
 			model.setTotal(model.getTotal() * model.getTotalNotes() / totalnotes);
+		}
+	}
+
+	public static void moveOutsideRangeToBackground(BMSModel model, long start, long end) {
+		final TimeLine[] tls = model.getAllTimeLines();
+		for (TimeLine tl : tls) {
+			if (tl.getTime() >= start && tl.getTime() < end) continue;
+			for (int i = 0; i < model.getMode().key; i++) {
+				moveToBackground(tls, tl, i);
+			}
 		}
 	}
 
