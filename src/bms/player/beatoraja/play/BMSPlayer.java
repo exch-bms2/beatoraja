@@ -682,7 +682,7 @@ public class BMSPlayer extends MainState {
 							p.lanerender.init(model);							
 						}
 					}
-					bga.prepare(this, measureAutoplay && starttimeoffset > 0);
+					bga.prepare(this, measureAutoplay ? starttimeoffset : 0);
 					final long mem = Runtime.getRuntime().freeMemory();
 					System.gc();
 					final long cmem = Runtime.getRuntime().freeMemory();
