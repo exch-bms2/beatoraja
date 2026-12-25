@@ -74,6 +74,13 @@ public interface GameContext {
 
 	RivalDataAccessor getRivalDataAccessor();
 
+	/**
+	 * ライバルの一覧が更新されていれば、選択できるターゲットに反映する。描画スレッドから呼ぶ
+	 *
+	 * @return 一覧が更新されていたか
+	 */
+	boolean refreshRivalTargets();
+
 	/** 楽曲更新を依頼する。更新中なら、終わってから行う */
 	void updateSong(String path);
 

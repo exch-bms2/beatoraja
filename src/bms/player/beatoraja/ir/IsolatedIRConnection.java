@@ -30,7 +30,8 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 	private final Json json = createJson();
 	private final long timeoutMillis;
 	private final WorkerFactory workerFactory;
-	private final ReentrantLock requests = new ReentrantLock();
+	/** 長いライバル同期の合間に、待っているスコア送信を先に通す / Fair, so a waiting score submission goes between the pages of a long sync. */
+	private final ReentrantLock requests = new ReentrantLock(true);
 	private final Object lifecycle = new Object();
 	private Worker worker;
 	private Account lastLogin;

@@ -119,7 +119,7 @@ public class CourseResult extends AbstractResult {
 
 			irSender.start(() -> main.getConfig().getIrSendCount(),
 					() -> ir[0].connection.getCoursePlayData(null, new IRCourseData(resource.getCourseData(), lnmode)), scores -> {
-				ranking.updateScore(ir[0].player, main.getRivalDataAccessor(), scores, newscore.getExscore() > oldscore.getExscore() ? newscore : oldscore);
+				ranking.updateScore(ir[0], main.getRivalDataAccessor(), scores, newscore.getExscore() > oldscore.getExscore() ? newscore : oldscore);
 				updateCourseTarget();
 				rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
 			}, () -> {

@@ -327,10 +327,16 @@ public final class SelectExceptionSafetyTest {
 					0, 3, 3, 3, 0, 0, 0, 0, 0, null, null, null, "");
 		}
 		var ranking = new RankingData();
-		ranking.updateScore(new IRPlayerData("me", "me", ""), rivals, scores, null);
+		ranking.updateScore("ir", new IRPlayerData("me", "me", ""), rivals, scores, null);
 		check(ranking.getPlayerType(0) == RankingData.PLAYER_NONE && ranking.getPlayerType(1) == RankingData.PLAYER_RIVAL
 				&& ranking.getPlayerType(2) == RankingData.PLAYER_YOU, "Tells rivals and the player from the others");
 		check(ranking.getPlayerType(3) == Integer.MIN_VALUE, "No player");
+		information.setIrname("ir");
+		ranking.updateScore("ir", new IRPlayerData("me", "me", ""), rivals, scores, null);
+		check(ranking.getPlayerType(1) == RankingData.PLAYER_RIVAL, "A rival of the ranked IR");
+		information.setIrname("other ir");
+		ranking.updateScore("ir", new IRPlayerData("me", "me", ""), rivals, scores, null);
+		check(ranking.getPlayerType(1) == RankingData.PLAYER_NONE, "The same ID on another IR is someone else");
 	}
 
 	/** Courses mixing key modes have no play config; the target list may be empty. */

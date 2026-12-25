@@ -23,34 +23,34 @@ public final class IRTableLoaderTest {
             }
         };
         try (var loader = new IRTableLoader()) {
-            loader.start(connection); loader.start(connection);
-            check(started.await(3, TimeUnit.SECONDS) && loader.take() == null, "Startup returns while optional IR is blocked");
+            loader.start(status("first", connection)); loader.start(status("first", connection));
+            check(started.await(3, TimeUnit.SECONDS) && loader.take().isEmpty(), "Startup returns while optional IR is blocked");
             release.countDown(); waitStopped();
-            check(loader.take()[0] == table && loader.take() == null && calls.get() == 1, "Publish once, no duplicate requests");
+            check(loader.take().get(0).tables()[0] == table && loader.take().isEmpty() && calls.get() == 1, "Publish once, no duplicate requests");
         } finally { release.countDown(); }
         var lateStarted = new CountDownLatch(1); var lateRelease = new CountDownLatch(1);
         var late = new IRTableLoader();
         try {
-            late.start(new TestIRConnectionBase() {
+            late.start(status("late", new TestIRConnectionBase() {
                 @Override public IRResponse<IRTableData[]> getTableDatas() {
                     lateStarted.countDown(); await(lateRelease); return response(true, new IRTableData[]{table});
                 }
-            });
+            }));
             check(lateStarted.await(3, TimeUnit.SECONDS), "Late request started");
             late.close(); lateRelease.countDown(); waitStopped();
-            check(late.take() == null, "No publication after disposal even if plugin ignores interruption");
+            check(late.take().isEmpty(), "No publication after disposal even if plugin ignores interruption");
         } finally { lateRelease.countDown(); late.close(); }
         for (int fault = 0; fault < 3; fault++) {
             final int mode = fault;
             try (var loader = new IRTableLoader()) {
-                loader.start(new TestIRConnectionBase() {
+                loader.start(status("faulty", new TestIRConnectionBase() {
                     @Override public IRResponse<IRTableData[]> getTableDatas() {
                         if (mode == 0) return response(false, null);
                         if (mode == 1) throw new IllegalStateException("fixture");
                         return null;
                     }
-                });
-                waitStopped(); check(loader.take() == null, "Failure leaves local tables alone");
+                }));
+                waitStopped(); check(loader.take().isEmpty(), "Failure leaves local tables alone");
             }
         }
         publication(table);
@@ -80,18 +80,38 @@ public final class IRTableLoaderTest {
         var field = BarManager.class.getDeclaredField("irTables"); field.setAccessible(true);
         var loader = (IRTableLoader)field.get(manager);
         try {
-            loader.start(new TestIRConnectionBase() {
+            var slow = new CountDownLatch(1);
+            loader.start(status("slow", new TestIRConnectionBase() {
+                @Override public IRResponse<IRTableData[]> getTableDatas() { await(slow); return response(true, new IRTableData[]{table}); }
+            }), status("failing", new TestIRConnectionBase() {
+                @Override public IRResponse<IRTableData[]> getTableDatas() { throw new IllegalStateException("fixture"); }
+            }), status("fast", new TestIRConnectionBase() {
                 @Override public IRResponse<IRTableData[]> getTableDatas() { return response(true, new IRTableData[]{null, table}); }
-            });
-            waitStopped(); manager.updateIRTables();
+            }));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (tables(manager).length == 1) {
+                check(System.nanoTime() < deadline, "A slow IR must not hold back the others"); manager.updateIRTables(); Thread.sleep(10);
+            }
             var tablesField = BarManager.class.getDeclaredField("tables"); tablesField.setAccessible(true);
             var tables = (TableBar[])tablesField.get(manager);
             check(tables.length == 2 && tables[0] == local && tables[1].getTitle().equals("remote"), "Append IR tables without replacing local ones");
             check(tables[1].getLevels()[0].getElements()[0].getSha256().equals("a".repeat(64)), "Preserve chart metadata");
             check(manager.getDirectory().last() == folder && manager.getSelected() == folder && manager.selectedindex == 0, "No folder/cursor jump");
-            manager.updateIRTables(); check(((TableBar[])tablesField.get(manager)).length == 2, "Apply once");
+            manager.updateIRTables(); check(tables(manager).length == 2, "Apply once");
+            slow.countDown(); waitStopped(); manager.updateIRTables();
+            var both = tables(manager);
+            check(both.length == 3 && both[0] == local && both[2] == tables[1], "Listed in the order of the IRs, whichever answers first");
+            check(both[1].getTitle().equals("remote (slow)") && both[2].getTitle().equals("remote (fast)"), "Same names tell their IR");
             manager.dispose(); manager.updateIRTables();
         } finally { manager.dispose(); }
+    }
+    private static TableBar[] tables(BarManager manager) throws Exception {
+        var field = BarManager.class.getDeclaredField("tables"); field.setAccessible(true);
+        return (TableBar[])field.get(manager);
+    }
+    private static IRStatus status(String name, IRConnection connection) {
+        var config = new IRConfig(); config.setIrname(name);
+        return new IRStatus(config, connection, null);
     }
     private static IRTableData table() {
         var song = new SongData(); song.setSha256("a".repeat(64)); song.setTitle("fixture");

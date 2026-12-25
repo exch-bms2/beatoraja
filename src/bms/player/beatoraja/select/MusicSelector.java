@@ -6,7 +6,6 @@ import static bms.player.beatoraja.input.keyboard.KeyboardShortcut.MASK_CTRL;
 
 import java.nio.file.*;
 import java.util.logging.Logger;
-import java.util.stream.IntStream;
 
 import com.badlogic.gdx.utils.*;
 
@@ -157,12 +156,22 @@ public class MusicSelector extends MainState {
 	}
 	
 	public void setRival(PlayerInformation rival) {
-		final RivalDataAccessor rivals = main.getRivalDataAccessor();
-		final int index = IntStream.range(0, rivals.getRivalCount()).filter(i -> rival == rivals.getRivalInformation(i)).findFirst().orElse(-1);
-		this.rival = index != -1 ? rivals.getRivalInformation(index) : null;
-		rivalcache = index != -1 ? rivals.getRivalScoreDataCache(index) : null;
+		final var selected = rival != null ? main.getRivalDataAccessor().findRival(rival.rivalKey()) : null;
+		this.rival = selected != null ? selected.information() : null;
+		rivalcache = selected != null ? selected.scores() : null;
 		manager.updateBar();
 		Logger.getGlobal().info("Rival変更:" + (rival != null ? rival.getName() : "なし"));
+	}
+
+	/** 選択中のライバルのスコアが同期されたら、表示中のバーにも反映する / Shows newly synchronized scores of the selected rival. */
+	private void updateRivals() {
+		if (!main.refreshRivalTargets() || rival == null) return;
+		final var updated = main.getRivalDataAccessor().findRival(rival.rivalKey());
+		if (updated == null) return;
+		final boolean reload = updated.scores() != rivalcache;
+		rival = updated.information();
+		rivalcache = updated.scores();
+		if (reload) manager.updateBar();
 	}
 
 	public PlayerInformation getRival() {
@@ -272,6 +281,7 @@ public class MusicSelector extends MainState {
 			manager.updateBar();
 		}
 		manager.updateIRTables();
+		updateRivals();
 		if (images != null && manager.currentsongs != null) {
 			if (imageBars != manager.currentsongs || imageIndex != manager.selectedindex) {
 				imageBars = manager.currentsongs;

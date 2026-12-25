@@ -105,8 +105,7 @@ public final class MusicResultReviewTest {
         };
         var primary = new IRConfig();
         primary.setSyncReviewLevel(true);
-        try (var sync = IRReviewSync.forPrimary(new IRConfig[]{primary},
-                new IRStatus[]{new IRStatus(primary, ir, null)})) {
+        try (var sync = IRReviewSync.forEnabled(new IRStatus[]{new IRStatus(primary, ir, null)})) {
             KeyboardQueueTestSupport.set(main, MainController.class, "reviewSync", sync);
             verifyModeRouting(directory, hash, model, song, result, writer, ir, submitted, reviewsSent);
         }

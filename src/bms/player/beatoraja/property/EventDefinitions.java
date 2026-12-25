@@ -15,7 +15,6 @@ import bms.player.beatoraja.pattern.RandomLuck;
 import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.result.*;
-import bms.player.beatoraja.score.RivalDataAccessor;
 import bms.player.beatoraja.select.ModeFilter;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;
@@ -805,16 +804,16 @@ public class EventDefinitions {
 		 */
 		rival(79, (state, arg1) -> {
 			if(state instanceof MusicSelector selector) {
-				final RivalDataAccessor rivals = state.main.getRivalDataAccessor();
+				final var rivals = state.main.getRivalDataAccessor().getRivals();
 	            int index = -1;
-	            for(int i = 0;i < rivals.getRivalCount();i++) {
-	            	if(selector.getRival() == rivals.getRivalInformation(i)) {
+	            for(int i = 0;i < rivals.size();i++) {
+	            	if(selector.getRival() != null && selector.getRival().rivalKey().equals(rivals.get(i).information().rivalKey())) {
 	            		index = i;
 	            		break;
 	            	}
 	            }
-	            index = (index + (arg1 >= 0 ? 2 : rivals.getRivalCount() + 1)) % (rivals.getRivalCount() + 1) - 1;
-	            selector.setRival(index != -1 ? rivals.getRivalInformation(index) : null);
+	            index = (index + (arg1 >= 0 ? 2 : rivals.size() + 1)) % (rivals.size() + 1) - 1;
+	            selector.setRival(index != -1 ? rivals.get(index).information() : null);
 	            selector.play(OPTION_CHANGE);
 			}
 		}),

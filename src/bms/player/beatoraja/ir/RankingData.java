@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 import bms.player.beatoraja.*;
+import bms.player.beatoraja.score.PlayerInformation;
 import bms.player.beatoraja.score.RivalDataAccessor;
 import bms.player.beatoraja.song.SongData;
 
@@ -100,7 +100,7 @@ public class RankingData {
 		        response = ir[0].connection.getCoursePlayData(null, new IRCourseData((CourseData) song, lnmode));
 	        }
 	        if(response.isSucceeded()) {
-				updateScore(ir[0].player, rivals, response.getData(), localScore);
+				updateScore(ir[0], rivals, response.getData(), localScore);
 	            Logger.getGlobal().fine("IRからのスコア取得成功 : " + response.getMessage());
 				state = FINISH;
 	        } else {
@@ -110,13 +110,21 @@ public class RankingData {
 	        lastUpdateTime = System.currentTimeMillis();
 	}
 	
-	public void updateScore(IRPlayerData player, RivalDataAccessor rivals, IRScoreData[] scores, ScoreData localscore) {
+	public void updateScore(IRStatus ir, RivalDataAccessor rivals, IRScoreData[] scores, ScoreData localscore) {
+		updateScore(ir.config.getIrname(), ir.player, rivals, scores, localscore);
+	}
+
+	/** @param irname ランキングの取得元。プレイヤーIDはIRごとに別のものなので、他のIRのライバルとは照合しない / Player IDs only identify rivals of the same IR. */
+	public void updateScore(String irname, IRPlayerData player, RivalDataAccessor rivals, IRScoreData[] scores, ScoreData localscore) {
 		if(scores == null) {
 			return;
 		}
 		boolean firstUpdate = this.scores == null;
 		
-		List<String> rivalid = IntStream.range(0, rivals.getRivalCount()).mapToObj(index -> rivals.getRivalInformation(index).getId()).collect(Collectors.toList());
+		// 取得元の分からないローカルのライバルは、IDだけで判断する / Local rivals of unknown origin are matched by ID alone.
+		List<String> rivalid = rivals.getRivals().stream().map(RivalDataAccessor.RivalData::information)
+				.filter(rival -> rival.getIrname().isEmpty() || rival.getIrname().equals(irname))
+				.map(PlayerInformation::getId).collect(Collectors.toList());
 		
 		Arrays.sort(scores, (s1, s2) -> (s2.getExscore() - s1.getExscore()));
 		int[] scorerankings = new int[scores.length];

@@ -24,6 +24,11 @@
 		<Button fx:id="primarybutton" prefWidth="100.0" text="Set Primary" onAction="#setPrimary" />
 		<Hyperlink fx:id="irhome" text="" />
 	</HBox>
+	<Label text="%IR_PRIMARY_NOTE" wrapText="true">
+		<VBox.margin>
+			<Insets left="10.0" />
+		</VBox.margin>
+	</Label>
 	<HBox prefHeight="12.0" prefWidth="730.0">
 		<VBox.margin>
 			<Insets left="10.0" top="10.0" />

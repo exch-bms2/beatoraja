@@ -114,6 +114,8 @@ public final class MainController implements GameContext {
 	private ScreenOverlays overlays;
 
 	private RivalDataAccessor rivals = new RivalDataAccessor();
+	/** ターゲットの一覧に反映済みのライバル / The rivals the target list was built from. */
+	private RivalDataAccessor.RivalData[] targetRivals;
 
 	private RankingDataCache ircache = new RankingDataCache();
 
@@ -209,10 +211,10 @@ public final class MainController implements GameContext {
 		IRFavoriteSync createdFavoriteSync = null;
 		boolean constructed = false;
 		try {
-			createdReviewSync = IRReviewSync.forPrimary(player.getIrconfig(), ir);
+			createdReviewSync = IRReviewSync.forEnabled(ir);
 			createdFavoriteSync = IRFavoriteSync.forPrimary(player.getIrconfig(), ir, songdb);
 
-			rivals.update(config, this::getIRStatus);
+			rivals.update(config, player.getIrconfig(), this::getIRStatus);
 
 			switch(config.getAudioConfig().getDriver()) {
 			case PortAudio:
@@ -274,6 +276,32 @@ public final class MainController implements GameContext {
 		return playdata;
 	}
 	
+	/**
+	 * ライバルの一覧が更新されていれば、選択できるターゲットに反映する。描画スレッドから呼ぶ。
+	 * Rivals arrive in the background, so the selectable targets follow them. Call on the render thread.
+	 *
+	 * @return 一覧が更新されていた場合は true
+	 */
+	@Override
+	public boolean refreshRivalTargets() {
+		if (rivals == null || rivals.snapshot() == targetRivals) return false;
+		targetRivals = rivals.snapshot();
+
+		final List<String> targets = new ArrayList<>(Arrays.asList(player.getTargetlist()));
+		if (!targets.contains(player.getTargetid())) {
+			// 番号での指定は、並び順が変わると別人になる / A number would name someone else once the order changes.
+			final String key = rivals.legacyRivalKey(TargetProperty.legacyRivalIndex(player.getTargetid()));
+			if (key != null) player.setTargetid(TargetProperty.rivalTargetId(key));
+		}
+		for (var rival : targetRivals) {
+			targets.add(TargetProperty.rivalTargetId(rival.information().rivalKey()));
+		}
+		// 今は取得できないライバルでも、選択は保つ / Keep a selected rival that is not available now.
+		if (!targets.contains(player.getTargetid()) && player.getTargetid().startsWith("RIVAL_")) targets.add(player.getTargetid());
+		TargetProperty.setTargets(targets.toArray(String[]::new), this);
+		return true;
+	}
+
 	@Override
 	public RivalDataAccessor getRivalDataAccessor() {
 		return rivals;
@@ -488,11 +516,7 @@ public final class MainController implements GameContext {
 
 		input.startPolling();
 
-		Array<String> targetlist = new Array<String>(player.getTargetlist());
-		for(int i = 0;i < rivals.getRivalCount();i++) {
-			targetlist.add("RIVAL_" + (i + 1));
-		}
-		TargetProperty.setTargets(targetlist.toArray(String.class), this);
+		refreshRivalTargets();
 
 		Gdx.gl.glClearColor(0, 0, 0, 1);
 

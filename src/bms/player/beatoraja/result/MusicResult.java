@@ -321,7 +321,7 @@ public class MusicResult extends AbstractResult {
 				}
 			}
 			irSender.start(() -> main.getConfig().getIrSendCount(), () -> ir[0].connection.getPlayData(null, resultChart), scores -> {
-				ranking.updateScore(ir[0].player, main.getRivalDataAccessor(), scores,
+				ranking.updateScore(ir[0], main.getRivalDataAccessor(), scores,
 						irScore.score().getExscore() > irScore.previousBest().getExscore() ? irScore.score() : irScore.previousBest());
 				rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
 			}, () -> {

@@ -121,7 +121,7 @@ public class IRConfigurationView implements Initializable {
 		}
 
 		String selected = irname.getValue();
-		syncReviewLevel.setDisable(selected == null || !selected.equals(primary));
+		syncReviewLevel.setDisable(selected == null);
 		syncFavorite.setDisable(selected == null || !selected.equals(primary));
 		
     	String homeurl = IRConnectionManager.getHomeURL(irname.getValue());
