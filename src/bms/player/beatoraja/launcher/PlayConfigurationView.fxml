@@ -388,9 +388,17 @@
                                          <Label text="%BOTTOM_SHIFTABLE_GAUGE" GridPane.columnIndex="2" GridPane.rowIndex="1" />
                                          <ComboBox fx:id="bottomshiftablegauge" GridPane.columnIndex="3" GridPane.rowIndex="1" />
                                          <Label text="%KEY_MODE_CONVERT" GridPane.columnIndex="0" GridPane.rowIndex="2" />
-                                         <ComboBox fx:id="keymodeconvert" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                                         <ComboBox fx:id="keymodeconvert" GridPane.columnIndex="1" GridPane.rowIndex="2">
+                                             <tooltip>
+                                                 <Tooltip text="%KEY_MODE_CONVERT_TOOLTIP" wrapText="true" prefWidth="440.0" />
+                                             </tooltip>
+                                         </ComboBox>
                                          <Label text="%DOUBLE_MIRROR_SCRATCH" GridPane.columnIndex="2" GridPane.rowIndex="2" />
-                                         <ComboBox fx:id="doublemirrorscratch" GridPane.columnIndex="3" GridPane.rowIndex="2" />
+                                         <ComboBox fx:id="doublemirrorscratch" GridPane.columnIndex="3" GridPane.rowIndex="2">
+                                             <tooltip>
+                                                 <Tooltip text="%DOUBLE_MIRROR_SCRATCH_TOOLTIP" wrapText="true" prefWidth="440.0" />
+                                             </tooltip>
+                                         </ComboBox>
                                          <Label text="%SEVEN_TO_NINE_PATTERN" GridPane.columnIndex="0" GridPane.rowIndex="3" />
                                          <ComboBox fx:id="seventoninepattern" GridPane.columnIndex="1" GridPane.rowIndex="3" />
                                          <Label text="%SEVEN_TO_NINE_TYPE" GridPane.columnIndex="2" GridPane.rowIndex="3" />

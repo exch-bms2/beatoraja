@@ -16,7 +16,7 @@ end
 
 ## プレイと左右の区別
 
-`play_context()` は変換前の譜面モード ID を `mode`、実際のモード ID を `lane_mode`、スクラッチを含むレーン数を `lane_count` に返します。`play_mode` は PLAY、REPLAY、PRACTICE など、`key_mode_convert` は OFF、SEVEN_TO_NINE、DOUBLE_MIRROR、BATTLE などの変換名です。
+`play_context()` は変換前の譜面モード ID を `mode`、実際のモード ID を `lane_mode`、スクラッチを含むレーン数を `lane_count` に返します。`play_mode` は PLAY、REPLAY、PRACTICE など、`key_mode_convert` は OFF、SEVEN_TO_NINE、DOUBLE_MIRROR、BATTLE などの変換名です。DOUBLE_MIRROR はランチャーでは「DOUBLE BATTLE」と表示します（1人で両側をプレイ。BATTLE は 1P 対 2P）。
 
 | 例 | side_count | player_count | battle | scores |
 |---|---:|---:|---|---|

@@ -56,6 +56,7 @@ public final class PlayConfigurationViewTest {
             verifyControllerBackendSwitch(view, loader, player);
             verifySecondaryScoring(view, loader, player, locale);
             verifyReplayLogSetting(view, loader, player, locale);
+            verifyKeyModeConvertNames(loader, locale);
             var option = (CheckBox) loader.getNamespace().get("analogScratchHispeed");
             if (option == null || option.getText().contains("%") || option.getTooltip().getText().isBlank())
                 throw new AssertionError("Localized checkbox and tooltip missing: " + locale);
@@ -84,6 +85,21 @@ public final class PlayConfigurationViewTest {
                 throw new AssertionError("Explicitly selecting existing cover controls must persist");
         }
         System.out.println("PlayConfigurationViewTest passed (real FXML, English/Japanese, mode-specific checkbox save/restore)");
+    }
+
+    /** The one-player and the two-player battle must be told apart by name and explanation. */
+    private static void verifyKeyModeConvertNames(FXMLLoader loader, Locale locale) {
+        var names = List.of(PlayConfigurationView.KEY_MODE_CONVERT_NAMES);
+        var converts = bms.player.beatoraja.pattern.KeyModeConvert.values();
+        if (names.size() != converts.length
+                || !names.get(bms.player.beatoraja.pattern.KeyModeConvert.DOUBLE_MIRROR.id()).equals("DOUBLE BATTLE")
+                || !names.get(bms.player.beatoraja.pattern.KeyModeConvert.BATTLE.id()).equals("BATTLE"))
+            throw new AssertionError("Key mode convert names must follow the enum: " + names);
+        var help = ((ComboBox<?>) loader.getNamespace().get("keymodeconvert")).getTooltip().getText();
+        if (!help.lines().map(line -> line.split(":")[0]).toList().equals(names.subList(1, names.size())))
+            throw new AssertionError("Each conversion needs its own explanation: " + locale + " " + help);
+        if (((ComboBox<?>) loader.getNamespace().get("doublemirrorscratch")).getTooltip().getText().contains("%"))
+            throw new AssertionError("Scratch explanation missing: " + locale);
     }
 
     /** Song loading reports inside the window, which stays usable, and unfinished updates go to the game. */

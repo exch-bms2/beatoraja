@@ -304,6 +304,9 @@ public class PlayConfigurationView implements Initializable {
 
 	private String dbUpdateCheckDialogMessage;
 
+	/** KeyModeConvert の順の表示名 / Display names, in the order of KeyModeConvert. */
+	static final String[] KEY_MODE_CONVERT_NAMES = { "OFF", "7 to 9", "DOUBLE BATTLE", "BATTLE" };
+
 	static void initComboBox(ComboBox<Integer> combo, final String[] values) {
 		combo.setCellFactory((param) -> new OptionListCell(values));
 		combo.setButtonCell(new OptionListCell(values));
@@ -392,7 +395,7 @@ public class PlayConfigurationView implements Initializable {
 		initComboBox(randomluck, Arrays.stream(RandomLuck.values())
 				.map(luck -> arg1.getString("RANDOM_LUCK_" + luck.name())).toArray(String[]::new));
 		initComboBox(doubleop, new String[] { "OFF", "FLIP" });
-		initComboBox(keymodeconvert, new String[] { "OFF", "7 to 9", "DOUBLE MIRROR", "BATTLE" });
+		initComboBox(keymodeconvert, KEY_MODE_CONVERT_NAMES);
 		initComboBox(doublemirrorscratch, new String[] { arg1.getString("DOUBLE_MIRROR_SCRATCH_MANUAL"), arg1.getString("DOUBLE_MIRROR_SCRATCH_AUTO") });
 		// 皿位置は 1〜6。コンボボックスの項目番号 = 皿位置 - 1
 		initComboBox(seventoninepattern, new String[] { "SC1KEY2~8", "SC1KEY3~9", "SC2KEY3~9", "SC8KEY1~7", "SC9KEY1~7", "SC9KEY2~8" });

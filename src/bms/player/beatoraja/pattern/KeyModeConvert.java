@@ -18,7 +18,10 @@ public enum KeyModeConvert {
 	OFF(RandomStage.BEFORE_CONVERT),
 	/** 7KEYS を 9KEYS(PMS) に並べ直す。RANDOM は 7KEYS で掛けてから変換する */
 	SEVEN_TO_NINE(RandomStage.BEFORE_CONVERT),
-	/** SP 譜面を左右に複製して DP にする。RANDOM は変換後の DP として 1P/2P 別に掛ける */
+	/**
+	 * SP 譜面を左右に複製して DP にし、1人で両側をプレイする。RANDOM は変換後の DP として 1P/2P 別に掛ける。
+	 * 表示名は DOUBLE BATTLE。この名前は Lua スキンに渡すので変えない / Shown as DOUBLE BATTLE; Lua skins read this name.
+	 */
 	DOUBLE_MIRROR(RandomStage.AFTER_CONVERT),
 	/**
 	 * SP 譜面を左右に複製し、1P と 2P で対戦する(BATTLE スキンでプレイする)。

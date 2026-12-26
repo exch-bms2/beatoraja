@@ -270,7 +270,7 @@ local function main()
 		{"譜面配置 1P", random("option_1p"), "option1p"},
 		{"譜面配置 2P", random("option_2p"), "option2p"},
 		{"ゲージ", {"gaugetype_1p", "ASSIST EASY", "EASY", "NORMAL", "HARD", "EX-HARD", "HAZARD"}, "gauge1p"},
-		{"ダブルプレイ", {"option_dp", "OFF", "FLIP", "BATTLE", "BATTLE AS"}, "optiondp"},
+		{"ダブルプレイ", {"option_dp", "OFF", "FLIP", "DOUBLE BATTLE", "DOUBLE BATTLE AS"}, "optiondp"},
 		{"ハイスピード固定", {"hsfix", "OFF", "START BPM", "MAX BPM", "MAIN BPM", "MIN BPM"}, "hsfix"}
 	})
 	local function toggle(name) return {name, "OFF", "ON"} end
