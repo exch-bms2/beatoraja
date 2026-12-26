@@ -45,6 +45,7 @@ public abstract class AbstractJudgeManager {
 		final int[] ghostJudge;
 		final int[] ghostDuration;
 		final com.badlogic.gdx.utils.IntArray timingHistory = new com.badlogic.gdx.utils.IntArray();
+		final RecentTimings recent = new RecentTimings();
 
 		BattleSide(ScoreData score, int notes) {
 			this.score = score;
@@ -52,6 +53,24 @@ public abstract class AbstractJudgeManager {
 			ghostDuration = new int[notes];
 			Arrays.fill(ghostJudge, 4);
 			Arrays.fill(ghostDuration, 1000000);
+		}
+	}
+
+	/** 直近 100 ノーツの判定のズレ。判定ごとに次の位置へ書き、一周したら古いものから上書きする */
+	static final class RecentTimings {
+		final long[] millis = new long[100];
+		final long[] micros = new long[100];
+		int index;
+
+		void add(long mfast) {
+			index = (index + 1) % millis.length;
+			millis[index] = mfast / 1000;
+			micros[index] = mfast;
+		}
+
+		void clear() {
+			Arrays.fill(millis, Long.MIN_VALUE);
+			index = 0;
 		}
 	}
 
@@ -100,9 +119,9 @@ public abstract class AbstractJudgeManager {
 	final JudgeEventQueue.Batch eventBatch = new JudgeEventQueue.Batch();
 	private long[] auto_presstime;
 	/**
-	 * 直近100ノーツの判定差時間
+	 * 直近100ノーツの判定差時間。BATTLE では 1P の分
 	 */
-	private long[] recentJudges = new long[100];
+	private final RecentTimings recent = new RecentTimings();
 	private final com.badlogic.gdx.utils.IntArray timingHistory = new com.badlogic.gdx.utils.IntArray();
 	public int[] getTimingJudgeArea() {
 		int[] area = new int[10];
@@ -128,11 +147,6 @@ public abstract class AbstractJudgeManager {
 		score.setAvgjudge(ghostJudge.length > 0 ? total / ghostJudge.length : Long.MAX_VALUE);
 		score.encodeGhost(ghostJudge);
 	}
-	private long[] microrecentJudges = new long[100];
-	/**
-	 * 判定差時間のヘッド
-	 */
-	private int recentJudgesIndex = 0;
 	/** 打鍵ログ(表示用の判定だけが持つ) / Key press log, held only by the displayed judge */
 	private KeyPressLog keyPressLog;
 	/** 処理中の押下のレーン。押下で出た判定を打鍵ログに付けるのに使う / Lane of the press being processed, for tagging its judgement */
@@ -208,6 +222,7 @@ public abstract class AbstractJudgeManager {
 			score2P.setNotes(BattleSides.notes(model, 1));
 			score2P.setSha256(model.getSHA256());
 			battle2P = new BattleSide(score2P, score2P.getNotes());
+			battle2P.recent.clear();
 		}
 		ghostJudge = new int[scoringNotes];
 		ghostDuration = new int[scoringNotes];
@@ -273,9 +288,8 @@ public abstract class AbstractJudgeManager {
 			setCourseMaxcombo(resource.getMaxcombo());
 		}
 
-		Arrays.fill(recentJudges, Long.MIN_VALUE);
+		recent.clear();
 		timingHistory.clear();
-		this.recentJudgesIndex = 0;
 	}
 	abstract BMSPlayerRule ruleFor(Mode mode);
 	int scoringNoteCount(BMSModel model) {
@@ -506,9 +520,7 @@ public abstract class AbstractJudgeManager {
 
 		if (judge < 4) {
 			(side2P != null ? side2P.timingHistory : timingHistory).add((int) (mfast / 1000));
-			recentJudgesIndex = (recentJudgesIndex + 1) % recentJudges.length;
-			recentJudges[recentJudgesIndex] = mfast / 1000;
-			microrecentJudges[recentJudgesIndex] = mfast;
+			(side2P != null ? side2P.recent : recent).add(mfast);
 		}
 
 		boolean keepCombo = keepsCombo(n, judge);
@@ -599,15 +611,34 @@ public abstract class AbstractJudgeManager {
 		}
 	}
 	public long[] getRecentJudges() {
-		return recentJudges;
+		return recent.millis;
+	}
+
+	/**
+	 * @param player 0:1P 1:BATTLE の 2P
+	 * @return その側の直近のズレ(ms)。1P は BATTLE でなければ全レーン。BATTLE でないときの 2P は null
+	 */
+	public long[] getRecentJudges(int player) {
+		final RecentTimings timings = recentTimings(player);
+		return timings != null ? timings.millis : null;
 	}
 
 	public long[] getMicroRecentJudges() {
-		return microrecentJudges;
+		return recent.micros;
 	}
 
 	public int getRecentJudgesIndex() {
-		return recentJudgesIndex;
+		return recent.index;
+	}
+
+	/** {@link #getRecentJudges(int)} の最後の判定の位置 */
+	public int getRecentJudgesIndex(int player) {
+		final RecentTimings timings = recentTimings(player);
+		return timings != null ? timings.index : 0;
+	}
+
+	private RecentTimings recentTimings(int player) {
+		return player == 0 ? recent : battle2P != null ? battle2P.recent : null;
 	}
 
 	public long getRecentJudgeTiming(int player) {

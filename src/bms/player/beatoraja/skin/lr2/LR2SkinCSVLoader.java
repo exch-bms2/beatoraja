@@ -610,10 +610,10 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 					if (gauger == null) {
 						if(values[13] == 0) {
 							gauger = ScreenObjects.INSTALLED.gauge(gauge, values[10], values[9], mode == Mode.POPN_9K ? 24 : 50, 0, mode == Mode.POPN_9K ? 0 : 3, 33,
-									values[17], values[18], playside);
+									values[17], values[18], playside, false);
 						} else {
 							gauger = ScreenObjects.INSTALLED.gauge(gauge, values[10], values[9], values[13], values[14], values[15], values[16],
-									values[17], values[18], playside);
+									values[17], values[18], playside, false);
 						}
 
 						skin.add(gauger);
@@ -695,10 +695,10 @@ public abstract class LR2SkinCSVLoader<S extends Skin> extends LR2SkinLoader {
 					if (gauger == null) {
 						if(values[13] == 0) {
 							gauger = ScreenObjects.INSTALLED.gauge(gauge, values[10], values[9], mode == Mode.POPN_9K ? 24 : 50, 0, mode == Mode.POPN_9K ? 0 : 3, 33,
-									values[17], values[18], playside);
+									values[17], values[18], playside, false);
 						} else {
 							gauger = ScreenObjects.INSTALLED.gauge(gauge, values[10], values[9], values[13], values[14], values[15], values[16],
-									values[17], values[18], playside);
+									values[17], values[18], playside, false);
 						}
 
 						skin.add(gauger);

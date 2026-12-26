@@ -49,6 +49,16 @@ public final class SkinTimingVisualizer extends SkinObject {
 	
 	private int index;
 	private long[] recent;
+	/** 表示するプレイヤー 0:1P 1:2P。2P は BATTLE だけで表示する */
+	private int player = 0;
+
+	/**
+	 * @param player 0:1P 1:2P
+	 */
+	public void setPlayer(int player) {
+		this.player = player == 1 ? 1 : 0;
+	}
+
 	/**
 	 *
 	 * @param width スキン描画幅
@@ -84,8 +94,12 @@ public final class SkinTimingVisualizer extends SkinObject {
 		}
 		super.prepare(time, state);
 		final PlayerResource resource = state.resource;
-		index = ((BMSPlayer)state).getJudgeManager().getRecentJudgesIndex();
-		recent = ((BMSPlayer)state).getJudgeManager().getRecentJudges();
+		index = ((BMSPlayer)state).getJudgeManager().getRecentJudgesIndex(player);
+		recent = ((BMSPlayer)state).getJudgeManager().getRecentJudges(player);
+		if (recent == null) {
+			draw = false;
+			return;
+		}
 
 		int[] currentArea = ((BMSPlayer) state).getJudgeManager().getTimingJudgeArea();
 		if(resource.getBMSModel() != model || !java.util.Arrays.equals(judgeArea, currentArea)) {

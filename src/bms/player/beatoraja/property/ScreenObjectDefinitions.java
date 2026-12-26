@@ -19,11 +19,12 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 public final class ScreenObjectDefinitions implements ScreenObjects {
 	@Override
 	public SkinObject gauge(TextureRegion[][] image, int timer, int cycle, int parts, int type, int range, int duration,
-			int starttime, int endtime, int player) {
+			int starttime, int endtime, int player, boolean battleOnly) {
 		var gauge = new SkinGauge(image, timer, cycle, parts, type, range, duration);
 		gauge.setStarttime(starttime);
 		gauge.setEndtime(endtime);
 		gauge.setPlayer(player);
+		gauge.setBattleOnly(battleOnly);
 		return gauge;
 	}
 
@@ -62,12 +63,16 @@ public final class ScreenObjectDefinitions implements ScreenObjects {
 
 	@Override
 	public SkinObject hitErrorVisualizer(JsonSkin.HitErrorVisualizer visualizer) {
-		return new SkinHitErrorVisualizer(visualizer.width, visualizer.judgeWidthMillis, visualizer.lineWidth, visualizer.colorMode, visualizer.hiterrorMode, visualizer.emaMode, visualizer.lineColor, visualizer.centerColor, visualizer.PGColor, visualizer.GRColor, visualizer.GDColor, visualizer.BDColor, visualizer.PRColor, visualizer.emaColor, visualizer.alpha, visualizer.windowLength, visualizer.transparent, visualizer.drawDecay);
+		var object = new SkinHitErrorVisualizer(visualizer.width, visualizer.judgeWidthMillis, visualizer.lineWidth, visualizer.colorMode, visualizer.hiterrorMode, visualizer.emaMode, visualizer.lineColor, visualizer.centerColor, visualizer.PGColor, visualizer.GRColor, visualizer.GDColor, visualizer.BDColor, visualizer.PRColor, visualizer.emaColor, visualizer.alpha, visualizer.windowLength, visualizer.transparent, visualizer.drawDecay);
+		object.setPlayer(visualizer.player - 1);
+		return object;
 	}
 
 	@Override
 	public SkinObject timingVisualizer(JsonSkin.TimingVisualizer visualizer) {
-		return new SkinTimingVisualizer(visualizer.width, visualizer.judgeWidthMillis, visualizer.lineWidth, visualizer.lineColor, visualizer.centerColor, visualizer.PGColor, visualizer.GRColor, visualizer.GDColor, visualizer.BDColor, visualizer.PRColor, visualizer.transparent, visualizer.drawDecay);
+		var object = new SkinTimingVisualizer(visualizer.width, visualizer.judgeWidthMillis, visualizer.lineWidth, visualizer.lineColor, visualizer.centerColor, visualizer.PGColor, visualizer.GRColor, visualizer.GDColor, visualizer.BDColor, visualizer.PRColor, visualizer.transparent, visualizer.drawDecay);
+		object.setPlayer(visualizer.player - 1);
+		return object;
 	}
 
 	@Override

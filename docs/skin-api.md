@@ -45,6 +45,7 @@ local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_m
 | mask / shader / composite | 幾何・画像マスク、組み込みシェーダー、描画合成 |
 | effect.layer | 文字・9 スライス・グループ全体への mask、shader、composite |
 | play_context / lane / judge_history | プレイ状態、レーン別集計、直近の判定 |
+| play.player | BATTLE の 2P の[ゲージと判定のズレ](skin-game-state.md#battle-の-2p-のゲージと判定のズレ) |
 | gauge_info | プレイ・リザルトのゲージと履歴 |
 | list.select / list.ranking | [選曲バーとランキングの一覧](skin-settings.md#選曲バーとランキングの一覧) |
 | list.motion | 一覧の行送りの duration と easing |

@@ -57,6 +57,8 @@ public class JsonSkin {
 		public TimingDistributionGraph[] timingdistributiongraph = new TimingDistributionGraph[0];
 		public NoteSet note;
 		public Gauge gauge;
+		/** BATTLE の 2P のゲージ。BATTLE 以外では表示しない / The gauge of 2P, shown in BATTLE only */
+		public Gauge gauge2P;
 		public HiddenCover[] hiddenCover = new HiddenCover[0];
 		public LiftCover[] liftCover = new LiftCover[0];
 		public BGA bga;
@@ -402,6 +404,8 @@ public class JsonSkin {
 
 	public static class HitErrorVisualizer {
 		public String id;
+		/** 表示するプレイヤー 1:1P 2:BATTLE の 2P / 1 for 1P, 2 for 2P in BATTLE */
+		public int player = 1;
 		public int width = 301;
 		public int judgeWidthMillis = 150;
 		public int lineWidth = 1;
@@ -424,6 +428,8 @@ public class JsonSkin {
 
 	public static class TimingVisualizer {
 		public String id;
+		/** 表示するプレイヤー 1:1P 2:BATTLE の 2P / 1 for 1P, 2 for 2P in BATTLE */
+		public int player = 1;
 		public int width = 301;
 		public int judgeWidthMillis = 150;
 		public int lineWidth = 1;

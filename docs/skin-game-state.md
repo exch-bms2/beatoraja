@@ -58,6 +58,25 @@ end
 
 `gauge_info(player)` は type（本体のゲージ ID）、value、max、border、history を返します。引数の既定値は 1 です。BATTLE では、プレイ中もリザルトでも 2 で対戦相手のゲージを取得できます。リザルトの 1 は表示中のゲージ、2 は終了時のゲージです。history はそのゲージのサンプルを直近 256 点まで古い順に並べます。
 
+### BATTLE の 2P のゲージと判定のズレ
+
+JSON と Lua のスキンは、BATTLE のプレイ画面に 2P のゲージと判定のズレを表示できます。どちらも BATTLE 以外では表示しません。
+
+- 2P のゲージは `gauge2P` に、`gauge` と同じ項目で指定します。リザルト画面でも使えます。
+- hiterrorvisualizer と timingvisualizer は、`player = 2` で 2P の判定だけを表示します。省略時は 1 です。BATTLE の 1 は 1P の判定だけ、BATTLE 以外の 1 は全レーンの判定です。
+
+~~~lua
+skin.gauge = {id = "gauge", nodes = nodes}
+skin.gauge2P = {id = "gauge2p", nodes = nodes}
+skin.hiterrorvisualizer = {{id = "hiterror1p"}, {id = "hiterror2p", player = 2}}
+skin.destination = {
+    {id = "gauge", dst = {{x = 210, y = 30, w = 390, h = 30}}},
+    {id = "gauge2p", dst = {{x = 680, y = 30, w = 390, h = 30}}}
+}
+~~~
+
+- 以前の本体は `gauge2P` を読まず、`player` を無視して両方の判定を一つのバーに混ぜて表示します。必要なら `requires` に `play.player` を指定してください。
+
 ## 選曲
 
 `select_context()` は現在のバー数 count、選択番号 index、位置 position（0 以上 1 未満）、ソート番号 sort、階層の表示文字列 directory、選択中のバー selected を返します。選択がなければ index と selected は nil です。

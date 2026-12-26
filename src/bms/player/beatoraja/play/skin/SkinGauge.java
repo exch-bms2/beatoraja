@@ -87,15 +87,21 @@ public final class SkinGauge extends SkinObject {
 	 */
 	private boolean isCheckedModeChanged = false;
 	/**
-	 * 表示するゲージのプレイヤー側 0:1P 1:2P。BATTLE 以外では 2P も 1P のゲージを表示する
+	 * 表示するゲージのプレイヤー側 0:1P 1:2P。BATTLE 以外では 2P も 1P のゲージを表示する(battleOnly なら表示しない)
 	 */
 	private int player = 0;
+	private boolean battleOnly = false;
 
 	/**
 	 * 表示するゲージのプレイヤー側(LR2 の #SRC_GROOVEGAUGE の index) 0:1P 1:2P
 	 */
 	public void setPlayer(int player) {
 		this.player = player == 1 ? 1 : 0;
+	}
+
+	/** BATTLE 以外では表示しない */
+	public void setBattleOnly(boolean battleOnly) {
+		this.battleOnly = battleOnly;
 	}
 
 	public int getPlayer() {
@@ -114,12 +120,17 @@ public final class SkinGauge extends SkinObject {
 	public void prepare(long time, MainState state) {
 		super.prepare(time, state);
 		AbstractGrooveGauge gauge = null;
+		// リザルトの 2P は、BATTLE で 2P が終了時に使っていたゲージ
+		final boolean result2P = player == 1 && state instanceof MusicResult result && result.isBattleResult()
+				&& state.resource.getBattleGrooveGauge() != null && state.resource.getBattleGauge() != null;
+		boolean battle = result2P;
 		if(state instanceof BMSPlayer player) {
 			gauge = player.getGauge(this.player);
+			battle = player.isBattle();
 		} else if(state instanceof AbstractResult result) {
-			gauge = result.getDisplayGauge();
+			gauge = result2P ? state.resource.getBattleGrooveGauge() : result.getDisplayGauge();
 		}
-		if (gauge == null) {
+		if (gauge == null || battleOnly && !battle) {
 			draw = false;
 			return;
 		}
@@ -168,14 +179,16 @@ public final class SkinGauge extends SkinObject {
 		}
 		
 		value = gauge.getValue();
-		type = state instanceof AbstractResult ? ((AbstractResult) state).getGaugeType() : gauge.getType();
+		type = state instanceof AbstractResult && !result2P ? ((AbstractResult) state).getGaugeType() : gauge.getType();
 		max = gauge.getGauge(type).getProperty().max;
 		border = gauge.getGauge(type).getProperty().border;
 		
 		if(state instanceof AbstractResult) {
 			PlayerResource resource = state.resource;
 			FloatArray gaugeTransition;
-			if(state instanceof MusicResult result) {
+			if(result2P) {
+				gaugeTransition = resource.getBattleGauge()[type];
+			} else if(state instanceof MusicResult result) {
 				gaugeTransition = result.getDisplayGaugeSamples()[type];
 			} else {
 				gaugeTransition = resource.getCourseGauge().get(resource.getCourseGauge().size - 1)[type];

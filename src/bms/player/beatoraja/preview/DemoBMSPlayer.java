@@ -1,9 +1,13 @@
 package bms.player.beatoraja.preview;
 
 import java.lang.reflect.Proxy;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 import bms.model.Note;
+import bms.model.TimeLine;
 import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.audio.AudioDriver;
@@ -20,7 +24,7 @@ import bms.player.beatoraja.property.EventDefinitions.EventType;
  * 設定の保存・画面遷移も行わない。
  *
  * <p>シナリオ: 全部 PGREAT のオートプレイ / 中盤でところどころ見逃す(クリア) / 中盤から見逃し続けて閉店する
- * (ハードゲージ)。</p>
+ * (ハードゲージ)。BATTLE の MISSES は 2P のほうが多く見逃し、1P が勝つ。</p>
  */
 public final class DemoBMSPlayer extends BMSPlayer implements PreviewDemo {
 
@@ -39,6 +43,8 @@ public final class DemoBMSPlayer extends BMSPlayer implements PreviewDemo {
 
 	/** BATTLE スキンのデモか */
 	private final boolean battle;
+	/** BATTLE の 2P 側のノーツ */
+	private final Set<Note> notes2P = Collections.newSetFromMap(new IdentityHashMap<>());
 
 	public DemoBMSPlayer(GameContext main, PreviewContext context, SkinType type) {
 		this(main, context, PreviewFixtures.play(context.resource(), type), type.isBattle());
@@ -50,6 +56,16 @@ public final class DemoBMSPlayer extends BMSPlayer implements PreviewDemo {
 		this.battle = battle;
 		best = scores[0];
 		target = scores[1];
+		if (battle) {
+			final int keys = resource.getBMSModel().getMode().key;
+			for (TimeLine tl : resource.getBMSModel().getAllTimeLines()) {
+				for (int lane = keys / 2; lane < keys; lane++) {
+					if (tl.getNote(lane) != null) {
+						notes2P.add(tl.getNote(lane));
+					}
+				}
+			}
+		}
 	}
 
 	/** 何も鳴らさないオーディオ。判定のキー音・ガイド SE の出力先にする */
@@ -113,8 +129,9 @@ public final class DemoBMSPlayer extends BMSPlayer implements PreviewDemo {
 		if (position < MISS_FROM) {
 			return true;
 		}
-		// MISSES: 区間の中で、16分4つに1つを見逃す。FAILED: 見逃し続ける
-		return scenario == MISSES && (position > MISS_TO || (note.getMicroTime() / 100_000) % 4 != 0);
+		// MISSES: 区間の中で、16分4つに1つ(BATTLE の 2P は2つに1つ)を見逃す。FAILED: 見逃し続ける
+		return scenario == MISSES && (position > MISS_TO
+				|| (note.getMicroTime() / 100_000) % (notes2P.contains(note) ? 2 : 4) != 0);
 	}
 
 	@Override

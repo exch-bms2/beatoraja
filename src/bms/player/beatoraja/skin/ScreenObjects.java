@@ -21,9 +21,10 @@ public interface ScreenObjects {
 	 * @param starttime リザルトで 0 から増える演出の開始時間(ms)
 	 * @param endtime リザルトで 0 から増える演出の終了時間(ms)
 	 * @param player 0:1P 1:2P
+	 * @param battleOnly BATTLE 以外では表示しない。false なら、BATTLE 以外の 2P は 1P のゲージを表示する(LR2)
 	 */
 	SkinObject gauge(TextureRegion[][] image, int timer, int cycle, int parts, int type, int range, int duration,
-			int starttime, int endtime, int player);
+			int starttime, int endtime, int player, boolean battleOnly);
 
 	SkinObject gaugeGraph(JsonSkin.GaugeGraph graph);
 

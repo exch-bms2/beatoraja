@@ -52,6 +52,16 @@ public final class SkinHitErrorVisualizer extends SkinObject {
 	private Long ema = null;
 	private float alpha;
 
+	/** 表示するプレイヤー 0:1P 1:2P。2P は BATTLE だけで表示する */
+	private int player = 0;
+
+	/**
+	 * @param player 0:1P 1:2P
+	 */
+	public void setPlayer(int player) {
+		this.player = player == 1 ? 1 : 0;
+	}
+
 	public SkinHitErrorVisualizer(int width, int judgeWidthMillis, int lineWidth, int colorMode,
 								  int hiterrorMode, int emaMode, String lineColor, String centerColor,
 								  String PGColor, String GRColor, String GDColor, String BDColor, String PRColor,
@@ -86,6 +96,11 @@ public final class SkinHitErrorVisualizer extends SkinObject {
 			return;
 		}
 		super.prepare(time, state);
+		recent = ((BMSPlayer)state).getJudgeManager().getRecentJudges(player);
+		if (recent == null) {
+			draw = false;
+			return;
+		}
 		final PlayerResource resource = state.resource;
 		int[] currentArea = ((BMSPlayer) state).getJudgeManager().getTimingJudgeArea();
 		if(resource.getBMSModel() != model || !java.util.Arrays.equals(judgeArea, currentArea)) {
@@ -95,8 +110,7 @@ public final class SkinHitErrorVisualizer extends SkinObject {
 			ema = 0L;
 		}
 		
-		index = ((BMSPlayer)state).getJudgeManager().getRecentJudgesIndex();
-		recent = ((BMSPlayer)state).getJudgeManager().getRecentJudges();
+		index = ((BMSPlayer)state).getJudgeManager().getRecentJudgesIndex(player);
 	}
 
 	private void updateEMA (long value) {

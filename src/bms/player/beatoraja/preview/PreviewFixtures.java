@@ -188,16 +188,19 @@ public final class PreviewFixtures {
 			new ModeModifier(new KeyModeConvert.Setting(KeyModeConvert.BATTLE,
 					KeyModeConvert.Setting.DEFAULT_SEVEN_TO_NINE_PATTERN, 0, 0), 0).modify(model);
 		}
-		return play(resource, model);
+		return play(resource, model, type.isBattle() ? 2 : 1);
 	}
 
-	private static ScoreData[] play(PlayerResource resource, BMSModel model) {
+	/**
+	 * @param sides 譜面のレーンを分ける人数。BATTLE は 2 で、自己ベストとターゲットは片側の分
+	 */
+	private static ScoreData[] play(PlayerResource resource, BMSModel model, int sides) {
 		resource.setPlayMode(BMSPlayerMode.AUTOPLAY);
 		resource.setBMSModel(model);
 		resource.setSongdata(song(model));
 		resource.setReplayData(new ReplayData());
-		final ScoreData best = play(model, 41, 0.6, gauge(model, resource, false), false).score();
-		final ScoreData target = play(model, 42, 0.8, gauge(model, resource, false), false).score();
+		final ScoreData best = play(model, 41, 0.6, gauge(model, resource, false), false, false, 2, 0, sides).score();
+		final ScoreData target = play(model, 42, 0.8, gauge(model, resource, false), false, false, 2, sides - 1, sides).score();
 		resource.setTargetScoreData(target);
 		resource.setRivalScoreData(target);
 		return new ScoreData[] { best, target };
