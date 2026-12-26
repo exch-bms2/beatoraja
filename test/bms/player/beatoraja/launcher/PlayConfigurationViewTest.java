@@ -250,11 +250,11 @@ public final class PlayConfigurationViewTest {
         sync.setSelected(true);
         names.setValue(secondary.getIrname());
         view.updateIRConnection();
-        if (!sync.isDisable() || sync.isSelected())
-            throw new AssertionError("Review sync cannot be enabled on a secondary connection");
+        if (sync.isDisable() || sync.isSelected())
+            throw new AssertionError("Each connection has its own review sync setting, off by default");
         view.commit();
         if (!player.getIrconfig()[0].isSyncReviewLevel() || player.getIrconfig()[1].isSyncReviewLevel())
-            throw new AssertionError("Review sync is stored on the selected Primary connection");
+            throw new AssertionError("Review sync is stored on the connection it was selected for");
 
         var other = new PlayerConfig();
         other.setIrconfig(new IRConfig[]{reviewAccount(secondary.getIrname())});
