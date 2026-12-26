@@ -699,7 +699,7 @@ public final class SkinPreviewSandboxTest {
 		skin.setScene(60_000);
 		skin.setFadeout(300);
 		context.attach(result, skin);
-		eq(context.scenarios(), List.of("CLEAR", "FULL COMBO", "FAILED"), "result scenarios");
+		eq(context.scenarios(), List.of("CLEAR", "FULL COMBO", "FAILED", "BATTLE"), "result scenarios");
 		eq(context.scenario(), 0, "CLEAR first");
 		final int clear = result.getNewScore().getClear();
 		check(clear > ClearType.Failed.id && clear < ClearType.FullCombo.id, "cleared: " + clear);

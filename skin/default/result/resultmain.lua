@@ -26,6 +26,7 @@ local header = {
 
 local function main()
 
+	local main_state = require("main_state")
 	local skin = {}
 	for k, v in pairs(header) do
 		skin[k] = v
@@ -230,6 +231,77 @@ local function main()
 			{time = 500, a = 255}}
 		}
 	}
+
+	-- 2P of a BATTLE. Everything here has op 11 (BATTLE), so other results look as before.
+	local battle = {}
+	local function add(id, op, dst)
+		table.insert(op, 1, 11)
+		table.insert(battle, {id = id, op = op, dst = {dst}})
+	end
+	-- The 2P score does not change while the result is shown.
+	local score
+	local function of2P(value)
+		return function()
+			if not score then
+				local result = main_state.result_context(2)
+				score = result and result.current
+			end
+			return score and value(score) or 0
+		end
+	end
+	local function number(id, digit, y, value)
+		table.insert(skin.value, {id = id, src = 2, x = 0, y = 0, w = 240, h = 24, divx = 10, digit = digit, value = of2P(value)})
+		add(id, {}, {x = 1240 - 18 * digit, y = y, w = 18, h = 24})
+	end
+	local function judge(i)
+		return function(s) return s.judges[i].fast + s.judges[i].slow end
+	end
+
+	-- The labels of 1P in resultbg.png, at the same height
+	local rows = {
+		{291, "clear"}, {320, "score"}, {350, "miss"}, {380, "combo"},
+		{440, "pg"}, {470, "gr"}, {500, "gd"}, {530, "bd"}, {560, "pr"}, {590, "ms"},
+	}
+	for _, row in ipairs(rows) do
+		local id = "2p-label-" .. row[2]
+		table.insert(skin.image, {id = id, src = 1, x = 25, y = row[1], w = 299, h = 26})
+		add(id, {}, {x = 950, y = 694 - row[1], w = 299, h = 26})
+	end
+
+	local lamps = {}
+	for i = 0, 10 do
+		lamps[i + 1] = "2p-lamp-" .. i
+		table.insert(skin.image, {id = lamps[i + 1], src = 3, x = 0, y = 20 * i, w = 200, h = 20})
+	end
+	table.insert(skin.imageset, {id = "2p-clear", images = lamps, value = of2P(function(s) return s.clear end)})
+	add("2p-clear", {}, {x = 1080, y = 405, w = 166, h = 20})
+	number("2p-score", 5, 375, function(s) return s.exscore end)
+	number("2p-miss", 4, 345, function(s) return s.min_bp end)
+	number("2p-combo", 4, 315, function(s) return s.max_combo end)
+	for i, name in ipairs({"pg", "gr", "gd", "bd", "pr", "ms"}) do
+		number("2p-" .. name, 4, 285 - 30 * i, judge(i - 1))
+	end
+
+	table.insert(skin.gaugegraph, {id = "2p-gaugegraph", player = 2, color = skin.gaugegraph[1].color})
+	add("2p-gaugegraph", {}, {x = 665, y = 290, w = 265, h = 139})
+	table.insert(skin.judgegraph, {id = "2p-judgegraph", type = 1, player = 2})
+	add("2p-judgegraph", {}, {x = 665, y = 140, w = 265, h = 140})
+
+	-- Who won: 352 1P, 353 2P, 354 draw
+	for id, text in pairs({["side-1p"] = "1P", ["side-2p"] = "2P", win = "WIN", lose = "LOSE", draw = "DRAW"}) do
+		table.insert(skin.text, {id = id, font = 0, size = 32, constantText = text})
+	end
+	for _, side in ipairs({{"side-1p", 25, 352, 353}, {"side-2p", 950, 353, 352}}) do
+		add(side[1], {}, {x = side[2], y = 440, w = 60, h = 32})
+		add("win", {side[3]}, {x = side[2] + 56, y = 440, w = 120, h = 32, r = 255, g = 224, b = 64})
+		add("lose", {side[4]}, {x = side[2] + 56, y = 440, w = 120, h = 32, r = 160, g = 160, b = 176})
+		add("draw", {354}, {x = side[2] + 56, y = 440, w = 120, h = 32})
+	end
+
+	-- Under the fades, which are the last three
+	for _, v in ipairs(battle) do
+		table.insert(skin.destination, #skin.destination - 2, v)
+	end
 
 	return skin
 end

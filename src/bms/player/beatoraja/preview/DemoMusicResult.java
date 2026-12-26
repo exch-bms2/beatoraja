@@ -37,11 +37,12 @@ public final class DemoMusicResult extends MusicResult implements PreviewDemo {
 		oldscore = best;
 		final ScoreData target = resource.getTargetScoreData();
 		getScoreDataProperty().setTargetScore(best.getExscore(), target != null ? target.getExscore() : 0,
-				resource.getBMSModel().getTotalNotes());
+				now.getNotes());
 		getScoreDataProperty().update(now);
 		avgduration = now.getAvgjudge();
 		timingDistribution.init();
-		PreviewFixtures.addTiming(resource.getBMSModel(), timingDistribution.getTimingDistribution());
+		PreviewFixtures.addTiming(resource.getBMSModel(), timingDistribution.getTimingDistribution(), 0,
+				isBattleResult() ? 2 : 1);
 		timingDistribution.statisticValueCalcuate();
 		Arrays.fill(saveReplay, ReplayStatus.NOT_EXIST);
 		gaugeType = resource.getGrooveGauge().getType();
@@ -63,6 +64,11 @@ public final class DemoMusicResult extends MusicResult implements PreviewDemo {
 	public void setScenario(int index) {
 		scenario = index;
 		load(PreviewFixtures.result(resource, index));
+	}
+
+	@Override
+	public boolean canSwitchPlayStyle() {
+		return true;
 	}
 
 	@Override

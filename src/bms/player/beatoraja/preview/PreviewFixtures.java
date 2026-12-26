@@ -1,8 +1,10 @@
 package bms.player.beatoraja.preview;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.stream.IntStream;
 
 import com.badlogic.gdx.utils.FloatArray;
 
@@ -23,6 +25,7 @@ import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.judge.GrooveGauge;
+import bms.player.beatoraja.play.skin.SkinTimingVisualizer;
 import bms.player.beatoraja.song.SongData;
 
 /**
@@ -232,8 +235,18 @@ public final class PreviewFixtures {
 	 */
 	static Play play(BMSModel model, long seed, double skill, AbstractGrooveGauge gauge, boolean applyToNotes,
 			boolean noMiss, double collapseAt) {
+		return play(model, seed, skill, gauge, applyToNotes, noMiss, collapseAt, 0, 1);
+	}
+
+	/**
+	 * @param side 遊ぶ側(0 から)。{@code sides} が 1 なら全部のレーン
+	 * @param sides 譜面のレーンを何人で分けるか。BATTLE は 2
+	 */
+	private static Play play(BMSModel model, long seed, double skill, AbstractGrooveGauge gauge, boolean applyToNotes,
+			boolean noMiss, double collapseAt, int side, int sides) {
 		final Random random = new Random(seed);
 		final Mode mode = model.getMode();
+		final int lanes = mode.key / sides;
 		final ScoreData score = new ScoreData(mode);
 		final FloatArray[] log = new FloatArray[gauge.getGaugeTypeLength()];
 		for (int i = 0; i < log.length; i++) {
@@ -244,7 +257,7 @@ public final class PreviewFixtures {
 		final int lastTime = model.getLastNoteTime();
 		for (TimeLine tl : model.getAllTimeLines()) {
 			appendGauge(log, gauge, tl.getTime());
-			for (int lane = 0; lane < mode.key; lane++) {
+			for (int lane = lanes * side; lane < lanes * (side + 1); lane++) {
 				final Note note = tl.getNote(lane);
 				// 地雷とロングノーツの終わりは判定しない(ロングノーツは始まりで1つ)
 				if (note == null || note instanceof MineNote || (note instanceof LongNote ln && ln.isEnd())) {
@@ -284,7 +297,7 @@ public final class PreviewFixtures {
 
 		score.setSha256(model.getSHA256());
 		score.setMode(mode.id);
-		score.setNotes(model.getTotalNotes());
+		score.setNotes(model.getTotalNotes() / sides);
 		score.setCombo(maxcombo);
 		score.setMinbp(bp);
 		score.setTotalDuration(duration);
@@ -355,9 +368,9 @@ public final class PreviewFixtures {
 		return result(resource, RESULT_CLEAR);
 	}
 
-	/** リザルトのシナリオ: 自己ベスト更新のクリア・フルコンボ・失敗 */
-	static final int RESULT_CLEAR = 0, RESULT_FULL_COMBO = 1, RESULT_FAILED = 2;
-	static final List<String> RESULT_SCENARIOS = List.of("CLEAR", "FULL COMBO", "FAILED");
+	/** リザルトのシナリオ: 自己ベスト更新のクリア・フルコンボ・失敗・BATTLE(1P の勝ち) */
+	static final int RESULT_CLEAR = 0, RESULT_FULL_COMBO = 1, RESULT_FAILED = 2, RESULT_BATTLE = 3;
+	static final List<String> RESULT_SCENARIOS = List.of("CLEAR", "FULL COMBO", "FAILED", "BATTLE");
 
 	/**
 	 * @param scenario {@link #RESULT_CLEAR} など
@@ -368,6 +381,11 @@ public final class PreviewFixtures {
 		resource.setBMSModel(model);
 		resource.setSongdata(song(model));
 		resource.setReplayData(new ReplayData());
+		resource.setBattleGauge(null, null);
+		resource.setBattleTiming(null);
+		if (scenario == RESULT_BATTLE) {
+			return battleResult(resource, model);
+		}
 
 		final Play best = play(model, 11, 0.55, gauge(model, resource, false), false);
 		final Play target = play(model, 12, 0.75, gauge(model, resource, false), false);
@@ -384,6 +402,28 @@ public final class PreviewFixtures {
 		resource.setTargetScoreData(target.score());
 		resource.setRivalScoreData(target.score());
 		return best.score();
+	}
+
+	/** BATTLE の結果。譜面を左右に複製し、1P と 2P が別々に遊ぶ。ターゲットは 2P のスコアで、自己ベストはない(本物と同じ) */
+	private static ScoreData battleResult(PlayerResource resource, BMSModel model) {
+		// ゲージは片側の譜面で決まるので、複製する前に作る
+		final AbstractGrooveGauge gauge = gauge(model, resource, false), gauge2P = gauge(model, resource, false);
+		final KeyModeConvert.Setting battle = new KeyModeConvert.Setting(KeyModeConvert.BATTLE,
+				KeyModeConvert.Setting.DEFAULT_SEVEN_TO_NINE_PATTERN, 0, 0);
+		new ModeModifier(battle, 0).modify(model);
+		battle.writeTo(resource.getReplayData());
+		final Play now = play(model, 13, 0.85, gauge, true, false, 2, 0, 2);
+		final Play now2P = play(model, 16, 0.6, gauge2P, true, false, 2, 1, 2);
+		resource.setScoreData(now.score());
+		resource.setGrooveGauge(now.gauge());
+		resource.setGauge(now.gaugeLog());
+		resource.setMaxcombo(now.score().getCombo());
+		resource.setTargetScoreData(now2P.score());
+		resource.setRivalScoreData(now2P.score());
+		resource.setBattleGauge(now2P.gauge(), now2P.gaugeLog());
+		resource.setBattleTiming(new PlayerResource.TimingData(timings(model, 1, 2),
+				SkinTimingVisualizer.getJudgeArea(resource)));
+		return new ScoreData();
 	}
 
 	/**
@@ -591,17 +631,23 @@ public final class PreviewFixtures {
 
 	/** ノーツに書き込んだズレを、タイミング分布(±150ms、1ms刻み)に足す */
 	static void addTiming(BMSModel model, int[] distribution) {
+		addTiming(model, distribution, 0, 1);
+	}
+
+	/** {@code sides} 人で分けたレーンのうち、{@code side} 人目(0 から)のズレだけを足す */
+	static void addTiming(BMSModel model, int[] distribution, int side, int sides) {
 		final int center = distribution.length / 2;
-		for (TimeLine tl : model.getAllTimeLines()) {
-			for (int lane = 0; lane < model.getMode().key; lane++) {
-				final Note n = tl.getNote(lane);
-				if (n != null && n.getState() >= 1) {
-					final int t = n.getPlayTime();
-					if (-center <= t && t <= center) {
-						distribution[t + center]++;
-					}
-				}
+		for (int t : timings(model, side, sides)) {
+			if (-center <= t && t <= center) {
+				distribution[t + center]++;
 			}
 		}
+	}
+
+	private static int[] timings(BMSModel model, int side, int sides) {
+		final int lanes = model.getMode().key / sides;
+		return Arrays.stream(model.getAllTimeLines())
+				.flatMap(tl -> IntStream.range(lanes * side, lanes * (side + 1)).mapToObj(tl::getNote))
+				.filter(n -> n != null && n.getState() >= 1).mapToInt(Note::getPlayTime).toArray();
 	}
 }

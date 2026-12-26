@@ -258,6 +258,8 @@ public class BooleanDefinitions {
 
 		public static final BProperty TYPE_NO_STATIC = (state) -> (false);
 		public static final BProperty TYPE_STATIC_WITHOUT_MUSICSELECT = (state) -> !(state instanceof MusicSelector);
+		public static final BProperty TYPE_STATIC_PLAYSTYLE = (state) -> !(state instanceof MusicSelector)
+				&& !(state instanceof MusicResult result && result.canSwitchPlayStyle());
 		public static final BProperty TYPE_STATIC_ON_RESULT = state -> state instanceof CourseResult
 				|| (state instanceof MusicResult result && !result.canSwitchScoreDisplay());
 		public static final BProperty TYPE_STATIC_ALL = (state) -> (true);
@@ -790,13 +792,13 @@ public class BooleanDefinitions {
 		poorbga_1p_on(OPTION_1P_POORBGA_ON, createPoorLayer(0, true)),
 		poorbga_2p_off(OPTION_2P_POORBGA_OFF, createPoorLayer(1, false)),
 		poorbga_2p_on(OPTION_2P_POORBGA_ON, createPoorLayer(1, true)),
-		playstyle_double(OPTION_PLAYSTYLE_DOUBLE, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
+		playstyle_double(OPTION_PLAYSTYLE_DOUBLE, DrawProperty.TYPE_STATIC_PLAYSTYLE,
 				(state) -> playStyle(state) == PlayStyle.DOUBLE),
-		playstyle_battle(OPTION_PLAYSTYLE_BATTLE, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
+		playstyle_battle(OPTION_PLAYSTYLE_BATTLE, DrawProperty.TYPE_STATIC_PLAYSTYLE,
 				(state) -> playStyle(state) == PlayStyle.BATTLE),
-		playstyle_double_or_battle(OPTION_PLAYSTYLE_DOUBLE_OR_BATTLE, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
+		playstyle_double_or_battle(OPTION_PLAYSTYLE_DOUBLE_OR_BATTLE, DrawProperty.TYPE_STATIC_PLAYSTYLE,
 				(state) -> playStyle(state) != PlayStyle.SINGLE),
-		playstyle_battle_or_ghost_battle(OPTION_PLAYSTYLE_BATTLE_OR_GHOST_BATTLE, DrawProperty.TYPE_STATIC_WITHOUT_MUSICSELECT,
+		playstyle_battle_or_ghost_battle(OPTION_PLAYSTYLE_BATTLE_OR_GHOST_BATTLE, DrawProperty.TYPE_STATIC_PLAYSTYLE,
 				(state) -> playStyle(state) == PlayStyle.BATTLE),
 		judge_k1_early(OPTION_1P_KEYS_EARLY, createSplitNowJudge(0, false, true)),
 		judge_k1_late(OPTION_1P_KEYS_LATE, createSplitNowJudge(0, false, false)),

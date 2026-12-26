@@ -23,7 +23,31 @@
 		{"id":200, "src":0, "x":0, "y":355, "w":15, "h":15, "act":19},
 		{"id":201, "src":0, "x":0, "y":370, "w":15, "h":15, "act":316},
 		{"id":202, "src":0, "x":0, "y":385, "w":15, "h":15, "act":317},
-		{"id":203, "src":0, "x":0, "y":400, "w":15, "h":15, "act":318}
+		{"id":203, "src":0, "x":0, "y":400, "w":15, "h":15, "act":318},
+		{"id":"2p-label-clear", "src":1, "x":25, "y":291, "w":299, "h":26},
+		{"id":"2p-label-score", "src":1, "x":25, "y":320, "w":299, "h":26},
+		{"id":"2p-label-miss", "src":1, "x":25, "y":350, "w":299, "h":26},
+		{"id":"2p-label-combo", "src":1, "x":25, "y":380, "w":299, "h":26},
+		{"id":"2p-label-pg", "src":1, "x":25, "y":440, "w":299, "h":26},
+		{"id":"2p-label-gr", "src":1, "x":25, "y":470, "w":299, "h":26},
+		{"id":"2p-label-gd", "src":1, "x":25, "y":500, "w":299, "h":26},
+		{"id":"2p-label-bd", "src":1, "x":25, "y":530, "w":299, "h":26},
+		{"id":"2p-label-pr", "src":1, "x":25, "y":560, "w":299, "h":26},
+		{"id":"2p-label-ms", "src":1, "x":25, "y":590, "w":299, "h":26},
+		{"id":"2p-lamp-0", "src":3, "x":0, "y":0, "w":200, "h":20},
+		{"id":"2p-lamp-1", "src":3, "x":0, "y":20, "w":200, "h":20},
+		{"id":"2p-lamp-2", "src":3, "x":0, "y":40, "w":200, "h":20},
+		{"id":"2p-lamp-3", "src":3, "x":0, "y":60, "w":200, "h":20},
+		{"id":"2p-lamp-4", "src":3, "x":0, "y":80, "w":200, "h":20},
+		{"id":"2p-lamp-5", "src":3, "x":0, "y":100, "w":200, "h":20},
+		{"id":"2p-lamp-6", "src":3, "x":0, "y":120, "w":200, "h":20},
+		{"id":"2p-lamp-7", "src":3, "x":0, "y":140, "w":200, "h":20},
+		{"id":"2p-lamp-8", "src":3, "x":0, "y":160, "w":200, "h":20},
+		{"id":"2p-lamp-9", "src":3, "x":0, "y":180, "w":200, "h":20},
+		{"id":"2p-lamp-10", "src":3, "x":0, "y":200, "w":200, "h":20}
+	],
+	"imageset":[
+		{"id":"2p-clear", "value":"result_context(2) and result_context(2).current.clear or 0", "images":["2p-lamp-0","2p-lamp-1","2p-lamp-2","2p-lamp-3","2p-lamp-4","2p-lamp-5","2p-lamp-6","2p-lamp-7","2p-lamp-8","2p-lamp-9","2p-lamp-10"]}
 	],
 	"value":[
 		{"id":400, "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":5, "ref":150},
@@ -66,18 +90,34 @@
 		
 		{"id":"ir_rank", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":5, "ref":179},
 		{"id":"ir_total", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":5, "ref":180},
-		{"id":"ir_prevrank", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":5, "ref":182}		
+		{"id":"ir_prevrank", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":5, "ref":182},
+		{"id":"2p-score", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":5, "ref":121},
+		{"id":"2p-miss", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":4, "value":"result_context(2) and result_context(2).current.min_bp or 0"},
+		{"id":"2p-combo", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":4, "ref":125},
+		{"id":"2p-pg", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":4, "ref":130},
+		{"id":"2p-gr", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":4, "ref":131},
+		{"id":"2p-gd", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":4, "ref":132},
+		{"id":"2p-bd", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":4, "ref":133},
+		{"id":"2p-pr", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":4, "ref":134},
+		{"id":"2p-ms", "src":2, "x":0, "y":0, "w":240, "h":24, "divx":10, "digit":4, "value":"result_context(2) and result_context(2).current.judges[5].fast + result_context(2).current.judges[5].slow or 0"}
 	],
 	"text":[
 		{"id":1000, "font":0, "size":24, "align":1, "ref":12},
-		{"id":"random-luck", "font":0, "size":18, "align":1, "ref":87}
+		{"id":"random-luck", "font":0, "size":18, "align":1, "ref":87},
+		{"id":"side-1p", "font":0, "size":32, "constantText":"1P"},
+		{"id":"side-2p", "font":0, "size":32, "constantText":"2P"},
+		{"id":"win", "font":0, "size":32, "constantText":"WIN"},
+		{"id":"lose", "font":0, "size":32, "constantText":"LOSE"},
+		{"id":"draw", "font":0, "size":32, "constantText":"DRAW"}
 	],
 	"gaugegraph": [
-		{"id":2000}
+		{"id":2000},
+		{"id":"2p-gaugegraph", "player":2}
 	],
 	"judgegraph": [
 		{"id":3000, "type" : 1},
-		{"id":3001, "type" : 2}
+		{"id":3001, "type" : 2},
+		{"id":"2p-judgegraph", "type" : 1, "player":2}
 	],
 	"destination":[
 		{"comment":"BG定義",
@@ -199,6 +239,38 @@
 			{"time":500, "a":0},
 			{"time":1000, "a":255}
 		]},
+
+		{"comment":"BATTLEの2P",
+			"id":"2p-label-clear", "op":[11], "dst":[{"x":950, "y":403, "w":299, "h":26}]},
+		{"id":"2p-label-score", "op":[11], "dst":[{"x":950, "y":374, "w":299, "h":26}]},
+		{"id":"2p-label-miss", "op":[11], "dst":[{"x":950, "y":344, "w":299, "h":26}]},
+		{"id":"2p-label-combo", "op":[11], "dst":[{"x":950, "y":314, "w":299, "h":26}]},
+		{"id":"2p-label-pg", "op":[11], "dst":[{"x":950, "y":254, "w":299, "h":26}]},
+		{"id":"2p-label-gr", "op":[11], "dst":[{"x":950, "y":224, "w":299, "h":26}]},
+		{"id":"2p-label-gd", "op":[11], "dst":[{"x":950, "y":194, "w":299, "h":26}]},
+		{"id":"2p-label-bd", "op":[11], "dst":[{"x":950, "y":164, "w":299, "h":26}]},
+		{"id":"2p-label-pr", "op":[11], "dst":[{"x":950, "y":134, "w":299, "h":26}]},
+		{"id":"2p-label-ms", "op":[11], "dst":[{"x":950, "y":104, "w":299, "h":26}]},
+		{"id":"2p-clear", "op":[11], "dst":[{"x":1080, "y":405, "w":166, "h":20}]},
+		{"id":"2p-score", "op":[11], "dst":[{"x":1150, "y":375, "w":18, "h":24}]},
+		{"id":"2p-miss", "op":[11], "dst":[{"x":1168, "y":345, "w":18, "h":24}]},
+		{"id":"2p-combo", "op":[11], "dst":[{"x":1168, "y":315, "w":18, "h":24}]},
+		{"id":"2p-pg", "op":[11], "dst":[{"x":1168, "y":255, "w":18, "h":24}]},
+		{"id":"2p-gr", "op":[11], "dst":[{"x":1168, "y":225, "w":18, "h":24}]},
+		{"id":"2p-gd", "op":[11], "dst":[{"x":1168, "y":195, "w":18, "h":24}]},
+		{"id":"2p-bd", "op":[11], "dst":[{"x":1168, "y":165, "w":18, "h":24}]},
+		{"id":"2p-pr", "op":[11], "dst":[{"x":1168, "y":135, "w":18, "h":24}]},
+		{"id":"2p-ms", "op":[11], "dst":[{"x":1168, "y":105, "w":18, "h":24}]},
+		{"id":"2p-gaugegraph", "op":[11], "dst":[{"x":665, "y":290, "w":265, "h":139}]},
+		{"id":"2p-judgegraph", "op":[11], "dst":[{"x":665, "y":140, "w":265, "h":140}]},
+		{"id":"side-1p", "op":[11], "dst":[{"x":25, "y":440, "w":60, "h":32}]},
+		{"id":"win", "op":[11, 352], "dst":[{"x":81, "y":440, "w":120, "h":32, "r":255, "g":224, "b":64}]},
+		{"id":"lose", "op":[11, 353], "dst":[{"x":81, "y":440, "w":120, "h":32, "r":160, "g":160, "b":176}]},
+		{"id":"draw", "op":[11, 354], "dst":[{"x":81, "y":440, "w":120, "h":32}]},
+		{"id":"side-2p", "op":[11], "dst":[{"x":950, "y":440, "w":60, "h":32}]},
+		{"id":"win", "op":[11, 353], "dst":[{"x":1006, "y":440, "w":120, "h":32, "r":255, "g":224, "b":64}]},
+		{"id":"lose", "op":[11, 352], "dst":[{"x":1006, "y":440, "w":120, "h":32, "r":160, "g":160, "b":176}]},
+		{"id":"draw", "op":[11, 354], "dst":[{"x":1006, "y":440, "w":120, "h":32}]},
 
 		{"id":0, "loop":500, "timer":0, "op":[90] ,"dst":[
 			{"time":0, "x":0, "y":0, "w":1280, "h":720, "a":255, "r":0, "g":255, "b":255},

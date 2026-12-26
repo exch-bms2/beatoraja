@@ -242,7 +242,7 @@ local function main()
 		onClick = function()
 			for n = 1, 3 do if opened(n) then state.event_exec("panel" .. n) end end
 		end})
-	-- Each row is {label, value function or {image index, first name, ...}, event}.
+	-- Each row is {label, value function or {image index, first name, ...}, event, op or draw}.
 	local function panel(n, title, rows)
 		local id = "options" .. n
 		local children = {id .. "_back", id .. "_title"}
@@ -256,7 +256,7 @@ local function main()
 			if type(value) == "table" then
 				value = function() return row[2][state.event_index(row[2][1]) + 2] or "-" end
 			end
-			group(rid, {rid .. "_field", rid .. "_label", rid .. "_value"}, nil, {w = 472, h = 34})
+			group(rid, {rid .. "_field", rid .. "_label", rid .. "_value"}, nil, {w = 472, h = 34}, row[4])
 			shape(rid .. "_field", row[3] and "field" or "panel", {x = 0, y = 0, w = 472, h = 34},
 				{onClick = row[3], onRightClick = row[3]})
 			text(rid .. "_label", row[1], {x = 14, y = 9, w = 200, h = 16, color = "muted"})
@@ -266,11 +266,32 @@ local function main()
 	local function random(name)
 		return {name, "OFF", "MIRROR", "RANDOM", "R-RANDOM", "S-RANDOM", "SPIRAL", "H-RANDOM", "ALL-SCR", "RANDOM-EX", "S-RANDOM-EX"}
 	end
+	-- One row for option_dp (0 OFF, 1 FLIP, 2 DOUBLE BATTLE, 3 with automatic scratch) and BATTLE (4, 5 with automatic
+	-- scratch), which are separate settings of the main program.
+	local function battle() return state.event_index("battle") == 1 end
+	local function double()
+		return battle() and 4 + state.event_index("double_mirror_scratch") or state.event_index("option_dp")
+	end
+	local function changeDouble(step)
+		local target = (double() + (step < 0 and 5 or 1)) % 6
+		if battle() ~= (target >= 4) then state.event_exec("battle") end
+		if target >= 4 then
+			if double() ~= target then state.event_exec("double_mirror_scratch") end
+		else
+			for _ = 1, 3 do
+				if double() ~= target then state.event_exec("optiondp") end
+			end
+		end
+	end
+	local function gauge(name) return {name, "ASSIST EASY", "EASY", "NORMAL", "HARD", "EX-HARD", "HAZARD"} end
 	panel(1, "オプション", {
 		{"譜面配置 1P", random("option_1p"), "option1p"},
 		{"譜面配置 2P", random("option_2p"), "option2p"},
-		{"ゲージ", {"gaugetype_1p", "ASSIST EASY", "EASY", "NORMAL", "HARD", "EX-HARD", "HAZARD"}, "gauge1p"},
-		{"ダブルプレイ", {"option_dp", "OFF", "FLIP", "DOUBLE BATTLE", "DOUBLE BATTLE AS"}, "optiondp"},
+		{"ゲージ", gauge("gaugetype_1p"), "gauge1p"},
+		{"ゲージ 2P", gauge("gaugetype_2p"), "gauge2p", {draw = battle}},
+		{"ダブルプレイ", function()
+			return ({[0] = "OFF", "FLIP", "DOUBLE BATTLE", "DOUBLE BATTLE AS", "BATTLE", "BATTLE AS"})[double()] or "-"
+		end, changeDouble},
 		{"ハイスピード固定", {"hsfix", "OFF", "START BPM", "MAX BPM", "MAIN BPM", "MIN BPM"}, "hsfix"}
 	})
 	local function toggle(name) return {name, "OFF", "ON"} end

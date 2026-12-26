@@ -514,6 +514,11 @@ public class MusicResult extends AbstractResult {
 		return KeyModeConvert.isBattle(resource.getReplayData());
 	}
 
+	/** スキンを読み込んだ後に BATTLE かどうかが変わるか。スキンプレビューだけが true */
+	public boolean canSwitchPlayStyle() {
+		return false;
+	}
+
 	public void saveReplayData(int index) {
 		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && resource.getCourseBMSModels() == null
 				&& resource.getScoreData() != null) {
