@@ -108,6 +108,13 @@ public abstract class AbstractResult extends MainState {
 		}
 	}
 
+	/** スキンの送信失敗表示に出ない失敗を知らせる。 / Reports a failure that the skin's own send status does not show. */
+	protected final void noticeIRFailure(String message) {
+		if (main.getMessageRenderer() != null) {
+			main.getMessageRenderer().addMessage(message, 5000, com.badlogic.gdx.graphics.Color.ORANGE, 0);
+		}
+	}
+
 	/** Result screens are reused; absent scores must expose the same values as a fresh screen. */
 	protected final void resetResultScore() {
 		super.getScoreDataProperty().clear();

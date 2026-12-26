@@ -54,6 +54,11 @@ public final class IsolatedIRConnectionTest {
             check(f.connection.getTableDatas().isSucceeded(), "Next unrelated call can recover");
             check(f.count("send") == 1 && f.count("login:user-a") == 2, "Never automatically resend the timed-out score");
         }
+        try (var f = new Fixture("slow-send")) {
+            f.login();
+            check(f.connection.sendPlayData(null, null).isSucceeded(), "A score accepted late is not a failure");
+            check(f.processes.size() == 1, "A slow submission keeps its worker");
+        }
         try (var f = new Fixture("negative-response")) {
             f.login();
             check(IRSubmissionResponse.isOutcomeUnknown(f.connection.sendPlayData(null, null)), "Legacy false can hide HTTP timeout");
@@ -200,7 +205,7 @@ public final class IsolatedIRConnectionTest {
                     jar.closeEntry();
                 }
             }
-            connection = new IsolatedIRConnection(RecoveryIRConnection.NAME, 5000, () -> {
+            connection = new IsolatedIRConnection(RecoveryIRConnection.NAME, 5000, mode.equals("slow-send") ? 30_000 : 5000, () -> {
                 if (entered != null) {
                     entered.countDown();
                     try { if (!release.await(10, TimeUnit.SECONDS)) throw new java.io.IOException("Fixture startup timeout"); }

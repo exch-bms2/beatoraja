@@ -139,7 +139,7 @@ public final class MusicResultReviewTest {
             var chart = MusicResult.createResultChart(song, model);
             KeyboardQueueTestSupport.set(result, MusicResult.class, "resultChart", chart);
             result.prepareLevelReview();
-            check(IRScoreSender.Submission.ofChart(ir, chart, new ScoreData()).send(), "Fixture score upload");
+            check(IRScoreSender.Submission.ofChart("fixture", ir, chart, new ScoreData()).send(), "Fixture score upload");
             writer.set(result, Integer.toString(20 + mode));
             IRReview review = reviewsSent.poll(5, TimeUnit.SECONDS);
             check(submitted[0].hasUndefinedLN && submitted[0].lntype == mode

@@ -52,6 +52,9 @@ public class RecoveryIRConnection extends TestIRConnectionBase {
     protected IRResponse<Object> submission(String method) {
         event(method);
         if (mode().equals("accept-hang")) pause();
+        if (mode().equals("slow-send")) {
+            try { Thread.sleep(7_000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
         return response(loggedIn && !mode().equals("negative-response"), "negative-response".equals(mode()) ? "Read timed out" : "sent", null);
     }
     private static void pause() { try { Thread.sleep(60_000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }

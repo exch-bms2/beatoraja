@@ -14,9 +14,9 @@ public final class IRSubmissionRetryTest {
                 public IRResponse<Object> sendCoursePlayData(IRCourseData chart, IRScoreData score) { course[0]++; return response(unknown); }
             };
             var song = new SongData(); song.setTitle("fixture");
-            var chart = IRScoreSender.Submission.ofChart(ir, new IRChartData(song), new ScoreData());
+            var chart = IRScoreSender.Submission.ofChart("fixture", ir, new IRChartData(song), new ScoreData());
             var data = new CourseData(); data.setName("fixture"); data.setSong(new SongData[]{song});
-            var group = IRScoreSender.Submission.ofCourse(ir, data, 0, new ScoreData());
+            var group = IRScoreSender.Submission.ofCourse("fixture", ir, data, 0, new ScoreData());
             check(!chart.send() && !group.send(), "Submission fails");
             if (unknown) {
                 check(chart.retry < 0 && group.retry < 0, "Remove ambiguous sends from both retry queues");

@@ -317,14 +317,14 @@ public class MusicResult extends AbstractResult {
 			state = STATE_IR_PROCESSING;
 			for (IRStatus irc : ir) {
 				if (shouldSendIRScore(irScore, irc.config.getIrsend())) {
-					irSender.add(IRScoreSender.Submission.ofChart(irc.connection, resultChart, irScore.score()));
+					irSender.add(IRScoreSender.Submission.ofChart(irc.config.getIrname(), irc.connection, resultChart, irScore.score()));
 				}
 			}
 			irSender.start(() -> main.getConfig().getIrSendCount(), () -> ir[0].connection.getPlayData(null, resultChart), scores -> {
 				ranking.updateScore(ir[0], main.getRivalDataAccessor(), scores,
 						irScore.score().getExscore() > irScore.previousBest().getExscore() ? irScore.score() : irScore.previousBest());
 				rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
-			}, () -> {
+			}, this::noticeIRFailure, () -> {
 				// PROCESSING のまま残すと、リザルト画面を閉じられない。 / The screen cannot be closed while PROCESSING.
 				state = STATE_IR_FINISHED;
 			});

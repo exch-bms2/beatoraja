@@ -113,7 +113,7 @@ public class CourseResult extends AbstractResult {
     			}
     			
     			if(send) {
-    				irSender.add(IRScoreSender.Submission.ofCourse(irc.connection, resource.getCourseData(), lnmode, newscore));
+    				irSender.add(IRScoreSender.Submission.ofCourse(irc.config.getIrname(), irc.connection, resource.getCourseData(), lnmode, newscore));
     			}
         	}
 
@@ -122,7 +122,7 @@ public class CourseResult extends AbstractResult {
 				ranking.updateScore(ir[0], main.getRivalDataAccessor(), scores, newscore.getExscore() > oldscore.getExscore() ? newscore : oldscore);
 				updateCourseTarget();
 				rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
-			}, () -> {
+			}, this::noticeIRFailure, () -> {
 				// PROCESSING のまま残すと、リザルト画面を閉じられない。 / The screen cannot be closed while PROCESSING.
 				state = STATE_IR_FINISHED;
 			});

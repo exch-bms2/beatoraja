@@ -28,7 +28,15 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 
 	private final String irName;
 	private final Json json = createJson();
+	/**
+	 * スコア送信を待つ時間。IR 側の接続(10秒)と応答(60秒)の待ち時間より長くする。
+	 * 先に打ち切ると、IR に登録されたスコアが送信失敗になる。
+	 * Longer than an IR's own connect (10 s) and read (60 s) limits. Giving up first reports a registered score as failed.
+	 */
+	private static final long SUBMIT_TIMEOUT_MILLIS = 75_000;
+
 	private final long timeoutMillis;
+	private final long submitTimeoutMillis;
 	private final WorkerFactory workerFactory;
 	/** 長いライバル同期の合間に、待っているスコア送信を先に通す / Fair, so a waiting score submission goes between the pages of a long sync. */
 	private final ReentrantLock requests = new ReentrantLock(true);
@@ -39,12 +47,17 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 	private int generation;
 
 	public IsolatedIRConnection(String irName) {
-		this(irName, 30_000, () -> IRProcessSupport.startWorker(irName));
+		this(irName, 30_000, SUBMIT_TIMEOUT_MILLIS, () -> IRProcessSupport.startWorker(irName));
 	}
 
 	IsolatedIRConnection(String irName, long timeoutMillis, WorkerFactory workerFactory) {
+		this(irName, timeoutMillis, timeoutMillis, workerFactory);
+	}
+
+	IsolatedIRConnection(String irName, long timeoutMillis, long submitTimeoutMillis, WorkerFactory workerFactory) {
 		this.irName = irName;
 		this.timeoutMillis = Math.max(1, timeoutMillis);
+		this.submitTimeoutMillis = Math.max(1, submitTimeoutMillis);
 		this.workerFactory = workerFactory;
 	}
 
@@ -294,7 +307,7 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 		});
 		try (var timing = StartupDiagnostics.measure(Step.IR_RESPONSE_WAIT, session.process.pid())) {
 			String line;
-			try { line = future.get(timeoutMillis, TimeUnit.MILLISECONDS); }
+			try { line = future.get(timeoutMillis(request), TimeUnit.MILLISECONDS); }
 			catch (TimeoutException e) { timing.outcome(Outcome.TIMEOUT); throw e; }
 			catch (InterruptedException e) { timing.outcome(Outcome.INTERRUPTED); throw e; }
 			if (line == null) throw new EOFException();
@@ -303,6 +316,11 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 			timing.outcome(response.succeeded ? Outcome.OK : Outcome.FAILED);
 			return response;
 		} finally { if (!future.isDone()) future.cancel(true); }
+	}
+
+	private long timeoutMillis(Request request) {
+		return METHOD_SEND_PLAY_DATA.equals(request.method) || METHOD_SEND_COURSE_PLAY_DATA.equals(request.method)
+				? submitTimeoutMillis : timeoutMillis;
 	}
 
 	/** Starts a fresh generation; authentication is restored by execute before any API call. */

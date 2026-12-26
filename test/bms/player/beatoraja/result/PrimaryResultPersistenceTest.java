@@ -105,7 +105,7 @@ public final class PrimaryResultPersistenceTest {
                 };
             }
         };
-        check(IRScoreSender.Submission.ofChart(connection, new IRChartData(new SongData()), irScore.score()).send(), "IR queue sends selected score");
+        check(IRScoreSender.Submission.ofChart("fixture", connection, new IRChartData(new SongData()), irScore.score()).send(), "IR queue sends selected score");
         check(submitted[0].getExscore() == 2 && submitted[0].rule == BMSPlayerRule.Beatoraja_7
                 && submitted[0].judgeAlgorithm == JudgeAlgorithm.Duration
                 && submitted[0].option == 3 && submitted[0].seed == 12345 && submitted[0].playtime == 9000
