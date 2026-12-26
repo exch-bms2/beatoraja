@@ -170,6 +170,7 @@ final class PlayStarter {
 					chartOption.randomoption = replay.randomoption;
 					chartOption.randomoptionseed = replay.randomoptionseed;
 					chartOption.randomLuck = replay.randomLuck;
+					chartOption.laneShufflePattern = replay.laneShufflePattern;
 					chartOption.randomoption2 = replay.randomoption2;
 					chartOption.randomoption2seed = replay.randomoption2seed;
 					chartOption.doubleoption = replay.doubleoption;

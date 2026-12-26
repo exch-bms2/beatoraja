@@ -283,6 +283,11 @@ final class PlayChartSetup {
 		} else {
 			playinfo.randomoptionseed = pm.getSeed();
 		}
+		final ReplayData source = rd != null ? rd : chartReplay;
+		if (pm instanceof LaneShuffleModifier.LanePlayableRandomShuffleModifier playable && source != null
+				&& source.laneShufflePattern != null && source.laneShufflePattern.length > 0) {
+			playable.restore(source.laneShufflePattern[0]);
+		}
 		mods.add(pm);
 		Logger.getGlobal().info("譜面オプション(1P) :  " + playinfo.randomoption + ", Seed : " + playinfo.randomoptionseed);
 

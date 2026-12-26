@@ -370,6 +370,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.pattern.KeyModeConvertTest",
     "bms.player.beatoraja.pattern.LaneLuckTest",
     "bms.player.beatoraja.play.RandomLuckPlayTest",
+    "bms.player.beatoraja.play.PlayableRandomTest",
     "bms.player.beatoraja.skin.SkinTypeBattleTest",
     "bms.player.beatoraja.result.BattleResultTest",
     "bms.player.beatoraja.result.skin.BattleSideResultTest",

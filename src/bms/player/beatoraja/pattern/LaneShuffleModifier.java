@@ -235,21 +235,42 @@ public abstract class LaneShuffleModifier extends PatternModifier {
 
 	public static class LanePlayableRandomShuffleModifier extends LaneShuffleModifier {
 
+		private static final int LANES = 9;
+		/** 両手で押せない3個の組み合わせ(レーンのビット列) / Three lanes that two hands cannot reach, as lane bits. */
+		private static final int[] IMPOSSIBLE_CHORDS = { chord(1, 4, 7), chord(1, 4, 8), chord(1, 4, 9), chord(1, 5, 8),
+				chord(1, 5, 9), chord(1, 6, 9), chord(2, 5, 8), chord(2, 5, 9), chord(2, 6, 9), chord(3, 6, 9) };
+
+		/** リプレイに記録された配置。なければ null / the arrangement recorded in a replay, or null */
+		private int[] recorded;
+
 		public LanePlayableRandomShuffleModifier(int player, boolean isScratchLaneModify) {
 			super(player, isScratchLaneModify, true);
 			setAssistLevel(AssistLevel.LIGHT_ASSIST);
 		}
+
+		/**
+		 * リプレイに記録された配置をそのまま使う。シードから配置を決めていなかった頃のリプレイも、記録からは再現できる。
+		 * Uses the arrangement recorded in a replay: older replays hold a seed that the arrangement was not drawn from.
+		 *
+		 * @param pattern 記録された配置。9レーンの並べ替えでなければ無視する / ignored unless it is a permutation of the nine lanes
+		 */
+		public void restore(int[] pattern) {
+			if (pattern == null || pattern.length != LANES) return;
+			int used = 0;
+			for (int lane : pattern) {
+				if (lane < 0 || lane >= LANES) return;
+				used |= 1 << lane;
+			}
+			if (used == (1 << LANES) - 1) recorded = pattern.clone();
+		}
 		
 		protected int[] makeRandom(int[] keys, BMSModel model) {
+			if (recorded != null) return recorded.clone();
 			// 無理押しが来ないようにLaneShuffleをかける(ただし正規鏡を除く)。無理押しが来ない譜面が存在しない場合は正規か鏡でランダム
 			Mode mode = model.getMode();
 			int lanes = mode.key;
 			int[] ln = new int[lanes];
 			int[] endLnNoteTime = new int[lanes];
-			int max = 0;
-			for (int key : keys) {
-				max = Math.max(max, key);
-			}
 			boolean isImpossible = false; //7個押し以上が存在するかどうか
 			Set<Integer> originalPatternList = new HashSet<>(); //3個押し以上の同時押しパターンのセット
 			Arrays.fill(ln, -1);
@@ -287,87 +308,69 @@ public abstract class LaneShuffleModifier extends PatternModifier {
 						break;
 					} else if (noteLane.size() >= 3) {
 						int pattern = 0;
-						for (Integer i : noteLane) {
-							pattern += (int) Math.pow(2, i);
+						for (int i : noteLane) {
+							pattern |= 1 << i;
 						}
 						originalPatternList.add(pattern);
 					}
 				}
 			}
 
-			List<List<Integer>> kouhoPatternList = new ArrayList<>(); //無理押しが来ない譜面のリスト
-			if (!isImpossible) {
-				kouhoPatternList = searchForNoMurioshiLaneCombinations(originalPatternList, keys);
-			}
+			// 配置はシードだけで決める。候補の順番を変えると、保存済みのシードが別の配置になる。
+			// The seed alone decides the arrangement: reordering the candidates would change what saved seeds mean.
+			final java.util.Random rand = new java.util.Random(getSeed());
+			final IntArray candidates = isImpossible ? new IntArray() : searchPlayableArrangements(originalPatternList);
+			Logger.getGlobal().info("無理押し無し譜面数 : " + candidates.size);
 
-			Logger.getGlobal().info("無理押し無し譜面数 : "+(kouhoPatternList.size()));
-
-			int[] result = new int[9];
-			if (kouhoPatternList.size() > 0) {
-				int r = (int) (Math.random() * kouhoPatternList.size());
-				for (int i = 0; i < 9; i++) {
-					result[kouhoPatternList.get(r).get(i)] = i;
+			int[] result = new int[LANES];
+			if (candidates.size > 0) {
+				int arrangement = candidates.get(rand.nextInt(candidates.size));
+				int rest = LANES * (LANES - 1) / 2;
+				for (int i = 0; i < LANES - 1; i++, arrangement >>>= 4) {
+					result[arrangement & 15] = i;
+					rest -= arrangement & 15;
 				}
+				result[rest] = LANES - 1;
 			//無理押しが来ない譜面が存在しない場合は正規か鏡でランダム
 			} else {
-				int mirror = (int) (Math.random() * 2);
-				for (int i = 0; i < 9; i++) {
-					result[i] = mirror == 0 ? i : 8 - i;
+				final boolean mirror = rand.nextInt(2) == 1;
+				for (int i = 0; i < LANES; i++) {
+					result[i] = mirror ? LANES - 1 - i : i;
 				}
 			}
 			return result;
 		}
 
-		private List<List<Integer>> searchForNoMurioshiLaneCombinations(Set<Integer> originalPatternList, int[] keys) {
-			List<List<Integer>> noMurioshiLaneCombinations = new ArrayList<>(); // 無理押しが来ない譜面のリスト
-			List<Integer> tempPattern = new ArrayList<>(keys.length);
-			int[] indexes = new int[9];
-			int[] laneNumbers = new int[9];
-			for (int i = 0; i < 9; i++) {
-				laneNumbers[i] = i;
-				indexes[i] = 0;
+		/**
+		 * 無理押しが来ない配置を、正規と鏡を除いてすべて探す。
+		 * Finds every arrangement without impossible chords, except the original and its mirror.
+		 *
+		 * @return 元のレーン 0〜7 の移動先を4ビットずつ並べた値。残る1つがレーン 8 の移動先
+		 *         / where lanes 0-7 go, four bits each; lane 8 takes the lane left over
+		 */
+		private static IntArray searchPlayableArrangements(Set<Integer> chords) {
+			final int[] patterns = chords.stream().mapToInt(Integer::intValue).toArray();
+			final boolean[] impossible = new boolean[1 << LANES];
+			for (int lanes = 0; lanes < impossible.length; lanes++) {
+				for (int chord : IMPOSSIBLE_CHORDS) {
+					impossible[lanes] |= (lanes & chord) == chord;
+				}
 			}
 
-			List<List<Integer>> murioshiChords = Arrays.asList(
-					Arrays.asList(1, 4, 7),
-					Arrays.asList(1, 4, 8),
-					Arrays.asList(1, 4, 9),
-					Arrays.asList(1, 5, 8),
-					Arrays.asList(1, 5, 9),
-					Arrays.asList(1, 6, 9),
-					Arrays.asList(2, 5, 8),
-					Arrays.asList(2, 5, 9),
-					Arrays.asList(2, 6, 9),
-					Arrays.asList(3, 6, 9)
-			);
-
-			int i = 0;
-			while (i < 9) {
+			final IntArray arrangements = new IntArray();
+			final int[] indexes = new int[LANES];
+			final int[] laneNumbers = IntStream.range(0, LANES).toArray();
+			// Heap のアルゴリズム / Heap's algorithm
+			for (int i = 0; i < LANES;) {
 				if (indexes[i] < i) {
 					swap(laneNumbers, i % 2 == 0 ? 0 : indexes[i], i);
-
-					boolean murioshiFlag = false;
-					for (Integer pattern : originalPatternList) {
-						tempPattern.clear();
-						for (int j = 0; j < 9; j++) {
-							if (((int) (pattern / Math.pow(2, j)) % 2) == 1) {
-								tempPattern.add(laneNumbers[j] + 1);
-							}
+					if (isPlayable(laneNumbers, patterns, impossible) && !isMirror(laneNumbers)) {
+						int arrangement = 0;
+						for (int lane = LANES - 2; lane >= 0; lane--) {
+							arrangement = arrangement << 4 | laneNumbers[lane];
 						}
-
-						murioshiFlag = murioshiChords.stream().anyMatch(tempPattern::containsAll);
-						if (murioshiFlag) {
-							break;
-						}
+						arrangements.add(arrangement);
 					}
-					if (!murioshiFlag) {
-						List<Integer> randomCombination = new ArrayList<>();
-						for (int j = 0; j < 9; j++) {
-							randomCombination.add(laneNumbers[j]);
-						}
-						noMurioshiLaneCombinations.add(randomCombination);
-					}
-
 					indexes[i]++;
 					i = 0;
 				} else {
@@ -375,12 +378,32 @@ public abstract class LaneShuffleModifier extends PatternModifier {
 					i++;
 				}
 			}
+			return arrangements;
+		}
 
-			noMurioshiLaneCombinations.remove(Arrays.asList(8, 7, 6, 5, 4, 3, 2, 1, 0));
-			return noMurioshiLaneCombinations;
+		private static boolean isPlayable(int[] laneNumbers, int[] patterns, boolean[] impossible) {
+			for (int pattern : patterns) {
+				int moved = 0;
+				for (int rest = pattern; rest != 0; rest &= rest - 1) {
+					moved |= 1 << laneNumbers[Integer.numberOfTrailingZeros(rest)];
+				}
+				if (impossible[moved]) return false;
+			}
+			return true;
+		}
+
+		private static boolean isMirror(int[] laneNumbers) {
+			for (int lane = 0; lane < LANES; lane++) {
+				if (laneNumbers[lane] != LANES - 1 - lane) return false;
+			}
+			return true;
+		}
+
+		private static int chord(int a, int b, int c) {
+			return 1 << a - 1 | 1 << b - 1 | 1 << c - 1;
 		}
 		
-		private void swap(int[] input, int a, int b) {
+		private static void swap(int[] input, int a, int b) {
 			int tmp = input[a];
 			input[a] = input[b];
 			input[b] = tmp;
