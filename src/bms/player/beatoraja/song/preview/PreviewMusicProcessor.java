@@ -184,6 +184,15 @@ public class PreviewMusicProcessor {
         return true;
     }
 
+    /**
+     * 曲が決まった。鳴っている音は画面が変わるまで続け、これから鳴らす準備だけをやめる。
+     * A song was chosen. What is audible goes on until the screen changes; nothing new starts.
+     * If the chart cannot be played, the next {@link #selectionChanged} resumes the selection.
+     */
+    public void songDecided() {
+        if (!retired) cancelJobs();
+    }
+
     // A null song can be a folder. Leave the generator idle.
     public void start(SongData song) {
         if (song != null && request != null && song == current && request.matches(song)

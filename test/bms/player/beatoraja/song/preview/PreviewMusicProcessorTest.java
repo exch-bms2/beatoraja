@@ -58,6 +58,7 @@ public final class PreviewMusicProcessorTest {
             ignoresCaseInArchive(root.resolve("case.zip"));
             extractsChartAudio(root);
             stopsEverySound(root.resolve("local/set/chart.bms"));
+            keepsPreviewOnDecision(root.resolve("local/set"));
             keepsFolderPreview(root.resolve("local/set"), Config.SongPreview.LOOP);
             keepsFolderPreview(root.resolve("local/set"), Config.SongPreview.ONCE);
         } finally {
@@ -169,6 +170,61 @@ public final class PreviewMusicProcessorTest {
             await(playing, song != null ? Map.of("select.wav", 1, "preview", 1) : Map.of("select.wav", 1));
             preview.stop();
             await(playing, Map.of());
+        }
+    }
+
+    /** Choosing a song keeps what is audible until the screen changes, and starts nothing new. */
+    private static void keepsPreviewOnDecision(Path folder) throws Exception {
+        var calls = new java.util.concurrent.LinkedBlockingQueue<String>();
+        var driver = (AudioDriver) Proxy.newProxyInstance(AudioDriver.class.getClassLoader(), new Class<?>[] {AudioDriver.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("isPlaying")) return true;
+                    calls.add(method.getName() + (args[0] instanceof String ? " select" : " preview"));
+                    return null;
+                });
+        var config = new Config();
+        config.setAudioConfig(new AudioConfig());
+        var song = song(folder.resolve("a.bms"), "exact.wav");
+        var preview = new PreviewMusicProcessor(driver, config);
+        preview.setDefault("select.wav");
+        preview.selectionChanged(song);
+        awaitCall(calls, "play preview");
+        Thread.sleep(100);
+        calls.clear();
+        preview.songDecided();
+        Thread.sleep(700);
+        check(calls.isEmpty(), "the preview goes on after the decision: " + calls);
+        preview.selectionChanged(song);
+        Thread.sleep(700);
+        check(calls.isEmpty(), "a chart that failed to load keeps its preview: " + calls);
+        preview.songDecided();
+        preview.leave();
+        awaitCall(calls, "stop preview");
+        awaitCall(calls, "stop select");
+
+        calls.clear();
+        var early = new PreviewMusicProcessor(driver, config);
+        early.setDefault("select.wav");
+        early.selectionChanged(song);
+        awaitCall(calls, "play select");
+        early.songDecided();
+        Thread.sleep(700);
+        check(!calls.contains("play preview"), "a preview still being prepared does not start: " + calls);
+        early.selectionChanged(song);
+        awaitCall(calls, "play preview");
+        early.leave();
+        early.selectionChanged(song);
+        awaitCall(calls, "stop select");
+        Thread.sleep(700);
+        check(calls.isEmpty(), "nothing plays after leaving: " + calls);
+    }
+
+    private static void awaitCall(java.util.concurrent.BlockingQueue<String> calls, String expected) throws InterruptedException {
+        long end = System.nanoTime() + 5_000_000_000L;
+        for (String call; ; ) {
+            call = calls.poll(Math.max(0, end - System.nanoTime()), java.util.concurrent.TimeUnit.NANOSECONDS);
+            check(call != null, "Expected audio call: " + expected);
+            if (call.equals(expected)) return;
         }
     }
 

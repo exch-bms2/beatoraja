@@ -301,7 +301,7 @@ public class MusicSelector extends MainState {
 		resource.setSongdata(current instanceof SongBar ? ((SongBar) current).getSongData() : null);
 		resource.setCourseData(current instanceof GradeBar ? ((GradeBar) current).getCourseData() : null);
 
-		preview.selectionChanged(play == null ? resource.getSongdata() : null);
+		if (play == null) preview.selectionChanged(resource.getSongdata());
 
 		if (graphLoader != null && (play != null || graphLoader.song != resource.getSongdata())) {
 			stopGraphLoader();
@@ -397,7 +397,7 @@ public class MusicSelector extends MainState {
 			}
 			execute(MusicSelectCommand.RESET_REPLAY);
 		} else {
-			play = BMSPlayerMode.PLAY;
+			selectSong(BMSPlayerMode.PLAY);
 		}
 	}
 
@@ -547,9 +547,8 @@ public class MusicSelector extends MainState {
 		loadSelectedSongImages();
 
 		timer.setTimerOn(TIMER_SONGBAR_CHANGE);
-		if (preview != null) {
-			preview.selectionChanged(play == null && manager.getSelected() instanceof SongBar song
-					? song.getSongData() : null);
+		if (preview != null && play == null) {
+			preview.selectionChanged(manager.getSelected() instanceof SongBar song ? song.getSongData() : null);
 		}
 		showNoteGraph = false;
 
@@ -573,7 +572,7 @@ public class MusicSelector extends MainState {
 
 	public void selectSong(BMSPlayerMode mode) {
 		play = mode;
-		if (mode != null && preview != null) preview.selectionChanged(null);
+		if (mode != null && preview != null) preview.songDecided();
 	}
 
     public PlayConfig getSelectedBarPlayConfig() {
