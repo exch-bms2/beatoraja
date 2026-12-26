@@ -74,6 +74,21 @@ public final class GameStateLuaApiTest {
 		check(player, "m.play_context().mode~=m.play_context().lane_mode and #m.play_context().scores==2");
 		JudgeTestSupport.record(f.judge.getSkinJudgments(), 14, 1, 2, 2000000, 1234);
 		check(player, "m.lane(15).side==2 and m.lane(15).judge==2 and m.lane(7).judge==nil and m.judge_history()[1].side==2");
+		battleTimings(f, replay);
+	}
+
+	/** Real key presses of both players reach the result screen separately. */
+	private static void battleTimings(KeyboardJudgeCompatibilityTest.Fixture f, ReplayData replay) throws Exception {
+		set(f.player, BMSPlayer.class, "battle2P", new BattleGauge(f.gauge, new com.badlogic.gdx.utils.FloatArray[0], 2));
+		set(f.player, MainState.class, "score", new bms.player.beatoraja.score.ScoreDataProperty());
+		set(f.player, BMSPlayer.class, "poorLayerTime", new long[2]);
+		f.input.setKeyState(15, true, 1_998_000);
+		f.input.setKeyState(6, true, 2_003_000);
+		f.judge.update(2_003_001);
+		new PlayResultBuilder(f.player.main, f.resource, f.model, replay, 0, 0, () -> "").createScore(f.judge, f.gauge, BMSPlayer.STATE_FINISHED);
+		int[] first = f.resource.getScoringTiming("beatoraja").timings(), second = f.resource.getBattleTiming().timings();
+		if (first.length != 1 || first[0] != -3 || second.length != 1 || second[0] != 2)
+			throw new AssertionError("BATTLE timings: " + java.util.Arrays.toString(first) + " / " + java.util.Arrays.toString(second));
 	}
 
 	private static void select() throws Exception {

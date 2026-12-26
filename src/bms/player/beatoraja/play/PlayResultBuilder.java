@@ -55,6 +55,7 @@ final class PlayResultBuilder {
 	ScoreData createScore(AbstractJudgeManager judge, AbstractGrooveGauge gauge, int state) {
 		ScoreData score = judge.getScoreData();
 		resource.setScoringTiming(resource.getPrimaryScoringSelection().effective().id(), judge.getTimingData());
+		resource.setBattleTiming(judge.getBattleTimingData());
 		score.setPlaytime(playtime);
 		if (resource.getCourseBMSModels() == null
 				&& !hasJudgedNotes(score) && !hasIndependentBeatorajaJudgments()) {

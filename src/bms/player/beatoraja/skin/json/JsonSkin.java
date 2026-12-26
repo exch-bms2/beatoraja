@@ -357,6 +357,8 @@ public class JsonSkin {
 
 	public static class GaugeGraph {
 		 public String id;
+		/** 表示するプレイヤー 1:1P 2:BATTLE の 2P / 1 for 1P, 2 for 2P in BATTLE */
+		public int player = 1;
 		 public String[] color;
 		 public String assistClearBGColor = "440044";
 		 public String assistAndEasyFailBGColor = "004444";
@@ -376,6 +378,8 @@ public class JsonSkin {
 
 	public static class JudgeGraph {
 		public String id;
+		/** 表示するプレイヤー 1:1P 2:BATTLE の 2P / 1 for 1P, 2 for 2P in BATTLE */
+		public int player = 1;
 		public int type;
 		public int backTexOff = 0;
 		public int delay = 500;
@@ -436,6 +440,8 @@ public class JsonSkin {
 
 	public static class TimingDistributionGraph {
 		public String id;
+		/** 表示するプレイヤー 1:1P 2:BATTLE の 2P / 1 for 1P, 2 for 2P in BATTLE */
+		public int player = 1;
 		public int width = 301;
 		public int lineWidth = 1;
 		public String graphColor = "00FF00FF";

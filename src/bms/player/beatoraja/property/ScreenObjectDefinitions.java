@@ -29,6 +29,12 @@ public final class ScreenObjectDefinitions implements ScreenObjects {
 
 	@Override
 	public SkinObject gaugeGraph(JsonSkin.GaugeGraph graph) {
+		var object = createGaugeGraph(graph);
+		object.setPlayer(graph.player - 1);
+		return object;
+	}
+
+	private static SkinGaugeGraphObject createGaugeGraph(JsonSkin.GaugeGraph graph) {
 		if(graph.color != null) {
 			Color[][] colors = new Color[6][4];
 			for(int i = 0;i < 24 && i < graph.color.length;i++) {
@@ -49,7 +55,9 @@ public final class ScreenObjectDefinitions implements ScreenObjects {
 
 	@Override
 	public SkinObject noteDistributionGraph(JsonSkin.JudgeGraph graph) {
-		return new SkinNoteDistributionGraph(graph.type, graph.delay, graph.backTexOff, graph.orderReverse, graph.noGap, graph.noGapX);
+		var object = new SkinNoteDistributionGraph(graph.type, graph.delay, graph.backTexOff, graph.orderReverse, graph.noGap, graph.noGapX);
+		object.setPlayer(graph.player - 1);
+		return object;
 	}
 
 	@Override
@@ -64,7 +72,9 @@ public final class ScreenObjectDefinitions implements ScreenObjects {
 
 	@Override
 	public SkinObject timingDistributionGraph(JsonSkin.TimingDistributionGraph graph) {
-		return new SkinTimingDistributionGraph(graph.width, graph.lineWidth, graph.graphColor, graph.averageColor, graph.devColor, graph.PGColor, graph.GRColor, graph.GDColor, graph.BDColor, graph.PRColor, graph.drawAverage, graph.drawDev);
+		var object = new SkinTimingDistributionGraph(graph.width, graph.lineWidth, graph.graphColor, graph.averageColor, graph.devColor, graph.PGColor, graph.GRColor, graph.GDColor, graph.BDColor, graph.PRColor, graph.drawAverage, graph.drawDev);
+		object.setPlayer(graph.player - 1);
+		return object;
 	}
 
 	@Override

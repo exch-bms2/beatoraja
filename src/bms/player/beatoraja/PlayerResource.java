@@ -98,6 +98,10 @@ public final class PlayerResource {
 		scoringTimings.put(rule, timing);
 	}
 	public TimingData getScoringTiming(String rule) { return scoringTimings != null ? scoringTimings.get(rule) : null; }
+	/** BATTLE の 2P の判定のズレ。BATTLE でなければ null / Timings of 2P in BATTLE, or null */
+	private TimingData battleTiming;
+	public void setBattleTiming(TimingData timing) { battleTiming = timing; }
+	public TimingData getBattleTiming() { return battleTiming; }
 	private bms.player.beatoraja.play.PrimaryScoringSelection primaryScoringSelection;
 
 	public bms.player.beatoraja.play.PrimaryScoringSelection getPrimaryScoringSelection() {
@@ -214,6 +218,7 @@ public final class PlayerResource {
 		primaryScoringSelection = null;
 		scoringEligibility = null;
 		scoringTimings = null;
+		battleTiming = null;
 		course = null;
 		courseindex = 0;
 		cscore = null;
@@ -236,6 +241,7 @@ public final class PlayerResource {
 
 	public boolean setBMSFile(final Path f, BMSPlayerMode mode) {
 		scoringTimings = null;
+		battleTiming = null;
 		primaryScoringSelection = null;
 		alternateResultScores = List.of();
 		// TODO play mode, リプレイデータでの読み込み分岐をここで行う

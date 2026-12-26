@@ -56,7 +56,7 @@ end
 
 ## ゲージ
 
-`gauge_info(player)` は type（本体のゲージ ID）、value、max、border、history を返します。引数の既定値は 1 です。プレイ中の BATTLE では 2 で対戦相手のゲージを取得できます。リザルトでは表示中のゲージを取得します。history はそのゲージのサンプルを直近 256 点まで古い順に並べます。
+`gauge_info(player)` は type（本体のゲージ ID）、value、max、border、history を返します。引数の既定値は 1 です。BATTLE では、プレイ中もリザルトでも 2 で対戦相手のゲージを取得できます。リザルトの 1 は表示中のゲージ、2 は終了時のゲージです。history はそのゲージのサンプルを直近 256 点まで古い順に並べます。
 
 ## 選曲
 
@@ -69,6 +69,29 @@ end
 
 ## リザルト
 
-`result_context()` は表示対象の current と previous、両方があれば exscore_diff を返します。タイミング集計があれば mean、stddev、timing_distribution も取得できます。分布のキーは 0 や負の値を含むミリ秒です。参照には `timing_distribution[-5]` のように時差を直接指定します。
+`result_context(player)` は表示対象の current と previous、両方があれば exscore_diff を返します。引数の既定値は 1 です。BATTLE なら battle が true、player_count が 2 になります。タイミング集計があれば mean、stddev、timing_distribution も取得できます。分布のキーは 0 や負の値を含むミリ秒です。参照には `timing_distribution[-5]` のように時差を直接指定します。
 
 選曲とリザルトのスコアには exscore、score、max_score、clear、notes、max_combo、min_bp、judges が入ります。score と max_score は使用中の採点方式の値です。`judges[0]` から `judges[5]` は各判定の fast と slow を返します。ここではスコア本体の集計に従い、ズレ 0 は fast に含まれます。
+
+### BATTLE の 2P のリザルト
+
+BATTLE のリザルトでは、`result_context(2)` と `gauge_info(2)` で 2P の結果を取得できます。BATTLE 以外では nil です。2P は自己ベストを記録しないので、previous と exscore_diff はありません。1P 側の値（mean、stddev、timing_distribution を含む）は 1P のレーンだけを数えます。
+
+~~~lua
+local function winner()
+    local p1, p2 = m.result_context(), m.result_context(2)
+    if not p1 or not p2 then return "" end
+    local diff = p1.current.exscore - p2.current.exscore
+    return diff > 0 and "1P WIN" or diff < 0 and "2P WIN" or "DRAW"
+end
+~~~
+
+JSON と Lua の gaugegraph、judgegraph、timingdistributiongraph に `player = 2` を指定すると、2P のグラフになります。省略時は 1 です。2P のグラフは BATTLE 以外では表示しません。
+
+~~~lua
+skin.gaugegraph = {{id = "gauge1p"}, {id = "gauge2p", player = 2}}
+~~~
+
+- gaugegraph と timingdistributiongraph の 2P は、リザルト画面だけで表示します。ゲージの種類や採点方式の切り替え（F7 など）は 1P だけに効きます。
+- judgegraph の `player` は判定の内訳（type 1 と 2）に効き、プレイ画面でも使えます。type 0 は譜面のノーツ分布なので、どちらを指定しても同じ内容です。
+- 以前の本体は `player` を無視して 1P のグラフを描き、`result_context(2)` にも 1P の値を返します。必要なら `requires` に `result.player` を指定してください。

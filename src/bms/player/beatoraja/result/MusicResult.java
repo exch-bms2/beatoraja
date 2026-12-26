@@ -146,6 +146,21 @@ public class MusicResult extends AbstractResult {
 		return scoreDisplay.timingDistribution(super.getTimingDistribution());
 	}
 
+	/** BATTLE の 2P のスコア。BATTLE でなければ null / The score of 2P in BATTLE, or null */
+	public ScoreData getBattleScore() {
+		return isBattleResult() ? resource.getTargetScoreData() : null;
+	}
+
+	/** BATTLE の 2P のタイミング分布。BATTLE でなければ null / The timing distribution of 2P in BATTLE, or null */
+	public TimingDistribution getBattleTimingDistribution() {
+		return isBattleResult() ? scoreDisplay.battleTimingDistribution() : null;
+	}
+
+	/** BATTLE の 2P の分布に重ねる判定幅 / The judge area drawn behind the distribution of 2P */
+	public int[] getBattleTimingJudgeArea() {
+		return resource.getBattleTiming().judgeArea();
+	}
+
 	private void updateScoreRuleNotice() {
 		var renderer = main.getMessageRenderer();
 		if (renderer == null) return;
@@ -495,7 +510,7 @@ public class MusicResult extends AbstractResult {
 	/**
 	 * BATTLE(KEY MODE CONVERT)のプレイの結果か。BATTLE のスコアは保存・IR 送信せず、リプレイは手動でだけ保存する
 	 */
-	boolean isBattleResult() {
+	public boolean isBattleResult() {
 		return KeyModeConvert.isBattle(resource.getReplayData());
 	}
 
@@ -614,7 +629,8 @@ public class MusicResult extends AbstractResult {
 		avgduration = newscore.getAvgjudge();
 		timingDistribution.init();
 		BMSModel model = resource.getBMSModel();
-		final int lanes = model.getMode().key;
+		// BATTLE は 1P のレーンだけを数える / In BATTLE, count the lanes of 1P only
+		final int lanes = isBattleResult() ? model.getMode().key / model.getMode().player : model.getMode().key;
 		for (TimeLine tl : model.getAllTimeLines()) {
 			for (int i = 0; i < lanes; i++) {
 				Note n = tl.getNote(i);

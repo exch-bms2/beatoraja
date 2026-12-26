@@ -12,7 +12,7 @@ public final class SkinApi {
             "shape", "color", "group", "pointer", "ninepatch", "easing",
             "group.nested", "group.transform", "group.clip", "group.layout", "group.layout.motion",
             "setting_id", "setting_color", "setting_string", "visible_when", "preset", "keyconfig.list", "list.select", "list.ranking", "list.motion",
-            "play_context", "lane", "judge_history", "gauge_info", "select_context", "select_bar", "result_context",
+            "play_context", "lane", "judge_history", "gauge_info", "select_context", "select_bar", "result_context", "result.player",
             "mask", "shader", "composite", "effect.layer", "anchor");
 
     public static boolean supports(String name) {

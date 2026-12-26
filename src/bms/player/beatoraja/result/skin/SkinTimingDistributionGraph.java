@@ -36,6 +36,8 @@ public class SkinTimingDistributionGraph extends SkinObject {
 	private MusicResult state;
 	private TimingDistribution distribution;
 	private int[] judgeArea;
+	/** 表示するプレイヤー側 0:1P 1:2P(BATTLE の 2P。BATTLE 以外は表示しない) */
+	private int player;
 
 	public SkinTimingDistributionGraph(int width, int lineWidth,
 			String graphColor, String averageColor, String devColor, String PGColor, String GRColor, String GDColor, String BDColor,
@@ -59,14 +61,29 @@ public class SkinTimingDistributionGraph extends SkinObject {
 		this.drawDev = (drawDev == 1);
 	}
 
+	/**
+	 * @param player 0:1P 1:2P
+	 */
+	public void setPlayer(int player) {
+		this.player = player == 1 ? 1 : 0;
+	}
+
+	public int getPlayer() {
+		return player;
+	}
+
 	public void prepare(long time, MainState state) {
 		if(!(state instanceof MusicResult)) {
 			draw = false;
 			return;
 		}
 		this.state = (MusicResult) state;
-		TimingDistribution current = this.state.getTimingDistribution();
-		int[] currentArea = this.state.getDisplayTimingJudgeArea();
+		TimingDistribution current = player == 1 ? this.state.getBattleTimingDistribution() : this.state.getTimingDistribution();
+		if (current == null) {
+			draw = false;
+			return;
+		}
+		int[] currentArea = player == 1 ? this.state.getBattleTimingJudgeArea() : this.state.getDisplayTimingJudgeArea();
 		if (current != distribution || !java.util.Arrays.equals(currentArea, judgeArea)) {
 			Optional.ofNullable(tex).ifPresent(t -> t.getTexture().dispose());
 			tex = null;

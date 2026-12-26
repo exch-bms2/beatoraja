@@ -44,6 +44,7 @@ public abstract class AbstractJudgeManager {
 		int combo;
 		final int[] ghostJudge;
 		final int[] ghostDuration;
+		final com.badlogic.gdx.utils.IntArray timingHistory = new com.badlogic.gdx.utils.IntArray();
 
 		BattleSide(ScoreData score, int notes) {
 			this.score = score;
@@ -109,6 +110,10 @@ public abstract class AbstractJudgeManager {
 		return area;
 	}
 	public PlayerResource.TimingData getTimingData() { return new PlayerResource.TimingData(timingHistory.toArray(), getTimingJudgeArea()); }
+	/** BATTLE の 2P の判定のズレ。BATTLE でなければ null / Timings of 2P in BATTLE, or null */
+	public PlayerResource.TimingData getBattleTimingData() {
+		return battle2P != null ? new PlayerResource.TimingData(battle2P.timingHistory.toArray(), getTimingJudgeArea()) : null;
+	}
 	public void completeScoreStatistics() {
 		completeScoreStatistics(score, ghostJudge, ghostDuration);
 		if (battle2P != null) {
@@ -500,7 +505,7 @@ public abstract class AbstractJudgeManager {
 		}
 
 		if (judge < 4) {
-			timingHistory.add((int) (mfast / 1000));
+			(side2P != null ? side2P.timingHistory : timingHistory).add((int) (mfast / 1000));
 			recentJudgesIndex = (recentJudgesIndex + 1) % recentJudges.length;
 			recentJudges[recentJudgesIndex] = mfast / 1000;
 			microrecentJudges[recentJudgesIndex] = mfast;

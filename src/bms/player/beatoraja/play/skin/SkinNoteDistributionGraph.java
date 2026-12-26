@@ -4,6 +4,7 @@ import bms.player.beatoraja.skin.*;
 import bms.model.*;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.play.BMSPlayer;
+import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongInformation;
@@ -87,6 +88,11 @@ public final class SkinNoteDistributionGraph extends SkinObject {
 	private long notesLastUpdateTime;
 	private long cursorLastUpdateTime;
 	
+	/**
+	 * 判定を表示するプレイヤー側 0:1P 1:2P(BATTLE の 2P。BATTLE 以外は表示しない)
+	 */
+	private int player;
+
 	private int starttime;
 	private int endtime;
 	private float freq;
@@ -129,6 +135,21 @@ public final class SkinNoteDistributionGraph extends SkinObject {
 		pastNotes = 0;
 	}
 	
+	/**
+	 * @param player 0:1P 1:2P
+	 */
+	public void setPlayer(int player) {
+		this.player = player == 1 ? 1 : 0;
+	}
+
+	public int getPlayer() {
+		return player;
+	}
+
+	private static boolean isBattle(MainState state) {
+		return state instanceof BMSPlayer play ? play.isBattle() : state instanceof MusicResult result && result.isBattleResult();
+	}
+
 	public void prepare(long time, MainState state) {
 		if (state instanceof BMSPlayer player && player.getState() == BMSPlayer.STATE_PRACTICE) {
 			var property = player.getPracticeConfiguration().getPracticeProperty();
@@ -139,6 +160,10 @@ public final class SkinNoteDistributionGraph extends SkinObject {
 	}
 
 	public void prepare(long time, MainState state, Rectangle r, int starttime, int endtime, float freq) {
+		if (player == 1 && !isBattle(state)) {
+			draw = false;
+			return;
+		}
 		super.prepare(time, state);			
 		if(r != null) {
 			region.set(r);
@@ -188,8 +213,9 @@ public final class SkinNoteDistributionGraph extends SkinObject {
 		if(model != null && state instanceof BMSPlayer) {
 			long now = System.currentTimeMillis();
 			if(now > notesLastUpdateTime + 750) {
-				if(type != TYPE_NORMAL && pastNotes != ((BMSPlayer)state).getPastNotes()) {
-					pastNotes = ((BMSPlayer)state).getPastNotes();
+				final int past = player == 1 ? ((BMSPlayer)state).getJudgeManager().getPastNotes(1) : ((BMSPlayer)state).getPastNotes();
+				if(type != TYPE_NORMAL && pastNotes != past) {
+					pastNotes = past;
 					if(updateData()) {
 						updateTexture(false, dirtyStart, dirtyEnd + 1);
 					}
@@ -299,6 +325,11 @@ public final class SkinNoteDistributionGraph extends SkinObject {
 		List<TrackedNote> notes = type != TYPE_NORMAL ? new ArrayList<>() : null;
 
 		final Mode mode = model.getMode();
+		// BATTLE の判定は、表示する側のレーンだけを数える / In BATTLE, count the judgments of the shown side only
+		final boolean oneSide = type != TYPE_NORMAL && mode.player == 2 && isBattle(state);
+		final int sideLanes = mode.key / mode.player;
+		final int firstLane = oneSide ? player * sideLanes : 0;
+		final int lastLane = oneSide ? firstLane + sideLanes : mode.key;
 		// #LNMODE is explicitly set to 1 (LN)
 		// or #LNMODE is undefined and getLntype (which reflects playconfig) is LN (0)
 		final boolean ignoreLNEnd = model.getLnmode() == 1 || (model.getLnmode() == 0 && model.getLntype() == BMSModel.LNTYPE_LONGNOTE);
@@ -314,7 +345,7 @@ public final class SkinNoteDistributionGraph extends SkinObject {
 				pos = index;
 				count = type == TYPE_NORMAL ? data[index][1] + data[index][4] : 0;
 			}
-			for (int i = 0; i < mode.key; i++) {
+			for (int i = firstLane; i < lastLane; i++) {
 				Note n = tl.getNote(i);
 				if (n != null) {
 					final int st = n.getState();

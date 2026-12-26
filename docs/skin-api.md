@@ -50,6 +50,7 @@ local modeText = {id = "mode", font = 0, size = 18, ref = named and "keyconfig_m
 | list.motion | 一覧の行送りの duration と easing |
 | select_context / select_bar | 選曲カーソルとバー |
 | result_context | 表示中のリザルトと前回ベスト |
+| result.player | BATTLE の 2P の[リザルトとグラフ](skin-game-state.md#battle-の-2p-のリザルト) |
 
 詳細は [描画とマウス操作](skin-ui.md) と [ゲーム情報の取得](skin-game-state.md) を参照してください。
 

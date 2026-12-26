@@ -8,6 +8,7 @@ import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 import bms.player.beatoraja.result.AbstractResult;
+import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;
 import org.luaj.vm2.LuaTable;
@@ -30,7 +31,7 @@ public final class GameStateLuaApi implements LuaApiExporter {
 		add(table, "gauge_info", a -> gauge(a.optint(1) - 1));
 		add(table, "select_context", a -> selection());
 		add(table, "select_bar", a -> bar(a.optint(0) - 1));
-		add(table, "result_context", a -> result());
+		add(table, "result_context", a -> result(a.optint(1) - 1));
 	}
 
 	private static void add(LuaTable table, String name, Function<LuaValue, LuaValue> fn) {
@@ -167,12 +168,17 @@ public final class GameStateLuaApi implements LuaApiExporter {
 			if (gauge == null) return NIL;
 			type = r.getGaugeType();
 			samples = r.getDisplayGaugeSamples();
+		} else if (state instanceof MusicResult r && side == 1 && r.isBattleResult()) {
+			gauge = r.resource.getBattleGrooveGauge();
+			if (gauge == null) return NIL;
+			type = gauge.getType();
+			samples = r.resource.getBattleGauge();
 		} else return NIL;
 		if (type < 0 || type >= gauge.getGaugeTypeLength()) return NIL;
 		var t = new LuaTable();
 		var prop = gauge.getGauge(type).getProperty();
 		t.set("type", type);
-		t.set("value", state instanceof AbstractResult r ? r.getDisplayGaugeValue() : gauge.getValue(type));
+		t.set("value", side == 0 && state instanceof AbstractResult r ? r.getDisplayGaugeValue() : gauge.getValue(type));
 		t.set("max", prop.max);
 		t.set("border", prop.border);
 		var history = new LuaTable();
@@ -250,16 +256,20 @@ public final class GameStateLuaApi implements LuaApiExporter {
 		return t;
 	}
 
-	private LuaValue result() {
+	private LuaValue result(int side) {
 		if (!(state instanceof AbstractResult r)) return NIL;
-		var current = r.getDisplayScore();
+		var battle = r instanceof MusicResult music && music.isBattleResult() ? music : null;
+		if (side != 0 && !(side == 1 && battle != null)) return NIL;
+		var current = side == 0 ? r.getDisplayScore() : battle.getBattleScore();
 		if (current == null) return NIL;
-		var previous = r.getDisplayOldScore();
+		var previous = side == 0 ? r.getDisplayOldScore() : null;
 		var t = new LuaTable();
+		t.set("battle", valueOf(battle != null));
+		t.set("player_count", battle != null ? 2 : 1);
 		t.set("current", score(current));
 		t.set("previous", score(previous));
 		if (previous != null) t.set("exscore_diff", current.getExscore() - previous.getExscore());
-		var timing = r.getTimingDistribution();
+		var timing = side == 0 ? r.getTimingDistribution() : battle.getBattleTimingDistribution();
 		if (timing != null && timing.getStdDev() >= 0) {
 			t.set("mean", timing.getAverage());
 			t.set("stddev", timing.getStdDev());

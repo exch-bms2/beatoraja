@@ -138,6 +138,16 @@ final class ResultScoreDisplay {
 		var timing = resource.getScoringTiming(ruleId());
 		if (timing == null) return isSecondary() || !resource.getPrimaryScoringSelection().isStandard()
 				? emptyDistribution : standard;
+		return distribution(timing);
+	}
+
+	/** @return BATTLE の 2P の分布。BATTLE でなければ null / the distribution of 2P in BATTLE, or null */
+	TimingDistribution battleTimingDistribution() {
+		var timing = resource.getBattleTiming();
+		return timing != null ? distribution(timing) : null;
+	}
+
+	private TimingDistribution distribution(PlayerResource.TimingData timing) {
 		return distributions.computeIfAbsent(timing, data -> {
 			var distribution = new TimingDistribution(timingRange);
 			distribution.init();
