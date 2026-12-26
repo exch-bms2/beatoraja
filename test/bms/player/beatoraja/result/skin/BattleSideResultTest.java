@@ -4,6 +4,7 @@ import static bms.player.beatoraja.input.KeyboardQueueTestSupport.set;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 
 import com.badlogic.gdx.utils.FloatArray;
@@ -36,6 +37,17 @@ public final class BattleSideResultTest {
     public static void main(String[] args) throws Exception {
         GdxNativesLoader.load();
         var directory = Files.createTempDirectory("battle-side-result-");
+        try {
+            check(directory);
+        } finally {
+            TestFiles.deleteTree(directory);
+        }
+        check(SkinApi.supports("result.player"), "skins can ask for 2P results");
+        System.out.println("BattleSideResultTest passed");
+    }
+
+    /** Apart from main: the score databases must be unreachable before TestFiles.deleteTree on Windows. */
+    private static void check(Path directory) throws Exception {
         try (var gl = new MockTextureEnvironment()) {
             var config = new Config();
             config.setPlayerpath(directory.toString());
@@ -74,11 +86,7 @@ public final class BattleSideResultTest {
 
             battle(result(main), resource);
             doublePlay(main, resource);
-        } finally {
-            TestFiles.deleteTree(directory);
         }
-        check(SkinApi.supports("result.player"), "skins can ask for 2P results");
-        System.out.println("BattleSideResultTest passed");
     }
 
     private static void battle(MusicResult result, PlayerResource resource) throws Exception {
