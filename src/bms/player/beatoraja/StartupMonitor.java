@@ -1,9 +1,12 @@
 package bms.player.beatoraja;
 
 import bms.player.beatoraja.util.GlfwWindowSupport;
+import bms.player.beatoraja.util.Resolution;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
@@ -80,15 +83,16 @@ public final class StartupMonitor {
         if (config.getStartupMonitor() != null && find(config.getStartupMonitor(), info) < 0)
             Logger.getGlobal().warning("Startup monitor unavailable or ambiguous: " + config.getStartupMonitor().name
                     + "; falling back to primary monitor: " + info[index].name);
-        var modes = config.getDisplaymode() == Config.DisplayMode.FULLSCREEN
-                ? Lwjgl3ApplicationConfiguration.getDisplayModes(monitors[index]) : new Graphics.DisplayMode[0];
-        apply(target, config, info[index], modes, positioned);
+        boolean fullscreen = config.getDisplaymode() == Config.DisplayMode.FULLSCREEN;
+        var modes = fullscreen ? Lwjgl3ApplicationConfiguration.getDisplayModes(monitors[index]) : new Graphics.DisplayMode[0];
+        var desktop = fullscreen ? Lwjgl3ApplicationConfiguration.getDisplayMode(monitors[index]) : null;
+        apply(target, config, info[index], modes, desktop, positioned);
         Logger.getGlobal().info("Startup monitor selected: name=" + info[index].name + ", primary=" + info[index].primary
                 + ", position=" + info[index].x + "," + info[index].y + ", windowPositionSupported=" + positioned);
     }
 
     static void apply(Lwjgl3ApplicationConfiguration target, Config config, Info monitor,
-            Graphics.DisplayMode[] modes, boolean positioned) {
+            Graphics.DisplayMode[] modes, Graphics.DisplayMode desktop, boolean positioned) {
         int width = config.getResolution().width, height = config.getResolution().height;
         if (positioned) {
             var position = centered(monitor, width, height);
@@ -98,8 +102,15 @@ public final class StartupMonitor {
         }
         if (config.getDisplaymode() == Config.DisplayMode.FULLSCREEN) {
             var mode = selectDisplayMode(modes, width, height);
+            if (mode == null && desktop != null) {
+                // 描画もマウス座標も設定の解像度から画面の大きさへ拡大されるので、画面側はデスクトップのままでよい。
+                // Rendering and mouse input scale from the configured resolution, so the desktop mode can be kept.
+                Logger.getGlobal().info("Fullscreen resolution " + width + "x" + height + " is not a mode of " + monitor.name
+                        + "; scaling it to the desktop mode: " + desktop.width + "x" + desktop.height);
+                mode = desktop;
+            }
             if (mode != null) target.setFullscreenMode(mode);
-            else Logger.getGlobal().warning("Requested fullscreen resolution unavailable on " + monitor.name
+            else Logger.getGlobal().warning("No fullscreen mode available on " + monitor.name
                     + "; using windowed mode: " + width + "x" + height);
         }
     }
@@ -111,6 +122,19 @@ public final class StartupMonitor {
         int h = monitor.workHeight > 0 ? monitor.workHeight : monitor.desktop.height;
         return new WindowModeController.Bounds(x + Math.max(0, (w - width) / 2),
                 y + Math.max(0, (h - height) / 2), width, height);
+    }
+
+    /**
+     * FULLSCREENで選べる解像度。画面が対応する解像度と、画面の大きさに収まる(拡大して表示する)解像度。
+     * Resolutions offered for fullscreen: modes of the monitor, and sizes that fit it and are scaled up.
+     */
+    public static List<Resolution> fullscreenResolutions(DesktopLauncher.ModeData desktop, DesktopLauncher.ModeData[] available) {
+        // Retinaではデスクトップの大きさが論理サイズなので、対応する解像度の大きさも上限に含める。
+        // On Retina displays the desktop size is logical and smaller than the modes, so either one is a limit.
+        return Arrays.stream(Resolution.values())
+                .filter(r -> Stream.concat(Stream.of(desktop), Arrays.stream(available))
+                        .anyMatch(m -> r.width <= m.width && r.height <= m.height))
+                .toList();
     }
 
     static Graphics.DisplayMode selectDisplayMode(Graphics.DisplayMode[] modes, int width, int height) {

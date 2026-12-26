@@ -22,8 +22,10 @@ public final class Lwjgl3StartupMonitorSmokeTest {
         boolean fullscreen = Boolean.getBoolean("beatoraja.monitorTest.fullscreen");
         if (Boolean.getBoolean("beatoraja.monitorTest.startFullscreen")) {
             config.setDisplaymode(Config.DisplayMode.FULLSCREEN);
+            String requested = System.getProperty("beatoraja.monitorTest.resolution", "");
             var current = info[index].desktop;
-            for (var resolution : Resolution.values()) {
+            if (!requested.isEmpty()) config.setResolution(Resolution.valueOf(requested));
+            else for (var resolution : Resolution.values()) {
                 if (resolution.width == current.width && resolution.height == current.height) config.setResolution(resolution);
             }
         }
@@ -36,6 +38,9 @@ public final class Lwjgl3StartupMonitorSmokeTest {
             @Override public void create() {
                 var graphics = (Lwjgl3Graphics) Gdx.graphics;
                 verifyMonitor(graphics);
+                report("startup", graphics);
+                check(graphics.isFullscreen() == (config.getDisplaymode() == Config.DisplayMode.FULLSCREEN),
+                        "Fullscreen starts in fullscreen even when the monitor lacks the configured resolution");
                 modes = WindowModeController.create(graphics, config.getResolution(), config.getStartupMonitor());
                 if (graphics.isFullscreen()) check(modes.toggle() && !graphics.isFullscreen(), "Restore startup fullscreen on selected monitor");
                 width = graphics.getLogicalWidth(); height = graphics.getLogicalHeight();
@@ -47,6 +52,7 @@ public final class Lwjgl3StartupMonitorSmokeTest {
                 if (frames == 10) verifyMonitor(graphics);
                 if (frames == 20 && fullscreen) check(modes.toggle() && graphics.isFullscreen(), "Enter fullscreen");
                 if (frames == 40 && fullscreen) {
+                    report("toggled", graphics);
                     verifyMonitor(graphics);
                     check(modes.toggle() && !graphics.isFullscreen(), "Exit fullscreen");
                 }
@@ -57,6 +63,13 @@ public final class Lwjgl3StartupMonitorSmokeTest {
                     check(Gdx.gl.glGetError() == GL20.GL_NO_ERROR, "No GL errors");
                     Gdx.app.exit();
                 }
+            }
+            private void report(String when, Lwjgl3Graphics graphics) {
+                var mode = GLFW.glfwGetVideoMode(selected.getMonitorHandle());
+                System.out.println(when + " : fullscreen=" + graphics.isFullscreen() + ", configured=" + config.getResolution()
+                        + ", window=" + graphics.getWidth() + "x" + graphics.getHeight() + ", framebuffer="
+                        + graphics.getBackBufferWidth() + "x" + graphics.getBackBufferHeight()
+                        + ", monitorMode=" + mode.width() + "x" + mode.height());
             }
             private void verifyMonitor(Lwjgl3Graphics graphics) {
                 long actual = GLFW.glfwGetWindowMonitor(graphics.getWindow().getWindowHandle());

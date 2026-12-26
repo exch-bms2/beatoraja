@@ -130,17 +130,9 @@ public class VideoConfigurationView implements Initializable {
 				? new Tooltip(resources.getString("MONITOR_WAYLAND")) : null);
 
 		if (displayMode.getValue() == Config.DisplayMode.FULLSCREEN) {
-			var available = monitor != null ? monitor.available : screens.available;
-			Graphics.DisplayMode[] displays = java.util.Arrays.stream(available)
-					.map(DesktopLauncher.ModeData::toDisplayMode).toArray(Graphics.DisplayMode[]::new);
-			for(Resolution r : Resolution.values()) {
-				for(Graphics.DisplayMode display : displays) {
-					if(display.width == r.width && display.height == r.height) {
-						resolution.getItems().add(r);
-						break;
-					}
-				}
-			}
+			resolution.getItems().addAll(monitor != null
+					? StartupMonitor.fullscreenResolutions(monitor.desktop, monitor.available)
+					: StartupMonitor.fullscreenResolutions(screens.desktop, screens.available));
 		} else {
 			Graphics.DisplayMode display = (monitor != null ? monitor.desktop : screens.desktop).toDisplayMode();
 			for(Resolution r : Resolution.values()) {

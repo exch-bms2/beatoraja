@@ -48,7 +48,7 @@ public final class StartupMonitorTest {
         for (Config.DisplayMode mode : new Config.DisplayMode[]{Config.DisplayMode.WINDOW, Config.DisplayMode.BORDERLESS}) {
             config.setDisplaymode(mode);
             var target = target(config);
-            StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[0], true);
+            StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[0], null, true);
             check((int) field(target, "windowX") == -1920 && (int) field(target, "windowY") == 160,
                     "Center on secondary logical work area including negative coordinates");
             check((int) field(target, "windowWidth") == 1280 && (int) field(target, "windowHeight") == 720,
@@ -58,7 +58,7 @@ public final class StartupMonitorTest {
             check(field(target, "fullscreenMode") == null, "Window stays windowed");
         }
         var target = target(config);
-        StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[0], false);
+        StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[0], null, false);
         check((int) field(target, "windowX") == -1 && (int) field(target, "windowY") == -1, "Wayland does not position windows");
 
         config.setDisplaymode(Config.DisplayMode.FULLSCREEN);
@@ -66,17 +66,35 @@ public final class StartupMonitorTest {
         ctor.setAccessible(true);
         var slow = ctor.newInstance(42L, 1280, 720, 60, 24);
         var fast = ctor.newInstance(42L, 1280, 720, 144, 24);
+        var desktop = ctor.newInstance(42L, 2560, 1440, 60, 24);
         target = target(config);
-        StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[]{slow, fast}, true);
+        StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[]{slow, fast}, desktop, true);
         check(field(target, "fullscreenMode") == fast && fast.getMonitor() == 42L, "Selected monitor and highest matching refresh");
         target = target(config);
-        StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[]{fast}, false);
+        StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[]{fast}, desktop, false);
         check(field(target, "fullscreenMode") == fast, "Wayland still supports explicit fullscreen output");
         target = target(config);
-        StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[0], true);
+        StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[0], null, true);
         check(field(target, "fullscreenMode") == null && (int) field(target, "windowX") == -1920,
-                "Unsupported fullscreen falls back to selected monitor window");
+                "A window on the selected monitor remains the last resort without any mode");
+        target = target(config);
+        StartupMonitor.apply(target, config, external, new Graphics.DisplayMode[]{desktop}, desktop, true);
+        check(field(target, "fullscreenMode") == desktop, "Unsupported resolution is scaled to the desktop mode, not windowed");
         check(config.getResolution() == Resolution.HD, "Fallback preserves saved resolution");
+
+        // MacBook Air: logical 1470x956 desktop, and only one mode matches a Resolution.
+        var offered = StartupMonitor.fullscreenResolutions(size(1470, 956), new DesktopLauncher.ModeData[]{
+                size(1920, 1200), size(2048, 1280), size(2048, 1332), size(2560, 1600), size(2560, 1664)});
+        check(offered.containsAll(java.util.List.of(Resolution.SD, Resolution.HD, Resolution.FULLHD, Resolution.WUXGA, Resolution.WQHD)),
+                "Fullscreen offers scaled resolutions besides exact modes: " + offered);
+        check(!offered.contains(Resolution.ULTRAHD), "Nothing larger than the screen: " + offered);
+        // Wayland reports the current mode only.
+        offered = StartupMonitor.fullscreenResolutions(size(1920, 1080), new DesktopLauncher.ModeData[]{size(1920, 1080)});
+        check(offered.contains(Resolution.HD) && offered.contains(Resolution.FULLHD) && !offered.contains(Resolution.WUXGA),
+                "A single reported mode does not fix the resolution: " + offered);
+        // A larger exact mode than the desktop stays selectable.
+        offered = StartupMonitor.fullscreenResolutions(size(1280, 720), new DesktopLauncher.ModeData[]{size(3840, 2160)});
+        check(offered.contains(Resolution.ULTRAHD), "Exact modes stay selectable");
 
         var screens = new DesktopLauncher.ScreenInfo(); screens.monitors = monitors;
         var restored = json.fromJson(DesktopLauncher.ScreenInfo.class, json.toJson(screens));
@@ -89,6 +107,10 @@ public final class StartupMonitorTest {
         target.setWindowedMode(config.getResolution().width, config.getResolution().height);
         target.setDecorated(config.getDisplaymode() != Config.DisplayMode.BORDERLESS);
         return target;
+    }
+
+    private static DesktopLauncher.ModeData size(int width, int height) {
+        return new DesktopLauncher.ModeData(new Graphics.DisplayMode(width, height, 60, 24) { });
     }
 
     private static StartupMonitor.Info monitor(String name, int x, int y, int width, int height, boolean primary) {

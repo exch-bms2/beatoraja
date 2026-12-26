@@ -1216,6 +1216,7 @@ tasks.register<JavaExec>("lwjgl3StartupMonitorSmokeTest") {
     providers.gradleProperty("monitorTestIndex").orNull?.let { systemProperty("beatoraja.monitorTest.index", it) }
     systemProperty("beatoraja.monitorTest.fullscreen", providers.gradleProperty("monitorTestFullscreen").getOrElse("false"))
     systemProperty("beatoraja.monitorTest.startFullscreen", providers.gradleProperty("monitorTestStartFullscreen").getOrElse("false"))
+    providers.gradleProperty("monitorTestResolution").orNull?.let { systemProperty("beatoraja.monitorTest.resolution", it) }
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
 
