@@ -335,14 +335,14 @@ public class MusicResult extends AbstractResult {
 					irSender.add(IRScoreSender.Submission.ofChart(irc.config.getIrname(), irc.connection, resultChart, irScore.score()));
 				}
 			}
-			irSender.start(() -> main.getConfig().getIrSendCount(), () -> ir[0].connection.getPlayData(null, resultChart), scores -> {
-				ranking.updateScore(ir[0], main.getRivalDataAccessor(), scores,
-						irScore.score().getExscore() > irScore.previousBest().getExscore() ? irScore.score() : irScore.previousBest());
-				rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
-			}, this::noticeIRFailure, () -> {
-				// PROCESSING のまま残すと、リザルト画面を閉じられない。 / The screen cannot be closed while PROCESSING.
-				state = STATE_IR_FINISHED;
-			});
+			// 送信中に閉じて次の曲へ進めるので、この結果の譜面と順位を渡す。 / The next result may replace the fields before this one is sent.
+			final IRChartData chart = resultChart;
+			final RankingData ranking = this.ranking;
+			irSender.start(() -> main.getConfig().getIrSendCount(), () -> ir[0].connection.getPlayData(null, chart),
+					scores -> ranking.updateScore(ir[0], main.getRivalDataAccessor(), scores,
+							irScore.score().getExscore() > irScore.previousBest().getExscore() ? irScore.score() : irScore.previousBest()),
+					() -> rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0,
+					this::noticeIRFailure, () -> state = STATE_IR_FINISHED);
 		}
 
 		final ScoreData cscore = resource.getCourseScoreData();
@@ -351,6 +351,7 @@ public class MusicResult extends AbstractResult {
 	}
 
 	public void shutdown() {
+		irSender.close();
 		stop(RESULT_CLEAR);
 		stop(RESULT_FAIL);
 		stop(RESULT_CLOSE);
@@ -480,7 +481,7 @@ public class MusicResult extends AbstractResult {
 					if (((MusicResultSkin) getSkin()).getRankTime() != 0
 							&& !timer.isTimerOn(TIMER_RESULT_UPDATESCORE)) {
 						timer.switchTimer(TIMER_RESULT_UPDATESCORE, true);
-					} else if (state == STATE_OFFLINE || state == STATE_IR_FINISHED) {
+					} else {
 						timer.switchTimer(TIMER_FADEOUT, true);
 						if (getSound(RESULT_CLOSE) != null) {
 							stop(RESULT_CLEAR);
@@ -659,6 +660,7 @@ public class MusicResult extends AbstractResult {
 
 	@Override
 	public void dispose() {
+		irSender.awaitSent(IR_SEND_WAIT_MILLIS);
 		clearScoreRuleNotice();
 		super.dispose();
 	}

@@ -115,7 +115,7 @@ public class RankingData {
 	}
 
 	/** @param irname ランキングの取得元。プレイヤーIDはIRごとに別のものなので、他のIRのライバルとは照合しない / Player IDs only identify rivals of the same IR. */
-	public void updateScore(String irname, IRPlayerData player, RivalDataAccessor rivals, IRScoreData[] scores, ScoreData localscore) {
+	public synchronized void updateScore(String irname, IRPlayerData player, RivalDataAccessor rivals, IRScoreData[] scores, ScoreData localscore) {
 		if(scores == null) {
 			return;
 		}

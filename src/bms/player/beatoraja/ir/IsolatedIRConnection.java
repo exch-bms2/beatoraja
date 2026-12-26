@@ -231,9 +231,9 @@ public class IsolatedIRConnection implements IRConnection, AutoCloseable {
 		Response response = result.response;
 		if (METHOD_SET_REVIEW.equals(request.method) && response.reviewUnsupported)
 			return IRReview.UNSUPPORTED;
-		if (!response.succeeded && result.attempted)
-			return IRSubmissionResponse.unknown(response.message);
-		return new SimpleIRResponse<>(response.succeeded, response.message,
+		if (!response.succeeded)
+			return result.attempted ? IRSubmissionResponse.unknown(response.message) : IRSubmissionResponse.unreachable(response.message);
+		return new SimpleIRResponse<>(true, response.message,
 				response.reviewState != null ? response.reviewState.toState() : null);
 	}
 

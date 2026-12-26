@@ -20,11 +20,18 @@ public final class IRScoreSenderTest {
     private static final class FakeIR extends TestIRConnectionBase {
         String rejection;
         boolean broken;
-        int sent;
+        boolean unreachable;
+        /** Holds the answer until released. */
+        volatile CountDownLatch hold;
+        volatile int sent;
 
         @Override public IRResponse<Object> sendPlayData(IRChartData chart, IRScoreData score) {
             sent++;
             if (broken) throw new IllegalStateException("broken plugin");
+            if (unreachable) return IRSubmissionResponse.unreachable("no login");
+            if (hold != null) {
+                try { hold.await(10, TimeUnit.SECONDS); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+            }
             String reason = rejection;
             return new IRResponse<>() {
                 public boolean isSucceeded() { return reason == null; }
@@ -58,7 +65,7 @@ public final class IRScoreSenderTest {
                     public String getMessage() { return ""; }
                     public IRScoreData[] getData() { return new IRScoreData[0]; }
                 };
-            }, scores -> { }, notices::add, finished::countDown);
+            }, scores -> { }, () -> { }, notices::add, finished::countDown);
             check(finished.await(10, TimeUnit.SECONDS), "Sending finishes");
         }
 
@@ -113,7 +120,64 @@ public final class IRScoreSenderTest {
         screen.result(primary);
         screen.shows(false, "An exception is a failure");
 
-        System.out.println("IRScoreSenderTest passed (primary IR status, other IRs, resends, exceptions)");
+        unreachable();
+        closed();
+        System.out.println("IRScoreSenderTest passed (primary IR status, other IRs, resends, exceptions, unreachable IRs, closed screens)");
+    }
+
+    /** Every score for an IR that cannot be reached would wait just as long, so only one of them tries. */
+    private static void unreachable() throws Exception {
+        var alive = new FakeIR();
+        var dead = new FakeIR();
+        dead.unreachable = true;
+        var screen = new Screen();
+        for (int song = 1; song <= 9; song++) {
+            screen.result(alive, dead);
+            screen.shows(true, "The other IR still works");
+            check(alive.sent == song && dead.sent == song, "One attempt per result, not one per queued score: " + dead.sent);
+        }
+        dead.unreachable = false;
+        screen.result(alive, dead);
+        check(dead.sent == 9 + 10 && alive.sent == 10 && screen.notices.isEmpty(), "Every queued score arrives once the IR is back: " + dead.sent);
+        screen.result();
+        check(dead.sent == 19, "And only once");
+    }
+
+    /** Sending goes on after the screen was closed, without touching the timers all screens share. */
+    private static void closed() throws Exception {
+        var slow = new FakeIR();
+        slow.hold = new CountDownLatch(1);
+        slow.rejection = "late";
+        var screen = new Screen();
+        var song = new SongData();
+        song.setTitle("fixture");
+        for (int id : new int[] {TIMER_IR_CONNECT_BEGIN, TIMER_IR_CONNECT_SUCCESS, TIMER_IR_CONNECT_FAIL}) screen.timer.setTimerOff(id);
+        screen.sender.add(IRScoreSender.Submission.ofChart("IR0", slow, new IRChartData(song), new ScoreData()));
+        var received = new CountDownLatch(1);
+        var touched = new CopyOnWriteArrayList<String>();
+        screen.sender.start(() -> 5, () -> new IRResponse<>() {
+            public boolean isSucceeded() { return true; }
+            public String getMessage() { return ""; }
+            public IRScoreData[] getData() { return new IRScoreData[0]; }
+        }, scores -> received.countDown(), () -> touched.add("ranked"), screen.notices::add, () -> touched.add("finished"));
+        while (slow.sent == 0) Thread.sleep(1);
+        screen.sender.close();
+        screen.timer.setTimerOff(TIMER_IR_CONNECT_BEGIN);
+        long start = System.nanoTime();
+        screen.sender.awaitSent(200);
+        check(System.nanoTime() - start >= TimeUnit.MILLISECONDS.toNanos(150), "Leaving the game waits for the score, but not forever");
+        slow.hold.countDown();
+        screen.sender.awaitSent(10_000);
+        check(received.await(10, TimeUnit.SECONDS), "The ranking is still read");
+        Thread.sleep(50);
+        screen.shows(null, "A closed screen shows no status");
+        check(touched.isEmpty(), "Nor anything else: " + touched);
+        check(screen.notices.size() == 1 && screen.notices.get(0).contains("late"), "The failure is reported instead: " + screen.notices);
+
+        slow.hold = null;
+        slow.rejection = null;
+        screen.result();
+        check(slow.sent == 2, "And the score is sent again at the next result");
     }
 
     private static void check(boolean value, String message) {

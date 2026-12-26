@@ -117,15 +117,16 @@ public class CourseResult extends AbstractResult {
     			}
         	}
 
+			// 送信中に閉じて次へ進めるので、この結果のコースと順位を渡す。 / The next result may replace these before this one is sent.
+			final CourseData course = resource.getCourseData();
+			final RankingData ranking = this.ranking;
+			final ScoreData best = newscore.getExscore() > oldscore.getExscore() ? newscore : oldscore;
 			irSender.start(() -> main.getConfig().getIrSendCount(),
-					() -> ir[0].connection.getCoursePlayData(null, new IRCourseData(resource.getCourseData(), lnmode)), scores -> {
-				ranking.updateScore(ir[0], main.getRivalDataAccessor(), scores, newscore.getExscore() > oldscore.getExscore() ? newscore : oldscore);
+					() -> ir[0].connection.getCoursePlayData(null, new IRCourseData(course, lnmode)),
+					scores -> ranking.updateScore(ir[0], main.getRivalDataAccessor(), scores, best), () -> {
 				updateCourseTarget();
 				rankingOffset = ranking.getRank() > 10 ? ranking.getRank() - 5 : 0;
-			}, this::noticeIRFailure, () -> {
-				// PROCESSING のまま残すと、リザルト画面を閉じられない。 / The screen cannot be closed while PROCESSING.
-				state = STATE_IR_FINISHED;
-			});
+			}, this::noticeIRFailure, () -> state = STATE_IR_FINISHED);
 		}
 
 		if (newscore != null) play(newscore.getClear() != Failed.id ? (getSound(COURSE_CLEAR) != null ? COURSE_CLEAR : RESULT_CLEAR)
@@ -133,6 +134,7 @@ public class CourseResult extends AbstractResult {
 	}
 
 	public void shutdown() {
+		irSender.close();
 		stop(getSound(COURSE_CLEAR) != null ? COURSE_CLEAR : RESULT_CLEAR);
 		stop(getSound(COURSE_FAIL) != null ? COURSE_FAIL : RESULT_FAIL);
 		stop(getSound(COURSE_CLOSE) != null ? COURSE_CLOSE : RESULT_CLOSE);
@@ -185,7 +187,7 @@ public class CourseResult extends AbstractResult {
 			if (resource.getScoreData() == null || ok) {
 				if (((CourseResultSkin) getSkin()).getRankTime() != 0 && !timer.isTimerOn(TIMER_RESULT_UPDATESCORE)) {
 					timer.switchTimer(TIMER_RESULT_UPDATESCORE, true);
-				} else if (state == STATE_OFFLINE || state == STATE_IR_FINISHED){
+				} else {
 					timer.switchTimer(TIMER_FADEOUT, true);
 					if(getSound(COURSE_CLOSE) != null || getSound(RESULT_CLOSE) != null) {
 						stop(getSound(COURSE_CLEAR) != null ? COURSE_CLEAR : RESULT_CLEAR);
@@ -282,6 +284,7 @@ public class CourseResult extends AbstractResult {
 
 	@Override
 	public void dispose() {
+		irSender.awaitSent(IR_SEND_WAIT_MILLIS);
 		super.dispose();
 	}
 

@@ -44,13 +44,14 @@ public final class IsolatedIRConnectionTest {
             f.login(); f.connection.getRivals();
             var result = f.connection.sendPlayData(null, null);
             check(!result.isSucceeded() && !IRSubmissionResponse.isOutcomeUnknown(result), "Failed re-login must not submit");
+            check(IRSubmissionResponse.isUnreachable(result), "Callers can tell that the IR was not reached");
             check(f.count("send") == 0, "No unauthenticated upload");
             check(!f.connection.getTableDatas().isSucceeded() && f.count("tables") == 0, "Rejected authentication remains required");
         }
         try (var f = new Fixture("accept-hang")) {
             f.login();
             var result = f.connection.sendPlayData(null, null);
-            check(!result.isSucceeded() && IRSubmissionResponse.isOutcomeUnknown(result), "Accepted then timed out is ambiguous");
+            check(!result.isSucceeded() && IRSubmissionResponse.isOutcomeUnknown(result) && !IRSubmissionResponse.isUnreachable(result), "Accepted then timed out is ambiguous");
             check(f.connection.getTableDatas().isSucceeded(), "Next unrelated call can recover");
             check(f.count("send") == 1 && f.count("login:user-a") == 2, "Never automatically resend the timed-out score");
         }

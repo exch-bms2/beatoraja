@@ -32,6 +32,9 @@ public abstract class AbstractResult extends MainState {
 	 */
 	public static final int STATE_IR_FINISHED = 2;
 
+	/** ゲームの終了時に、送信中のスコアを待つ時間 / how long leaving the game waits for scores being sent */
+	protected static final long IR_SEND_WAIT_MILLIS = 5000;
+
 	/**
 	 * ランキングデータ
 	 */
