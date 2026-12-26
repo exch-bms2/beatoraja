@@ -16,8 +16,9 @@ definition, because the branch chosen while decoding varies.
 
 A file counts as present when it would load: the same extension fallbacks as the
 loaders apply (`.wav/.flac/.ogg/.mp3` for sounds, movie then picture extensions
-for BGA), with the file system's own letter-case and Unicode normalization rules.
-Both the loaders and the check use `ResourceResolver`.
+for BGA). An exact name is preferred; without one, a file whose name differs only
+in letter case or Unicode normalization (NFC/NFD) is used, on every OS and inside
+ZIP/RAR archives. Both the loaders and the check use `ResourceResolver`.
 
 ## When it is checked
 
@@ -53,7 +54,8 @@ Table `song_resource` holds details only for charts with something missing:
 `bga_refs`, `bga_missing` and `files`, a JSON list such as
 `{"v":1,"missing":[{"t":"wav","id":164,"name":"Snare_000.wav","n":1}]}`
 (`n`: sound events using the file; `case`: a file differing only in letter case
-exists). At most 500 entries are kept.
+exists, found mostly in older records because such a file now counts as present).
+At most 500 entries are kept.
 
 ## Skin properties
 
