@@ -83,12 +83,7 @@ public class CourseData implements Validatable {
     }
 
     public boolean isClassCourse() {
-        for(CourseDataConstraint con : constraint) {
-            if(con == CourseDataConstraint.CLASS || con == CourseDataConstraint.MIRROR || con == CourseDataConstraint.RANDOM) {
-                return true;
-            }
-        }
-        return false;
+        return CourseDataConstraint.isClassCourse(constraint);
     }
     
     public void shrink() {
@@ -210,6 +205,16 @@ public class CourseData implements Validatable {
         private CourseDataConstraint(String name, int type) {
             this.name = name;
             this.type = type;
+        }
+
+        /** 段位(grade / grade_mirror / grade_random)の制約があるか */
+        public static boolean isClassCourse(CourseDataConstraint[] constraints) {
+            for(CourseDataConstraint con : constraints) {
+                if(con == CLASS || con == MIRROR || con == RANDOM) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static CourseDataConstraint getValue(String name) {

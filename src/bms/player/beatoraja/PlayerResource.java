@@ -108,6 +108,10 @@ public final class PlayerResource {
 		return primaryScoringSelection != null ? primaryScoringSelection : bms.player.beatoraja.play.PrimaryScoringSelection.standard();
 	}
 	public void setPrimaryScoringSelection(bms.player.beatoraja.play.PrimaryScoringSelection selection) { primaryScoringSelection = selection; }
+	/** コース全体で使う判定方式。コースを始めるときに決め、曲ごとには変えない。決めていなければ null / The rule frozen for the whole course, or null */
+	private bms.player.beatoraja.play.PrimaryScoringSelection courseScoring;
+	public bms.player.beatoraja.play.PrimaryScoringSelection getCourseScoring() { return courseScoring; }
+	public void setCourseScoring(bms.player.beatoraja.play.PrimaryScoringSelection scoring) { courseScoring = scoring; }
 	/**
 	 * ライバルスコア
 	 */
@@ -216,6 +220,7 @@ public final class PlayerResource {
 		scoringJudgeAlgorithm = null;
 		scoringConfig = null;
 		primaryScoringSelection = null;
+		courseScoring = null;
 		scoringEligibility = null;
 		scoringTimings = null;
 		battleTiming = null;

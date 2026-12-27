@@ -202,6 +202,7 @@ public class MusicSelector extends MainState {
 		return canCompareRival(getSelectedBar());
 	}
 	public boolean canCompareRival(Bar bar) {
+		if (bar instanceof GradeBar grade) return courseRule(grade) == bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA;
 		return !(bar instanceof SongBar song) || !(scorecache instanceof PrimaryScoreDataCache cache)
 				|| cache.usesStandardRule(song.getSongData(), config.getLnmode());
 	}
@@ -209,7 +210,11 @@ public class MusicSelector extends MainState {
 		return getSelectedBar() instanceof SongBar song && scorecache instanceof PrimaryScoreDataCache cache
 				? cache.scoringInfo(song.getSongData(), config.getLnmode()) : null;
 	}
-	/** Courses use beatoraja; non-playable selections have no scoring rule. */
+	private bms.player.beatoraja.play.SecondaryScoringRule courseRule(GradeBar grade) {
+		return grade.existsAllSongs() && scorecache instanceof PrimaryScoreDataCache cache
+				? cache.courseRule(grade.getCourseData()) : bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA;
+	}
+	/** Courses use one rule for all songs; non-playable selections have no scoring rule. */
 	public bms.player.beatoraja.play.SecondaryScoringRule getSelectedPrimaryScoringRule(boolean configured) {
 		var selected = getSelectedBar();
 		if (selected instanceof SongBar song && song.existsSong()) {
@@ -222,7 +227,8 @@ public class MusicSelector extends MainState {
 			}
 			return bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA;
 		}
-		return selected instanceof GradeBar || selected instanceof RandomCourseBar
+		if (selected instanceof GradeBar grade) return courseRule(grade);
+		return selected instanceof RandomCourseBar
 				? bms.player.beatoraja.play.SecondaryScoringRule.BEATORAJA : null;
 	}
 
@@ -315,7 +321,9 @@ public class MusicSelector extends MainState {
 			}
 			showNoteGraph = true;
 		}
-		ranking.update(current, play != null, () -> getScoreDataProperty().getScoreData());
+		// IR のコーススコアは beatoraja の判定方式なので、LR2 のコーススコアは順位に入れない
+		ranking.update(current, play != null, () -> current instanceof GradeBar && !canCompareRival(current)
+				? null : getScoreDataProperty().getScoreData());
 
 		if (play != null) {
 			if (current instanceof SongBar song && !song.existsSong()) {

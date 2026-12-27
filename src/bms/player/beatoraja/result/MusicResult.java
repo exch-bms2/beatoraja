@@ -551,7 +551,7 @@ public class MusicResult extends AbstractResult {
 		if (newscore == null) {
 			scoreDisplay.clear();
 			CourseScoreAccumulator.addUnscoredChart(resource);
-		} else if (!resource.getPrimaryScoringSelection().isStandard() && resource.getCourseBMSModels() == null) {
+		} else if (!resource.getPrimaryScoringSelection().isStandard()) {
 			savePrimaryRuleScore(newscore);
 		} else {
 			saveStandardScore(newscore);
@@ -569,15 +569,20 @@ public class MusicResult extends AbstractResult {
 				resource.getTargetScoreData() != null ? resource.getTargetScoreData().getRuleScore() : 0, null,
 				newscore.getNotes(), newscore.getRuleMaxScore());
 		getPrimaryScoreDataProperty().update(newscore);
+		final boolean course = resource.getCourseBMSModels() != null;
+		boolean failed = newscore.getClear() == Failed.id;
+		if (course) {
+			calculateTimingDistribution(newscore);
+			resource.setCourseTimingDistribution(timingDistribution.getTimingDistribution());
+			failed = CourseScoreAccumulator.add(resource, newscore).getClear() == Failed.id;
+		}
 		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
 			newscore.setTrophy(ScoreTrophies.merge(null, resource.isUpdateScore() ? ScoreTrophies.forAttempt(newscore) : Set.of()));
-			var counts = new ArrayList<Integer>(12);
-			for (int i = 0; i < 6; i++) { counts.add(newscore.getJudgeCount(i, true)); counts.add(newscore.getJudgeCount(i, false)); }
 			boolean saved = data.writeRuleAttempt(rule, new PlayDataAccessor.ScoreAttempt(model.getSHA256(), mode,
-					newscore.getClear() == Failed.id ? PlayDataAccessor.ScoreOutcome.FAILED : PlayDataAccessor.ScoreOutcome.FINISHED,
+					failed ? PlayDataAccessor.ScoreOutcome.FAILED : PlayDataAccessor.ScoreOutcome.FINISHED,
 					newscore.getNotes(), newscore.getPassnotes(), newscore.getCombo(), newscore.getMinbp(),
 					ClearType.getClearTypeByID(newscore.getClear()), newscore.getGauge(),
-					resource.getGrooveGauge().getValue(), counts, newscore.getNativeScore(), newscore.getNativeMaxScore()).withMetadata(newscore), resource.isUpdateScore());
+					resource.getGrooveGauge().getValue(), PlayDataAccessor.judgeCounts(newscore), newscore.getNativeScore(), newscore.getNativeMaxScore()).withMetadata(newscore), resource.isUpdateScore());
 			for (var alternate : resource.getAlternateResultScores()) {
 				if (alternate.ruleId().equals(SecondaryScoringRule.BEATORAJA.id())) {
 					alternate.score().setPlaytime(newscore.getPlaytime());
@@ -593,6 +598,8 @@ public class MusicResult extends AbstractResult {
 					if (alternate.score().getClear() != Failed.id && eligibility.assist() > 0) {
 						alternate.score().setClear(eligibility.assist() == 1 ? LightAssistEasy.id : AssistEasy.id);
 					}
+					// 1曲用のゲージで別に判定した結果なので、コースの曲にはフルコンボ以外のランプを付けない
+					if (course && alternate.score().getClear() < FullCombo.id) alternate.score().setClear(NoPlay.id);
 					saved &= data.writeScoreData(alternate.score(), model, resource.getPlayerConfig().getLnmode(), eligibility.updateScore());
 				}
 			}

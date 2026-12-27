@@ -168,6 +168,11 @@ public abstract class TargetProperty {
         return courseScore(main, "NO DATA", 0);
     }
 
+    protected static boolean isStandardCourse(GameContext main) {
+        var score = main.getPlayerResource().getCourseScoreData();
+        return score == null || score.getRule() != BMSPlayerRule.LunaticRave2;
+    }
+
     protected static int courseNotes(GameContext main) {
         var resource = main.getPlayerResource();
         if (resource.getCourseScoreData() != null) return resource.getCourseScoreData().getNotes();
@@ -423,7 +428,8 @@ class RivalTargetProperty extends TargetProperty {
 
     private ScoreData aggregateCourseRival(GameContext main, RivalData rival) {
         var course = main.getPlayerResource().getCourseData();
-        if (course == null || rival == null) return null;
+        // ライバルのコーススコアは beatoraja の判定方式なので、ほかの方式とは比べない
+        if (course == null || rival == null || !isStandardCourse(main)) return null;
         var cache = rival.scores();
         var info = rival.information();
         var total = courseScore(main, info.getName(), 0);
@@ -634,7 +640,7 @@ class InternetRankingTargetProperty extends TargetProperty {
     public ScoreData getCourseTarget(GameContext main, ScoreData previousBest) {
         var cache = main.getRankingDataCache();
         var course = main.getPlayerResource().getCourseData();
-        var ranking = cache != null && course != null ? cache.get(course, main.getPlayerConfig().getLnmode()) : null;
+        var ranking = cache != null && course != null && isStandardCourse(main) ? cache.get(course, main.getPlayerConfig().getLnmode()) : null;
         if (ranking == null || ranking.getState() != RankingData.FINISH || ranking.getTotalPlayer() == 0) {
             return courseScore(main, "NO DATA", 0);
         }

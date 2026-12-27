@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 
+import bms.model.BMSModel;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Queue;
@@ -20,6 +21,8 @@ import bms.player.beatoraja.PlayerResource;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.pattern.KeyModeConvert;
+import bms.player.beatoraja.play.CourseScoring;
+import bms.player.beatoraja.play.PrimaryScoringSelection;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.ScoreDataCache;
 import bms.player.beatoraja.select.MusicSelector.ChartReplicationMode;
@@ -41,6 +44,8 @@ final class PlayStarter {
 	/** 選曲画面に戻ったときにスコアを読み直す曲・コース */
 	private SongData playedSong;
 	private CourseData playedCourse;
+	/** LR2 の判定方式のコースのために変えた設定を戻す処理。変えていなければ null / Restores the options changed for an LR2 course */
+	private Runnable restoreOptions;
 
 	PlayStarter(GameContext main, PlayerResource resource, PlayerConfig config, BarManager manager,
 			SelectedRanking ranking, Supplier<PlaySide> playSide) {
@@ -54,6 +59,7 @@ final class PlayStarter {
 
 	/** 前にプレイした曲・コースの採点方法とスコアを読み直す */
 	void refreshPlayedScores(ScoreDataCache scores) {
+		restoreOptions();
 		if (playedSong != null) {
 			config.refreshChartScoringPlan(playedSong.getSha256());
 			scores.update(playedSong, config.getLnmode());
@@ -65,6 +71,13 @@ final class PlayStarter {
 				scores.update(sd, config.getLnmode());
 			}
 			playedCourse = null;
+		}
+	}
+
+	private void restoreOptions() {
+		if (restoreOptions != null) {
+			restoreOptions.run();
+			restoreOptions = null;
 		}
 	}
 
@@ -230,6 +243,32 @@ final class PlayStarter {
 		}
 	}
 
+	/**
+	 * LR2 の判定方式のコースのために、LN と段位の譜面オプションを固定する。選曲画面に戻ったら元に戻す。
+	 *
+	 * Fixes the LN mode, and the lane options of a dan, until the selection screen comes back.
+	 *
+	 * @return 選ばれていた譜面オプションを正規にしたか / whether selected lane options were dropped
+	 */
+	private boolean fixLr2Options(BMSPlayerMode mode, CourseData.CourseDataConstraint[] constraints) {
+		final int random = config.getRandom(), random2 = config.getRandom2();
+		final int doubleOption = config.getDoubleoption(), lnmode = config.getLnmode();
+		restoreOptions = () -> {
+			config.setRandom(random);
+			config.setRandom2(random2);
+			config.setDoubleoption(doubleOption);
+			config.setLnmode(lnmode);
+		};
+		config.setLnmode(0);
+		// リプレイの配置はリプレイに記録されている
+		if (mode.mode != BMSPlayerMode.Mode.PLAY || !CourseData.CourseDataConstraint.isClassCourse(constraints)) return false;
+		config.setRandom(0);
+		config.setRandom2(0);
+		config.setDoubleoption(0);
+		final boolean dp = Stream.of(resource.getCourseBMSModels()).anyMatch(model -> model.getMode().player == 2);
+		return random != 0 || dp && (random2 != 0 || doubleOption != 0);
+	}
+
 	/** コースの1曲目をコースの制約で読み直し、曲決定画面に進む。読めなければオプションを元に戻す */
 	boolean loadCourse(BMSPlayerMode mode, GradeBar gradeBar) {
 		resource.clear();
@@ -237,10 +276,11 @@ final class PlayStarter {
 		final SongData[] songs = gradeBar.getSongDatas();
 		final Path[] files = Stream.of(songs).map(song -> Paths.get(song.getPath())).toArray(Path[]::new);
 		if (resource.setCourseBMSFiles(files)) {
+			final CourseData.CourseDataConstraint[] constraints = gradeBar.getCourseData().getConstraint();
 			int random = config.getRandom(), random2 = config.getRandom2();
 			int doubleOption = config.getDoubleoption(), lnmode = config.getLnmode();
 			if (mode.mode == BMSPlayerMode.Mode.PLAY || mode.mode == BMSPlayerMode.Mode.AUTOPLAY) {
-				for (CourseData.CourseDataConstraint constraint : gradeBar.getCourseData().getConstraint()) {
+				for (CourseData.CourseDataConstraint constraint : constraints) {
 					switch (constraint) {
 						case CLASS -> {
 							config.setRandom(0);
@@ -272,8 +312,18 @@ final class PlayStarter {
 					}
 				}
 			}
+			final PrimaryScoringSelection scoring = mode.mode == BMSPlayerMode.Mode.PLAY || mode.mode == BMSPlayerMode.Mode.REPLAY
+					? CourseScoring.resolve(config, resource.getCourseBMSModels(), constraints) : null;
+			boolean normalized = false;
+			if (scoring != null && !scoring.isStandard()) {
+				normalized = fixLr2Options(mode, constraints);
+			}
 			// The first chart is decoded again with the course options. It may no longer be readable.
-			if (!resource.setBMSFile(files[0], mode)) {
+			// 種類の無い LN のノーツ数は LN の扱いで変わるので、扱いを変えたら全曲を読み直す。 / Undefined LNs count differently per LN mode.
+			final boolean reload = scoring != null && !scoring.isStandard() && lnmode != config.getLnmode()
+					&& Stream.of(resource.getCourseBMSModels()).anyMatch(BMSModel::containsUndefinedLongNote);
+			if (reload && !resource.setCourseBMSFiles(files) || !resource.setBMSFile(files[0], mode)) {
+				restoreOptions = null;
 				config.setRandom(random);
 				config.setRandom2(random2);
 				config.setDoubleoption(doubleOption);
@@ -283,6 +333,14 @@ final class PlayStarter {
 			}
 			gradeBar.getCourseData().setSong(resource.getCourseBMSModels());
 			resource.setCourseData(gradeBar.getCourseData());
+			if (mode.mode == BMSPlayerMode.Mode.PLAY && scoring != null) {
+				resource.setCourseScoring(scoring);
+				if (!scoring.isStandard()) Logger.getGlobal().info("LR2 の判定方式でコースを開始します");
+				else Logger.getGlobal().info("コースを beatoraja の判定方式で開始します : " + scoring.reason());
+				if (normalized && main.getMessageRenderer() != null) {
+					main.getMessageRenderer().addMessage("LR2 の段位は正規のみのため、譜面オプションを正規にしました", 3000, Color.YELLOW, 1);
+				}
+			}
 			playedCourse = gradeBar.getCourseData();
 
 			ranking.prepare(gradeBar.getCourseData());

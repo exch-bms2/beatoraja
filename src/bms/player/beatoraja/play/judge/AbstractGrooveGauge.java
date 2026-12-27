@@ -32,7 +32,7 @@ public abstract class AbstractGrooveGauge {
 		if (rule == BMSPlayerRule.Pulsus) return new PulsusGrooveGauge(model, type, conditions.parameters(), true);
 		if (rule == BMSPlayerRule.Angolmois) return new AngolmoisGrooveGauge();
 		return rule == BMSPlayerRule.LunaticRave2
-				? new LunaticRave2GrooveGauge(model, type, conditions.parameters())
+				? LunaticRave2GrooveGauge.create(model, type, conditions)
 				: GrooveGauge.create(model, type, conditions);
 	}
 

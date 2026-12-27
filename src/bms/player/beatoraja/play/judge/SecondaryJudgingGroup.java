@@ -86,7 +86,9 @@ public final class SecondaryJudgingGroup {
 			if (rule == null) continue;
 			try {
 				Run run = switch (rule) {
-					case BEATORAJA -> SecondaryJudging.createBeatoraja(host, model, resource, endUs, beatorajaGauge);
+					case BEATORAJA -> SecondaryJudging.createBeatoraja(host, model, resource, endUs,
+							// コースの曲ではランプを使わないので、途中で落ちないゲージで最後まで判定する。 / Course songs keep no gauge lamp; judge them to the end.
+							resource.getCourseBMSModels() != null ? AbstractGrooveGauge.NORMAL : beatorajaGauge);
 					case LR2 -> SecondaryJudging.create(host, model, resource, endUs);
 					case ANGOLMOIS -> AngolmoisSecondary.create(host, model, resource, endUs);
 					case PULSUS, RAINDROP, BEMUSE -> SecondaryJudging.createTimingProfile(host, model, resource, endUs, rule);

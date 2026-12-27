@@ -132,7 +132,9 @@ public final class PlayDataAccessor {
 			Objects.requireNonNull(outcome);
 			Objects.requireNonNull(clear);
 			judgeCounts = List.copyOf(judgeCounts);
-			if (sha256 == null || sha256.length() != 64 || mode < 0 || mode > 2 || judgeCounts.size() != 12) {
+			boolean chart = sha256 != null && sha256.length() == 64 && mode >= 0 && mode <= 2;
+			boolean course = sha256 != null && !sha256.isEmpty() && sha256.length() % 64 == 0 && mode >= RULE_COURSE_MODE;
+			if (!chart && !course || judgeCounts.size() != 12) {
 				throw new IllegalArgumentException("Invalid score identity or judgment counts");
 			}
 		}
@@ -219,6 +221,49 @@ public final class PlayDataAccessor {
 			Logger.getGlobal().log(Level.WARNING, "Could not save local score for " + rule.id(), e);
 			return false;
 		}
+	}
+
+	/** 1曲のスコアと混ざらないよう、コースのスコアの mode はこの値以上にする。 / Course scores use modes from here on. */
+	private static final int RULE_COURSE_MODE = 100_000;
+
+	/** 段位とコースはゲージが違うので分ける。LN は固定で、ゲージの指定は使わないので含めない。 / Dan and ordinary courses have different gauges. */
+	private static int ruleCourseMode(int option, CourseDataConstraint[] constraint) {
+		return RULE_COURSE_MODE * (CourseDataConstraint.isClassCourse(constraint) ? 2 : 1)
+				+ (Arrays.asList(constraint).contains(NO_SPEED) ? 100 : 0) + option * 10;
+	}
+
+	/**
+	 * beatoraja 以外の判定方式のコーススコアを読む。 / Reads the course score of another rule.
+	 *
+	 * @param option 0:正規 1:ミラー 2:ランダム
+	 */
+	public ScoreData findRuleCourseBest(SecondaryScoringRule rule, String[] hashes, int option,
+			CourseDataConstraint[] constraint) throws SQLException {
+		return findRuleBest(rule, String.join("", hashes), ruleCourseMode(option, constraint));
+	}
+
+	/** {@link #findRuleCourseBest} と同じ。読めなければ null / Same as findRuleCourseBest, but null if unreadable */
+	public ScoreData readRuleCourseBest(SecondaryScoringRule rule, String[] hashes, int option, CourseDataConstraint[] constraint) {
+		return readRuleBest(rule, String.join("", hashes), ruleCourseMode(option, constraint));
+	}
+
+	/** @return 保存に失敗したら false / false if saving failed */
+	public boolean writeRuleCourseScore(SecondaryScoringRule rule, ScoreData score, String[] hashes, int option,
+			CourseDataConstraint[] constraint, float gaugeValue, boolean scoreAllowed) {
+		return writeRuleAttempt(rule, new ScoreAttempt(String.join("", hashes), ruleCourseMode(option, constraint),
+				score.getClear() == Failed.id ? ScoreOutcome.FAILED : ScoreOutcome.FINISHED, score.getNotes(), score.getPassnotes(),
+				score.getCombo(), score.getMinbp(), ClearType.getClearTypeByID(score.getClear()), score.getGauge(), gaugeValue,
+				judgeCounts(score)).withMetadata(score), scoreAllowed);
+	}
+
+	/** {@link ScoreAttempt#judgeCounts} の並びで返す。 / In the order of ScoreAttempt.judgeCounts. */
+	public static List<Integer> judgeCounts(ScoreData score) {
+		var counts = new ArrayList<Integer>(12);
+		for (int i = 0; i < 6; i++) {
+			counts.add(score.getJudgeCount(i, true));
+			counts.add(score.getJudgeCount(i, false));
+		}
+		return counts;
 	}
 
 	/**

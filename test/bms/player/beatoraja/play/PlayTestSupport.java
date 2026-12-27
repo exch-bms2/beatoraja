@@ -23,6 +23,12 @@ public final class PlayTestSupport {
         return PrimaryScoringSelection.resolveReplay(replay, model, resource);
     }
 
+    /** Prepares the current chart as the play screen does. */
+    public static BMSPlayerRule prepareChart(PlayerResource resource, bms.player.beatoraja.score.PlayDataAccessor records,
+            BMSPlayerInputProcessor input) {
+        return new PlayChartSetup(resource, records, input).prepare().playRule();
+    }
+
     /** Restores the scoring settings of a replay as the chart setup does. */
     public static void prepareScoringSettings(PlayerResource resource, BMSPlayerInputProcessor input, ReplayData info,
             ReplayData saved) throws Exception {

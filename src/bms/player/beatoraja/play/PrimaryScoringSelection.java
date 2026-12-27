@@ -41,6 +41,12 @@ public record PrimaryScoringSelection(SecondaryScoringRule requested, SecondaryS
         if (replay.scoringRuleVersion != 1) return fallback(rule, "Unsupported replay rule version");
         if (rule == SecondaryScoringRule.ANGOLMOIS && replay.scoringFrameUs != AngolmoisEngine.FRAME_US)
             return fallback(rule, "Unsupported replay frame period");
+        if (rule == SecondaryScoringRule.LR2 && resource.getCourseBMSModels() != null) {
+            // Recorded only when the whole course used LR2. The gauge was chosen then, so only the chart is checked.
+            return BMSPlayerRule.select(BMSPlayerRule.LunaticRave2, model, resource.getOriginalMode(), BMSPlayerMode.PLAY, false,
+                    AbstractGrooveGauge.NORMAL, resource.getChartRuleParameters()) == BMSPlayerRule.LunaticRave2
+                    ? selected(rule) : fallback(rule, "Unsupported key mode or LN format");
+        }
         var selection = resolve(rule, model, resource, replay.gauge);
         var requested = SecondaryScoringRule.byId(replay.requestedPrimaryScoringRuleId);
         if (rule == SecondaryScoringRule.BEATORAJA && requested != null) {
@@ -51,6 +57,7 @@ public record PrimaryScoringSelection(SecondaryScoringRule requested, SecondaryS
     }
 
     static PrimaryScoringSelection resolve(SecondaryScoringRule requested, BMSModel model, PlayerResource resource, int gauge) {
+        if (resource.getCourseBMSModels() != null && resource.getCourseScoring() != null) return resource.getCourseScoring();
         return resolve(requested, model, resource.getOriginalMode(), resource.getPlayMode(),
                 resource.getCourseBMSModels() != null, gauge, resource.getChartRuleParameters());
     }
@@ -58,8 +65,18 @@ public record PrimaryScoringSelection(SecondaryScoringRule requested, SecondaryS
     /** Selection preview uses the same eligibility checks as play, before chart normalization. */
     public static PrimaryScoringSelection preview(SecondaryScoringRule requested, BMSModel model, int gauge) {
         return resolve(requested, model, model.getMode(), BMSPlayerMode.PLAY, false, gauge,
-                model.getPath() != null && model.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".bmson")
-                        ? null : BMSPlayerRule.ChartParameters.fromBms(model));
+                sourceParameters(model));
+    }
+
+    /** Whether a chart of a course can use LR2 once undefined long notes are played as LN. */
+    static boolean supportsLr2Course(BMSModel model, int gauge) {
+        return BMSPlayerRule.select(BMSPlayerRule.LunaticRave2, model, model.getMode(), BMSPlayerMode.PLAY, false, gauge,
+                sourceParameters(model), BMSModel.LNTYPE_LONGNOTE) == BMSPlayerRule.LunaticRave2;
+    }
+
+    private static BMSPlayerRule.ChartParameters sourceParameters(BMSModel model) {
+        return model.getPath() != null && model.getPath().toLowerCase(java.util.Locale.ROOT).endsWith(".bmson")
+                ? null : BMSPlayerRule.ChartParameters.fromBms(model);
     }
 
     private static PrimaryScoringSelection resolve(SecondaryScoringRule requested, BMSModel model, Mode originalMode,
