@@ -137,7 +137,29 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
         return effectiveRules.computeIfAbsent(cacheKey(song) + ":" + lnmode, key -> computeEffectiveRule(song, lnmode));
     }
 
+    /**
+     * 段位・コースを今の設定で始めたときの判定方式。 / The rule a course would use with the current settings.
+     * It follows {@link CourseScoring#resolve}, from the indexed chart features where possible.
+     */
+    SecondaryScoringRule courseRule(CourseData course) {
+        var constraints = course.getConstraint();
+        var songs = course.getSong();
+        var modes = Arrays.stream(songs).map(this::mode).toList();
+        if (!CourseScoring.isLr2Requested(config, modes) || !CourseScoring.unsupportedReason(config, constraints, modes).isEmpty())
+            return SecondaryScoringRule.BEATORAJA;
+        int gauge = CourseScoring.lr2Gauge(constraints, config.getGauge());
+        for (var song : songs) {
+            var rule = effectiveRules.computeIfAbsent("course:" + gauge + ":" + cacheKey(song), key -> computeEffectiveRule(song, 0, gauge));
+            if (rule != SecondaryScoringRule.LR2) return SecondaryScoringRule.BEATORAJA;
+        }
+        return SecondaryScoringRule.LR2;
+    }
+
     private SecondaryScoringRule computeEffectiveRule(SongData song, int lnmode) {
+        return computeEffectiveRule(song, lnmode, config.getGauge());
+    }
+
+    private SecondaryScoringRule computeEffectiveRule(SongData song, int lnmode, int gauge) {
         var requested = config.getPrimaryScoringRule(mode(song));
         if (requested == SecondaryScoringRule.BEATORAJA) return requested;
         var mode = mode(song);
@@ -148,7 +170,6 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
         if (config.getLongnoteMode() == 0 && !song.hasRandomSequence() && (requested == SecondaryScoringRule.LR2 || requested == SecondaryScoringRule.PULSUS)) {
             boolean keys = requested == SecondaryScoringRule.PULSUS ? mode == Mode.BEAT_7K
                     : mode == Mode.BEAT_5K || mode == Mode.BEAT_7K || mode == Mode.POPN_9K || mode == Mode.BEAT_10K || mode == Mode.BEAT_14K;
-            int gauge = config.getGauge();
             boolean supportedGauge = gauge == AbstractGrooveGauge.NORMAL || gauge == AbstractGrooveGauge.EASY
                     || gauge == AbstractGrooveGauge.HARD || requested == SecondaryScoringRule.LR2 && gauge == AbstractGrooveGauge.HAZARD;
             boolean ordinaryLn = !song.hasChargeNote() && !song.hasHellChargeNote() && (!song.hasUndefinedLongNote() || lnmode == 0);
@@ -158,7 +179,7 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
         }
         try {
             BMSModel model = loadModel(song, lnmode);
-            return model != null ? PrimaryScoringSelection.preview(requested, model, config.getGauge()).effective()
+            return model != null ? PrimaryScoringSelection.preview(requested, model, gauge).effective()
                     : SecondaryScoringRule.BEATORAJA;
         } catch (RuntimeException e) {
             return SecondaryScoringRule.BEATORAJA;

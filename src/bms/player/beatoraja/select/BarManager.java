@@ -28,6 +28,7 @@ import bms.player.beatoraja.ir.IRTableData;
 import bms.player.beatoraja.select.bar.*;
 import bms.player.beatoraja.select.bar.ExecutableBar.RandomFolder;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
+import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.score.ScoreDataCache;
 import bms.player.beatoraja.song.IllegalSongs;
 import bms.player.beatoraja.song.SongData;
@@ -857,13 +858,22 @@ public final class BarManager {
 							ln |= gb.getSongDatas()[j].hasUndefinedLongNote();
 						}
 						CourseDataConstraint[] constraint = gb.getCourseData().getConstraint();
-						gb.setScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 0, constraint));
-						if (stop) return;
-						gb.setMirrorScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 1, constraint));
-						if (stop) return;
-						gb.setRandomScore(main.getPlayDataAccessor().readScoreData(hash, ln, config.getLnmode(), 2, constraint));
+						final SecondaryScoringRule rule = select.getScoreDataCache() instanceof PrimaryScoreDataCache cache
+								? cache.courseRule(gb.getCourseData()) : SecondaryScoringRule.BEATORAJA;
+						final boolean standard = rule == SecondaryScoringRule.BEATORAJA;
+						// ほかの判定方式のコースは LN に固定してプレイする / Courses of another rule are always played as LN
+						final int lnmode = standard ? config.getLnmode() : 0;
+						final ScoreData[] scores = new ScoreData[3];
+						for (int option = 0; option < scores.length; option++) {
+							scores[option] = standard ? main.getPlayDataAccessor().readScoreData(hash, ln, lnmode, option, constraint)
+									: main.getPlayDataAccessor().readRuleCourseBest(rule, hash, option, constraint);
+							if (stop) return;
+						}
+						gb.setScore(scores[0]);
+						gb.setMirrorScore(scores[1]);
+						gb.setRandomScore(scores[2]);
 						for (int i = 0; !stop && i < MusicSelector.REPLAY; i++) {
-							gb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(hash, ln ,config.getLnmode(), i, constraint));						
+							gb.setExistsReplay(i, main.getPlayDataAccessor().existsReplayData(hash, ln, lnmode, i, constraint));						
 						}
 					}
 

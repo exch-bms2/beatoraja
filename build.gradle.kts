@@ -395,6 +395,8 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.play.judge.ScoringEligibilityTest",
     "bms.player.beatoraja.select.PrimaryScoreDataCacheTest",
     "bms.player.beatoraja.select.PrimaryScoringQueryTest",
+    "bms.player.beatoraja.select.Lr2CourseTest",
+    "bms.player.beatoraja.play.judge.LunaticRave2CourseGaugeTest",
     "bms.player.beatoraja.play.ChartScoringPlanTest",
     "bms.player.beatoraja.play.ChartModifierReplayTest",
     "bms.player.beatoraja.play.judge.ReplayScoringSettingsTest",

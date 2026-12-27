@@ -13,6 +13,8 @@ import bms.model.BMSModel;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.*;
+import bms.player.beatoraja.play.BMSPlayerRule;
+import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.play.TargetProperty;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
@@ -83,10 +85,12 @@ public class CourseResult extends AbstractResult {
 		final PlayerConfig config = resource.getPlayerConfig();
 		final ScoreData newscore = getNewScore();
 
-		ranking = getCourseRankingData();
+		// IR のコーススコアは beatoraja の判定方式だけなので、ほかの方式では送信も順位の取得もしない
+		final boolean standard = isStandardRule();
+		ranking = standard ? getCourseRankingData() : new RankingData();
 		rankingOffset = 0;
 		final IRStatus[] ir = main.getIRStatus();
-		if (newscore != null && ir.length > 0 && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
+		if (newscore != null && standard && ir.length > 0 && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY) {
 			state = STATE_IR_PROCESSING;
 			
 			boolean uln = false;
@@ -244,17 +248,36 @@ public class CourseResult extends AbstractResult {
 			random = 1;
 		}
 		final int option = random;
-		oldscore = readPreviousBest(() -> main.getPlayDataAccessor().findScoreData(models,
-				config.getLnmode(), option, resource.getConstraint()));
+		final boolean standard = isStandardRule();
+		final String[] hashes = Arrays.stream(models).map(BMSModel::getSHA256).toArray(String[]::new);
+		oldscore = readPreviousBest(() -> standard
+				? main.getPlayDataAccessor().findScoreData(models, config.getLnmode(), option, resource.getConstraint())
+				: main.getPlayDataAccessor().findRuleCourseBest(SecondaryScoringRule.LR2, hashes, option, resource.getConstraint()));
 
 		getScoreDataProperty().setTargetScore(oldscore.getExscore(), 0, newscore.getNotes());
 		getScoreDataProperty().update(newscore);
 		updateCourseTarget();
 
+		if (!standard) {
+			newscore.setGauge(resource.getGrooveGauge().isTypeChanged() ? -1 : resource.getGrooveGauge().getType());
+			if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY
+					&& !main.getPlayDataAccessor().writeRuleCourseScore(SecondaryScoringRule.LR2, newscore, hashes, option,
+							resource.getConstraint(), resource.getGrooveGauge().getValue(), resource.isUpdateCourseScore())) {
+				noticeScoreNotSaved();
+			}
+			return;
+		}
+
 		if (!main.getPlayDataAccessor().writeScoreData(newscore, models, config.getLnmode(),
 				random, resource.getConstraint(), resource.isUpdateCourseScore())) {
 			noticeScoreNotSaved();
 		}
+	}
+
+	/** コースを beatoraja の判定方式でプレイしたか。違うなら LR2 / Whether the course used beatoraja's rule rather than LR2 */
+	private boolean isStandardRule() {
+		final ScoreData score = getNewScore();
+		return score == null || score.getRule() != BMSPlayerRule.LunaticRave2;
 	}
 
 	private RankingData getCourseRankingData() {
