@@ -1,5 +1,6 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.diagnostics.CrashReport;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -94,13 +95,26 @@ public final class MainLoader {
 				}
 				return;
 			}
+			CrashReport.start(true);
 			configureLogger();
-			IRConnectionManager.getAllAvailableIRConnectionName();
-			GameRunner.play(bmsPath, auto == null ? BMSPlayerMode.PLAY : auto, true, null, null,
+			try {
+				IRConnectionManager.getAllAvailableIRConnectionName();
+				GameRunner.play(bmsPath, auto == null ? BMSPlayerMode.PLAY : auto, true, null, null,
 					bmsPath != null || Arrays.asList(args).contains("--song-updated"), continuedSongUpdate);
+			} catch (RuntimeException | Error error) {
+				CrashReport.failure(error);
+				throw error;
+			}
 		} else {
 			configureLogger();
-			LauncherApplication.open(args);
+			CrashReport.start(false);
+			try {
+				LauncherApplication.open(args);
+				CrashReport.complete();
+			} catch (RuntimeException | Error error) {
+				CrashReport.failure(error);
+				throw error;
+			}
 		}
 	}
 

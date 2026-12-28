@@ -548,6 +548,9 @@
                 <Insets left="10.0" />
             </HBox.margin>
         </Button>
+        <Button onAction="#reportCrash" prefHeight="25.0" text="%CRASH_REPORT">
+            <HBox.margin><Insets left="10.0" /></HBox.margin>
+        </Button>
     </HBox>
     <HBox fx:id="songUpdatePanel" alignment="CENTER_LEFT" managed="false" spacing="10.0" visible="false">
         <VBox.margin>

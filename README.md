@@ -4,6 +4,8 @@ It works on Windows, Mac OS, and Linux.
 
 [外部ツールの導入・更新・復旧（BMSDripper / BMSBrewer）](docs/external-tools-ja.md)
 
+[異常終了の報告方法](docs/crash-report-ja.md) · To report a crash, open the launcher without `-s`, select **Report a crash**, review the text and click **Send to developers**. No account is required. Nothing is uploaded automatically.
+
 # Features
 - 3 types of Long Note mode : Long Notes, Charge Notes, Hell Charge Notes, and Back Spin Scratch like IIDX
 - show note timing duration (like IIDX green number), judge details (fast/slow or +-ms)

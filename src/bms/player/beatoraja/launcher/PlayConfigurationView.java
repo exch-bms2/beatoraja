@@ -1,5 +1,6 @@
 package bms.player.beatoraja.launcher;
 
+import bms.player.beatoraja.diagnostics.CrashReport;
 import bms.player.beatoraja.util.DesktopActions;
 import java.io.File;
 import java.io.IOException;
@@ -1040,11 +1041,18 @@ public class PlayConfigurationView implements Initializable {
 		return true;
 	}
 
+	@FXML
+	private void reportCrash() {
+		CrashReportDialog.show(controlPanel.getScene().getWindow(),
+				ResourceBundle.getBundle("resources.UIResources"), CrashReport.latest());
+	}
+
 	private void closeLauncher() {
 		if (tableEditorStage != null && tableEditorStage.isShowing()) {
 			openTableEditorButton.getScene().getWindow().hide();
 			return;
 		}
+		CrashReport.complete();
 		Platform.exit();
 		System.exit(0);
 	}

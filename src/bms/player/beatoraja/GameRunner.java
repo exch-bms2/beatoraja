@@ -1,5 +1,6 @@
 package bms.player.beatoraja;
 
+import bms.player.beatoraja.diagnostics.CrashReport;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -42,6 +43,7 @@ final class GameRunner {
 		if(config == null) {
 			config = Config.read();
 		}
+		CrashReport.audio(config.getAudioConfig());
 		if(player == null) {
 			player = PlayerConfig.readPlayerConfig(config.getPlayerpath(), config.getPlayername(), config.getControllerBackend());
 		}
@@ -50,6 +52,7 @@ final class GameRunner {
 		try {
 			songdb = new SongDatabaseAccessorProvider().get(config, player.getId());
 		} catch (ClassNotFoundException e) {
+			CrashReport.failure(e);
 			e.printStackTrace();
 			Logger.getGlobal().severe("楽曲データベース初期化中の例外:" + e.getMessage());
 			return;
@@ -67,6 +70,7 @@ final class GameRunner {
 				Logger.getGlobal().severe(message);
 				if (!Boolean.getBoolean(DesktopLauncher.GAME_PROCESS))
 					JOptionPane.showMessageDialog(null, message, "Error", JOptionPane.ERROR_MESSAGE);
+				CrashReport.complete();
 				System.exit(1);
 			}
 
@@ -79,6 +83,7 @@ final class GameRunner {
 		final boolean[] listenerDisposed = { false };
 		try {
 
+			CrashReport.step("graphics startup");
 			Lwjgl3ApplicationConfiguration cfg = createApplicationConfiguration(config);
 			FramePacingDiagnostics frames = FramePacingDiagnostics.createIfEnabled(config.isVsync(), config.getMaxFramePerSecond());
 			try {
@@ -101,6 +106,7 @@ final class GameRunner {
 					}
 
 					public void dispose() {
+						CrashReport.step("game dispose");
 						main.dispose();
 						listenerDisposed[0] = true;
 						DistributionDiagnostics.event("game-dispose-complete");
@@ -108,6 +114,7 @@ final class GameRunner {
 
 					public void create() {
 						main.create();
+						CrashReport.step("game running");
 						DistributionDiagnostics.event("game-create-complete");
 					}
 				}, frames, () -> main.getCurrentState() != null ? main.getCurrentState().type.name() : "STARTUP"), cfg) {
@@ -117,8 +124,10 @@ final class GameRunner {
 				main.disposeInput();
 			}
 			if (!listenerDisposed[0]) main.closeIRConnections();
+			CrashReport.complete();
 			if (forceExit) System.exit(0);
 		} catch (Throwable e) {
+			CrashReport.failure(e);
 			if (!listenerDisposed[0]) main.closeIRConnections();
 			e.printStackTrace();
 			Logger.getGlobal().severe(e.getClass().getName() + " : " + e.getMessage());

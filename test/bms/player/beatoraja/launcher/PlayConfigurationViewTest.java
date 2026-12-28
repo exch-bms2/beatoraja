@@ -26,6 +26,7 @@ import javafx.scene.layout.VBox;
 public final class PlayConfigurationViewTest {
     public static void verify() throws Exception {
         for (Locale locale : new Locale[]{Locale.ROOT, Locale.JAPAN}) {
+            verifyCrashDialog(ResourceBundle.getBundle("resources.UIResources", locale));
             var view = new PlayConfigurationView() {
                 @Override public void initialize(URL location, ResourceBundle resources) {
                     // This fixture only edits play settings, without loading players or checking versions online.
@@ -103,6 +104,35 @@ public final class PlayConfigurationViewTest {
     }
 
     /** Song loading reports inside the window, which stays usable, and unfinished updates go to the game. */
+    private static void verifyCrashDialog(ResourceBundle bundle) {
+        var owner = new javafx.stage.Stage();
+        var preview = new java.util.concurrent.atomic.AtomicReference<String>();
+        boolean implicitExit = javafx.application.Platform.isImplicitExit();
+        javafx.application.Platform.setImplicitExit(false);
+        try {
+            javafx.application.Platform.runLater(() -> {
+                for (var window : List.copyOf(javafx.stage.Window.getWindows())) {
+                    if (window instanceof javafx.stage.Stage dialog
+                            && bundle.getString("CRASH_REPORT").equals(dialog.getTitle())) {
+                        try {
+                            var area = (javafx.scene.control.TextArea) dialog.getScene().lookup(".text-area");
+                            var send = (javafx.scene.control.Button) dialog.getScene().lookup("#sendCrashReport");
+                            if (area != null && area.isEditable() && send != null && !send.isDisabled()
+                                    && send.getText().equals(bundle.getString("CRASH_SEND"))) preview.set(area.getText());
+                        } finally {
+                            dialog.close();
+                        }
+                    }
+                }
+            });
+            CrashReportDialog.show(owner, bundle, "PortAudio initialize\n");
+            if (preview.get() == null || !preview.get().contains("PortAudio initialize"))
+                throw new AssertionError("Missing editable crash preview");
+        } finally {
+            javafx.application.Platform.setImplicitExit(implicitExit);
+        }
+    }
+
     private static void verifySongUpdatePanel(FXMLLoader loader) {
         var panel = (javafx.scene.layout.HBox) loader.getNamespace().get("songUpdatePanel");
         if (panel == null || panel.isVisible() || panel.isManaged()

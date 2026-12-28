@@ -1,5 +1,6 @@
 package bms.player.beatoraja.audio;
 
+import bms.player.beatoraja.diagnostics.CrashReport;
 import java.nio.file.*;
 import java.util.*;
 import java.util.logging.Logger;
@@ -37,7 +38,9 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 
 	public static synchronized DeviceInfo[] getDevices() {
 		if(devices == null) {
+			CrashReport.step("PortAudio initialize");
 			PortAudio.initialize();
+			CrashReport.step("PortAudio enumerate");
 			try {
 				Logger.getGlobal().info("PortAudio initialized : " + PortAudio.getVersionText());
 
@@ -46,6 +49,7 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 					devices[i] = PortAudio.getDeviceInfo(i);
 				}
 				logDevices(devices);
+				CrashReport.step("PortAudio devices ready");
 			} catch (RuntimeException | Error e) {
 				devices = null;
 				try {
@@ -109,7 +113,9 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 			StreamOpenResult openResult = openStreamWithFallback(audioConfig, devices, deviceId, framesPerBuffer, flags);
 			stream = new StreamLifecycle(openResult.stream(), PortAudioDriver::releasePortAudio);
 			buffer = new float[openResult.framesPerBuffer() * channels];
+			CrashReport.step("PortAudio start");
 			stream.start();
+			CrashReport.step("PortAudio running");
 			stream.logInfo(openResult.deviceId());
 			diagnostics = AudioDiagnostics.createIfEnabled("PortAudio", audioConfig, getSampleRate(), channels,
 					openResult.framesPerBuffer());
@@ -133,6 +139,7 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 
 	private static PortAudioAsioDiagnostics.BufferSizes getAsioBufferSizes(int deviceId, DeviceInfo deviceInfo) {
 		if (getHostApiType(deviceInfo) != PortAudio.HOST_API_TYPE_ASIO) return null;
+		CrashReport.step("ASIO buffer query");
 		try {
 			if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")) {
 				Logger.getGlobal().info("PortAudio ASIO buffer sizes unavailable : Windows-only diagnostic");
@@ -478,12 +485,14 @@ public class PortAudioDriver extends AbstractAudioDriver<PCM> implements Runnabl
 		RuntimeException lastError = null;
 		for(int deviceId : getOutputDeviceCandidates(preferredDeviceId, devices)) {
 			DeviceInfo deviceInfo = devices[deviceId];
+			CrashReport.step("PortAudio probe" + CrashReport.asio(deviceInfo.name));
 			int effectiveFrames = adjustAsioBufferSize(deviceId, framesPerBuffer, getAsioBufferSizes(deviceId, deviceInfo));
 			for(int sampleRate : getSampleRateCandidates(audioConfig, deviceInfo)) {
 				setSampleRate(sampleRate);
 				logSelectedDevice(deviceId, deviceInfo);
 				StreamParameters streamParameters = createOutputStreamParameters(deviceId, deviceInfo, effectiveFrames);
 				try {
+					CrashReport.step("PortAudio open rate=" + sampleRate + " buffer=" + effectiveFrames);
 					BlockingStream openedStream = openStream(streamParameters, deviceInfo, effectiveFrames, flags);
 					if(deviceId != preferredDeviceId) {
 						Logger.getGlobal().info("PortAudio fallback output device selected"

@@ -21,3 +21,4 @@ b.bat
 *.cim
 .idea/
 .DS_Store
+/diagnostics/crashes/
