@@ -9,6 +9,7 @@
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.SpinnerValueFactory.DoubleSpinnerValueFactory?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
@@ -130,6 +131,15 @@
 		<VBox.margin>
 			<Insets left="10.0" />
 		</VBox.margin>
+	</CheckBox>
+	<CheckBox fx:id="listUnchangedSongFolders" mnemonicParsing="false"
+		prefHeight="25.0" text="%LIST_UNCHANGED_SONG_FOLDERS">
+		<VBox.margin>
+			<Insets left="10.0" />
+		</VBox.margin>
+		<tooltip>
+			<Tooltip text="%LIST_UNCHANGED_SONG_FOLDERS_TOOLTIP" />
+		</tooltip>
 	</CheckBox>
 	<CheckBox fx:id="scanSongArchives" mnemonicParsing="false"
 		prefHeight="25.0" prefWidth="300.0" text="%SCAN_SONG_ARCHIVES">

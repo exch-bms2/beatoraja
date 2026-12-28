@@ -1,10 +1,8 @@
 package bms.player.beatoraja.song;
 
 import java.io.IOException;
-import java.nio.file.FileSystemLoopException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
@@ -105,6 +103,9 @@ final class SongDatabaseUpdater {
 
 			try {
 				task.phase(SongUpdateTask.Phase.SCANNING);
+				final RegisteredRows rows = RegisteredRows.load(conn, task.path() == null ? null : rowPrefix(paths.get(0)));
+				session.rows = rows;
+				final SongScanner scanner = new SongScanner(task, bmsroot, scanSongArchives, rows);
 				final List<SongFolder> folders = new ArrayList<>();
 				int total = 0;
 				for (Path p : paths) {
@@ -112,9 +113,9 @@ final class SongDatabaseUpdater {
 						if (scanSongArchives && songArchiveExtractMode == SongArchiveExtractMode.SONG_DIRECTORY) {
 							migrateSongArchives(p, session);
 						}
-						SongFolder folder = scan(p);
+						SongFolder folder = scanner.scan(p);
 						if (task.path() == null) {
-							folder.updateFolder = !isRegisteredRoot(folder, session);
+							folder.registeredRoot(session, rows);
 						}
 						total += folder.countCharts();
 						folders.add(folder);
@@ -130,6 +131,7 @@ final class SongDatabaseUpdater {
 					// 処理済みのツリーは手放す。 / Let go of processed trees.
 					folders.set(i, null).process(session);
 				}
+				session.finishDecoding();
 				if (task.path() != null && !folders.isEmpty()) {
 					addMissingParents(paths.get(0), session);
 				}
@@ -188,16 +190,10 @@ final class SongDatabaseUpdater {
 		return " AND substr(path, 1, length(?)) <> ?".repeat(prefixes.size());
 	}
 
-	/** 全更新で、変更のないルート直下の譜面を毎回解析し直さないための確認。 / Avoids decoding charts directly in an unchanged root on every update. */
-	private boolean isRegisteredRoot(SongFolder folder, SongUpdateSession session) {
-		try {
-			return session.queryFolders("SELECT date, adddate, parent FROM folder WHERE path = ?",
-					SongPaths.storedFolder(folder.path)).stream().anyMatch(record -> record.getDate() == folder.getLastModifiedTime()
-							&& session.isCurrent(record.getAdddate())
-							&& SongPaths.parentCrc(folder.path, bmsroot).equals(record.getParent()));
-		} catch (SQLException e) {
-			return false;
-		}
+	/** 1フォルダだけの更新で読む行の範囲。 / The rows an update of one folder needs. */
+	private static String rowPrefix(Path path) {
+		final Path archive = SongArchives.archivePath(path);
+		return archive != null ? SongPaths.storedPath(archive) + "!" : SongPaths.storedFolder(path);
 	}
 
 	/**
@@ -223,104 +219,6 @@ final class SongDatabaseUpdater {
 				session.addFolder(folder);
 			}
 		}
-	}
-
-	/** フォルダか、アーカイブ内を指すパスを探索する。 / Scans a folder, or the archive a virtual path points into. */
-	private SongFolder scan(Path start) throws IOException {
-		final Path archive = scanSongArchives ? SongArchives.archivePath(start) : null;
-		if (archive == null || !Files.isRegularFile(archive)) {
-			return scanDirectory(start);
-		}
-		final SongFolder folder = scanArchive(archive, Files.getLastModifiedTime(archive).toMillis() / 1000);
-		if (!folder.containsChartFiles()) {
-			throw new IOException("楽曲アーカイブに譜面がありません : " + archive);
-		}
-		task.addFound(folder.bmsfiles.size());
-		return folder;
-	}
-
-	private SongFolder scanArchive(Path file, long lastModifiedTime) throws IOException {
-		SongArchives.ArchiveContents contents = SongArchives.readContents(file);
-		SongFolder archive = createArchiveFolder(file, bmsroot, lastModifiedTime, contents.rootDirectory());
-		archive.addArchiveFiles(file, contents);
-		return archive;
-	}
-
-	private SongFolder scanDirectory(Path start) throws IOException {
-		Map<Path, SongFolder> folders = new LinkedHashMap<>();
-		Files.walkFileTree(start, SongPaths.FOLLOW_LINKS, Integer.MAX_VALUE, new SimpleFileVisitor<Path>() {
-			@Override
-			public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
-				task.checkCancelled();
-				if (!dir.equals(start) && SongPaths.isHidden(dir)) {
-					return FileVisitResult.SKIP_SUBTREE;
-				}
-				if (SongArchives.isArchiveStorageDirectory(dir)) {
-					return FileVisitResult.SKIP_SUBTREE;
-				}
-				SongFolder folder = new SongFolder(dir, bmsroot, attrs.lastModifiedTime().toMillis() / 1000);
-				folders.put(dir, folder);
-
-				Path parent = dir.getParent();
-				SongFolder parentFolder = parent != null ? folders.get(parent) : null;
-				if (parentFolder != null) {
-					parentFolder.dirs.add(folder);
-				}
-				return FileVisitResult.CONTINUE;
-			}
-
-			@Override
-			public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-				if (SongPaths.isHidden(file)) {
-					return FileVisitResult.CONTINUE;
-				}
-				SongFolder parent = folders.get(file.getParent());
-				if (parent != null) {
-					final int charts = parent.bmsfiles.size();
-					if (scanSongArchives && SongArchives.isSupportedArchive(file)) {
-						try {
-							SongFolder archive = scanArchive(file, attrs.lastModifiedTime().toMillis() / 1000);
-							if (archive.containsChartFiles()) {
-								parent.dirs.add(archive);
-								task.addFound(archive.bmsfiles.size());
-							}
-						} catch (IOException e) {
-							Logger.getGlobal().warning("楽曲アーカイブ読み込み失敗:" + file + " : " + e.getMessage());
-						}
-					} else {
-						parent.addFile(file, attrs.lastModifiedTime().toMillis() / 1000);
-					}
-					task.addFound(parent.bmsfiles.size() - charts);
-				}
-				return FileVisitResult.CONTINUE;
-			}
-
-			@Override
-			public FileVisitResult visitFileFailed(Path file, IOException e) {
-				Logger.getGlobal().warning("楽曲ファイル探索中の例外:" + file + " : " + e);
-				final SongFolder parent = folders.get(file.getParent());
-				if (parent != null && !(e instanceof NoSuchFileException) && !(e instanceof FileSystemLoopException)) {
-					parent.unreadable.add(SongPaths.storedPath(file));
-					parent.unreadable.add(SongPaths.storedFolder(file));
-				}
-				return FileVisitResult.CONTINUE;
-			}
-
-			@Override
-			public FileVisitResult postVisitDirectory(Path dir, IOException e) {
-				if (e != null) {
-					Logger.getGlobal().warning("楽曲フォルダ探索中の例外:" + dir + " : " + e);
-					folders.get(dir).partlyListed = true;
-				}
-				return FileVisitResult.CONTINUE;
-			}
-		});
-
-		SongFolder rootFolder = folders.get(start);
-		if (rootFolder == null) {
-			throw new IOException("楽曲フォルダを読み込めません : " + start);
-		}
-		return rootFolder;
 	}
 
 	private void migrateSongArchives(Path start, SongUpdateSession session) throws IOException {
@@ -383,10 +281,5 @@ final class SongDatabaseUpdater {
 
 	private String escapeLike(String value) {
 		return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-	}
-
-	private SongFolder createArchiveFolder(Path archive, String[] bmsroot, long lastModifiedTime, String rootDirectory) {
-		return new SongFolder(SongArchives.virtualRoot(archive, rootDirectory), bmsroot, lastModifiedTime,
-				archive.getFileName().toString());
 	}
 }

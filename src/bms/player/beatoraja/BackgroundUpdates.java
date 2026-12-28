@@ -134,7 +134,8 @@ final class BackgroundUpdates {
 	}
 
 	private void requestSongUpdate(String path, long rebuildTime) {
-		songUpdates.request(new SongUpdateTask(path, config.getBmsroot(), rebuildTime, () -> songWritesHeld),
+		songUpdates.request(new SongUpdateTask(path, config.getBmsroot(), rebuildTime, () -> songWritesHeld,
+				config.isListUnchangedSongFolders()),
 				task -> songdb.updateSongDatas(task, infodb));
 	}
 

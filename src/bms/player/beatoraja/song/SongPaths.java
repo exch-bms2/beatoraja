@@ -58,6 +58,12 @@ final class SongPaths {
 		return separator < 0 || separator == path.length() - 1;
 	}
 
+	/** prefix で始まるどの文字列よりも後になる、最初の文字列。索引を使う範囲検索の終わり。 / The first string after every string starting with prefix; the end of an indexed range. */
+	static String afterPrefix(String prefix) {
+		final int last = prefix.length() - 1;
+		return prefix.substring(0, last) + (char) (prefix.charAt(last) + 1);
+	}
+
 	static boolean isHidden(Path path) {
 		Path name = path.getFileName();
 		return name != null && name.toString().startsWith(".");

@@ -891,7 +891,8 @@ public class PlayConfigurationView implements Initializable {
 		final String playername = players.getValue();
 		final String infopath = config.isUseSongInfo() ? config.getSonginfopath() : null;
 		songUpdates.request(new SongUpdateTask(updatepath, config.getBmsroot(),
-				updateAll ? SongUpdateTask.newRebuildTime() : SongUpdateTask.DIFFERENTIAL, () -> false), task -> {
+				updateAll ? SongUpdateTask.newRebuildTime() : SongUpdateTask.DIFFERENTIAL, () -> false,
+				config.isListUnchangedSongFolders()), task -> {
 			SongDatabaseAccessor songdb = songDatabaseAccessorResolver.get(config, playername);
 			SongInformationAccessor infodb = infopath != null ? new SongInformationAccessor(infopath) : null;
 			Logger.getGlobal().info("song.db更新開始");

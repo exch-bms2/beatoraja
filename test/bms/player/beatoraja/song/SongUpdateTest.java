@@ -34,6 +34,9 @@ public final class SongUpdateTest {
 			verifyMissingRoot(Files.createDirectory(root.resolve("missing")));
 			verifySingleArchive(Files.createDirectory(root.resolve("archive")));
 			verifyDownloadedFolder(Files.createDirectory(root.resolve("download")));
+			verifyUnchangedFolders(Files.createDirectory(root.resolve("unchanged")));
+			verifyChangesInRememberedFolders(Files.createDirectory(root.resolve("changes")));
+			verifyDecoding();
 			verifyTopLevelCrc();
 			verifyQueue();
 		} finally {
@@ -272,6 +275,156 @@ public final class SongUpdateTest {
 		}
 		update(db, null, false, songs.toString());
 		check(count(dir, "folder") == 5 && query(dir, "SELECT COUNT(*) FROM folder WHERE date < 0") == 0, "the next update dates them");
+	}
+
+	/** Folders are remembered by their modification time; a chart added without changing it shows who lists the folder. */
+	private static void verifyUnchangedFolders(Path dir) throws Exception {
+		Path songs = Files.createDirectory(dir.resolve("songs"));
+		Path folder = writeSong(songs, "a", 1).getParent();
+		var db = database(dir, songs);
+		String root = songs.toString();
+		update(db, null, false, root);
+		check(remembered(dir) == 0, "folders changed just now are listed again");
+		age(songs);
+		update(db, null, false, root);
+		check(remembered(dir) == 2, "songs and a are remembered");
+
+		addSilently(folder, "hidden1");
+		update(db, null, false, root);
+		check(count(dir, "song") == 1, "an unchanged folder is not listed");
+		check(db.updateSongDatas(new SongUpdateTask(null, roots(songs), SongUpdateTask.DIFFERENTIAL, WRITABLE, true), null)
+				&& count(dir, "song") == 2, "unless every folder is to be listed");
+		addSilently(folder, "hidden2");
+		update(db, folder.toString(), false, root);
+		check(count(dir, "song") == 3, "or it is updated alone");
+		addSilently(folder, "hidden3");
+		update(db, null, true, root);
+		check(count(dir, "song") == 4, "or the database is rebuilt");
+
+		// An older version rewrites the row without the new column.
+		age(songs);
+		update(db, null, false, root);
+		execute(dir, "UPDATE folder SET listed = NULL");
+		addSilently(folder, "hidden4");
+		update(db, null, false, root);
+		check(count(dir, "song") == 5 && remembered(dir) == 2, "a folder without the stamp is listed and remembered again");
+	}
+
+	/** Every kind of change is found below folders that are themselves unchanged. */
+	private static void verifyChangesInRememberedFolders(Path dir) throws Exception {
+		Path songs = Files.createDirectory(dir.resolve("songs"));
+		Path pack = Files.createDirectory(songs.resolve("pack"));
+		Path chart = writeSong(pack, "a", 1), archive = pack.resolve("b.zip"), empty = pack.resolve("empty.zip");
+		writeArchive(archive, "b");
+		writeArchive(empty);
+		var db = new SQLiteSongDatabaseAccessor(dir.resolve("songdata.db").toString(), roots(songs), null, true);
+		String root = songs.toString();
+		Runnable refresh = () -> {
+			try {
+				age(songs);
+				update(db, null, false, root);
+				age(songs);
+				update(db, null, false, root);
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		};
+		refresh.run();
+		check(count(dir, "song") == 2 && query(dir, "SELECT listed IS NULL FROM folder WHERE title = 'pack'") == 1,
+				"an archive without charts is not registered, so its folder is always listed");
+		Files.delete(empty);
+		refresh.run();
+		check(remembered(dir) == 4, "songs, pack, a and b.zip are remembered");
+
+		writeSong(pack.resolve("a"), "below", 2);
+		writeSong(pack, "c", 3);
+		refresh.run();
+		check(count(dir, "song") == 3, "a folder added two levels down, but nothing below a folder with charts");
+
+		Files.writeString(chart, "#TITLE not a chart\n");
+		refresh.run();
+		check(count(dir, "song") == 3, "a chart that cannot be decoded keeps its row");
+		Files.writeString(chart, "#PLAYER 1\n#TITLE nothing to play\n#BPM 120\n");
+		refresh.run();
+		check(count(dir, "song") == 2, "a chart overwritten with nothing to play is removed");
+		Files.writeString(chart, "#PLAYER 1\n#TITLE fixed\n#BPM 120\n#TOTAL 100\n#WAV01 a.wav\n#00111:01\n");
+		refresh.run();
+		check(query(dir, "SELECT COUNT(*) FROM song WHERE title = 'fixed'") == 1, "and found again when it is fixed in place");
+
+		writeArchive(archive, "b", "b2");
+		refresh.run();
+		check(count(dir, "song") == 4, "an archive overwritten in place is read again");
+		writeArchive(archive);
+		refresh.run();
+		check(count(dir, "song") == 2 && query(dir, "SELECT COUNT(*) FROM folder WHERE title = 'b.zip'") == 0, "and removed without charts");
+		writeArchive(archive, "b3");
+		refresh.run();
+		check(count(dir, "song") == 3, "and found again");
+
+		var plain = new SQLiteSongDatabaseAccessor(dir.resolve("songdata.db").toString(), roots(songs), null, false);
+		update(plain, null, false, root);
+		check(count(dir, "song") == 2, "archives go when they are not to be read");
+		update(plain, null, false, root);
+		update(db, null, false, root);
+		check(count(dir, "song") == 3, "and return although no folder changed");
+	}
+
+	/** Charts are decoded in parallel, or one at a time during play, and registered in the order deferred. */
+	private static void verifyDecoding() throws Exception {
+		AtomicBoolean playing = new AtomicBoolean();
+		var task = new SongUpdateTask(null, new String[] { "root" }, SongUpdateTask.DIFFERENTIAL, playing::get);
+		try (var session = new SongUpdateSession(task, null, null, null, List.of())) {
+			for (boolean held : new boolean[] { false, true }) {
+				playing.set(held);
+				var running = new java.util.concurrent.atomic.AtomicInteger();
+				var most = new java.util.concurrent.atomic.AtomicInteger();
+				List<Integer> order = new ArrayList<>(), expected = new ArrayList<>();
+				for (int i = 0; i < 300; i++) {
+					final int number = i;
+					expected.add(number);
+					var decoded = session.decode(() -> {
+						most.accumulateAndGet(running.incrementAndGet(), Math::max);
+						try {
+							Thread.sleep(number % 7 == 0 ? 3 : 1);
+						} catch (InterruptedException e) {
+							throw new IllegalStateException(e);
+						}
+						running.decrementAndGet();
+						return number;
+					});
+					session.defer(List.of(decoded), () -> order.add(session.await(decoded)));
+				}
+				check(!order.isEmpty(), "charts are registered while others are decoded");
+				session.finishDecoding();
+				check(order.equals(expected), "in order");
+				check(held ? most.get() == 1 : most.get() > 1 || Runtime.getRuntime().availableProcessors() <= 2,
+						"decoded at once: " + most + ", during play: " + held);
+			}
+		}
+	}
+
+	private static void addSilently(Path folder, String name) throws Exception {
+		var time = Files.getLastModifiedTime(folder);
+		Files.writeString(folder.resolve(name + ".bms"), "#PLAYER 1\n#TITLE " + name + "\n#BPM 120\n#TOTAL 100\n#WAV01 a.wav\n#00111:01\n");
+		Files.setLastModifiedTime(folder, time);
+	}
+
+	private static long agedTime = 1_000_000_000_000L;
+
+	/** Gives everything changed lately a different time long ago, as if the update ran much later. */
+	private static void age(Path songs) throws Exception {
+		final long recent = System.currentTimeMillis() - 1_000_000;
+		try (var files = Files.walk(songs)) {
+			for (Path file : files.sorted(Collections.reverseOrder()).toList()) {
+				if (Files.getLastModifiedTime(file).toMillis() > recent) {
+					Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(agedTime += 2000));
+				}
+			}
+		}
+	}
+
+	private static int remembered(Path dir) throws Exception {
+		return query(dir, "SELECT COUNT(*) FROM folder WHERE listed IS NOT NULL");
 	}
 
 	private static void verifyTopLevelCrc() {

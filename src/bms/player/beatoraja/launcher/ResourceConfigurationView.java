@@ -42,6 +42,8 @@ public class ResourceConfigurationView implements Initializable {
 	@FXML
 	private CheckBox updatesong;
 	@FXML
+	private CheckBox listUnchangedSongFolders;
+	@FXML
 	private CheckBox scanSongArchives;
 	@FXML
 	private ComboBox<Config.SongArchiveExtractMode> songArchiveExtractMode;
@@ -90,6 +92,7 @@ public class ResourceConfigurationView implements Initializable {
     	this.config = config;
 		bmsroot.getItems().setAll(config.getBmsroot());
 		updatesong.setSelected(config.isUpdatesong());
+		listUnchangedSongFolders.setSelected(config.isListUnchangedSongFolders());
 		scanSongArchives.setSelected(config.isScanSongArchives());
 		songArchiveExtractMode.setValue(config.getSongArchiveExtractMode());
 		TableInfo.populateList(tableurl.getItems(), config.getTableURL());
@@ -98,6 +101,7 @@ public class ResourceConfigurationView implements Initializable {
 	public void commit() {
 		config.setBmsroot(bmsroot.getItems().toArray(new String[0]));
 		config.setUpdatesong(updatesong.isSelected());
+		config.setListUnchangedSongFolders(listUnchangedSongFolders.isSelected());
 		config.setScanSongArchives(scanSongArchives.isSelected());
 		config.setSongArchiveExtractMode(songArchiveExtractMode.getValue());
 		config.setTableURL(TableInfo.toUrlArray(tableurl.getItems()));

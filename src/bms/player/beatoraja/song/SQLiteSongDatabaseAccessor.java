@@ -75,7 +75,10 @@ public class SQLiteSongDatabaseAccessor extends SQLiteDatabaseAccessor implement
 				new Column("type", "INTEGER"),
 				new Column("date", "INTEGER"),
 				new Column("adddate", "INTEGER"),
-				new Column("max", "INTEGER")
+				new Column("max", "INTEGER"),
+				// SongScanner が中を調べ終えた時の印。古い版が行を書き直すと NULL に戻る。
+				// Set by SongScanner after a complete listing; older versions reset it to NULL when they rewrite the row.
+				new Column("listed", "INTEGER")
 				),
 				new Table("song",
 						new Column("md5", "TEXT", 1, 0),

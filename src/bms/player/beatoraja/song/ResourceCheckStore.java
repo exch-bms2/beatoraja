@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Logger;
 
@@ -206,28 +207,39 @@ final class ResourceCheckStore {
 		}
 	}
 
+	/**
+	 * 同時に読む譜面ファイルの数。解析は並列に行うが、ハードディスクでは多くを同時に読むほど遅くなる。
+	 *
+	 * Chart files read at the same time. Decoding runs on more threads, but reading many files at once is slow on hard disks.
+	 */
+	private static final Semaphore READS = new Semaphore(4);
+
 	static BMSModel decodeChart(Path path, String pathname) {
 		try {
-			if (pathname.toLowerCase(Locale.ROOT).endsWith(".bmson")) {
-				SongResource resource = SongResources.fromPath(path);
-				ChartSource source = new ChartSource() {
-					@Override
-					public String location() {
-						return resource.displayPath();
-					}
+			final SongResource resource = SongResources.fromPath(path);
+			final ChartInformation chart = new ChartInformation(new ChartSource() {
+				@Override
+				public String location() {
+					return resource.displayPath();
+				}
 
-					@Override
-					public java.io.InputStream openStream() throws IOException {
-						return resource.openStream();
+				@Override
+				public java.io.InputStream openStream() throws IOException {
+					READS.acquireUninterruptibly();
+					try (java.io.InputStream stream = resource.openStream()) {
+						return new java.io.ByteArrayInputStream(stream.readAllBytes());
+					} finally {
+						READS.release();
 					}
-				};
-				return new BMSONDecoder(BMSModel.LNTYPE_LONGNOTE)
-						.decode(new ChartInformation(source, BMSModel.LNTYPE_LONGNOTE, null));
+				}
+			}, BMSModel.LNTYPE_LONGNOTE, null);
+			if (pathname.toLowerCase(Locale.ROOT).endsWith(".bmson")) {
+				return new BMSONDecoder(BMSModel.LNTYPE_LONGNOTE).decode(chart);
 			}
 			if (SongArchives.isVirtualPath(path)) {
 				return new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(SongArchives.readEntry(path), false, null);
 			}
-			return new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(path);
+			return new BMSDecoder(BMSModel.LNTYPE_LONGNOTE).decode(chart);
 		} catch (Exception | LinkageError e) {
 			Logger.getGlobal().severe("Error while decoding chart at path: " + pathname + e.getMessage());
 			return null;

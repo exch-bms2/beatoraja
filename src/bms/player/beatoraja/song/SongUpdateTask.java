@@ -53,6 +53,7 @@ public final class SongUpdateTask {
 	private final String[] bmsroot;
 	private final long rebuildTime;
 	private final BooleanSupplier writeHeld;
+	private final boolean listsUnchangedFolders;
 
 	private volatile boolean cancelled;
 	private volatile Phase phase = Phase.QUEUED;
@@ -71,10 +72,20 @@ public final class SongUpdateTask {
 	 * @param writeHeld   true の間はデータベースに書き込まない(プレイ中など) / no database writes while true, e.g. during play
 	 */
 	public SongUpdateTask(String path, String[] bmsroot, long rebuildTime, BooleanSupplier writeHeld) {
+		this(path, bmsroot, rebuildTime, writeHeld, false);
+	}
+
+	/**
+	 * @param listsUnchangedFolders 差分更新でも、更新日時の変わっていないフォルダの中まで調べる。日時が正しく変わらないドライブ用
+	 *                              / list folders whose modification time did not change too, for drives that do not keep it
+	 */
+	public SongUpdateTask(String path, String[] bmsroot, long rebuildTime, BooleanSupplier writeHeld,
+			boolean listsUnchangedFolders) {
 		this.path = path;
 		this.bmsroot = bmsroot != null ? bmsroot.clone() : new String[0];
 		this.rebuildTime = rebuildTime;
 		this.writeHeld = Objects.requireNonNull(writeHeld);
+		this.listsUnchangedFolders = listsUnchangedFolders;
 	}
 
 	/** 今から始める全更新の {@code rebuildTime}。 / {@code rebuildTime} for a rebuild starting now. */
@@ -96,6 +107,10 @@ public final class SongUpdateTask {
 
 	public long rebuildTime() {
 		return rebuildTime;
+	}
+
+	boolean listsUnchangedFolders() {
+		return listsUnchangedFolders;
 	}
 
 	public Progress progress() {

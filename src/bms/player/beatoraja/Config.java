@@ -301,6 +301,14 @@ public class Config implements Validatable {
 	private boolean updatesong = false;
 
 	/**
+	 * 差分の楽曲更新で、更新日時の変わっていないフォルダの中もすべて調べる。日時が正しく変わらないドライブ用。
+	 *
+	 * Whether differential song updates also list folders whose modification time did not change, for drives that do
+	 * not keep it.
+	 */
+	private boolean listUnchangedSongFolders = false;
+
+	/**
 	 * Shows a message on the decide screen when key sound files of the chart are
 	 * missing.
 	 */
@@ -636,6 +644,14 @@ public class Config implements Validatable {
 
 	public void setUpdatesong(boolean updatesong) {
 		this.updatesong = updatesong;
+	}
+
+	public boolean isListUnchangedSongFolders() {
+		return listUnchangedSongFolders;
+	}
+
+	public void setListUnchangedSongFolders(boolean listUnchangedSongFolders) {
+		this.listUnchangedSongFolders = listUnchangedSongFolders;
 	}
 
 	public boolean isScanSongArchives() {

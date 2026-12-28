@@ -5,11 +5,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.*;
-import java.util.concurrent.ForkJoinPool;
-import java.util.concurrent.ForkJoinWorkerThread;
-import java.util.function.Function;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
@@ -31,6 +34,8 @@ final class SongUpdateSession implements AutoCloseable {
 	/** 書き込み保留中に溜める件数の上限。達したら解析も止めて待つ。 / Writes kept in memory while held; decoding stops beyond this. */
 	private static final int HELD_LIMIT = 10000;
 	private static final int BUSY_RETRIES = 10;
+	/** 解析待ちにする譜面とフォルダの数。書き込みの間も解析が止まらないだけ先に進める。 / Charts and folders decoded ahead: enough to keep decoding while a batch is written. */
+	private static final int DECODE_AHEAD = 256;
 
 	private static final ResultSetHandler<List<SongData>> SONGS = new BeanListHandler<SongData>(SongData.class);
 	private static final ResultSetHandler<List<FolderData>> FOLDERS = new BeanListHandler<FolderData>(FolderData.class);
@@ -46,7 +51,13 @@ final class SongUpdateSession implements AutoCloseable {
 	final Connection conn;
 	final QueryRunner reader = new QueryRunner();
 	private final ArrayDeque<Write> writes = new ArrayDeque<>();
-	private ForkJoinPool decoders;
+	private ExecutorService decoders;
+	private final Object heldDecoding = new Object();
+	private volatile boolean closed;
+	private final ArrayDeque<Deferred> deferred = new ArrayDeque<>();
+	private int deferredSize;
+	/** 更新を始めた時の行 / the rows when the update began */
+	RegisteredRows rows;
 	/** 処理したフォルダ / folders already processed */
 	final Set<Path> processed = new HashSet<>();
 	/** 確認できなかったフォルダ。全更新でも下の行を消さない。 / Folders that could not be checked; a rebuild keeps their rows. */
@@ -80,29 +91,90 @@ final class SongUpdateSession implements AutoCloseable {
 		return !task.isRebuild() || adddate == (int) updatetime;
 	}
 
-	/** 譜面を並列に解析する。プレイ中はこのスレッドだけで行う。 / Decodes in parallel, or on this thread alone during play. */
-	<T, R> List<R> mapCharts(List<T> charts, Function<T, R> decoder) {
-		final Function<T, R> cancellable = chart -> task.isCancelled() ? null : decoder.apply(chart);
-		final List<R> results;
-		if (charts.size() <= 1 || task.isWriteHeld()) {
-			results = new ArrayList<>(charts.size());
-			for (T chart : charts) {
-				results.add(cancellable.apply(chart));
+	/** 譜面の解析の終わりを待って行う処理 / a step that waits for charts to be decoded */
+	private record Deferred(List<? extends Future<?>> decoding, Runnable step) {
+		boolean ready() {
+			return decoding.stream().allMatch(Future::isDone);
+		}
+
+		int size() {
+			return decoding.size() + 1;
+		}
+	}
+
+	/**
+	 * 譜面の解析を始める。フォルダをまたいで並列に行う。プレイ中は、始まっていた分が終わりしだい1つずつにする。
+	 *
+	 * Starts decoding a chart, in parallel across folders. During play charts are decoded one at a time, once those
+	 * already begun are finished.
+	 */
+	<R> Future<R> decode(Supplier<R> decoder) {
+		if (decoders == null) {
+			final AtomicInteger number = new AtomicInteger();
+			decoders = Executors.newFixedThreadPool(Math.max(1, Runtime.getRuntime().availableProcessors() - 1), job -> {
+				final Thread thread = new Thread(job, "song-update-" + number.getAndIncrement());
+				thread.setDaemon(true);
+				thread.setPriority(Thread.MIN_PRIORITY);
+				return thread;
+			});
+		}
+		return decoders.submit(() -> {
+			if (isEnded()) {
+				return null;
 			}
-		} else {
-			if (decoders == null) {
-				decoders = new ForkJoinPool(Math.max(1, Runtime.getRuntime().availableProcessors() - 1), pool -> {
-					ForkJoinWorkerThread thread = ForkJoinPool.defaultForkJoinWorkerThreadFactory.newThread(pool);
-					thread.setName("song-update-" + thread.getPoolIndex());
-					thread.setPriority(Thread.MIN_PRIORITY);
-					return thread;
-				}, null, false);
+			if (task.isWriteHeld()) {
+				synchronized (heldDecoding) {
+					return isEnded() ? null : decoder.get();
+				}
 			}
-			results = decoders.submit(() -> charts.parallelStream().map(cancellable).collect(Collectors.toList())).join();
+			return decoder.get();
+		});
+	}
+
+	private boolean isEnded() {
+		return closed || task.isCancelled();
+	}
+
+	<R> R await(Future<R> future) {
+		final R result;
+		try {
+			result = future.get();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			task.cancel();
+			throw new CancellationException("song update interrupted");
+		} catch (ExecutionException e) {
+			if (e.getCause() instanceof Error error) {
+				throw error;
+			}
+			throw e.getCause() instanceof RuntimeException exception ? exception : new IllegalStateException(e.getCause());
 		}
 		// 中断時の結果は欠けているので使わない。 / Results are incomplete once cancelled.
 		task.checkCancelled();
-		return results;
+		return result;
+	}
+
+	/** decoding が終わった後に行う処理を予約する。予約した順に、更新スレッドで行う。 / Runs a step after decoding, on the updating thread and in the order deferred. */
+	void defer(List<? extends Future<?>> decoding, Runnable step) {
+		final Deferred added = new Deferred(decoding, step);
+		deferred.add(added);
+		deferredSize += added.size();
+		while (!deferred.isEmpty() && (deferredSize > DECODE_AHEAD || deferred.peek().ready())) {
+			finishFirst();
+		}
+	}
+
+	/** 予約した処理をすべて行う。 / Runs every deferred step. */
+	void finishDecoding() {
+		while (!deferred.isEmpty()) {
+			finishFirst();
+		}
+	}
+
+	private void finishFirst() {
+		final Deferred first = deferred.poll();
+		deferredSize -= first.size();
+		first.step.run();
 	}
 
 	SongInformation createInformation(BMSModel model) {
@@ -246,8 +318,11 @@ final class SongUpdateSession implements AutoCloseable {
 
 	@Override
 	public void close() {
+		closed = true;
 		if (decoders != null) {
-			decoders.shutdownNow();
+			// 割り込むと読み込み中の譜面が失敗として記録される。待っている分は closed を見てすぐ終わる。
+			// Interrupting would log charts being read as failures; waiting ones see closed and end at once.
+			decoders.shutdown();
 		}
 	}
 
@@ -275,9 +350,7 @@ final class SongUpdateSession implements AutoCloseable {
 
 		/** path が prefix で始まる行を消す。LIKE と違い、_ や % や大文字小文字で別のフォルダを巻き込まず、索引も使える。 / Exact, indexed prefix match, unlike LIKE. */
 		void deletePrefix(String table, String prefix) throws SQLException {
-			final int last = prefix.length() - 1;
-			update("DELETE FROM " + table + " WHERE path >= ? AND path < ?", prefix,
-					prefix.substring(0, last) + (char) (prefix.charAt(last) + 1));
+			update("DELETE FROM " + table + " WHERE path >= ? AND path < ?", prefix, SongPaths.afterPrefix(prefix));
 		}
 
 		void insertFolder(Object[] row) throws SQLException {

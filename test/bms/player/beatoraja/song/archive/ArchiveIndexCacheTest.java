@@ -152,7 +152,7 @@ public final class ArchiveIndexCacheTest {
         before = SongArchives.indexReadCount();
         db.updateSongDatas(null, roots, false, null);
         reads = SongArchives.indexReadCount() - before;
-        check(reads == 1, "Unchanged archive is only scanned: " + reads);
+        check(reads == 0, "Unchanged archive is not read: " + reads);
 
         // A replaced archive must not be checked against the old index.
         for (int i = 1; i <= SOUNDS; i++) entries.put("set/se/" + i + ".ogg", bytes("x"));
