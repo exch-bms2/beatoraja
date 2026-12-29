@@ -1,6 +1,7 @@
 package bms.player.beatoraja.audio;
 
 import java.nio.ByteBuffer;
+import java.nio.ShortBuffer;
 
 /**
  * PortAudioDriver / GdxAudioDeviceDriver 共通のソフトウェアミキサー。
@@ -249,12 +250,132 @@ final class AudioMixer {
 	}
 
 	/**
-	 * 1入力をバスバッファに足し込む。音源形式の判定はバッファ単位で1回だけ行う。
+	 * 1入力をバスバッファに足し込む。等速(ピッチ1)なら音源形式ごとの専用ループで、それ以外はサンプル位置を計算しながら足し込む。
+	 * どちらも結果はビット単位で同じ。
+	 *
+	 * Adds one input to a bus buffer. At normal speed a loop specialized for the sample format is used, otherwise the
+	 * source position is computed for every frame. Both give bit-identical results.
 	 */
 	private void mixInput(Input input, float[] dst, int length, float globalPitch) {
+		final float step = globalPitch * input.pitch;
+		// 端数が残っている間は丸めが変わり得るので、専用ループは使わない。 / A leftover fraction could round differently, so it stays on the general path.
+		if (step == 1f && input.posf == 0f) {
+			mixUnpitched(input, dst, length);
+		} else {
+			mixPitched(input, dst, length, step);
+		}
+	}
+
+	/**
+	 * 等速の足し込み。音源の終わりまでの連続した区間ごとに、形式別のループへ渡す。
+	 */
+	private void mixUnpitched(Input input, float[] dst, int length) {
 		final PCM pcm = input.pcm;
 		final int srcChannels = pcm.channels;
-		final float step = globalPitch * input.pitch;
+		final float volume = input.volume;
+		int pos = input.pos;
+		int i = 0;
+		while (i < length && pos != -1) {
+			// 残りが1フレームに満たなくても、mixPitched と同じく1フレームは読む。 / At least one frame is read, as in mixPitched.
+			final int frames = Math.min((length - i) / channels, Math.max(1, (pcm.len - pos) / srcChannels));
+			final int src = pos + pcm.start;
+			if (pcm instanceof FloatPCM floatPCM) {
+				addFloat(floatPCM.sample, src, srcChannels, dst, i, channels, frames, volume);
+			} else if (pcm instanceof ShortDirectPCM shortPCM) {
+				addShortBuffer(shortPCM.shorts, src, srcChannels, dst, i, channels, frames, volume);
+			} else if (pcm instanceof ShortPCM shortPCM) {
+				addShort(shortPCM.sample, src, srcChannels, dst, i, channels, frames, volume);
+			} else if (pcm instanceof BytePCM bytePCM) {
+				addByte(bytePCM.sample, src, srcChannels, dst, i, channels, frames, volume);
+			}
+			i += frames * channels;
+			pos += frames * srcChannels;
+			if (pos + srcChannels - 1 >= pcm.len) {
+				pos = input.loop ? 0 : -1;
+			}
+		}
+		input.pos = pos;
+	}
+
+	// 形式別のループ。JIT がベクトル化できるように、形式とチャンネル数の判定をループの外に置いている。
+	// Per-format loops, with the format and channel checks outside so that the JIT can vectorize them.
+
+	private static void addFloat(float[] sample, int src, int srcChannels, float[] dst, int offset, int channels, int frames,
+			float volume) {
+		if (srcChannels == channels) {
+			for (int i = 0, n = frames * channels; i < n; i++) {
+				dst[offset + i] += sample[src + i] * volume;
+			}
+			return;
+		}
+		final int second = srcChannels > 1 ? 1 : 0;
+		for (int f = 0; f < frames; f++) {
+			final int s = src + f * srcChannels;
+			final int d = offset + f * channels;
+			dst[d] += sample[s] * volume;
+			if (channels == 2) {
+				dst[d + 1] += sample[s + second] * volume;
+			}
+		}
+	}
+
+	private static void addShortBuffer(ShortBuffer sample, int src, int srcChannels, float[] dst, int offset, int channels,
+			int frames, float volume) {
+		if (srcChannels == channels) {
+			for (int i = 0, n = frames * channels; i < n; i++) {
+				dst[offset + i] += ((float) sample.get(src + i)) * volume / Short.MAX_VALUE;
+			}
+			return;
+		}
+		final int second = srcChannels > 1 ? 1 : 0;
+		for (int f = 0; f < frames; f++) {
+			final int s = src + f * srcChannels;
+			final int d = offset + f * channels;
+			dst[d] += ((float) sample.get(s)) * volume / Short.MAX_VALUE;
+			if (channels == 2) {
+				dst[d + 1] += ((float) sample.get(s + second)) * volume / Short.MAX_VALUE;
+			}
+		}
+	}
+
+	private static void addShort(short[] sample, int src, int srcChannels, float[] dst, int offset, int channels, int frames,
+			float volume) {
+		if (srcChannels == channels) {
+			for (int i = 0, n = frames * channels; i < n; i++) {
+				dst[offset + i] += ((float) sample[src + i]) * volume / Short.MAX_VALUE;
+			}
+			return;
+		}
+		final int second = srcChannels > 1 ? 1 : 0;
+		for (int f = 0; f < frames; f++) {
+			final int s = src + f * srcChannels;
+			final int d = offset + f * channels;
+			dst[d] += ((float) sample[s]) * volume / Short.MAX_VALUE;
+			if (channels == 2) {
+				dst[d + 1] += ((float) sample[s + second]) * volume / Short.MAX_VALUE;
+			}
+		}
+	}
+
+	private static void addByte(byte[] sample, int src, int srcChannels, float[] dst, int offset, int channels, int frames,
+			float volume) {
+		final int second = srcChannels > 1 ? 1 : 0;
+		for (int f = 0; f < frames; f++) {
+			final int s = src + f * srcChannels;
+			final int d = offset + f * channels;
+			dst[d] += ((float) sample[s]) * volume / 128f;
+			if (channels == 2) {
+				dst[d + 1] += ((float) sample[s + second]) * volume / 128f;
+			}
+		}
+	}
+
+	/**
+	 * ピッチを変えた足し込み。フレームごとに読み取り位置を進める。
+	 */
+	private void mixPitched(Input input, float[] dst, int length, float step) {
+		final PCM pcm = input.pcm;
+		final int srcChannels = pcm.channels;
 		final float volume = input.volume;
 		int pos = input.pos;
 		float posf = input.posf;
