@@ -95,7 +95,7 @@ public final class MainLoader {
 				}
 				return;
 			}
-			CrashReport.start(true);
+			CrashReport.start(MainController.getVersion(), true);
 			configureLogger();
 			try {
 				IRConnectionManager.getAllAvailableIRConnectionName();
@@ -107,7 +107,7 @@ public final class MainLoader {
 			}
 		} else {
 			configureLogger();
-			CrashReport.start(false);
+			CrashReport.start(MainController.getVersion(), false);
 			try {
 				LauncherApplication.open(args);
 				CrashReport.complete();

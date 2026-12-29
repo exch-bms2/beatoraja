@@ -1,8 +1,5 @@
 package bms.player.beatoraja.diagnostics;
 
-import bms.player.beatoraja.AudioConfig;
-import bms.player.beatoraja.MainController;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,13 +21,13 @@ public final class CrashReport {
 
     private CrashReport() {}
 
-    public static synchronized void start(boolean game) {
+    public static synchronized void start(String version, boolean game) {
         try {
             Files.createDirectories(DIRECTORY);
             var process = ProcessHandle.current();
             long start = process.info().startInstant().orElseGet(Instant::now).toEpochMilli();
             Path file = DIRECTORY.resolve("session-" + process.pid() + "-" + start + ".txt");
-            Files.writeString(file, MainController.getVersion() + " / " + (game ? "game" : "launcher")
+            Files.writeString(file, version + " / " + (game ? "game" : "launcher")
                     + "\nOS: " + property("os.name") + " " + property("os.version") + " " + property("os.arch")
                     + "\nJava: " + property("java.version") + "\n", StandardOpenOption.CREATE_NEW);
             current = file;
@@ -45,9 +42,9 @@ public final class CrashReport {
         return value.matches("[a-zA-Z0-9 ._+-]{1,64}") ? value : "unknown";
     }
 
-    public static void audio(AudioConfig config) {
-        step("configured " + config.getDriver() + " rate=" + config.getSampleRate()
-                + " buffer=" + config.getDeviceBufferSize() + asio(config.getDriverName()));
+    /** The device name is only checked for ASIO4ALL; it is never written. */
+    public static void audio(Enum<?> driver, int sampleRate, int bufferSize, String deviceName) {
+        step("configured " + driver + " rate=" + sampleRate + " buffer=" + bufferSize + asio(deviceName));
     }
 
     public static String asio(String name) {

@@ -8,16 +8,13 @@ import java.util.Comparator;
 public final class CrashReportTest {
     public static void main(String[] args) throws Exception {
         if (args.length > 0) {
-            CrashReport.start(true);
+            CrashReport.start("test version", true);
             if (CrashReport.recover() != null) throw new AssertionError("active session");
             if ("clean".equals(args[0])) {
                 CrashReport.complete();
                 return;
             }
-            var audio = new AudioConfig();
-            audio.setDriver(AudioConfig.DriverType.PortAudio);
-            audio.setDriverName("private device Asio4All v2");
-            CrashReport.audio(audio);
+            CrashReport.audio(AudioConfig.DriverType.PortAudio, 48000, 256, "private device Asio4All v2");
             CrashReport.failure(new IllegalStateException("private message"));
             Files.writeString(Path.of("hs_err_pid" + ProcessHandle.current().pid() + ".log"),
                     "#  EXCEPTION_ACCESS_VIOLATION (0xc0000005) at pc=0x1234\r\n"
@@ -32,7 +29,8 @@ public final class CrashReportTest {
             assert CrashReport.recover(directory, root) == null;
             run(root, "crash", 23);
             String report = CrashReport.recover(directory, root);
-            assert report != null && report.contains("ASIO4ALL") && report.contains("PortAudio") : report;
+            assert report != null && report.contains("ASIO4ALL") && report.contains("PortAudio rate=48000 buffer=256")
+                    && report.startsWith("test version / game") : report;
             assert report.contains("IllegalStateException") && report.contains("CrashReportTest.main") : report;
             assert report.contains("EXCEPTION_ACCESS_VIOLATION") && report.contains("asio4all64.dll+0x12ab") : report;
             assert !report.contains("private") && !report.contains("0x1234") : report;

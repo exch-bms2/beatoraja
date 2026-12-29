@@ -43,7 +43,8 @@ final class GameRunner {
 		if(config == null) {
 			config = Config.read();
 		}
-		CrashReport.audio(config.getAudioConfig());
+		final AudioConfig audio = config.getAudioConfig();
+		CrashReport.audio(audio.getDriver(), audio.getSampleRate(), audio.getDeviceBufferSize(), audio.getDriverName());
 		if(player == null) {
 			player = PlayerConfig.readPlayerConfig(config.getPlayerpath(), config.getPlayername(), config.getControllerBackend());
 		}

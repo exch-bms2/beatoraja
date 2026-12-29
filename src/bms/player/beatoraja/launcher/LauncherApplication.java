@@ -12,6 +12,7 @@ import javafx.scene.Scene;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
+import bms.player.beatoraja.AudioConfig;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.MainController;
 import bms.player.beatoraja.song.SongDatabaseAccessorProvider;
@@ -40,7 +41,8 @@ public class LauncherApplication extends Application {
 			CrashReportDialog.show(primaryStage, bundle, report);
 		}
 		Config config = Config.read();
-		CrashReport.audio(config.getAudioConfig());
+		final AudioConfig audio = config.getAudioConfig();
+		CrashReport.audio(audio.getDriver(), audio.getSampleRate(), audio.getDeviceBufferSize(), audio.getDriverName());
 
 		try {
 //			final long t = System.currentTimeMillis();
