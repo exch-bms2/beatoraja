@@ -17,7 +17,7 @@ import bms.player.beatoraja.util.Resolution;
 public final class SkinTextureCacheTest {
     private static final int BYTES = 16 * 16 * 4;
     private static final Set<Integer> live = new HashSet<>();
-    private static int next = 1, uploads;
+    private static int next = 1, uploads, parts, rows;
 
     public static void main(String[] args) {
         com.badlogic.gdx.utils.GdxNativesLoader.load();
@@ -29,6 +29,12 @@ public final class SkinTextureCacheTest {
                         case "glGenTexture" -> { live.add(next); return next++; }
                         case "glDeleteTexture" -> check(live.remove(a[0]), "A handle is deleted once: " + a[0]);
                         case "glTexImage2D" -> uploads++;
+                        case "glTexSubImage2D" -> {
+                            check((int) a[3] == rows, "Parts follow each other");
+                            rows += (int) a[5];
+                            check(((java.nio.ByteBuffer) a[8]).remaining() == (int) a[4] * (int) a[5] * 4, "Exactly the rows of the part");
+                            parts++;
+                        }
                         default -> { }
                     }
                     return method.getReturnType() == int.class ? 0 : null;
@@ -40,6 +46,8 @@ public final class SkinTextureCacheTest {
             limit();
             pixmapLifetime();
             skinDisposal();
+            prepared(0);
+            prepared(64L * 1024 * 1024);
             loaderDefault();
         } finally {
             Gdx.gl = gl;
@@ -157,6 +165,50 @@ public final class SkinTextureCacheTest {
         cache.clear();
         a.dispose();
         b.dispose();
+    }
+
+    private static void prepared(long limit) {
+        var cache = new SkinTextureCache(limit);
+        // 3 MB: 転送は 1 MB ずつ / uploaded in parts of 1 MB
+        var large = new Pixmap(1024, 768, Pixmap.Format.RGBA8888);
+        var small = pixmap();
+        parts = rows = 0;
+        check(!cache.prepare(large) && rows == 256, "One part at a time: " + rows);
+        int before = uploads;
+        var partial = cache.reuse(large, false);
+        check(rows == 768 && parts == 2 && uploads == before, "The load uploads only the rest");
+        check(partial.getWidth() == 1024 && partial.getHeight() == 768 && cache.preparedCount() == 0, "Taken");
+        check(cache.reuse(large, false) == null, "Taken once");
+        partial.dispose();
+        partial.dispose();
+        check(live.isEmpty() == (limit == 0), "Disposal deletes it, or keeps it if the cache is on");
+        cache.clear();
+
+        parts = rows = 0;
+        while (!cache.prepare(large)) check(parts < 3, "Finishes after three parts");
+        check(parts == 3 && rows == 768, "Complete");
+        check(cache.reuse(large, true) == null, "A mipmapped request does not match");
+        var complete = cache.reuse(large, false);
+        check(parts == 3, "Nothing left to upload");
+        rows = 0;
+        if (limit == 0) complete.draw(small, 0, 0);
+        complete.dispose();
+        cache.clear();
+
+        rows = 0;
+        check(cache.prepare(small), "A small image takes one part");
+        rows = 0;
+        cache.prepare(large);
+        cache.discardPrepared();
+        check(live.isEmpty() && cache.reuse(small, false) == null && cache.reuse(large, false) == null, "Unused ones are deleted");
+        if (limit > 0) {
+            cache.upload(small, false).dispose();
+            check(cache.prepare(small) && cache.preparedCount() == 0, "A kept texture needs no preparation");
+            cache.clear();
+        }
+        large.dispose();
+        small.dispose();
+        check(cache.prepare(small) && live.isEmpty(), "A released image is skipped");
     }
 
     private static void loaderDefault() {

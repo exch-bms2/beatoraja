@@ -2,11 +2,16 @@ package bms.player.beatoraja.skin;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.logging.Logger;
 
+import com.badlogic.gdx.graphics.Pixmap;
+
+import bms.player.beatoraja.PixmapResourcePool;
 import bms.player.beatoraja.SkinConfig;
 import bms.player.beatoraja.preview.PreviewGuard;
 import bms.player.beatoraja.skin.text.FontGeneratorPool;
@@ -15,10 +20,12 @@ import bms.player.beatoraja.skin.text.FontGeneratorPool;
  * 次の画面のスキンが使う画像とフォントを、前の画面を表示している間に作業スレッドで用意する。
  * 使うファイルは Lua を実行するまで分からないので、前回の読み込みの記録({@link SkinFileHistory})から選ぶ。
  * 画像は PixmapResourcePool に入り、使われなければ従来どおり世代で解放される。
+ * デコードが済んだ画像は、描画スレッドが毎フレーム少しずつ({@link #uploadStep})テクスチャに転送する。
  *
  * Prepares the images and fonts of the next screen's skin on worker threads while the current screen is shown. Which
  * files a skin uses is not known before its Lua code ran, so they are taken from the record of its last load. The
- * images go into the PixmapResourcePool, which frees them by age as before if they are not used.
+ * images go into the PixmapResourcePool, which frees them by age as before if they are not used. The render thread
+ * uploads decoded images to textures, a little every frame ({@link #uploadStep}).
  */
 public final class SkinPreloader {
 
@@ -28,6 +35,13 @@ public final class SkinPreloader {
 	private static final boolean ENABLED = Boolean.parseBoolean(System.getProperty(ENABLED_PROPERTY, "true"));
 	/** A skin opens its fonts shortly after it is loaded, so that one write covers both. */
 	private static final long SAVE_DELAY_MILLIS = 3000;
+
+	/** 1 フレームで転送に使う時間はフレーム間隔の 1 割。この範囲に収める。 / Uploads take a tenth of each frame, within these limits. */
+	private static final long MIN_UPLOAD_NANOS = 500_000, MAX_UPLOAD_NANOS = 2_000_000;
+	private static long lastStep;
+
+	/** Images still to be uploaded for the next skin. Render thread only. */
+	private static final List<String> uploads = new ArrayList<>();
 
 	private static final SkinFileHistory history = new SkinFileHistory();
 	/** Images used by the skin load running on this thread */
@@ -74,7 +88,10 @@ public final class SkinPreloader {
 	/** Starts preparing the files that this skin used the last time. Returns at once. */
 	public static void prepare(SkinConfig skin) {
 		if (!ENABLED || skin == null || skin.getPath() == null || PreviewGuard.isActive()) return;
-		SkinImagePrefetcher.start(history.images(skin.getPath()), false);
+		final List<String> images = history.images(skin.getPath());
+		SkinImagePrefetcher.start(images, false);
+		uploads.clear();
+		uploads.addAll(images);
 		List<String> fonts = history.fonts(skin.getPath());
 		if (fonts.isEmpty()) return;
 		Thread thread = new Thread(() -> {
@@ -84,6 +101,36 @@ public final class SkinPreloader {
 		}, "skin-font-preloader");
 		thread.setDaemon(true);
 		thread.start();
+	}
+
+	/** Uploads some of the images that are decoded by now. Call every frame while the next skin is being prepared. */
+	public static void uploadStep() {
+		if (uploads.isEmpty() || PreviewGuard.isActive()) return;
+		final long start = System.nanoTime();
+		final long budget = Math.max(MIN_UPLOAD_NANOS, Math.min(MAX_UPLOAD_NANOS, (start - lastStep) / 10));
+		lastStep = start;
+		final PixmapResourcePool pool = SkinLoader.getResource();
+		for (Iterator<String> iterator = uploads.iterator(); iterator.hasNext();) {
+			final String path = iterator.next();
+			// デコード中・読めない画像は待たない。 / Never waits for an image that is being decoded or cannot be read.
+			if (!pool.exists(path)) continue;
+			final var phase = SkinLoadEvents.begin("texture-prepare");
+			final Pixmap pixmap = pool.getPixmap(path);
+			boolean done;
+			do {
+				done = pixmap == null || SkinTextureCache.INSTANCE.prepare(pixmap);
+			} while (!done && System.nanoTime() - start < budget);
+			SkinLoadEvents.end(phase, path);
+			if (!done) return;
+			iterator.remove();
+			if (System.nanoTime() - start >= budget) return;
+		}
+	}
+
+	/** A skin was loaded: what was prepared and not used is not needed any more. */
+	static void finish() {
+		uploads.clear();
+		SkinTextureCache.INSTANCE.discardPrepared();
 	}
 
 	private static synchronized void saveLater() {
