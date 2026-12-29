@@ -59,10 +59,10 @@ public final class BgrFrameConverterTest {
             }
             var frame = new Frame(); frame.opaque = borrowed; frame.timestamp = 123456; frame.keyFrame = true;
             Frame result = converter.convert(frame); var output = (ByteBuffer)result.image[0];
-            check(result.imageWidth == width && result.imageHeight == height && result.imageChannels == 3, "Dimensions/channels unchanged");
+            check(result.imageWidth == width && result.imageHeight == height && result.imageChannels == 4, "Dimensions unchanged, four channels");
             check(result.timestamp == 123456 && result.keyFrame, "Metadata unchanged");
             for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
-                int p = y * result.imageStride + x * 3, red = x % 180, green = (flipped ? height - 1 - y : y) * 20;
+                int p = y * result.imageStride + x * 4, red = x % 180, green = (flipped ? height - 1 - y : y) * 20;
                 int blue = format == AV_PIX_FMT_GRAY8 ? red : 96;
                 if (format == AV_PIX_FMT_GRAY8) green = red;
                 check((output.get(p) & 255) == blue && (output.get(p + 1) & 255) == green && (output.get(p + 2) & 255) == red,
@@ -82,7 +82,8 @@ public final class BgrFrameConverterTest {
             var frame = new Frame(); frame.opaque = source;
             var result = converter.convert(frame); var bytes = (ByteBuffer)result.image[0];
             for (int y = 0; y < 48; y++) for (int x = 0; x < width; x++) {
-                int p = y * result.imageStride + x * 3;
+                int p = y * result.imageStride + x * 4;
+                check((bytes.get(p + 3) & 255) == 255, "Opaque sources give opaque pixels");
                 check((bytes.get(p) & 255) < 20 && (bytes.get(p + 1) & 255) < 20 && (bytes.get(p + 2) & 255) > 220,
                         "YUV conversion: width=" + width + ", stride=" + result.imageStride + ", x=" + x);
             }

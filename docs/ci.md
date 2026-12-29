@@ -87,6 +87,7 @@ are failures, not successful skips. No GL version/extension override hides error
 | Existing test | CI coverage |
 | --- | --- |
 | lwjgl3BgaSkinIntegrationTest (3 lifetimes) | Raw/narrow compressed video pixels, forward seek/restart/loop, two BGA areas, fonts, Scissor, queued-upload disposal and GL/native ownership |
+| lwjgl3MovieUploadBuffersTest | Movie frames written by one thread while another uploads, resizes and disposes; complete frames in order and no leftover GL state |
 | lwjgl3StageFramebufferTest | Scene2D field pixels/edge hitboxes, nonuniform resize, nested preview FBO/Viewport/Scissor and restoration after injected failure |
 | lwjgl3TextInputTest | Unicode callbacks, property commits, field focus, isolated clipboard and fake IME boundaries |
 | lwjgl3WindowInputLifecycleTest | Synthetic GLFW focus/iconify callbacks, stale FIFO removal, release/resume and replay compatibility |

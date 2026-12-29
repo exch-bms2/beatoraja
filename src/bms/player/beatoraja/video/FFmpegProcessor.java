@@ -55,6 +55,8 @@ public class FFmpegProcessor implements VideoProcessor {
 	 */
 	private MovieSeekThread movieseek;
 	private final Object pixmapLock = new Object();
+	/** 使える環境では、最初のフレーム以降を Pixmap の代わりにここへ書く。 / Where available, frames after the first are written here instead of the Pixmap. */
+	private final MovieUploadBuffers uploadBuffers = new MovieUploadBuffers();
 
 	private volatile long time;
 	/**
@@ -115,6 +117,7 @@ public class FFmpegProcessor implements VideoProcessor {
 				showingtex.dispose();
 				showingtex = null;
 			}
+			uploadBuffers.dispose();
 		}
 	}
 
@@ -166,6 +169,8 @@ public class FFmpegProcessor implements VideoProcessor {
 
 		private Pixmap pixmap;
 		private boolean uploadPending;
+		/** 最新のフレームが pixmap にある(false なら uploadBuffers)。 / The newest frame is in pixmap, not in uploadBuffers. */
+		private boolean pixmapFresh;
 		private volatile byte[] movieBytes;
 		private File movieFile;
 
@@ -235,14 +240,21 @@ public class FFmpegProcessor implements VideoProcessor {
 							try {
 								phase = "pixmap-copy";
 								final boolean queueUpload;
+								// ロックを持たずに書くので、描画スレッドはコピーを待たない。 / Written without the lock, so the render thread never waits for the copy.
+								final boolean buffered = uploadBuffers.write(converted);
 								synchronized (pixmapLock) {
-									if (pixmap == null || pixmap.getWidth() != converted.imageWidth || pixmap.getHeight() != converted.imageHeight) {
-										if (pixmap != null) {
-											pixmap.dispose();
+									if (!buffered) {
+										if (pixmap == null || pixmap.getWidth() != converted.imageWidth || pixmap.getHeight() != converted.imageHeight) {
+											if (pixmap != null) {
+												pixmap.dispose();
+											}
+											// 中身は BGRA の並び。赤と青の入れ替えと不透明化は glsl/ffmpeg.frag で行う。
+											pixmap = new Pixmap(converted.imageWidth, converted.imageHeight, Pixmap.Format.RGBA8888);
 										}
-										pixmap = new Pixmap(converted.imageWidth, converted.imageHeight, Pixmap.Format.RGB888);
+										copyFrameToPixmap(converted, pixmap);
+										uploadBuffers.discardReady();
 									}
-									copyFrameToPixmap(converted, pixmap);
+									pixmapFresh = !buffered;
 									queueUpload = !uploadPending;
 									uploadPending = true;
 								}
@@ -343,19 +355,16 @@ public class FFmpegProcessor implements VideoProcessor {
 			try {
 				synchronized (pixmapLock) {
 					uploadPending = false;
-					final Pixmap p = pixmap;
-					if (p == null || processorStatus == ProcessorStatus.DISPOSED || uploadFailure != null) {
+					if (processorStatus == ProcessorStatus.DISPOSED || uploadFailure != null) {
 						return;
 					}
-					preparePixmapForDraw(p);
-					if (showingtex != null && showingtex.getWidth() == p.getWidth() && showingtex.getHeight() == p.getHeight()) {
-						showingtex.draw(p, 0, 0);
-					} else {
-						if (showingtex != null) {
-							showingtex.dispose();
-							showingtex = null;
+					if (pixmapFresh) {
+						if (pixmap == null) {
+							return;
 						}
-						showingtex = new Texture(p);
+						uploadPixmap();
+					} else if (showingtex == null || !uploadBuffers.upload(showingtex)) {
+						return;
 					}
 					processorStatus = ProcessorStatus.TEXTURE_ACTIVE;
 					uploadCount++;
@@ -365,6 +374,26 @@ public class FFmpegProcessor implements VideoProcessor {
 				uploadFailure = e;
 				logFailure("texture-upload", e);
 				exec(Command.HALT);
+			}
+		}
+
+		private void uploadPixmap() {
+			final Pixmap p = pixmap;
+			preparePixmapForDraw(p);
+			if (showingtex != null && showingtex.getWidth() == p.getWidth() && showingtex.getHeight() == p.getHeight()) {
+				showingtex.draw(p, 0, 0);
+			} else {
+				if (showingtex != null) {
+					showingtex.dispose();
+					showingtex = null;
+				}
+				showingtex = new Texture(p);
+			}
+			pixmapFresh = false;
+			if (uploadBuffers.prepare(p.getWidth(), p.getHeight())) {
+				// 以後のフレームは uploadBuffers へ書くので、同じ大きさの Pixmap は持たない。 / Later frames go to uploadBuffers.
+				p.dispose();
+				pixmap = null;
 			}
 		}
 
@@ -441,22 +470,10 @@ public class FFmpegProcessor implements VideoProcessor {
 		}
 
 		private void copyFrameToPixmap(Frame frame, Pixmap pixmap) {
-			final ByteBuffer source = (ByteBuffer) frame.image[0];
 			final ByteBuffer pixels = pixmap.getPixels();
-			// BgrFrameConverter produces BGR24 with an aligned stride.
-			final int rowBytes = frame.imageWidth * 3;
-			final int sourceStride = frame.imageStride;
-			final int byteCount = rowBytes * frame.imageHeight;
-
 			pixels.clear();
-			if (sourceStride == rowBytes) {
-				pixels.put(0, source, 0, byteCount);
-			} else {
-				for (int y = 0; y < frame.imageHeight; y++) {
-					pixels.put(y * rowBytes, source, y * sourceStride, rowBytes);
-				}
-			}
-			pixels.limit(byteCount);
+			MovieUploadBuffers.copyRows(frame, pixels);
+			pixels.limit(frame.imageWidth * frame.imageHeight * BgrFrameConverter.BYTES_PER_PIXEL);
 		}
 
 		private long getRetainedMovieBytes() {
@@ -467,7 +484,7 @@ public class FFmpegProcessor implements VideoProcessor {
 		private void preparePixmapForDraw(Pixmap pixmap) {
 			ByteBuffer pixels = pixmap.getPixels();
 			pixels.position(0);
-			pixels.limit(pixmap.getWidth() * pixmap.getHeight() * 3);
+			pixels.limit(pixmap.getWidth() * pixmap.getHeight() * BgrFrameConverter.BYTES_PER_PIXEL);
 		}
 
 		public synchronized void exec(Command com) {

@@ -196,22 +196,30 @@ public final class Lwjgl3BgaSkinIntegrationTest {
             switch (phase) {
                 case 0 -> { movieTime = 550; next(1); }
                 case 1 -> { movieTime = 950; next(2); }
-                case 2 -> { scene.bga.prepare(null); scene.bga.prepareBGA(-1); movieTime = 0; next(3); }
+                case 2 -> { verifyUploadRoute(); scene.bga.prepare(null); scene.bga.prepareBGA(-1); movieTime = 0; next(3); }
                 case 3 -> { scene.bga.stop(); next(4); }
                 case 5 -> { movieTime = 950; next(6); }
                 case 6 -> { movieTime = 1600; next(7); }
                 case 7 -> { holdUploads.set(true); movieTime += 550; next(8); }
             }
         }
+        /** After the first frame, movies stream through the upload buffers, or keep the Pixmap when those are disabled. */
+        private void verifyUploadRoute() {
+            boolean buffers = Boolean.parseBoolean(System.getProperty("beatoraja.movieUploadBuffers", "true"));
+            check(((Object[]) get(get(scene.movie, "uploadBuffers"), "slots")).length == (buffers ? 2 : 0), "Upload buffers: " + buffers);
+            var pixmap = (Pixmap) get(scene.worker, "pixmap");
+            check(buffers ? pixmap == null : pixmap.getPixels().isDirect(), "Frames keep to one route: buffers=" + buffers);
+        }
         private void verifyVideoSource(Path fixture) {
             boolean archived = SongArchives.isVirtualPath(fixture);
             var converter = get(scene.worker, "converter");
             var converted = (Frame) get(converter, "result");
-            int rowBytes = converted.imageWidth * 3;
-            check(converted.imageWidth == 96 ? converted.imageStride == rowBytes : converted.imageStride > rowBytes,
+            // BGRA rows of 80 and 96 pixels fill the 32-byte alignment exactly; 66 pixels need padding.
+            int rowBytes = converted.imageWidth * 4;
+            check(converted.imageWidth == 66 ? converted.imageStride > rowBytes : converted.imageStride == rowBytes,
                     "Fixture exercises the expected packed or padded rows: " + fixture);
-            check(((ByteBuffer) converted.image[0]).isDirect() && ((Pixmap) get(scene.worker, "pixmap")).getPixels().isDirect(),
-                    "Converted pixels and Pixmap both use direct buffers");
+            check(((ByteBuffer) converted.image[0]).isDirect(), "Converted pixels use a direct buffer");
+            verifyUploadRoute();
             check(inputStreamCount() == inputStreamBaseline + (archived ? 1 : 0),
                     "Only archived videos use JavaCV's InputStream route: " + fixture);
             long retained = scene.movie.getRetainedMovieBytes();
@@ -228,6 +236,9 @@ public final class Lwjgl3BgaSkinIntegrationTest {
             check(pixel(145, 290)[0] < 10, "Destination clip right edge respected");
             check(pixel(190, 290)[0] > 230, "Pop restores unrestricted drawing");
             check(hasColor(325, 290, 0) && hasColor(375, 290, 2), "Bilinear shader receives texture dimensions");
+            int[] movie = pixel(430, 300);
+            check(movie[0] > 225 && Math.abs(movie[1] - 0x20) < 12 && Math.abs(movie[2] - 0x10) < 12,
+                    "Movie shader swaps BGRA and ignores alpha: " + Arrays.toString(movie));
             check(nonBlack(20, 370, 180, 40) > 30, "Latin/Japanese/supplementary font pixels visible");
             check(nonBlack(300, 370, 180, 40) > 30, "Cached font layout pixels visible");
             int maxGreen = 0, maxRed = 0;
@@ -330,6 +341,7 @@ public final class Lwjgl3BgaSkinIntegrationTest {
         SkinImage clipped;
         Texture white;
         Texture bilinearPattern;
+        Texture transparentMovieFrame;
         Method drawObject;
         void initialize(Path fixture, SkinObjectRenderer renderer) throws Exception {
             var config = new Config(); config.setFrameskip(1);
@@ -366,6 +378,13 @@ public final class Lwjgl3BgaSkinIntegrationTest {
                 pattern.setColor(Color.BLUE); pattern.fillRectangle(2, 0, 2, 4);
                 bilinearPattern = new Texture(pattern); skin.addResource(bilinearPattern);
             } finally { pattern.dispose(); }
+            // A decoded frame with an alpha channel: BGRA bytes for red, fully transparent.
+            var movieFrame = new Pixmap(4, 4, Pixmap.Format.RGBA8888);
+            try {
+                var pixels = movieFrame.getPixels();
+                for (int i = 0; i < 16; i++) pixels.putInt(i * 4, 0x1020F000);
+                transparentMovieFrame = new Texture(movieFrame); skin.addResource(transparentMovieFrame);
+            } finally { movieFrame.dispose(); }
             clipped = new SkinImage(new TextureRegion(white)); skin.add(clipped); skin.addResource(white);
             clipped.setDestination(0, 0, 270, 160, 60, 0, 255, 255, 255, 255, 1, 0, 0, 0, 0, 0, new int[0]);
             clipped.setDestinationClip(0, new Rectangle(30, 270, 100, 60)); clipped.prepare(0, null);
@@ -382,6 +401,7 @@ public final class Lwjgl3BgaSkinIntegrationTest {
                 check(renderer.pushClip(200, 280, 10, 10), "Inner nested scissor");
                 renderer.popClip(); renderer.draw(white, 180, 270, 50, 60); renderer.popClip();
                 renderer.setType(SkinObjectRenderer.TYPE_BILINEAR); renderer.draw(bilinearPattern, 320, 270, 60, 60);
+                renderer.setType(SkinObjectRenderer.TYPE_FFMPEG); renderer.draw(transparentMovieFrame, 400, 270, 60, 60);
                 text.draw(renderer);
                 text.color.set(0, 1, 0, .5f);
                 check(text.drawCachedTextLayout(renderer, cached, 280, 0), "Production cached layout still valid");

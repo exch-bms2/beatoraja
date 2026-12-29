@@ -157,8 +157,10 @@ public final class FFmpegDecoderIsolationTest {
 
     private static void checkBgr(Frame frame) {
         var bytes = (ByteBuffer)frame.image[0];
+        // The production converter gives BGRA; legacy COLOR and the guarded probe give BGR.
+        int channels = Math.max(3, frame.imageChannels);
         for (int y = 0; y < frame.imageHeight; y++) for (int x = 0; x < frame.imageWidth; x++) {
-            int p = y * frame.imageStride + x * 3;
+            int p = y * frame.imageStride + x * channels;
             check((bytes.get(p) & 255) < 20 && (bytes.get(p + 1) & 255) < 20 && (bytes.get(p + 2) & 255) > 220,
                     "BGR corruption at x=" + x + ", y=" + y + ", stride=" + frame.imageStride + ", BGR="
                             + (bytes.get(p) & 255) + "/" + (bytes.get(p + 1) & 255) + "/" + (bytes.get(p + 2) & 255));

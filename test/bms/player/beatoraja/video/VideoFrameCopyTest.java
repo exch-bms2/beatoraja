@@ -22,7 +22,7 @@ public final class VideoFrameCopyTest {
                 var raw = av_frame_alloc();
                 check(raw != null && !raw.isNull(), "Allocate decoded frame");
                 raw.width(66).height(7).format(channels == 3 ? AV_PIX_FMT_BGR24 : AV_PIX_FMT_BGRA);
-                var pixmap = new Pixmap(66, 7, Pixmap.Format.RGB888);
+                var pixmap = new Pixmap(66, 7, Pixmap.Format.RGBA8888);
                 try {
                     check(av_frame_get_buffer(raw, 32) >= 0, "Allocate padded decoded image");
                     var frame = new Frame();
@@ -34,16 +34,16 @@ public final class VideoFrameCopyTest {
                         bytes.put(p, (byte) x); bytes.put(p + 1, (byte) y); bytes.put(p + 2, (byte) 123);
                     }
                     for (int repeat = 0; repeat < 5; repeat++) {
-                        // Production always converts decoded frames to aligned BGR24 before copying.
+                        // Production always converts decoded frames to aligned BGRA before copying.
                         Frame converted = converter.convert(frame);
-                        check(converted.imageChannels == 3 && converted.imageStride > 66 * 3, "Padded BGR24 output");
+                        check(converted.imageChannels == 4 && converted.imageStride > 66 * 4, "Padded BGRA output");
                         copy.invoke(worker, converted, pixmap);
                         pixmap.getPixels().position(13);
                         prepare.invoke(worker, pixmap);
                         var pixels = pixmap.getPixels();
-                        check(pixels.position() == 0 && pixels.remaining() == 66 * 7 * 3, "Upload bounds reset on every copy");
+                        check(pixels.position() == 0 && pixels.remaining() == 66 * 7 * 4, "Upload bounds reset on every copy");
                         for (int y = 0; y < 7; y++) for (int x = 0; x < 66; x++) {
-                            int p = (y * 66 + x) * 3;
+                            int p = (y * 66 + x) * 4;
                             check((pixels.get(p) & 255) == x && (pixels.get(p + 1) & 255) == y
                                     && (pixels.get(p + 2) & 255) == 123, "No stride/padding bleed at " + x + "," + y);
                         }

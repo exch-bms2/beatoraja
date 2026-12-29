@@ -181,6 +181,7 @@ tasks.named<JavaExec>("run") {
     providers.gradleProperty("luaDiagnostics").orNull?.let { systemProperty("beatoraja.luaDiagnostics", it) }
     providers.gradleProperty("drawDiagnostics").orNull?.let { systemProperty("beatoraja.drawDiagnostics", it) }
     providers.gradleProperty("videoWarmup").orNull?.let { systemProperty("beatoraja.videoWarmup", it) }
+    providers.gradleProperty("movieUploadBuffers").orNull?.let { systemProperty("beatoraja.movieUploadBuffers", it) }
     providers.gradleProperty("skinImageDecodeThreads").orNull?.let {
         systemProperty("beatoraja.skinImageDecodeThreads", it)
     }
@@ -837,7 +838,7 @@ tasks.register<JavaExec>("lwjgl3GameCleanupTest") {
     timeout.set(Duration.ofMinutes(2))
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
-val glIntegrationTasks = listOf("lwjgl3BgaSkinIntegrationTest", "lwjgl3StageFramebufferTest", "lwjgl3GameCleanupTest",
+val glIntegrationTasks = listOf("lwjgl3BgaSkinIntegrationTest", "lwjgl3MovieUploadBuffersTest", "lwjgl3StageFramebufferTest", "lwjgl3GameCleanupTest",
     "lwjgl3TextInputTest", "lwjgl3WindowInputLifecycleTest", "lwjgl3StateEnduranceTest",
     "lwjgl3StateEnduranceFailureTest", "glDiagnosticFailureTest", "packagedGameIntegrationTest")
 tasks.withType<JavaExec>().configureEach {
@@ -859,6 +860,16 @@ tasks.register("linuxGlIntegrationTest") {
     dependsOn(glIntegrationTasks)
 }
 
+tasks.register<JavaExec>("lwjgl3MovieUploadBuffersTest") {
+    group = "verification"
+    description = "Stress concurrent movie frame writes, uploads, resizing and disposal with real GL pixel buffers."
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("bms.player.beatoraja.video.Lwjgl3MovieUploadBuffersTest")
+    timeout.set(Duration.ofMinutes(5))
+    if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
+}
+
 tasks.register<JavaExec>("lwjgl3BgaSkinIntegrationTest") {
     group = "verification"
     description = "Verify real FFmpeg/GL pixels, skin clipping/fonts and repeated resource disposal with generated video."
@@ -868,6 +879,7 @@ tasks.register<JavaExec>("lwjgl3BgaSkinIntegrationTest") {
     timeout.set(Duration.ofMinutes(10))
     args(layout.buildDirectory.dir("gl-integration").get().asFile.absolutePath)
     systemProperty("beatoraja.glIntegration.cycles", providers.gradleProperty("glIntegrationCycles").getOrElse("8"))
+    providers.gradleProperty("movieUploadBuffers").orNull?.let { systemProperty("beatoraja.movieUploadBuffers", it) }
     if (System.getProperty("os.name").startsWith("Mac")) jvmArgs("-XstartOnFirstThread")
 }
 
