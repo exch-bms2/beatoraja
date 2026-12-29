@@ -507,6 +507,7 @@ public final class MainController {
 			requestSongUpdate(null, continuedSongUpdate);
 		}
 		startResourceBackfill();
+		resource.prepareTableinfo();
 		if(player.getRequestEnable()) {
 		    streamController = new StreamController(selector, (player.getRequestNotify() ? messageRenderer : null));
 	        streamController.run();
