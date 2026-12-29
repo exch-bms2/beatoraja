@@ -186,6 +186,7 @@ tasks.named<JavaExec>("run") {
     providers.gradleProperty("skinImageDecodeThreads").orNull?.let {
         systemProperty("beatoraja.skinImageDecodeThreads", it)
     }
+    providers.gradleProperty("skinPreload").orNull?.let { systemProperty("beatoraja.skinPreload", it) }
     providers.gradleProperty("skinTextureCacheMB").orNull?.let { systemProperty("beatoraja.skinTextureCacheMB", it) }
     providers.gradleProperty("skinLoadJfrSamplePeriod").orNull?.let { systemProperty("beatoraja.skinLoadJfr.samplePeriod", it) }
     providers.gradleProperty("skinLoadJfr").orNull?.let {
@@ -458,6 +459,8 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.skin.SkinResourceLifecycleTest",
     "bms.player.beatoraja.skin.text.BitmapFontCacheTest",
     "bms.player.beatoraja.skin.SkinTextureCacheTest",
+    "bms.player.beatoraja.skin.SkinPreloaderTest",
+    "bms.player.beatoraja.decide.PlaySkinTypeTest",
     "bms.player.beatoraja.skin.LibGdxCompatibilityTest",
     "bms.player.beatoraja.skin.lr2.LR2SkinResourceLifecycleTest",
     "bms.player.beatoraja.config.skin.LR2SkinSelectNullClickEventTest",
