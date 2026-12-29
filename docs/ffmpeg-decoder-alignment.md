@@ -9,8 +9,15 @@ are selected explicitly for Linux/Windows x86_64 and macOS x86_64/arm64.
 No camera/OpenCV/GPU dependency graph or GPL FFmpeg extension is imported.
 Ant and its existing local JARs are unchanged.
 
-The worker still uses RAW decoded AVFrames, the reusable 32-byte-aligned BGR24
-destination and SWS_BILINEAR conversion. Frame dimensions, Pixmap row copying,
+The worker still uses RAW decoded AVFrames, a reusable 32-byte-aligned
+destination and SWS_BILINEAR conversion. The destination is BGRA: its colors are
+identical to the former BGR24, but GL drivers do not have to widen the rows to
+32 bits during the upload on the render thread. Alpha from sources that have it
+is ignored in `glsl/ffmpeg.frag`, so movies stay opaque. The first frame is
+uploaded from a Pixmap. After that `MovieUploadBuffers` lets the worker write into
+two mapped pixel buffer objects, and the render thread only issues the upload.
+Without OpenGL 2.1 / `GL_ARB_pixel_buffer_object`, or if mapping fails, all frames
+keep using the Pixmap (`-Dbeatoraja.movieUploadBuffers=false` forces this). Frame dimensions, Pixmap row copying,
 timing, resource-backed InputStream decoding, seek/loop commands and GL upload
 ownership are preserved. JavaCV 1.5.14 only exposes `Frame.opaque`'s AVFrame after
 image processing, so `grabDecodedFrame` now calls `grabImage()` with RAW mode.
