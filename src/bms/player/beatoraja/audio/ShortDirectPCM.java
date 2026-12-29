@@ -2,6 +2,7 @@ package bms.player.beatoraja.audio;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ShortBuffer;
 
 /**
  * 16bit short PCM (using diect buffer)
@@ -10,8 +11,17 @@ import java.nio.ByteBuffer;
  */
 public class ShortDirectPCM extends PCM<ByteBuffer> {
 
+	/**
+	 * sampleを先頭からshort単位で見るビュー。ミキサーが再生のたびに作らずに済むよう保持する
+	 */
+	final ShortBuffer shorts;
+
 	ShortDirectPCM(int channels, int sampleRate, int start, int len, ByteBuffer sample) {
 		super(channels, sampleRate, start, len, sample);
+		// duplicateはバイト順を引き継がないので、明示的に合わせる
+		final ByteBuffer view = sample.duplicate().order(sample.order());
+		view.position(0);
+		shorts = view.asShortBuffer();
 	}
 
 	protected static ShortDirectPCM loadPCM(PCMLoader loader) throws IOException {
