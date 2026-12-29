@@ -28,6 +28,7 @@ public final class SkinPreloaderTest {
             damagedHistory(directory);
             preparesRecordedImages(directory);
             failedLoadKeepsRecord(directory);
+            uploadsPreparedImages(directory);
             fonts(directory);
             savesForNextRun(directory);
         } finally {
@@ -125,6 +126,29 @@ public final class SkinPreloaderTest {
         SkinLoader.initPixmapResourcePool(1);
         SkinPreloader.prepare(skin);
         await(() -> SkinLoader.getResource().exists(used), "a failed load does not replace the record");
+    }
+
+    private static void uploadsPreparedImages(Path directory) throws Exception {
+        String used = directory.resolve("used.png").toString();
+        var skin = new SkinConfig(directory.resolve("play.luaskin").toString());
+        SkinLoader.initPixmapResourcePool(1);
+        SkinPreloader.uploadStep();
+        check(SkinTextureCache.INSTANCE.preparedCount() == 0, "nothing to upload before the preparation");
+        SkinPreloader.prepare(skin);
+        await(() -> SkinLoader.getResource().exists(used), "decoded");
+        await(() -> {
+            SkinPreloader.uploadStep();
+            return SkinTextureCache.INSTANCE.preparedCount() == 1;
+        }, "uploaded in steps");
+        var texture = SkinLoader.getTexture(used, false);
+        check(SkinTextureCache.INSTANCE.preparedCount() == 0 && texture.getTextureObjectHandle() != 0, "the load takes it");
+        texture.dispose();
+        SkinPreloader.prepare(skin);
+        for (int i = 0; i < 50; i++) SkinPreloader.uploadStep();
+        check(SkinTextureCache.INSTANCE.preparedCount() == 1, "prepared again");
+        SkinPreloader.finish();
+        SkinPreloader.uploadStep();
+        check(SkinTextureCache.INSTANCE.preparedCount() == 0, "dropped after a load that did not use it");
     }
 
     private static void fonts(Path directory) throws Exception {

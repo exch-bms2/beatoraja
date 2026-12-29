@@ -77,6 +77,7 @@ public final class Lwjgl3SkinTextureCacheTest {
                 check(!Arrays.equals(expected[0], expected[1]), "The images differ");
             }
             check(SkinTextureCache.getStatistics().idleCount() == 4, "All kept");
+            preparedDrawsSame(directory, batch, fbo);
             check(Gdx.gl.glGetError() == GL20.GL_NO_ERROR, "No GL error");
             SkinLoader.initPixmapResourcePool(4);
             check(SkinTextureCache.getStatistics().idleCount() == 0, "A new pool drops the kept textures");
@@ -88,6 +89,33 @@ public final class Lwjgl3SkinTextureCacheTest {
                 for (Path file : files.toList()) Files.delete(file);
             }
             Files.delete(directory);
+        }
+    }
+
+    /** Textures uploaded in parts, completely or not when they are taken, against one ordinary upload. */
+    private static void preparedDrawsSame(Path directory, SpriteBatch batch, FrameBuffer fbo) throws java.io.IOException {
+        for (var format : new Pixmap.Format[] {Pixmap.Format.RGBA8888, Pixmap.Format.RGB888, Pixmap.Format.RGB565}) {
+            // 幅を奇数にして、行の詰め方の違いも見る。 / An odd width also shows a wrong row alignment.
+            var pixmap = new Pixmap(1021, 1100, format);
+            for (int y = 0; y < pixmap.getHeight(); y++) {
+                pixmap.setColor(y / 1100f, (y * 7 % 256) / 255f, 1 - y / 1100f, 1);
+                pixmap.drawLine(0, y, 1020, y);
+                pixmap.drawPixel(y % 1021, y, 0xffffffff);
+            }
+            var ordinary = new Texture(pixmap);
+            byte[] expected = draw(batch, fbo, ordinary);
+            ordinary.dispose();
+            for (long limit : new long[] {0, 64L * 1024 * 1024}) {
+                for (int parts : new int[] {1, 2, 100}) {
+                    var cache = new SkinTextureCache(limit);
+                    for (int i = 0; i < parts && !cache.prepare(pixmap); i++) { }
+                    var texture = cache.reuse(pixmap, false);
+                    check(Arrays.equals(expected, draw(batch, fbo, texture)), format + " in parts draws the same, " + parts);
+                    texture.dispose();
+                    cache.clear();
+                }
+            }
+            pixmap.dispose();
         }
     }
 

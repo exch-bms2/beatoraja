@@ -99,6 +99,7 @@ public class MusicDecide extends MainState {
 	}
 
 	public void render() {
+		SkinPreloader.uploadStep();
 		long nowtime = timer.getNowTime();
         if(nowtime >getSkin().getInput()){
         	timer.switchTimer(TIMER_STARTINPUT, true);
