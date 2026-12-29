@@ -9,7 +9,6 @@ import com.badlogic.gdx.utils.*;
 
 import bms.model.*;
 import bms.player.beatoraja.CourseData.CourseDataConstraint;
-import bms.player.beatoraja.TableData.TableFolder;
 import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.BMSPlayerRule;
@@ -23,7 +22,7 @@ import bms.player.beatoraja.song.SongResources;
 import bms.player.beatoraja.play.judge.GaugeConditions;
 import bms.player.beatoraja.score.PlayerData;
 import bms.player.beatoraja.score.ReplayData;
-import bms.player.beatoraja.table.TableDataAccessor;
+import bms.player.beatoraja.table.TableSongIndex;
 
 /**
  * プレイヤーのコンポーネント間でデータをやり取りするためのクラス
@@ -199,6 +198,7 @@ public final class PlayerResource {
 	 * 現在プレイしている楽曲を含む難易度表とレベル
 	 */
 	private String tablename = "";
+	private final TableSongIndex tableSongs = new TableSongIndex();
 	private String tablelevel = "";
 	private String tablefull;
 
@@ -745,31 +745,14 @@ public final class PlayerResource {
 	}
 
 	private void setTableinfo(){
-		final String[] urls = this.getConfig().getTableURL();
-		final TableDataAccessor tdaccessor = new TableDataAccessor(config.getTablepath());
-		final TableData[] tds = tdaccessor.readAll();
-		for(String url: urls){
-			for(TableData td: tds){
-				if(td.getUrl().equals(url)){
-					final TableFolder[] tfs = td.getFolder();
-					for(TableFolder tf: tfs){
-						final SongData[] tss = tf.getSong();
-						for(SongData ts: tss){
-							if((ts.getMd5().length() != 0 && this.getSongdata().getMd5().length() != 0 &&
-									ts.getMd5().equals(this.getSongdata().getMd5()))||
-									(ts.getSha256().length() != 0 &&
-									ts.getSha256().equals(this.getSongdata().getSha256()))){
-								setTablename(td.getName());
-								setTablelevel(tf.getName());
-								return;
-							}
-						}
-					}
-				}
-			}
-		}
-		setTablename("");
-		setTablelevel("");
+		final TableSongIndex.Entry entry = tableSongs.find(config.getTablepath(), config.getTableURL(), songdata);
+		setTablename(entry != null ? entry.table() : "");
+		setTablelevel(entry != null ? entry.level() : "");
+	}
+
+	/** 難易度表の索引を裏で用意しておく。 / Prepares the difficulty table lookup in the background. */
+	void prepareTableinfo() {
+		tableSongs.prepare(config.getTablepath());
 	}
 
 	public ReplayData getChartOption() {

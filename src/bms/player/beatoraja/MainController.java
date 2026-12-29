@@ -491,6 +491,7 @@ public final class MainController implements GameContext {
 		resource.setSongDatabase(getSongDatabase());
 		selector = new MusicSelector(this, songUpdated);
 		updates.start();
+		resource.prepareTableinfo();
 		if(player.getRequestEnable()) {
 		    streamController = new StreamController(selector, (player.getRequestNotify() ? messageRenderer : null));
 	        streamController.run();

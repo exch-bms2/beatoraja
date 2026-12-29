@@ -28,7 +28,7 @@ public final class FontSnapshotIdentityTest {
 
 			FontFileSnapshot first = FontFileSnapshot.capture(handle);
 			FontCoverage firstCoverage = first.coverage();
-			check(first.fingerprint().equals(FontCoverage.fingerprint(original, 0)), "fingerprint is the content SHA-256");
+			check(first.fingerprint().equals(FontCoverage.fingerprint(original, 0)), "fingerprint depends on the contents only");
 			check(firstCoverage.fingerprint().equals(first.fingerprint()), "coverage carries the snapshot fingerprint");
 			FontCoverage fresh = FontCoverage.read(original, 0);
 			check(firstCoverage.mayContain('A') == fresh.mayContain('A')
@@ -43,6 +43,12 @@ public final class FontSnapshotIdentityTest {
 
 			FontFileSnapshot otherFace = FontFileSnapshot.capture(handle, 1);
 			check(otherFace.coverage() != firstCoverage, "face index is part of the stamp");
+
+			byte[] sameSize = original.clone();
+			sameSize[original.length / 2] ^= 1;
+			Files.write(font, sameSize);
+			font.toFile().setLastModified(font.toFile().lastModified() + 5000);
+			check(!FontFileSnapshot.capture(handle).fingerprint().equals(first.fingerprint()), "one changed bit gets a new fingerprint");
 
 			byte[] changed = Arrays.copyOf(original, original.length + 1);
 			Files.write(font, changed);

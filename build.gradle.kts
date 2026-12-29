@@ -349,6 +349,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.video.VideoFrameCopyTest",
     "bms.player.beatoraja.diagnostics.FramePacingDiagnosticsTest",
     "bms.player.beatoraja.util.FrameLimiterTest",
+    "bms.player.beatoraja.table.TableSongIndexTest",
     "bms.player.beatoraja.play.NotePositionSmootherTest",
     "bms.player.beatoraja.audio.AudioBackendLifecycleTest",
     "bms.player.beatoraja.audio.AudioDiagnosticsTest",

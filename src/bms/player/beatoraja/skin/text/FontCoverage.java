@@ -5,16 +5,16 @@ import java.lang.Character.UnicodeScript;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.Adler32;
+import java.util.zip.CRC32;
 
 import com.badlogic.gdx.files.FileHandle;
 
@@ -131,8 +131,8 @@ final class FontCoverage {
     }
 
     /**
-     * 呼び出し側が同じ内容の指紋を計算済みなら渡す(SHA-256 を二度計算しない)。null ならここで計算する。
-     * Pass the fingerprint when the caller already computed it for these bytes (no second SHA-256); null computes it here.
+     * 呼び出し側が同じ内容の指紋を計算済みなら渡す(二度計算しない)。null ならここで計算する。
+     * Pass the fingerprint when the caller already computed it for these bytes (no second pass over them); null computes it here.
      */
     static FontCoverage read(byte[] bytes, int faceIndex, String knownFingerprint) {
         String identity = "unknown";
@@ -390,13 +390,19 @@ final class FontCoverage {
     private static long u32(ByteBuffer data, int at) { return Integer.toUnsignedLong(data.getInt(at)); }
     private static FontCoverage unknown(String identity) { return new FontCoverage(State.UNKNOWN, new int[0], identity); }
 
+    /**
+     * 同じパスのフォントが差し替えられたかを見分ける値。保存も公開もしないので暗号学的ハッシュは使わない。SHA-256 は
+     * 起動直後の JIT が効く前に数十 MB のフォントで描画を 100 ms 以上止めていた。
+     * Tells whether the font at a path was replaced. It is neither stored nor exposed, so no cryptographic hash is
+     * needed: before the JIT warms up, SHA-256 over tens of MB of fonts blocked rendering for more than 100 ms.
+     */
     static String fingerprint(byte[] bytes, int faceIndex) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
-                    + ":" + faceIndex + ":unicode-union-v1";
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new AssertionError("SHA-256 is required by the Java runtime", e);
-        }
+        CRC32 crc = new CRC32();
+        crc.update(bytes);
+        Adler32 adler = new Adler32();
+        adler.update(bytes);
+        return Long.toHexString(crc.getValue()) + "-" + Long.toHexString(adler.getValue()) + "-" + bytes.length
+                + ":" + faceIndex + ":unicode-union-v1";
     }
 
     boolean mayContain(int codePoint) {
