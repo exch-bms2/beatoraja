@@ -180,6 +180,7 @@ tasks.named<JavaExec>("run") {
     }
     providers.gradleProperty("luaDiagnostics").orNull?.let { systemProperty("beatoraja.luaDiagnostics", it) }
     providers.gradleProperty("drawDiagnostics").orNull?.let { systemProperty("beatoraja.drawDiagnostics", it) }
+    providers.gradleProperty("frameLimiter").orNull?.let { systemProperty("beatoraja.frameLimiter", it) }
     providers.gradleProperty("videoWarmup").orNull?.let { systemProperty("beatoraja.videoWarmup", it) }
     providers.gradleProperty("movieUploadBuffers").orNull?.let { systemProperty("beatoraja.movieUploadBuffers", it) }
     providers.gradleProperty("skinImageDecodeThreads").orNull?.let {
@@ -347,6 +348,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.input.midi.MidiInputLifecycleTest",
     "bms.player.beatoraja.video.VideoFrameCopyTest",
     "bms.player.beatoraja.diagnostics.FramePacingDiagnosticsTest",
+    "bms.player.beatoraja.util.FrameLimiterTest",
     "bms.player.beatoraja.play.NotePositionSmootherTest",
     "bms.player.beatoraja.audio.AudioBackendLifecycleTest",
     "bms.player.beatoraja.audio.AudioDiagnosticsTest",

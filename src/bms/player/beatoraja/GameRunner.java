@@ -26,6 +26,7 @@ import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
 import bms.player.beatoraja.song.SongDatabaseAccessorProvider;
 import bms.player.beatoraja.song.SongUtils;
+import bms.player.beatoraja.util.FrameLimiter;
 import bms.player.beatoraja.util.Lwjgl3GameApplication;
 
 /**
@@ -144,7 +145,7 @@ final class GameRunner {
 		cfg.setDecorated(config.getDisplaymode() != Config.DisplayMode.BORDERLESS);
 		StartupMonitor.configure(cfg, config);
 		cfg.useVsync(config.isVsync());
-		cfg.setForegroundFPS(config.getMaxFramePerSecond());
+		FrameLimiter.configure(cfg, config.getMaxFramePerSecond());
 		cfg.setIdleFPS(Math.max(1, config.getMaxFramePerSecond()));
 		cfg.setPauseWhenMinimized(false);
 		cfg.setHdpiMode(HdpiMode.Logical);

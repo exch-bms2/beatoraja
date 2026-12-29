@@ -25,10 +25,20 @@ and MemoryDiagnostics/JFR can help distinguish monitor changes and GC pauses.
 
 ## Local code / backend findings
 
-The app passes Config.vsync and maxFramePerSecond to LWJGL3 unchanged. Idle FPS
-is max(1, configured FPS), and pauseWhenMinimized remains false. No new sleeps,
-render requests, VSync overrides, frame limiter or judgment-clock conversions
-are introduced by diagnostics.
+The app passes Config.vsync to LWJGL3 unchanged. Idle FPS is max(1, configured
+FPS), and pauseWhenMinimized remains false. No new sleeps, render requests, VSync
+overrides, frame limiter or judgment-clock conversions are introduced by
+diagnostics.
+
+maxFramePerSecond is applied by the game's own FrameLimiter, and libGDX's
+foreground limit is set to 0. libGDX sleeps only while the time left exceeds the
+average of its last 10 sleeps, and only a sleep updates that average, so at a high
+limit one slow sleep left the render thread spinning on up to a full CPU core.
+FrameLimiter subtracts the median extra time of its last 9 sleeps, spins for the
+rest, and tries to sleep again after one second without a sleep. It waits at the
+start of a window update, after GLFW events were polled and before input is
+published, so the order within a frame is the same. To compare with libGDX's
+limiter, use `-PframeLimiter=false` or `-Dbeatoraja.frameLimiter=false`.
 
 Inspection of libGDX 1.14.2's LWJGL3 backend bytecode shows:
 
@@ -36,14 +46,15 @@ Inspection of libGDX 1.14.2's LWJGL3 backend bytecode shows:
 2. A window processes its posted work, publishes input (unless iconified), runs
    listener.render and swaps buffers. Resize paths can also render/swap.
 3. The application polls GLFW events, runs application-posted work, then applies
-   its foreground FPS sync when rendering occurred and the limit is positive.
+   its foreground FPS sync when rendering occurred and the limit is positive
+   (only with FrameLimiter disabled).
    Idle sleep is a separate path when no window rendered.
 
 Consequently VSync swap waiting and the FPS limiter can both affect intervals.
 A positive cap is not automatically ignored with VSync on. Their interaction,
 OS scheduling, compositor, refresh rate and driver can cause irregular intervals;
 the diagnostics do not assume perfect 60/120/144 Hz delivery or an effective swap
-interval equal to the request. A limit of zero does not add a foreground sync.
+interval equal to the request. A limit of zero adds no wait.
 
 GLFW event dispatch and keyboard/mouse publication depend on this owner loop.
 Long renders/swaps therefore can delay delivery even after input queueing was
