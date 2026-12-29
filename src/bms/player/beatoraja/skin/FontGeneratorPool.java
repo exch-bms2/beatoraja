@@ -186,7 +186,7 @@ public final class FontGeneratorPool {
 		private static final int MAX_BYTES = 128 * 1024 * 1024;
 		/**
 		 * 種別・経路・書体番号・大きさ・更新時刻ごとの指紋と収録範囲。共有が切れた後も残し、スキンを替えるたびに
-		 * フォント全体の SHA-256 と cmap 解析をやり直さない(STAMPS と同じく、大きさと更新時刻が同じなら内容も同じとみなす)。
+		 * フォント全体の照合値の計算と cmap 解析をやり直さない(STAMPS と同じく、大きさと更新時刻が同じなら内容も同じとみなす)。
 		 * Fingerprint and coverage per type/path/face/size/modified time. Kept after the last lease so a skin change does
 		 * not hash the whole font and parse its cmap again (like STAMPS, same size and time are taken as same contents).
 		 */
