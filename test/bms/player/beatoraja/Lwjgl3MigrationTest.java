@@ -44,7 +44,13 @@ public final class Lwjgl3MigrationTest {
         config.getAudioConfig().setDriver(AudioConfig.DriverType.PortAudio);
         var translated = MainLoader.createApplicationConfiguration(config);
         check((boolean) field(translated, "disableAudio"), "PortAudio disables backend audio");
-        check((int) field(translated, "foregroundFPS") == 240, "Frame limiter retained");
+        check((int) field(translated, "foregroundFPS") == 0 && field(translated, "windowListener") != null,
+                "The game's own frame limiter replaces libGDX's");
+        System.setProperty("beatoraja.frameLimiter", "false");
+        translated = MainLoader.createApplicationConfiguration(config);
+        System.clearProperty("beatoraja.frameLimiter");
+        check((int) field(translated, "foregroundFPS") == 240 && field(translated, "windowListener") == null,
+                "libGDX's frame limiter on request");
         check(field(translated, "hdpiMode") == HdpiMode.Logical, "Logical skin/input coordinates");
         config.getAudioConfig().setDriver(AudioConfig.DriverType.AudioDevice);
         config.getAudioConfig().setDeviceBufferSize(512);
@@ -56,7 +62,8 @@ public final class Lwjgl3MigrationTest {
                 config.setVsync(vsync); config.setMaxFramePerSecond(fps);
                 translated = MainLoader.createApplicationConfiguration(config);
                 check((boolean) field(translated, "vSyncEnabled") == vsync
-                        && (int) field(translated, "foregroundFPS") == fps
+                        && (int) field(translated, "foregroundFPS") == 0
+                        && (field(translated, "windowListener") != null) == (fps > 0)
                         && (int) field(translated, "idleFPS") == Math.max(1, fps)
                         && !(boolean) field(translated, "pauseWhenMinimized"), "VSync/FPS/minimization settings retained");
             }

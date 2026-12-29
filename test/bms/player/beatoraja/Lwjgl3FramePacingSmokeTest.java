@@ -7,6 +7,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Input;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Window;
 import bms.player.beatoraja.input.PollingLwjgl3Input;
+import bms.player.beatoraja.util.FrameLimiter;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
 
@@ -19,7 +20,7 @@ public final class Lwjgl3FramePacingSmokeTest {
         var config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("beatoraja frame pacing diagnostics test");
         config.setWindowedMode(320, 200);
-        config.useVsync(vsync); config.setForegroundFPS(fps); config.setIdleFPS(Math.max(1, fps));
+        config.useVsync(vsync); FrameLimiter.configure(config, fps); config.setIdleFPS(Math.max(1, fps));
         config.setPauseWhenMinimized(false); config.disableAudio(true);
         var running = new AtomicBoolean(true);
         Thread worker = new Thread(() -> {
@@ -29,11 +30,17 @@ public final class Lwjgl3FramePacingSmokeTest {
         try {
             new Lwjgl3Application(FramePacingDiagnostics.wrap(new ApplicationAdapter() {
                 int rendered;
+                long start;
                 @Override public void render() {
-                    if (++rendered == 5) {
+                    if (++rendered == 6) start = System.nanoTime();
+                    if (rendered == 5) {
                         try { Thread.sleep(60); } catch (InterruptedException e) { throw new AssertionError(e); }
                     }
-                    if (rendered >= 24) Gdx.app.exit();
+                    if (rendered >= 24) {
+                        // 18 intervals, but the first after the stall may be short
+                        check(fps == 0 || System.nanoTime() - start > 16_000_000_000L / fps, "Frame rate limited");
+                        Gdx.app.exit();
+                    }
                 }
             }, frames, () -> "SMOKE"), config) {
                 @Override public Lwjgl3Input createInput(Lwjgl3Window window) {
