@@ -7,6 +7,9 @@ import java.nio.channels.FileChannel.MapMode;
 import java.util.HashMap;
 import java.util.Map;
 
+import bms.player.beatoraja.skin.SkinPreloader;
+
+import com.badlogic.gdx.Files.FileType;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
@@ -87,6 +90,26 @@ public final class FontGeneratorPool {
 	/** 最初の貸与でフォントを読み込む。読み込みに失敗しても項目は残らない。 / Loads the font on the first lease; a load failure leaves no entry behind. */
 	public static synchronized Lease acquire(String path) {
 		return acquire(path, 0);
+	}
+
+	/**
+	 * フォントの指紋と収録範囲を先に求めておき、描画スレッドが後で同じファイルを開くときの計算を省く。どのスレッドからでも呼べる。
+	 * Works out the fingerprint and coverage of a font file, so that the render thread does not have to when it opens
+	 * the same file. May be called on any thread. Returns false if there is no such file.
+	 */
+	public static boolean prepareIdentity(String recorded) {
+		int colon = recorded.indexOf(':');
+		if (colon < 0 || Gdx.files == null) return false;
+		try {
+			FileHandle file = Gdx.files.getFileHandle(recorded.substring(colon + 1), FileType.valueOf(recorded.substring(0, colon)));
+			if (!file.exists()) return false;
+			if (FontFileSnapshot.identity(FontFileSnapshot.stamp(file, 0)) == null) {
+				FontFileSnapshot.capture(file, 0, false).coverage();
+			}
+			return true;
+		} catch (RuntimeException e) {
+			return false;
+		}
 	}
 
 	/** 書体番号(TTC/OTC 用)を指定して共有ジェネレーターを借りる。 / Acquires a pooled generator for the given path and face index. */
@@ -246,6 +269,11 @@ public final class FontGeneratorPool {
 		}
 
 		static FontFileSnapshot capture(FileHandle original, int faceIndex) {
+			return capture(original, faceIndex, true);
+		}
+
+		/** @param record whether a skin opens the font now, rather than ahead of time */
+		private static FontFileSnapshot capture(FileHandle original, int faceIndex, boolean record) {
 			if (original == null || faceIndex < 0) {
 				return new FontFileSnapshot(original, null, Math.max(0, faceIndex));
 			}
@@ -257,6 +285,7 @@ public final class FontGeneratorPool {
 			try (InputStream input = original.read()) {
 				byte[] bytes = input.readNBytes(MAX_BYTES + 1);
 				if (bytes.length > MAX_BYTES) return new FontFileSnapshot(original, null, faceIndex);
+				if (record && faceIndex == 0) SkinPreloader.fontUsed(original.type() + ":" + original.path());
 				FileHandle snapshot = new FileHandle(original.path()) {
 					@Override public InputStream read() { return new ByteArrayInputStream(bytes); }
 					@Override public byte[] readBytes() { return bytes.clone(); }

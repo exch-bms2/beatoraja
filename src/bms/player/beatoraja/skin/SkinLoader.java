@@ -111,7 +111,15 @@ public abstract class SkinLoader {
         }
         final SkinLoadEvents.Load event = new SkinLoadEvents.Load();
         event.begin();
-        final Skin skin = loadUntimed(state, skinType, sc, ageCache);
+        // プレビューの読み込みは記録しない。 / Preview loads are not recorded.
+        final boolean record = ageCache && previewResources.get() == null;
+        if (record) SkinPreloader.beginLoad(sc.getPath());
+        Skin skin = null;
+        try {
+            skin = loadUntimed(state, skinType, sc, ageCache);
+        } finally {
+            if (record) SkinPreloader.endLoad(sc.getPath(), skin != null);
+        }
         event.end();
         if (event.shouldCommit()) {
             event.skinType = String.valueOf(skinType);
@@ -229,6 +237,8 @@ public abstract class SkinLoader {
         if (pixmap == null) {
             return null;
         }
+        // .cim を使う設定では、もともとデコードを省いている。 / With .cim files there is no decode to prepare.
+        if (!usecim) SkinPreloader.imageUsed(path);
         try {
             // プレビューの Pixmap は読み込み直後に捨てられるので、残しても使い回せない
             final SkinTextureCache cache = SkinTextureCache.INSTANCE;

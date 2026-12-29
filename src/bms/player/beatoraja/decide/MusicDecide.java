@@ -7,7 +7,9 @@ import java.util.Set;
 import com.badlogic.gdx.graphics.Color;
 
 import bms.player.beatoraja.*;
+import bms.model.Mode;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
+import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.song.ResourceCheck;
 import bms.player.beatoraja.song.ResourceCheckTask;
@@ -45,6 +47,25 @@ public class MusicDecide extends MainState {
 
 		resource.setOrgGaugeOption(resource.getPlayerConfig().getGauge());
 		noticeMissingResources();
+		preparePlaySkin();
+	}
+
+	/** プレイ画面のスキンが使う画像などを、この画面の間に用意する。 / Prepares the files of the play skin during this screen. */
+	private void preparePlaySkin() {
+		if (resource.getBMSModel() == null) return;
+		final PlayerConfig config = resource.getPlayerConfig();
+		final SkinType type = playSkinType(resource.getBMSModel().getMode(), config.getKeyModeConvertSetting());
+		if (type != null) SkinPreloader.prepare(config.getSkinConfig(type, resource.getPlaySide()));
+	}
+
+	/**
+	 * 現在の設定でプレイするときのスキンの種類。リプレイなどで変わることがあるが、先読みが無駄になるだけである。
+	 * The play skin type under the current settings. A replay may use another one; then the preparation is only wasted.
+	 */
+	static SkinType playSkinType(Mode chart, KeyModeConvert.Setting setting) {
+		final Mode target = setting.target(chart);
+		return SkinType.getPlaySkinType(target != null ? target : chart,
+				target != null && setting.convert() == KeyModeConvert.BATTLE);
 	}
 
 	/**

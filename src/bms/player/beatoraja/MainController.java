@@ -43,6 +43,7 @@ import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.song.preview.PreviewMusicProcessor;
 import bms.player.beatoraja.skin.SkinLoader;
 import bms.player.beatoraja.skin.SkinOffset;
+import bms.player.beatoraja.skin.SkinPreloader;
 import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.text.SystemFontFactory;
@@ -453,6 +454,7 @@ public final class MainController implements GameContext {
 		bms.player.beatoraja.input.WindowDiagnostics.describeSkinProjection(sprite,
 				config.getResolution().width, config.getResolution().height);
 		SkinLoader.initPixmapResourcePool(config.getSkinPixmapGen());
+		SkinPreloader.open(Path.of("cache", "skin-files.txt"));
 		// ビットマップフォントも画像と同じ世代数だけ残す(既定の 0 はテスト等で従来どおりすぐ解放)。 / Bitmap fonts are kept for the same generations as images (the default 0 frees at once, e.g. in tests).
 		bms.player.beatoraja.skin.text.BitmapFontCache.setMaxIdleGenerations(config.getSkinPixmapGen());
 		// 初めて動画付きのスキンを読み込むときに描画スレッドで行っていた FFmpeg のクラス読み込みを、先に別スレッドで済ませる。
