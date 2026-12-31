@@ -1,6 +1,5 @@
 package bms.player.beatoraja.select.bar;
 
-import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.Locale;
 import java.util.Map;
@@ -11,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.ScoreData;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.song.SongData;
 
@@ -135,8 +135,8 @@ public class ExecutableBar extends SelectableBar {
         public boolean filter(ScoreData scoreData) {
             Set<String> filterKey = this.getFilter().keySet();
             for (String key : filterKey) {
-                String getterMethodName = "get" + key.substring(0, 1).toUpperCase(Locale.ROOT)
-                        + key.substring(1);
+                // 未プレイの譜面に、狙うランプはない。 / An unplayed chart has no lamp to aim for.
+                if (scoreData == null && key.startsWith("nextclear")) return false;
                 try {
                     if (getFilter().get(key) instanceof Integer value) {
                         if (scoreData == null) {
@@ -144,8 +144,8 @@ public class ExecutableBar extends SelectableBar {
                                 return false;
                             }
                         } else {
-                            Method getterMethod = ScoreData.class.getMethod(getterMethodName);
-                            Object propertyValue = getterMethod.invoke(scoreData);
+                            Object propertyValue = getProperty(scoreData, key);
+                            if (propertyValue == null) return false;
                             if (!propertyValue.equals(value)) {
                                 return false;
                             }
@@ -160,8 +160,8 @@ public class ExecutableBar extends SelectableBar {
                                 return false; 
                             }
                         } else {
-                            Method getterMethod = ScoreData.class.getMethod(getterMethodName);
-                            Object propertyValue = getterMethod.invoke(scoreData);
+                            Object propertyValue = getProperty(scoreData, key);
+                            if (propertyValue == null) return false;
                             if (propertyValue instanceof Integer propertyValueInt) {
                                 
                                 if(valueString.startsWith(">=") || valueString.startsWith("=>")) {
@@ -201,6 +201,16 @@ public class ExecutableBar extends SelectableBar {
                 }
             }
             return true;
+        }
+
+        /** @return 条件に使う値。記録がなければ null / value to test, or null without a record */
+        private static Object getProperty(ScoreData score, String key) throws ReflectiveOperationException {
+            NextClear next = score.getNextClear();
+            return switch (key) {
+                case "nextclear" -> next != null ? next.clear().id : null;
+                case "nextclearrate" -> next != null ? next.percent() : null;
+                default -> ScoreData.class.getMethod("get" + key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1)).invoke(score);
+            };
         }
 
 	}

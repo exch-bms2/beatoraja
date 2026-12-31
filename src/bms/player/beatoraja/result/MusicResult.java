@@ -25,6 +25,7 @@ import bms.player.beatoraja.property.EventDefinitions.EventType;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
 import bms.player.beatoraja.result.skin.MusicResultSkin;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.ScoreDataProperty;
@@ -40,6 +41,8 @@ public class MusicResult extends AbstractResult {
 	private ResultKeyProperty property;
 	private LevelReviewTarget levelReviewTarget;
 	private IRChartData resultChart;
+	/** 判定方式の ID ごとの、次に狙うランプ / The lamp to aim for next, by rule ID */
+	protected final java.util.Map<String, NextClear> nextClears = new java.util.HashMap<>();
 	private final ResultScoreDisplay scoreDisplay = new ResultScoreDisplay(resource, distRange);
 	private final IRScoreSender irSender = new IRScoreSender(timer);
 	private MessageBoard.Notice scoreRuleNotice;
@@ -69,6 +72,7 @@ public class MusicResult extends AbstractResult {
 
 		saveReplayLog();
 		updateScoreDatabase();
+		readNextClears();
 		// リプレイの自動保存。BATTLE は自己ベストと比べる条件が意味を持たず、通常のリプレイを上書きしうるので自動保存しない
 		// 自己ベストを読めなかったときも、良いリプレイを上書きしうるので自動保存しない
 		if (resource.getScoreData() != null && resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY && !isBattleResult()
@@ -240,6 +244,31 @@ public class MusicResult extends AbstractResult {
 	public ScoreData getDisplayOldScore() {
 		var display = scoreDisplay.secondary();
 		return display != null ? display.previousBest : getOldScore();
+	}
+
+	/** 表示中の判定方式で、今回のプレイを含めた自己最高から次に狙うランプ。なければ null / The lamp to aim for after this play, or null */
+	public NextClear getDisplayNextClear() {
+		return nextClears.get(scoreDisplay.ruleId());
+	}
+
+	/** 保存後の自己最高を判定方式ごとに読む。自己最高を更新しないプレイでは出さない。 / Reads the bests after saving, for plays that can update them. */
+	private void readNextClears() {
+		nextClears.clear();
+		var data = main.getPlayDataAccessor();
+		var model = resource.getBMSModel();
+		if (data == null || model == null || resource.getScoreData() == null || resource.getPlayMode().mode != BMSPlayerMode.Mode.PLAY
+				|| resource.getCourseBMSModels() != null || isBattleResult()) return;
+		var rules = new java.util.ArrayList<SecondaryScoringRule>();
+		rules.add(resource.getPrimaryScoringSelection().effective());
+		for (var alternate : resource.getAlternateResultScores()) rules.add(SecondaryScoringRule.byId(alternate.ruleId()));
+		int mode = model.containsUndefinedLongNote() ? model.getLntype() : 0;
+		for (var rule : rules) {
+			if (rule == null) continue;
+			var best = rule == SecondaryScoringRule.BEATORAJA
+					? data.readScoreData(model, resource.getPlayerConfig().getLnmode()) : data.readRuleBest(rule, model.getSHA256(), mode);
+			// 鍵盤数を変換したプレイでも、自己最高は元の譜面のもの。 / The best is of the original chart even after a key conversion.
+			nextClears.put(rule.id(), NextClear.of(best, resource.getOriginalMode(), rule));
+		}
 	}
 
 	void prepareLevelReview() {

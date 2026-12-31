@@ -9,6 +9,7 @@ import java.util.Objects;
 
 import bms.model.BMSDecoder;
 import bms.model.BMSModel;
+import bms.model.Mode;
 import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.Config;
 import bms.player.beatoraja.CourseData.CourseDataConstraint;
@@ -28,6 +29,8 @@ import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.ScoreDatabaseAccessor;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
+import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
+import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
 
 import static bms.player.beatoraja.input.KeyboardQueueTestSupport.set;
 import static bms.player.beatoraja.play.judge.AbstractGrooveGauge.*;
@@ -194,6 +197,46 @@ public final class GaugeProgressTest {
         var save = MusicResult.class.getDeclaredMethod("updateScoreDatabase");
         save.setAccessible(true);
         save.invoke(result);
+        checkResultScreen(result, primary, hits, data);
+    }
+
+    /** リザルトに、今回のプレイの到達数と、今回を含めた自己最高から次に狙うランプを出す。 */
+    private static void checkResultScreen(MusicResult result, SecondaryScoringRule primary, int hits, PlayDataAccessor data) throws Exception {
+        var prepare = MusicResult.class.getDeclaredMethod("prepareScoreDisplay");
+        var read = MusicResult.class.getDeclaredMethod("readNextClears");
+        prepare.setAccessible(true);
+        read.setAccessible(true);
+        prepare.invoke(result);
+        read.invoke(result);
+        int reached = result.getDisplayScore().getGaugeProgress().hard();
+        var next = result.getDisplayNextClear();
+        check(reached > hits && next != null && next.clear() == (primary == SecondaryScoringRule.LR2 ? ClearType.Easy : ClearType.LightAssistEasy)
+                && next.rate() == null, "The first lamp after a failed play, with no final gauge on record: " + next);
+        check(number(result, "reached_notes_hard") == reached && number(result, "next_clear") == next.clear().id
+                && number(result, "next_clear_rate") == Integer.MIN_VALUE && number(result, "next_clear_rest") == Integer.MIN_VALUE,
+                "Numbers on the result screen");
+        if (primary == SecondaryScoringRule.BEATORAJA) {
+            var resource = result.resource;
+            var original = resource.getOriginalMode();
+            resource.setOriginalMode(Mode.POPN_9K);
+            read.invoke(result);
+            check(next.goal() == 60 && result.getDisplayNextClear().goal() == 65, "The border is the one of the original chart, not of the played model");
+            resource.setOriginalMode(original);
+            read.invoke(result);
+        }
+        var lua = new SkinLuaAccessor(false);
+        try {
+            lua.exportMainStateAccessor(result);
+            check(lua.exec("local r = require('main_state').result_context(); return r.current.gauge_progress.hard == " + reached
+                    + " and r.current.gauge_progress.normal == nil and r.next_clear.clear == " + next.clear().id
+                    + " and r.next_clear.unit == 'percent' and not r.next_clear.ready and r.next_clear.rate == nil").toboolean(), "Lua on the result screen");
+        } finally {
+            lua.dispose();
+        }
+    }
+
+    private static int number(MusicResult result, String name) {
+        return IntegerPropertyFactory.getIntegerProperty(name).get(result);
     }
 
     private static MainController main(Fixture fixture, PlayDataAccessor data) throws Exception {

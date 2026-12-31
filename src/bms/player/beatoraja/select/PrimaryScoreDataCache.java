@@ -6,6 +6,7 @@ import bms.player.beatoraja.*;
 import bms.player.beatoraja.score.ScoreDatabaseAccessor.ScoreDataCollector;
 import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.score.PlayDataAccessor;
 import bms.player.beatoraja.score.ScoreDataCache;
 import bms.player.beatoraja.song.*;
@@ -194,7 +195,13 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
     }
 
     @Override protected ScoreData readScoreDatasFromSource(SongData song, int lnmode) {
-        return read(song, lnmode, effectiveRule(song, lnmode));
+        var rule = effectiveRule(song, lnmode);
+        return withNextClear(song, read(song, lnmode, rule), rule);
+    }
+
+    private ScoreData withNextClear(SongData song, ScoreData best, SecondaryScoringRule rule) {
+        if (best != null) best.setNextClear(NextClear.of(best, mode(song), rule));
+        return best;
     }
 
     @Override protected void readScoreDatasFromSource(ScoreDataCollector collector, SongData[] songs, int lnmode) {
@@ -202,8 +209,9 @@ public final class PrimaryScoreDataCache extends ScoreDataCache {
         for (var song : songs) {
             var rule = effectiveRule(song, lnmode);
             if (rule == SecondaryScoringRule.BEATORAJA && !needsPlannedMode(song)) standard.add(song);
-            else collector.collect(song, read(song, lnmode, rule));
+            else collector.collect(song, withNextClear(song, read(song, lnmode, rule), rule));
         }
-        if (!standard.isEmpty()) data.readScoreDatas(collector, standard.toArray(SongData[]::new), lnmode);
+        if (!standard.isEmpty()) data.readScoreDatas((song, best) ->
+                collector.collect(song, withNextClear(song, best, SecondaryScoringRule.BEATORAJA)), standard.toArray(SongData[]::new), lnmode);
     }
 }

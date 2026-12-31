@@ -6,8 +6,10 @@ import java.util.List;
 import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.ir.RankingData;
+import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.result.skin.MusicResultSkin;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
@@ -45,6 +47,11 @@ public final class DemoMusicResult extends MusicResult implements PreviewDemo {
 				isBattleResult() ? 2 : 1);
 		timingDistribution.statisticValueCalcuate();
 		Arrays.fill(saveReplay, ReplayStatus.NOT_EXIST);
+		nextClears.clear();
+		if (!isBattleResult()) {
+			nextClears.put(resource.getPrimaryScoringSelection().effective().id(),
+					NextClear.of(now, resource.getBMSModel().getMode(), SecondaryScoringRule.BEATORAJA));
+		}
 		gaugeType = resource.getGrooveGauge().getType();
 		ranking = new RankingData();
 		state = STATE_OFFLINE;

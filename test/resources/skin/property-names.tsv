@@ -1077,6 +1077,18 @@ NUMBER	1163	chartlength_minute
 NUMBER	1163	number_songlength_minute	alias
 NUMBER	1164	chartlength_second	
 NUMBER	1164	number_songlength_second	alias
+NUMBER	1165	next_clear	
+NUMBER	1165	number_next_clear	alias
+NUMBER	1166	next_clear_value	
+NUMBER	1166	number_next_clear_value	alias
+NUMBER	1167	next_clear_rest	
+NUMBER	1167	number_next_clear_rest	alias
+NUMBER	1168	next_clear_rate	
+NUMBER	1168	number_next_clear_rate	alias
+NUMBER	1169	number_reached_notes_hard	alias
+NUMBER	1169	reached_notes_hard	
+NUMBER	1170	number_reached_notes_exhard	alias
+NUMBER	1170	reached_notes_exhard	
 NUMBER	1312	number_duration_lanecover_on	alias
 NUMBER	1313	number_duration_green_lanecover_on	alias
 NUMBER	1314	number_duration_lanecover_off	alias
@@ -1177,6 +1189,7 @@ RATE	143	rate_bad	float
 RATE	144	rate_poor	float
 RATE	145	rate_maxcombo	float
 RATE	147	rate_exscore	float
+RATE	148	next_clear_rate	float
 TEXT	1	rival	
 TEXT	2	player	
 TEXT	3	target	
@@ -1977,6 +1990,7 @@ IMAGE_INDEX	360	seventonine_pattern
 IMAGE_INDEX	361	seventonine_type	
 IMAGE_INDEX	370	cleartype	
 IMAGE_INDEX	371	cleartype_target	
+IMAGE_INDEX	372	next_clear	
 IMAGE_INDEX	380	playertype_ranking1	
 IMAGE_INDEX	381	playertype_ranking2	
 IMAGE_INDEX	382	playertype_ranking3	

@@ -1,5 +1,6 @@
 package bms.player.beatoraja.select;
 
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.select.bar.Bar;
 import bms.player.beatoraja.select.bar.FolderBar;
 import bms.player.beatoraja.select.bar.SongBar;
@@ -257,6 +258,21 @@ final class BarComparators {
 		);
 	});
 
+	/**
+	 * 次に狙うランプに近い順。記録がない譜面は、記録がある譜面の後に置く
+	 */
+	private static final Comparator<Bar> NEXTCLEAR = missingChartsLast((o1, o2) -> {
+		if (!(o1 instanceof SongBar) || !(o2 instanceof SongBar)) {
+			return TITLE.compare(o1, o2);
+		}
+		return Double.compare(nextClearRate(o2), nextClearRate(o1));
+	});
+
+	private static double nextClearRate(Bar bar) {
+		final NextClear next = bar.getScore() != null ? bar.getScore().getNextClear() : null;
+		return next == null ? -2 : next.rate() == null ? -1 : next.rate();
+	}
+
 	private BarComparators() {
 	}
 
@@ -274,6 +290,7 @@ final class BarComparators {
 			case LASTUPDATE -> LASTUPDATE;
 			case RIVALCOMPARE_CLEAR -> RIVALCOMPARE_CLEAR;
 			case RIVALCOMPARE_SCORE -> RIVALCOMPARE_SCORE;
+			case NEXTCLEAR -> NEXTCLEAR;
 		};
 	}
 

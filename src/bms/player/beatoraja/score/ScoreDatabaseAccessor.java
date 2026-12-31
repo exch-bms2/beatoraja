@@ -188,11 +188,17 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 	 * プレイヤースコアデータを取得する
 	 */
 	public void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode) {
-		getScoreDatas(collector, songs, mode, true);
-		getScoreDatas(collector, songs, 0, false);
+		getScoreDatas(collector, songs, mode, true, false);
+		getScoreDatas(collector, songs, 0, false, false);
+	}
+
+	/** {@link #getScoreDatas(ScoreDataCollector, SongData[], int)} に、ゲージの進み具合も付ける。 / Also attaches the gauge progress. */
+	void getScoreDatasWithProgress(ScoreDataCollector collector, SongData[] songs, int mode) {
+		getScoreDatas(collector, songs, mode, true, true);
+		getScoreDatas(collector, songs, 0, false, true);
 	}
 	
-	private void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode, boolean hasln) {
+	private void getScoreDatas(ScoreDataCollector collector, SongData[] songs, int mode, boolean hasln, boolean withProgress) {
 		try {
 			final List<String> hashes = new ArrayList<>(songs.length);
 			for (SongData song : songs) {
@@ -213,6 +219,7 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 			for (ScoreData score : scores) {
 				bySha256.putIfAbsent(score.getSha256(), score);
 			}
+			if (withProgress) attachGaugeProgress(bySha256, mode);
 			for(SongData song : songs) {
 				if((hasln && song.hasUndefinedLongNote()) || (!hasln && !song.hasUndefinedLongNote())) {
 					collector.collect(song, bySha256.get(song.getSha256()));
@@ -282,6 +289,18 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 		} catch (SQLException e) {
 			Logger.getGlobal().warning("ゲージの進み具合を保存できません:" + e.getMessage());
 		}
+	}
+
+	/** 記録を読めなくても、スコアはそのまま使う。 / The scores remain usable when the records cannot be read. */
+	private void attachGaugeProgress(java.util.Map<String, ScoreData> scores, int mode) {
+		final java.util.Map<String, GaugeProgress> progress = new java.util.HashMap<>();
+		try {
+			queryByHashes(qr, new ArrayList<>(scores.keySet()), group -> "SELECT * FROM gauge_progress WHERE sha256 IN ("
+					+ quoteHashes(group) + ") AND mode = " + mode, GaugeProgressStore.collectInto(progress));
+		} catch (SQLException e) {
+			Logger.getGlobal().warning("ゲージの進み具合を読み込めません:" + e.getMessage());
+		}
+		progress.forEach((sha256, record) -> scores.get(sha256).setGaugeProgress(record));
 	}
 
 	/** @return 記録がないか、読めなければ null / null without a record or if unreadable */

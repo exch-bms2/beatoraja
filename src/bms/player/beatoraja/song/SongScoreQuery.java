@@ -8,6 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import bms.player.beatoraja.play.SecondaryScoringRule;
+import bms.player.beatoraja.score.NextClearSql;
+
 import org.apache.commons.dbutils.QueryRunner;
 import org.apache.commons.dbutils.ResultSetHandler;
 
@@ -66,18 +69,19 @@ final class SongScoreQuery {
 					String nativeJoin = source.rule().equals("beatoraja") ? "" : " LEFT JOIN " + scoreSchema + ".native_score n ON n.sha256 = s.sha256 AND n.mode = s.mode";
 					String points = source.rule().equals("beatoraja") ? ex : "COALESCE(n.native_score, " + ex + ")";
 					String maximum = source.rule().equals("beatoraja") ? "s.notes * 2" : "COALESCE(n.native_max_score, s.notes * 2)";
-					scores.add("SELECT s.*, " + points + " AS rule_score, " + maximum + " AS rule_max_score FROM " + scoreSchema + ".score s" + nativeJoin + filter);
+					scores.add("SELECT s.*, " + points + " AS rule_score, " + maximum + " AS rule_max_score"
+							+ NextClearSql.columns(SecondaryScoringRule.byId(source.rule()), "main.song") + " FROM " + scoreSchema + ".score s"
+							+ NextClearSql.join(stmt, scoreSchema) + nativeJoin + filter);
 					logs.add("SELECT s.* FROM " + logSchema + ".scorelog s" + filter);
 				}
 				stmt.execute("CREATE TEMP VIEW score AS " + String.join(" UNION ALL ", scores));
 				stmt.execute("CREATE TEMP VIEW scorelog AS " + String.join(" UNION ALL ", logs));
-			} else if (lnmode != null) {
-				for (String table : new String[]{"score", "scorelog"}) {
-					String schema = table.equals("score") ? "scoredb" : "scorelogdb";
-					stmt.execute("CREATE TEMP VIEW " + table + " AS SELECT s.* FROM " + schema + "." + table
-							+ " s WHERE s.mode = CASE WHEN EXISTS (SELECT 1 FROM main.song c WHERE c.sha256 = s.sha256 AND (c.feature & "
-							+ SongData.FEATURE_UNDEFINEDLN + ") != 0) THEN " + lnmode + " ELSE 0 END");
-				}
+			} else {
+				String filter = lnmode == null ? "" : " WHERE s.mode = CASE WHEN EXISTS (SELECT 1 FROM main.song c WHERE c.sha256 = s.sha256 AND (c.feature & "
+						+ SongData.FEATURE_UNDEFINEDLN + ") != 0) THEN " + lnmode + " ELSE 0 END";
+				stmt.execute("CREATE TEMP VIEW score AS SELECT s.*" + NextClearSql.columns(SecondaryScoringRule.BEATORAJA, "main.song")
+						+ " FROM scoredb.score s" + NextClearSql.join(stmt, "scoredb") + filter);
+				stmt.execute("CREATE TEMP VIEW scorelog AS SELECT s.* FROM scorelogdb.scorelog s" + filter);
 			}
 			if (reviews.isEnabled()) {
 				stmt.execute("ATTACH DATABASE '" + reviews.path() + "' as reviewdb");

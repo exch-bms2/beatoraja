@@ -59,6 +59,7 @@ final class RuleScoreStore {
 		try (var connection = source.getConnection()) {
 			var best = scores.getScoreData(connection, sha256, mode);
 			readNativeScore(connection, best);
+			if (best != null) best.setGaugeProgress(scores.getGaugeProgress(sha256, mode));
 			return best;
 		}
 	}

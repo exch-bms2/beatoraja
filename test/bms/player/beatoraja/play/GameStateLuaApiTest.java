@@ -112,6 +112,7 @@ public final class GameStateLuaApiTest {
 		Object display = allocate(MusicResult.class.getDeclaredField("scoreDisplay").getType());
 		set(display, display.getClass(), "resource", resource);
 		set(result, MusicResult.class, "scoreDisplay", display);
+		set(result, MusicResult.class, "nextClears", new java.util.HashMap<>());
 		check(result, "m.result_context()==nil and m.judge_history()==nil");
 		var current = new ScoreData();
 		current.setEpg(12);

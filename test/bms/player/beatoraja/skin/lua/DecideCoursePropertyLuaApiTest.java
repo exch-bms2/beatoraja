@@ -471,6 +471,7 @@ public final class DecideCoursePropertyLuaApiTest {
         PlayerData player;
         private TestScoreDatabase() throws ClassNotFoundException { super(":memory:"); }
         @Override public ScoreData findScoreData(String hash, int mode) { return hash.length() > 64 ? previousCourse : previousSong; }
+        @Override public bms.player.beatoraja.score.GaugeProgress getGaugeProgress(String sha256, int mode) { return null; }
         @Override public boolean setScoreData(ScoreData score) { return true; }
         @Override public PlayerData getPlayerData() { return player; }
         @Override public void setPlayerData(PlayerData player) { this.player = player; }

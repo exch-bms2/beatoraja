@@ -18,7 +18,7 @@ class preview.PreviewGuard preview.PreviewSandbox
 layer domain
 package pattern
 class ClearType BMSPlayerMode ScoreData CourseData TableData PlaySide
-class score.ReplayData score.PlayerData score.PlayerInformation score.ScoreTrophies score.ScoreDataProperty score.GaugeProgress
+class score.ReplayData score.PlayerData score.PlayerInformation score.ScoreTrophies score.ScoreDataProperty score.GaugeProgress score.NextClear
 class MainStateType PlayConfig
 class song.SongData song.FolderData song.SongInformation song.SongReview song.SongUtils
 class song.ResourceCheck

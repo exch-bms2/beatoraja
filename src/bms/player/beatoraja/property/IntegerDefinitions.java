@@ -27,6 +27,8 @@ import bms.player.beatoraja.play.judge.AbstractJudgeManager;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.AbstractResult.TimingDistribution;
 import bms.player.beatoraja.result.CourseResult;
+import bms.player.beatoraja.score.GaugeProgress;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.score.PlayerData;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.ScoreDataProperty;
@@ -645,6 +647,12 @@ public class IntegerDefinitions {
 		chartlength_second(1164, (state) -> (state.resource.getSongdata() != null
 			? (state.resource.getSongdata().getLength() / 1000) % 60
 					: Integer.MIN_VALUE)),
+		next_clear(NUMBER_NEXT_CLEAR, NextClearResolver.number(next -> next.clear().id)),
+		next_clear_value(NUMBER_NEXT_CLEAR_VALUE, NextClearResolver.number(next -> next.value() != null ? next.value().intValue() : null)),
+		next_clear_rest(NUMBER_NEXT_CLEAR_REST, NextClearResolver.number(NextClear::rest)),
+		next_clear_rate(NUMBER_NEXT_CLEAR_RATE, NextClearResolver.number(NextClear::percent)),
+		reached_notes_hard(NUMBER_REACHED_NOTES_HARD, NextClearResolver.progress(GaugeProgress::hard)),
+		reached_notes_exhard(NUMBER_REACHED_NOTES_EXHARD, NextClearResolver.progress(GaugeProgress::exhard)),
 
 		;
 		
@@ -1589,6 +1597,7 @@ public class IntegerDefinitions {
 			}
 			return Integer.MIN_VALUE;
 		}),
+		next_clear(372, NextClearResolver.number(next -> next.clear().id)),
 		constant(400, (state) -> {
 			if (state instanceof MusicSelector || state instanceof MusicDecide || state instanceof BMSPlayer || state instanceof AbstractResult) {
 				final PlayConfig pc = PlayConfigPropertyResolver.get(state);

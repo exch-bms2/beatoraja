@@ -28,7 +28,9 @@ public enum BarSorter {
 	/** 最終更新日時ソート */
 	LASTUPDATE,
 	RIVALCOMPARE_CLEAR,
-	RIVALCOMPARE_SCORE;
+	RIVALCOMPARE_SCORE,
+	/** 次に狙うランプに近い順 */
+	NEXTCLEAR;
 
 	public static final BarSorter[] defaultSorter = {TITLE, ARTIST, BPM, LENGTH, LEVEL, CLEAR, SCORE, MISSCOUNT};
 

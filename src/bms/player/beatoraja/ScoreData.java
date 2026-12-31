@@ -5,6 +5,7 @@ import bms.player.beatoraja.input.BMSPlayerInputDevice;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.JudgeAlgorithm;
 import bms.player.beatoraja.score.GaugeProgress;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.util.Validatable;
 
 import java.io.*;
@@ -102,10 +103,15 @@ public final class ScoreData implements Validatable {
 	
 	private int passnotes = 0;
 
-	/** このプレイの各ゲージの進み具合。スコアとは別の表に保存する。 / Progress of each gauge in this play, saved apart from the score. */
+	/** 各ゲージの進み具合。今のプレイのスコアではそのプレイの、自己最高では記録の値。スコアとは別の表に保存する。 / Progress of each gauge, of this play or the best on record, saved apart from the score. */
 	private transient GaugeProgress gaugeProgress;
 	public GaugeProgress getGaugeProgress() { return gaugeProgress; }
 	public void setGaugeProgress(GaugeProgress progress) { gaugeProgress = progress; }
+
+	/** 自己最高のスコアで、次に狙うランプ。なければ null / The lamp to aim for next, for a personal best, or null */
+	private transient NextClear nextClear;
+	public NextClear getNextClear() { return nextClear; }
+	public void setNextClear(NextClear next) { nextClear = next; }
 	
 	private int minbp = Integer.MAX_VALUE;
 	

@@ -13,6 +13,7 @@ import bms.player.beatoraja.BMSPlayerMode;
 import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.CourseData;
 import bms.player.beatoraja.PlayerResource;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.score.ReplayData;
 import bms.player.beatoraja.score.RivalDataAccessor;
 import bms.player.beatoraja.ScoreData;
@@ -24,6 +25,7 @@ import bms.player.beatoraja.ir.IRScoreData;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 import bms.player.beatoraja.play.BMSPlayerRule;
+import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.play.skin.SkinTimingVisualizer;
 import bms.player.beatoraja.song.SongData;
@@ -257,6 +259,7 @@ public final class PreviewFixtures {
 		}
 		int combo = 0, maxcombo = 0, bp = 0, judged = 0;
 		long duration = 0;
+		gauge.trackDepletion(score::getPassnotes);
 		final int lastTime = model.getLastNoteTime();
 		for (TimeLine tl : model.getAllTimeLines()) {
 			appendGauge(log, gauge, tl.getTime());
@@ -310,7 +313,9 @@ public final class PreviewFixtures {
 		score.setClearcount(5);
 		score.setDate(PLAY_DATE);
 		score.setPlaytime(model.getLastTime() / 1000);
-		score.setClear(clearType(gauge, bp, score).id);
+		final ClearType clear = clearType(gauge, bp, score);
+		score.setClear(clear.id);
+		score.setGaugeProgress(gauge.getProgress(score.getPassnotes(), score.getNotes(), clear));
 		return new Play(score, gauge, log);
 	}
 
@@ -566,6 +571,7 @@ public final class PreviewFixtures {
 			score.setMinbp(0);
 			score.setCombo(model.getTotalNotes());
 		}
+		score.setNextClear(NextClear.of(score, model.getMode(), SecondaryScoringRule.BEATORAJA));
 		return score;
 	}
 

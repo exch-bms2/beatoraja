@@ -6,8 +6,11 @@ import bms.player.beatoraja.util.SQLiteDatabaseAccessor.Table;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.Map;
 
 import org.apache.commons.dbutils.QueryRunner;
+import org.apache.commons.dbutils.ResultSetHandler;
 
 /**
  * 譜面ごとの {@link GaugeProgress} の自己最高を、スコアと同じファイルの別の表に持つ。
@@ -60,10 +63,21 @@ final class GaugeProgressStore {
 
 	/** @return 記録がなければ null / null without a record */
 	static GaugeProgress read(QueryRunner qr, String sha256, int mode) throws SQLException {
-		return qr.query("SELECT * FROM gauge_progress WHERE sha256 = ? AND mode = ?", rows -> rows.next()
-				? new GaugeProgress(rows.getInt("notes"), getFloat(rows, "assist_easy"), getFloat(rows, "easy"), getFloat(rows, "normal"),
-						getInteger(rows, "hard"), getInteger(rows, "exhard"), getInteger(rows, "possible_clear"))
-				: null, sha256, mode);
+		return qr.query("SELECT * FROM gauge_progress WHERE sha256 = ? AND mode = ?", rows -> rows.next() ? toProgress(rows) : null,
+				sha256, mode);
+	}
+
+	/** 読んだ記録を、譜面の sha256 から引ける形で result に入れる。 / Puts the records read into result by chart. */
+	static ResultSetHandler<List<Void>> collectInto(Map<String, GaugeProgress> result) {
+		return rows -> {
+			while (rows.next()) result.put(rows.getString("sha256"), toProgress(rows));
+			return List.of();
+		};
+	}
+
+	private static GaugeProgress toProgress(ResultSet rows) throws SQLException {
+		return new GaugeProgress(rows.getInt("notes"), getFloat(rows, "assist_easy"), getFloat(rows, "easy"), getFloat(rows, "normal"),
+				getInteger(rows, "hard"), getInteger(rows, "exhard"), getInteger(rows, "possible_clear"));
 	}
 
 	private static Float getFloat(ResultSet rows, String column) throws SQLException {

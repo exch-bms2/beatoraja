@@ -381,7 +381,9 @@ public final class PlayDataAccessor {
 	 * @return スコアデータ
 	 */
 	public ScoreData readScoreData(String hash, boolean ln, int lnmode) {
-		return scoredb.getScoreData(hash, ln ? lnmode : 0);
+		final ScoreData score = scoredb.getScoreData(hash, ln ? lnmode : 0);
+		if (score != null) score.setGaugeProgress(scoredb.getGaugeProgress(hash, score.getMode()));
+		return score;
 	}
 
 	/** {@link #readScoreData(BMSModel, int)} と同じ。読めなかったときは「スコアなし」と区別して例外を投げる。 / Throws if unreadable. */
@@ -400,7 +402,7 @@ public final class PlayDataAccessor {
 	 * @param lnmode LNモード
 	 */
 	public void readScoreDatas(ScoreDataCollector collector, SongData[] songs, int lnmode) {
-		scoredb.getScoreDatas(collector, songs, lnmode);
+		scoredb.getScoreDatasWithProgress(collector, songs, lnmode);
 	}
 
 	public List<ScoreData> readScoreDatas(String sql) {

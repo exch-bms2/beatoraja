@@ -2,7 +2,9 @@ package bms.player.beatoraja.select;
 
 import java.util.Arrays;
 
+import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.ScoreData;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.select.bar.Bar;
 import bms.player.beatoraja.select.bar.SongBar;
 import bms.player.beatoraja.song.SongData;
@@ -60,6 +62,7 @@ public final class BarSorterTest {
         if (available) data.setPath("charts/" + value + ".bms");
         var bar = new SongBar(data);
         bar.setScore(score(value));
+        bar.getScore().setNextClear(new NextClear(ClearType.Hard, false, 1.0 / value, 1, 1.0 / value));
         bar.setRivalScore(score(0));
         return bar;
     }

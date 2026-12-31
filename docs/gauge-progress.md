@@ -29,3 +29,40 @@
 
 アシストを使ったプレイ、スコアを更新しない設定のプレイ、コース、BATTLE、プラクティス、リプレイ、オートプレイ、判定方式が Pulsus と Angolmois のもの。
 IR には送らない。`scorehash` の計算にも含めない。
+
+## 次に狙うランプ
+
+記録から、譜面ごとに次に狙うランプを 1 つ決める(`NextClear`)。選曲、リザルト、並べ替え、フォルダ、RANDOM SELECT のどこでも同じ決まりを使う。
+
+1. `possible_clear` が今のランプより上なら、そのランプ。ゲージを変えるだけで取れていたので、近さは 100%。
+2. そうでなければ、今のランプの 1 つ上。ASSIST EASY、EASY、NORMAL、HARD、EX HARD の順で、LR2 では ASSIST EASY と EX HARD を飛ばす。
+3. 未プレイの譜面と、EX HARD 以上で 1. に当たらない譜面には、狙うランプがない。
+
+近さは、HARD と EX HARD では到達ノーツ数 ÷ 総ノーツ数、それ以外では最終残量 ÷ クリアに必要な残量。必要な残量は鍵盤数と判定方式で変わる。
+1. でない限り 100% にはしない(上限 99.9%)。記録がない譜面では、ランプだけが決まり、近さは不明になる。
+
+### フォルダ
+
+`folder/*.json` の `sql` で、`score` 表の列として使える。使う判定方式の DB の値になる。
+
+- `score.next_clear`: 狙うランプの ID。なければ NULL
+- `score.next_clear_rate`: 近さ(0 から 1)。不明なら NULL
+- `score.assist_easy` `score.easy` `score.normal` `score.hard` `score.exhard` `score.possible_clear`: 記録の値
+
+```json
+{"name": "HARD まであと少し", "sql": "score.next_clear = 6 AND score.next_clear_rate >= 0.9"}
+```
+
+`folder/default.json` の NEXT CLEAR に、そのまま取れる譜面(READY)と、ランプごとの 90% 以上の譜面を入れてある。
+
+### RANDOM SELECT
+
+`random/*.json` の `filter` で、`nextclear`(ランプの ID)と `nextclearrate`(0 から 100 の整数)を使える。値がない譜面は、どの条件にも当てはまらない。
+
+```json
+{"name": "NEXT CLEAR RANDOM SELECT", "filter": {"nextclearrate": ">=90"}}
+```
+
+### 並べ替え
+
+`NEXTCLEAR` は近い順で、記録がない譜面は後に置く。既定の 8 種類には入っていない。使うには、プレイヤーの設定ファイルの `enabledBarSorters` に足す。

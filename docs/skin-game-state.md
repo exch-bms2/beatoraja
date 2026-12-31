@@ -92,6 +92,46 @@ skin.destination = {
 
 選曲とリザルトのスコアには exscore、score、max_score、clear、notes、max_combo、min_bp、judges が入ります。score と max_score は使用中の採点方式の値です。`judges[0]` から `judges[5]` は各判定の fast と slow を返します。ここではスコア本体の集計に従い、ズレ 0 は fast に含まれます。
 
+### 次に狙うランプ
+
+選曲のバーのスコア（自己最高）には `next_clear`、`result_context()` には今回のプレイを含めた自己最高から求めた `next_clear` が入ります。決まりは[ゲージの進み具合の記録](gauge-progress.md#次に狙うランプ)を参照してください。
+
+| 項目 | 内容 |
+| --- | --- |
+| clear | 狙うランプの番号（`score.clear` と同じ） |
+| ready | true なら、対応するゲージを選んでいれば取れていた |
+| unit | value、goal、rest の単位。HARD と EX HARD は `"notes"`、それ以外は `"percent"` |
+| value | これまでの最高。到達ノーツ数、またはゲージの最終残量 |
+| goal | value の目標。総ノーツ数、またはクリアに必要な残量 |
+| rest | 目標までの残り（切り上げ） |
+| rate | 近さ（0 から 1）。1 は ready のときだけ |
+
+- 狙うランプがなければ `next_clear` 自体が nil です。記録がない譜面では clear だけがあり、value、rest、rate は nil です。
+- スコアには、各ゲージの値を持つ `gauge_progress`（notes、assist_easy、easy、normal、hard、exhard、possible_clear）も入ります。自己最高では記録の値、リザルトの current では今回のプレイの値です。値がない項目は nil です。
+- リザルトの next_clear は、コース、BATTLE、リプレイ、オートプレイでは nil です。
+
+Lua を使わないスキンでは、同じ内容を次の番号と名前で参照できます。数値は、値がなければ表示されません。
+
+| 種類 | 番号 | 名前 | 内容 |
+| --- | --- | --- | --- |
+| 数値 | 1165 | next_clear | 狙うランプの番号 |
+| 数値 | 1166 | next_clear_value | これまでの最高 |
+| 数値 | 1167 | next_clear_rest | 目標までの残り |
+| 数値 | 1168 | next_clear_rate | 近さ（0 から 100） |
+| 数値 | 1169 | reached_notes_hard | HARD ゲージで到達したノーツ数。リザルトでは今回の値 |
+| 数値 | 1170 | reached_notes_exhard | EX HARD ゲージで到達したノーツ数。リザルトでは今回の値 |
+| 画像の切り替え | 372 | next_clear | 狙うランプ（cleartype と同じ並び） |
+| グラフ | 148 | next_clear_rate | 近さ（0 から 1）。値がなければ 0 |
+
+~~~lua
+local next = m.select_context().selected.score.next_clear
+if next and next.ready then
+    -- ゲージを変えるだけで取れる
+elseif next and next.rest then
+    -- あと next.rest ノーツ、または %
+end
+~~~
+
 ### BATTLE の 2P のリザルト
 
 BATTLE のリザルトでは、`result_context(2)` と `gauge_info(2)` で 2P の結果を取得できます。BATTLE 以外では nil です。2P は自己ベストを記録しないので、previous と exscore_diff はありません。1P 側の値（mean、stddev、timing_distribution を含む）は 1P のレーンだけを数えます。

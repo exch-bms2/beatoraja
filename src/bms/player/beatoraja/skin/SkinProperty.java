@@ -390,6 +390,14 @@ public class SkinProperty {
 	public static final int NUMBER_EFFECT2_PARAM1 = 65;
 	public static final int NUMBER_KEY_VOLUME = 58;
 	public static final int NUMBER_BGM_VOLUME = 59;
+	/** 次に狙うランプ: ランプの番号、これまでの最高、残り(ノーツ数か %)、近さ(0 - 100) */
+	public static final int NUMBER_NEXT_CLEAR = 1165;
+	public static final int NUMBER_NEXT_CLEAR_VALUE = 1166;
+	public static final int NUMBER_NEXT_CLEAR_REST = 1167;
+	public static final int NUMBER_NEXT_CLEAR_RATE = 1168;
+	/** HARD / EX HARD ゲージで到達したノーツ数。選曲では最高、リザルトでは今回 */
+	public static final int NUMBER_REACHED_NOTES_HARD = 1169;
+	public static final int NUMBER_REACHED_NOTES_EXHARD = 1170;
 	public static final int NUMBER_CLEAR = 370;
 	public static final int NUMBER_TARGET_CLEAR = 371;
 	public static final int NUMBER_AVERAGE_DURATION = 372;

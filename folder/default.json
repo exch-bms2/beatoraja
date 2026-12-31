@@ -62,6 +62,36 @@
 },
 
 {
+	"name":"NEXT CLEAR",
+	"folder":[
+		{
+			"name":"READY",
+			"sql":"score.next_clear_rate >= 1"
+		},
+		{
+			"name":"EX HARD CLEAR",
+			"sql":"score.next_clear = 7 AND score.next_clear_rate >= 0.9"
+		},
+		{
+			"name":"HARD CLEAR",
+			"sql":"score.next_clear = 6 AND score.next_clear_rate >= 0.9"
+		},
+		{
+			"name":"CLEAR",
+			"sql":"score.next_clear = 5 AND score.next_clear_rate >= 0.9"
+		},
+		{
+			"name":"EASY CLEAR",
+			"sql":"score.next_clear = 4 AND score.next_clear_rate >= 0.9"
+		},
+		{
+			"name":"ASSIST EASY CLEAR",
+			"sql":"score.next_clear = 3 AND score.next_clear_rate >= 0.9"
+		}
+	]
+},
+
+{
 	"name":"SCORE RANK",
 	"folder":[
 		{

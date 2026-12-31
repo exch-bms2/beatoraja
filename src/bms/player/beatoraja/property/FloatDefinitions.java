@@ -12,6 +12,7 @@ import bms.player.beatoraja.PlayConfig;
 import bms.player.beatoraja.config.SkinConfiguration;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.play.BMSPlayer;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.Bar;
 import bms.player.beatoraja.select.bar.GradeBar;
@@ -384,6 +385,10 @@ public class FloatDefinitions {
 		rate_poor(144, createJudgeRate(4)),
 		rate_maxcombo(145, createSelectedScoreRate(ScoreData::getCombo, false)),
 		rate_exscore(147, createSelectedScoreRate(ScoreData::getRuleScore, true)),
+		next_clear_rate(148, (state) -> {
+			final NextClear next = NextClearResolver.get(state);
+			return next != null && next.rate() != null ? next.rate().floatValue() : 0;
+		}),
 		;
 		
 		private final int id;

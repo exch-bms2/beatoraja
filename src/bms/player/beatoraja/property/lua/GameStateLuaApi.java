@@ -9,6 +9,7 @@ import bms.player.beatoraja.play.*;
 import bms.player.beatoraja.play.judge.AbstractGrooveGauge;
 import bms.player.beatoraja.result.AbstractResult;
 import bms.player.beatoraja.result.MusicResult;
+import bms.player.beatoraja.score.NextClear;
 import bms.player.beatoraja.select.MusicSelector;
 import bms.player.beatoraja.select.bar.*;
 import org.luaj.vm2.LuaTable;
@@ -253,6 +254,37 @@ public final class GameStateLuaApi implements LuaApiExporter {
 			counts.set(i, count);
 		}
 		t.set("judges", counts);
+		t.set("gauge_progress", progress(score));
+		t.set("next_clear", nextClear(score.getNextClear()));
+		return t;
+	}
+
+	/** Absent items stay nil: an unfinished play has no final gauge values, and LR2 has fewer gauges. */
+	private static LuaValue progress(ScoreData score) {
+		var progress = score.getGaugeProgress();
+		if (progress == null) return NIL;
+		var t = new LuaTable();
+		t.set("notes", progress.notes());
+		if (progress.assistEasy() != null) t.set("assist_easy", progress.assistEasy());
+		if (progress.easy() != null) t.set("easy", progress.easy());
+		if (progress.normal() != null) t.set("normal", progress.normal());
+		if (progress.hard() != null) t.set("hard", progress.hard());
+		if (progress.exhard() != null) t.set("exhard", progress.exhard());
+		// An assisted play could not have given these lamps.
+		if (progress.possibleClear() != null && score.getAssist() == 0) t.set("possible_clear", progress.possibleClear());
+		return t;
+	}
+
+	private static LuaValue nextClear(NextClear next) {
+		if (next == null) return NIL;
+		var t = new LuaTable();
+		t.set("clear", next.clear().id);
+		t.set("ready", valueOf(next.ready()));
+		t.set("unit", next.countsNotes() ? "notes" : "percent");
+		t.set("goal", next.goal());
+		if (next.value() != null) t.set("value", next.value());
+		if (next.rest() != null) t.set("rest", next.rest());
+		if (next.rate() != null) t.set("rate", next.rate());
 		return t;
 	}
 
@@ -268,6 +300,7 @@ public final class GameStateLuaApi implements LuaApiExporter {
 		t.set("player_count", battle != null ? 2 : 1);
 		t.set("current", score(current));
 		t.set("previous", score(previous));
+		if (side == 0 && r instanceof MusicResult music) t.set("next_clear", nextClear(music.getDisplayNextClear()));
 		if (previous != null) t.set("exscore_diff", current.getExscore() - previous.getExscore());
 		var timing = side == 0 ? r.getTimingDistribution() : battle.getBattleTimingDistribution();
 		if (timing != null && timing.getStdDev() >= 0) {
