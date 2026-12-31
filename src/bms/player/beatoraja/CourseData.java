@@ -9,7 +9,7 @@ import bms.player.beatoraja.util.Validatable;
  *
  * @author exch
  */
-public class CourseData implements Validatable {
+public final class CourseData implements Validatable {
 	
 	public static final CourseData[] EMPTY = new CourseData[0];
 	

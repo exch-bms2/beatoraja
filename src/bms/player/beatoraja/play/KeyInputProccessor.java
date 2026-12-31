@@ -21,7 +21,7 @@ import bms.player.beatoraja.skin.SkinPropertyMapper;
  *
  * @author exch
  */
-class KeyInputProccessor {
+final class KeyInputProccessor {
 
 	private final BMSPlayer player;
 
@@ -29,8 +29,8 @@ class KeyInputProccessor {
 	private SecondaryJudgingGroup secondaryJudging;
 
 	private long prevtime = -1;
-	private int[] scratch;
-	private int[] scratchKey;
+	private final int[] scratch;
+	private final int[] scratchKey;
 
 	private final LaneProperty laneProperty;
 

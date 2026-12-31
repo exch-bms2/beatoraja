@@ -5,13 +5,16 @@ import bms.model.Mode;
 import bms.model.TimeLine;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.play.skin.PlaySkin;
+import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinCatalog;
 import bms.player.beatoraja.skin.SkinImage;
 import bms.player.beatoraja.skin.SkinLoader;
+import bms.player.beatoraja.skin.SkinObject;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.SkinOffset;
 import bms.player.beatoraja.skin.lua.SkinLuaAccessor;
+import bms.player.beatoraja.skin.property.BooleanProperty;
 import bms.player.beatoraja.util.Resolution;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -36,6 +39,10 @@ public final class PracticeSkinPreviewTest {
         var resource = allocate(PlayerResource.class);
         var profile = new PlayerConfig();
         set(resource, PlayerResource.class, "pconfig", profile);
+        var config = new Config();
+        config.setPrepareFramePerSecond(0);
+        set(resource, PlayerResource.class, "config", config);
+        set(main, MainController.class, "config", config);
         var timer = new TimerManager();
         var player = allocate(BMSPlayer.class);
         set(player, MainState.class, "main", main);
@@ -53,10 +60,10 @@ public final class PracticeSkinPreviewTest {
         saved.setOption(new SkinConfig.Option[]{option(1)});
         saved.setNotesOffsetCenter(5);
         saved.setPendingSelection(selection(3));
-        var old = new ProbeSkin();
-        old.setEditableNoteProperties(saved);
-        old.getOffset().put(OFFSET_NOTES_1P, offset("Notes offset", 6));
-        player.setSkin(old);
+        var old = new Probe();
+        old.skin.setEditableNoteProperties(saved);
+        old.skin.getOffset().put(OFFSET_NOTES_1P, offset("Notes offset", 6));
+        player.setSkin(old.skin);
         var draft = saved.candidateFor(selection(2));
         draft.setOffset(new SkinConfig.Offset[]{offset("All offset(%)", 9)});
 
@@ -82,30 +89,30 @@ public final class PracticeSkinPreviewTest {
             } finally { lua.dispose(); }
             return null;
         }), "Load failure");
-        check(player.getSkin() == old && old.disposals == 0 && saved.getOption()[0].value == 1
+        check(player.getSkin() == old.skin && old.disposals == 0 && saved.getOption()[0].value == 1
                 && saved.getPendingSelection().options()[0].value == 3, "Failed load preserves skin, active settings and prior pending edits");
 
-        var broken = new ProbeSkin();
+        var broken = new Probe();
         broken.fail = true;
-        broken.getOffset().put(OFFSET_ALL, draft.getOffset()[0]);
+        broken.skin.getOffset().put(OFFSET_ALL, draft.getOffset()[0]);
         live[OFFSET_ALL].h = 4;
-        check(!player.applySkinPreview(draft, (type, cfg) -> broken), "Preparation failure");
-        check(player.getSkin() == old && old.disposals == 0 && broken.disposals == 1
+        check(!player.applySkinPreview(draft, (type, cfg) -> broken.skin), "Preparation failure");
+        check(player.getSkin() == old.skin && old.disposals == 0 && broken.disposals == 1
                 && live[OFFSET_NOTES_1P].h == 6 && live[OFFSET_ALL].h == 4
                 && saved.getOption()[0].value == 1 && saved.getOffset().length == 0, "Rollback restores offsets and releases only candidate");
 
-        var good = new ProbeSkin();
-        good.getOffset().put(OFFSET_ALL, draft.getOffset()[0]);
+        var good = new Probe();
+        good.skin.getOffset().put(OFFSET_ALL, draft.getOffset()[0]);
         check(player.applySkinPreview(draft, (type, cfg) -> {
             check(cfg.getPath().equals(configured.getPath()) && cfg.getProperties().getRequiredSelection().options()[0].value == 2,
                     "Preview uses the validated draft of the current skin");
-            return good;
+            return good.skin;
         }), "Successful preview");
-        check(player.getSkin() == good && good.prepared && old.disposals == 1 && good.disposals == 0
+        check(player.getSkin() == good.skin && good.prepared && old.disposals == 1 && good.disposals == 0
                 && live[OFFSET_NOTES_1P].h == 0 && live[OFFSET_ALL].h == 9
                 && saved.getOption()[0].value == 2 && saved.getOffset()[0].h == 9
                 && saved.getPendingSelection() == null && saved.getNotesOffsetCenter() == 5
-                && good.getEditableNoteProperties() == saved, "Success publishes and persists one shared set of settings");
+                && good.skin.getEditableNoteProperties() == saved, "Success publishes and persists one shared set of settings");
         var other = new SkinConfig("skin/other.json");
         other.validate();
         other.getProperties().setOption(new SkinConfig.Option[]{option(7)});
@@ -114,25 +121,25 @@ public final class PracticeSkinPreviewTest {
         var target = target(other.getPath(), SkinType.PLAY_7KEYS);
         check(!player.applySkinPreview(target(other.getPath(), SkinType.PLAY_14KEYS), null,
                 (type, cfg) -> { throw new AssertionError("Incompatible skin reached loader"); }), "Wrong mode rejected");
-        var rejected = new ProbeSkin();
+        var rejected = new Probe();
         rejected.fail = true;
-        check(!player.applySkinPreview(target, null, (type, cfg) -> rejected)
+        check(!player.applySkinPreview(target, null, (type, cfg) -> rejected.skin)
                 && profile.getSkin()[SkinType.PLAY_7KEYS.getId()] == configured
                 && profile.getSkinHistory()[0] == other && good.disposals == 0 && rejected.disposals == 1,
                 "Failed switch preserves active skin and history");
-        var otherLoaded = new ProbeSkin();
+        var otherLoaded = new Probe();
         check(player.applySkinPreview(target, null, (type, cfg) -> {
             check(SkinCatalog.samePath(cfg.getPath(), other.getPath()) && cfg.getProperties().getOption()[0].value == 7
                     && cfg.getProperties().getNotesOffsetCenter() == 8, "Target's saved values are loaded, not current draft");
-            return otherLoaded;
+            return otherLoaded.skin;
         }), "Switch to compatible skin");
-        check(player.getSkin() == otherLoaded && good.disposals == 1 && profile.getSkinHistory()[1] == configured
+        check(player.getSkin() == otherLoaded.skin && good.disposals == 1 && profile.getSkinHistory()[1] == configured
                 && SkinCatalog.samePath(profile.getSkin()[SkinType.PLAY_7KEYS.getId()].getPath(), other.getPath()), "Active path and history updated only after success");
-        var returned = new ProbeSkin();
+        var returned = new Probe();
         check(player.applySkinPreview(target(configured.getPath(), SkinType.PLAY_7KEYS), null, (type, cfg) -> {
             check(cfg.getProperties().getOption()[0].value == 2 && cfg.getProperties().getOffset()[0].h == 9,
                     "Switching back restores the previous skin's values");
-            return returned;
+            return returned.skin;
         }) && otherLoaded.disposals == 1, "Switch back");
         player.setSkin(null);
         check(returned.disposals == 1, "Current skin is released normally on exit");
@@ -231,10 +238,15 @@ public final class PracticeSkinPreviewTest {
         }
     }
 
-    private static final class ProbeSkin extends PlaySkin {
+    /** Observes the preparation and release of a play skin through an object placed on it. */
+    private static final class Probe extends SkinObject implements BooleanProperty {
+        final PlaySkin skin = new PlaySkin(header());
         int disposals;
         boolean fail, prepared;
-        ProbeSkin() { super(header()); }
+        Probe() {
+            skin.add(this);
+            setDestination(0, 0, 0, 1, 1, 0, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, this);
+        }
         private static SkinHeader header() {
             var header = new SkinHeader();
             header.setSourceResolution(Resolution.HD);
@@ -242,11 +254,14 @@ public final class PracticeSkinPreviewTest {
             header.setSkinType(SkinType.PLAY_7KEYS);
             return header;
         }
-        @Override public void prepare(MainState state) {
-            check(state.getSkin() == this, "Candidate is visible to properties during preparation");
+        @Override public boolean isStatic(MainState state) {
+            check(state.getSkin() == skin, "Candidate is visible to properties during preparation");
             if (fail) throw new IllegalStateException("test preparation failure");
             prepared = true;
+            return false;
         }
+        @Override public boolean get(MainState state) { return true; }
+        @Override public void draw(Skin.SkinObjectRenderer sprite) {}
         @Override public void dispose() { disposals++; }
     }
 }

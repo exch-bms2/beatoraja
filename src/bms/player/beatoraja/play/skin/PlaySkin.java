@@ -16,7 +16,7 @@ import com.badlogic.gdx.math.Rectangle;
  *
  * @author exch
  */
-public class PlaySkin extends Skin {
+public final class PlaySkin extends Skin {
 	private SkinConfig.Property editableNoteProperties;
 
 	public void setEditableNoteProperties(SkinConfig.Property properties) {

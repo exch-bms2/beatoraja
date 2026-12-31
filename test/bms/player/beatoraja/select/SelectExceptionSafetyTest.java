@@ -95,27 +95,36 @@ public final class SelectExceptionSafetyTest {
 		Path chart = Files.createTempFile("select-course", ".bms");
 		try {
 			Files.writeString(chart, "#TITLE Test\n#BPM 120\n#TOTAL 400\n#WAV01 a.wav\n#00411:01\n");
-			var course = new CourseData() {
-				@Override public CourseDataConstraint[] getConstraint() {
-					// The first decode succeeded. Simulate removal before applying the course options.
-					try {
-						Files.delete(chart);
-					} catch (java.io.IOException e) {
-						throw new AssertionError(e);
-					}
-					return new CourseDataConstraint[]{CourseDataConstraint.CLASS, CourseDataConstraint.HCN};
-				}
-			};
+			var course = new CourseData();
+			course.setConstraint(new CourseData.CourseDataConstraint[]{CourseData.CourseDataConstraint.CLASS, CourseData.CourseDataConstraint.HCN});
 			var song = new SongData();
 			song.setPath(chart.toString());
 			course.setSong(new SongData[]{song});
 			var config = new PlayerConfig();
 			config.setRandom(3);
 			config.setLnmode(1);
+			var loads = new java.util.concurrent.atomic.AtomicInteger();
+			// The first load succeeds. The chart is gone when it is read again with the course options.
+			set(config, PlayerConfig.class, "chartScoringPlans",
+					new java.util.concurrent.ConcurrentHashMap<String, bms.player.beatoraja.play.ChartScoringPlan>() {
+				@Override public bms.player.beatoraja.play.ChartScoringPlan computeIfAbsent(String key,
+						java.util.function.Function<? super String, ? extends bms.player.beatoraja.play.ChartScoringPlan> create) {
+					if (loads.incrementAndGet() == 2) {
+						check(config.getRandom() == 0 && config.getLnmode() == 2, "Course options are applied before the second load");
+						try {
+							Files.delete(chart);
+						} catch (java.io.IOException e) {
+							throw new AssertionError(e);
+						}
+					}
+					return super.computeIfAbsent(key, create);
+				}
+			});
 			var resource = new PlayerResource(null, new Config(), config);
 			var starter = new PlayStarter(null, resource, config, null, null, () -> PlaySide.P1);
 			check(!starter.loadCourse(BMSPlayerMode.PLAY, new GradeBar(course)),
 					"Failed first load stays in selection");
+			check(loads.get() == 2 && !Files.exists(chart), "The chart disappeared before the second load");
 			check(config.getRandom() == 3 && config.getLnmode() == 1, "Failed course restores options");
 			check(resource.getCourseBMSModels() == null && course.getSong()[0] == song, "Failed course keeps the original list");
 		} finally {

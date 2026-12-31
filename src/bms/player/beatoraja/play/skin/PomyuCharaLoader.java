@@ -19,7 +19,7 @@ import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.Pixmap.Format;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
-public class PomyuCharaLoader {
+public final class PomyuCharaLoader {
 
 	private final PlaySkin skin;
 
