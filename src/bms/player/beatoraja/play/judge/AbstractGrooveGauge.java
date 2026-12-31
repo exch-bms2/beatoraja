@@ -4,7 +4,11 @@ import bms.model.BMSModel;
 import bms.player.beatoraja.ClearType;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.judge.GaugeProperty.GaugeElementProperty;
+import bms.player.beatoraja.score.GaugeProgress;
 import com.badlogic.gdx.math.MathUtils;
+
+import java.util.Arrays;
+import java.util.function.IntSupplier;
 
 /** Common gauge bank and read API for play, skins and results. */
 public abstract class AbstractGrooveGauge {
@@ -22,10 +26,15 @@ public abstract class AbstractGrooveGauge {
 	private final int typeorg;
 	private volatile int type;
 	private final Gauge[] gauges;
+	/** 各ゲージが尽きたときに判定済みだったノーツ数。尽きていなければ -1 / Notes judged when each gauge ran out, or -1 */
+	private final int[] depletedAt;
+	private IntSupplier judgedNotes = () -> 0;
 
 	AbstractGrooveGauge(int type, Gauge[] gauges) {
 		this.typeorg = this.type = type;
 		this.gauges = gauges;
+		depletedAt = new int[gauges.length];
+		Arrays.fill(depletedAt, -1);
 	}
 
 	public static AbstractGrooveGauge create(BMSModel model, int type, GaugeConditions conditions, BMSPlayerRule rule) {
@@ -58,16 +67,72 @@ public abstract class AbstractGrooveGauge {
 		for(Gauge gauge : gauges) {
 			gauge.update(judge, rate);
 		}
+		recordDepletion();
 	}
 
 	public void addValue(float value) {
 		for(Gauge gauge : gauges) {
 			gauge.setValue(gauge.getValue() + value);
 		}
+		recordDepletion();
 	}
 
 	final void applyMine(double damage) {
 		for (Gauge gauge : gauges) gauge.applyMine(damage);
+		recordDepletion();
+	}
+
+	/** @param judgedNotes 判定済みのノーツ数。ゲージが尽きた地点として残す / notes judged so far, kept as the point where a gauge ran out */
+	public final void trackDepletion(IntSupplier judgedNotes) {
+		this.judgedNotes = judgedNotes;
+	}
+
+	private void recordDepletion() {
+		for (int i = 0; i < gauges.length; i++) {
+			if (depletedAt[i] < 0 && gauges[i].isFailed()) depletedAt[i] = judgedNotes.getAsInt();
+		}
+	}
+
+	/**
+	 * 進み具合を記録するゲージか。どのランプにも対応しないゲージや、増減の仕組みが違うゲージは記録しない。
+	 * Whether progress is recorded for this gauge: not for gauges without a lamp or with a different mechanism.
+	 */
+	boolean recordsProgress(int type) {
+		return false;
+	}
+
+	/**
+	 * このプレイで各ゲージがどこまで進んだか。選んだゲージだけでなく、全ゲージについて求める。
+	 * How far every gauge got in this play, not only the selected one.
+	 *
+	 * @param passed 判定済みのノーツ数 / notes judged
+	 * @param notes  総ノーツ数 / total notes
+	 * @param clear  このプレイのクリアタイプ / clear type of this play
+	 * @return コースのゲージや、記録しない判定方式では null / null for course gauges and rules without records
+	 */
+	public final GaugeProgress getProgress(int passed, int notes, ClearType clear) {
+		if (isCourseGauge() || notes <= 0) return null;
+		boolean recorded = false;
+		// 途中で終わると、NORMAL 系の最終残量も、取れていたランプも決まらない。 / Neither is known unless every note was judged.
+		ClearType possible = passed >= notes ? clear : null;
+		for (int i = ASSISTEASY; i <= HAZARD && i < gauges.length; i++) {
+			if (!recordsProgress(i)) continue;
+			recorded = true;
+			if (possible != null && isAutoShiftCandidate(i) && gauges[i].cleartype.id > possible.id) possible = gauges[i].cleartype;
+		}
+		if (!recorded) return null;
+		return new GaugeProgress(notes, finalValue(ASSISTEASY, passed, notes), finalValue(EASY, passed, notes),
+				finalValue(NORMAL, passed, notes), reachedNotes(HARD, passed), reachedNotes(EXHARD, passed),
+				possible != null ? possible.id : null);
+	}
+
+	private Float finalValue(int type, int passed, int notes) {
+		return recordsProgress(type) && passed >= notes ? getValue(type) : null;
+	}
+
+	private Integer reachedNotes(int type, int passed) {
+		if (!recordsProgress(type)) return null;
+		return depletedAt[type] >= 0 ? depletedAt[type] : passed;
 	}
 
 	public float getValue() {

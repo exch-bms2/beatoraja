@@ -71,6 +71,12 @@ public final class LunaticRave2GrooveGauge extends AbstractGrooveGauge {
 		setType(bottom);
 	}
 
+	/** LR2 has no ASSIST EASY or EX HARD gauge. */
+	@Override
+	boolean recordsProgress(int type) {
+		return type == EASY || type == NORMAL || type == HARD || type == HAZARD;
+	}
+
 	private static Gauge[] createGauges(BMSModel model, BMSPlayerRule.ChartParameters parameters) {
 		var rules = new LunaticRave2Rules(parameters, model.getTotalNotes());
 		var properties = BMSPlayerRule.LunaticRave2.gauge.values;

@@ -164,8 +164,10 @@ final class SecondaryJudging implements SecondaryJudgingGroup.Run {
 		}
 		int minbp = judge.getJudgeCount(3) + judge.getJudgeCount(4) + judge.getJudgeCount(5)
 				+ score.getNotes() - passed;
+		var clear = clearType();
+		score.setGaugeProgress(resource.getCourseBMSModels() == null ? gauge.getProgress(passed, score.getNotes(), clear) : null);
 		return new Judgment(outcome, passed, score.getExscore(), score.getCombo(),
-				List.copyOf(counts), gauge.getType(), gauge.getValue(), score.getNotes(), minbp, clearType(),
+				List.copyOf(counts), gauge.getType(), gauge.getValue(), score.getNotes(), minbp, clear,
 				new GaugeHistory(gauge, gaugeSamples, gaugeTimesUs, endUs), -1, -1,
 				new bms.player.beatoraja.score.PlayDataAccessor.ScoreMetadata(score), gauge.isTypeChanged());
 	}

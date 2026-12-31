@@ -98,7 +98,8 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 						new Column("date", "INTEGER"),
 						new Column("state", "INTEGER"),
 						new Column("scorehash", "TEXT")
-						));
+						),
+				GaugeProgressStore.TABLE);
 		Class.forName("org.sqlite.JDBC");
 		SQLiteConfig conf = new SQLiteConfig();
 		conf.setSharedCache(true);
@@ -253,6 +254,46 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 		}
 	}
 
+	/**
+	 * スコアと一緒に、各ゲージの進み具合の自己最高も更新する。
+	 * Saves the score and updates the best gauge progress with it.
+	 *
+	 * @param progress 今回のプレイの進み具合。記録しないなら null / progress of this play, or null to record nothing
+	 * @return スコアを保存できたら true / true if the score was saved
+	 */
+	boolean setScoreData(ScoreData score, GaugeProgress progress) {
+		try (Connection con = qr.getDataSource().getConnection()) {
+			con.setAutoCommit(false);
+			setScoreData(con, score);
+			updateGaugeProgress(con, score.getSha256(), score.getMode(), progress, score.getDate());
+			con.commit();
+			return true;
+		} catch (Exception e) {
+			Logger.getGlobal().severe("スコア更新時の例外:" + e.getMessage());
+			return false;
+		}
+	}
+
+	/** 書けなくても、スコアの保存は続ける。 / A failure here must not lose the score saved in the same transaction. */
+	void updateGaugeProgress(Connection connection, String sha256, int mode, GaugeProgress progress, long date) {
+		if (progress == null) return;
+		try {
+			GaugeProgressStore.save(qr, connection, sha256, mode, progress, date);
+		} catch (SQLException e) {
+			Logger.getGlobal().warning("ゲージの進み具合を保存できません:" + e.getMessage());
+		}
+	}
+
+	/** @return 記録がないか、読めなければ null / null without a record or if unreadable */
+	public GaugeProgress getGaugeProgress(String sha256, int mode) {
+		try {
+			return GaugeProgressStore.read(qr, sha256, mode);
+		} catch (SQLException e) {
+			Logger.getGlobal().warning("ゲージの進み具合を読み込めません:" + e.getMessage());
+			return null;
+		}
+	}
+
 	void setScoreData(Connection connection, ScoreData score) throws SQLException {
 		insert(qr, connection, "score", score);
 	}
@@ -285,6 +326,7 @@ public class ScoreDatabaseAccessor extends SQLiteDatabaseAccessor {
 	public void deleteScoreData(String sha256, int mode) {
 		try {
 			qr.update("DELETE FROM score WHERE sha256 = ? and mode = ?", sha256, mode);
+			qr.update("DELETE FROM gauge_progress WHERE sha256 = ? and mode = ?", sha256, mode);
 		} catch (SQLException e) {
 			e.printStackTrace();
 		}

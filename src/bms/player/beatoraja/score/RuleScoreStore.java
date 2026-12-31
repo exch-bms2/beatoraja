@@ -116,6 +116,9 @@ final class RuleScoreStore {
 		boolean eligible = allowed && attempt.canUpdateBest();
 		var score = attempt.toScoreData(null);
 		score.setDate(date);
+		// How far the gauges got is known even when the run was cut short, for example by the primary rule closing.
+		var progress = PlayDataAccessor.recordableProgress(score, allowed && attempt.hasReliableJudgments());
+		scores.updateGaugeProgress(connection, score.getSha256(), score.getMode(), progress, date);
 		if (eligible) {
 			var best = scores.getScoreData(connection, score.getSha256(), score.getMode());
 			readNativeScore(connection, best);
@@ -146,7 +149,7 @@ final class RuleScoreStore {
 			score.setClearcount(best.getClearcount());
 		}
 		score.setScorehash(PlayDataAccessor.getScoreHash(score));
-		history.setScoreDataLog(connection, score, attempt, eligible);
+		history.setScoreDataLog(connection, score, attempt, eligible, progress);
 	}
 
 	private void inTransaction(Path legacy, Transaction action) throws SQLException {

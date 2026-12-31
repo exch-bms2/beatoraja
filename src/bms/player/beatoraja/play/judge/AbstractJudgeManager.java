@@ -224,6 +224,7 @@ public abstract class AbstractJudgeManager {
 			battle2P = new BattleSide(score2P, score2P.getNotes());
 			battle2P.recent.clear();
 		}
+		if (gauge() != null) gauge().trackDepletion(this::getPastNotes);
 		ghostJudge = new int[scoringNotes];
 		ghostDuration = new int[scoringNotes];
 		Arrays.fill(ghostJudge, 4);

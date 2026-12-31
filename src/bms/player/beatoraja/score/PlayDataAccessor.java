@@ -95,12 +95,14 @@ public final class PlayDataAccessor {
 	/** Immutable performance metadata, kept separate from aggregated best judgments. */
 	public record ScoreMetadata(long avgjudge, long totalDuration, long playtime, int option, long seed, int assist,
 			bms.player.beatoraja.input.BMSPlayerInputDevice.Type deviceType,
-			bms.player.beatoraja.play.JudgeAlgorithm judgeAlgorithm, BMSPlayerRule rule, String skin, String ghost, Mode playmode, int[] progressMaxima, String replayFile) {
+			bms.player.beatoraja.play.JudgeAlgorithm judgeAlgorithm, BMSPlayerRule rule, String skin, String ghost, Mode playmode, int[] progressMaxima, String replayFile,
+			GaugeProgress gaugeProgress) {
 		public ScoreMetadata { progressMaxima = progressMaxima != null ? progressMaxima.clone() : null; }
 		@Override public int[] progressMaxima() { return progressMaxima != null ? progressMaxima.clone() : null; }
 		public ScoreMetadata(ScoreData score) {
 			this(score.getAvgjudge(), score.getTotalDuration(), score.getPlaytime(), score.getOption(), score.getSeed(),
-					score.getAssist(), score.getDeviceType(), score.getJudgeAlgorithm(), score.getRule(), score.getSkin(), score.getGhost(), score.getPlaymode(), score.getRuleProgressMaxima(), score.getReplayFile());
+					score.getAssist(), score.getDeviceType(), score.getJudgeAlgorithm(), score.getRule(), score.getSkin(), score.getGhost(), score.getPlaymode(), score.getRuleProgressMaxima(), score.getReplayFile(),
+					score.getGaugeProgress());
 		}
 		void apply(ScoreData score) {
 			score.setAvgjudge(avgjudge); score.setTotalDuration(totalDuration); score.setPlaytime(playtime);
@@ -108,6 +110,7 @@ public final class PlayDataAccessor {
 			score.setJudgeAlgorithm(judgeAlgorithm); score.setRule(rule); score.setSkin(skin); score.setGhost(ghost);
 			score.setRuleProgressMaxima(progressMaxima);
 			score.setReplayFile(replayFile);
+			score.setGaugeProgress(gaugeProgress);
 		}
 	}
 
@@ -165,6 +168,11 @@ public final class PlayDataAccessor {
 
 		boolean canUpdateBest() {
 			return outcome == ScoreOutcome.FINISHED || outcome == ScoreOutcome.FAILED;
+		}
+
+		/** 入力の取りこぼしや例外がなく、途中までの判定は正しいか。 / Whether the judgments made so far are correct. */
+		boolean hasReliableJudgments() {
+			return canUpdateBest() || outcome == ScoreOutcome.INTERRUPTED;
 		}
 	}
 
@@ -447,7 +455,8 @@ public final class PlayDataAccessor {
 		score.setPlaycount(score.getPlaycount() + 1);
 		score.setDate(Calendar.getInstance(TimeZone.getDefault()).getTimeInMillis() / 1000L);
 		score.setScorehash(getScoreHash(score));
-		final boolean saved = scoredb.setScoreData(score);
+		final GaugeProgress progress = recordableProgress(newscore, updateScore);
+		final boolean saved = scoredb.setScoreData(score, progress);
 		if (log.getSha256() != null && scorelogdb != null) {
 			log.setMode(score.getMode());
 			log.setDate(score.getDate());
@@ -466,7 +475,7 @@ public final class PlayDataAccessor {
 			newscore.setClearcount(score.getClearcount());
 			newscore.setScorehash(getScoreHash(newscore));
 
-			scoredatalogdb.setScoreDataLog(newscore);
+			scoredatalogdb.setScoreDataLog(newscore, progress);
 		}
 
 		// 楽曲のプレイ時間算出(秒)
@@ -614,6 +623,11 @@ public final class PlayDataAccessor {
 			e.printStackTrace();
 		}
 		return null;
+	}
+
+	/** 記録に残すゲージの進み具合。アシストを使ったプレイなど、残さないものは null / Gauge progress to record, or null for plays such as assisted ones. */
+	static GaugeProgress recordableProgress(ScoreData score, boolean scoreAllowed) {
+		return scoreAllowed && score.getAssist() == 0 ? score.getGaugeProgress() : null;
 	}
 
 	static ScoreLog updateScore(ScoreData score, ScoreData newscore, String hash, boolean updateScore) {

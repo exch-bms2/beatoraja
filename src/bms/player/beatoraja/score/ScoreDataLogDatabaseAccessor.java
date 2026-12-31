@@ -77,22 +77,34 @@ public class ScoreDataLogDatabaseAccessor extends SQLiteDatabaseAccessor {
 			this.validate(qr);
 			validate(qr, new Table(TABLE_NAME, new Column("playtime", "INTEGER"), new Column("total_duration", "INTEGER"),
 					new Column("assist", "INTEGER"), new Column("device_type", "TEXT"), new Column("judge_algorithm", "TEXT"),
-					new Column("scoring_rule", "TEXT"), new Column("skin", "TEXT"), new Column("replay_file", "TEXT")));
+					new Column("scoring_rule", "TEXT"), new Column("skin", "TEXT"), new Column("replay_file", "TEXT"),
+					new Column("assist_easy", "REAL"), new Column("easy", "REAL"), new Column("normal", "REAL"),
+					new Column("hard", "INTEGER"), new Column("exhard", "INTEGER"), new Column("possible_clear", "INTEGER")));
 		} catch (SQLException e) {
 			e.printStackTrace();
 		}
 	}
 
 	public void setScoreDataLog(ScoreData score) {
-		setScoreDataLog(new ScoreData[] { score });
+		setScoreDataLog(score, null);
+	}
+
+	/** @param progress このプレイの各ゲージの進み具合。記録しないなら null / gauge progress of this play, or null */
+	void setScoreDataLog(ScoreData score, GaugeProgress progress) {
+		setScoreDataLog(new ScoreData[] { score }, progress);
 	}
 
 	public void setScoreDataLog(ScoreData[] scores) {
+		setScoreDataLog(scores, null);
+	}
+
+	private void setScoreDataLog(ScoreData[] scores, GaugeProgress progress) {
 		try (Connection con = qr.getDataSource().getConnection()) {
 			con.setAutoCommit(false);
 			for (ScoreData score : scores) {
 				this.insert(qr, con, TABLE_NAME, score);
 				writeMetadata(con, "main", score);
+				writeProgress(con, "main", progress);
 			}
 			con.commit();
 		} catch (Exception e) {
@@ -108,9 +120,10 @@ public class ScoreDataLogDatabaseAccessor extends SQLiteDatabaseAccessor {
 	}
 
 	void setScoreDataLog(Connection connection, ScoreData score, PlayDataAccessor.ScoreAttempt attempt,
-			boolean eligible) throws SQLException {
+			boolean eligible, GaugeProgress progress) throws SQLException {
 		insert(qr, connection, "history", TABLE_NAME, score);
 		writeMetadata(connection, "history", score);
+		writeProgress(connection, "history", progress);
 		qr.update(connection, """
 				UPDATE history.scoredatalog SET outcome = ?, best_eligible = ?, passed = ?, gauge = ?, gauge_value = ?,
 				native_score = ?, native_max_score = ?
@@ -126,6 +139,13 @@ public class ScoreDataLogDatabaseAccessor extends SQLiteDatabaseAccessor {
 				score.getDeviceType() != null ? score.getDeviceType().name() : null,
 				score.getJudgeAlgorithm() != null ? score.getJudgeAlgorithm().name() : null,
 				score.getRule() != null ? score.getRule().name() : null, score.getSkin(), score.getReplayFile());
+	}
+
+	private void writeProgress(Connection connection, String schema, GaugeProgress progress) throws SQLException {
+		if (progress == null) return;
+		qr.update(connection, "UPDATE " + schema + ".scoredatalog SET assist_easy = ?, easy = ?, normal = ?, hard = ?, exhard = ?,"
+				+ " possible_clear = ? WHERE rowid = last_insert_rowid()",
+				progress.assistEasy(), progress.easy(), progress.normal(), progress.hard(), progress.exhard(), progress.possibleClear());
 	}
 
 	private void migrateLegacyPrimaryKey() throws SQLException {

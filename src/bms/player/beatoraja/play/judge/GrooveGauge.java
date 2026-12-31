@@ -15,6 +15,11 @@ public final class GrooveGauge extends AbstractGrooveGauge {
 		super(type, createGauges(model, property));
 	}
 
+	@Override
+	boolean recordsProgress(int type) {
+		return type >= ASSISTEASY && type <= HAZARD;
+	}
+
 	private static Gauge[] createGauges(BMSModel model, GaugeProperty property) {
 		Gauge[] gauges = new Gauge[property.values.length];
 		for (int i = 0; i < gauges.length; i++) {

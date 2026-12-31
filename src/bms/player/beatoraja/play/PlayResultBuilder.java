@@ -93,6 +93,7 @@ final class PlayResultBuilder {
 		score.setPassnotes(judge.getPastNotes());
 		score.setMinbp(score.getEbd() + score.getLbd() + score.getEpr() + score.getLpr() + score.getEms() + score.getLms() + score.getNotes() - judge.getPastNotes());
 		judge.completeScoreStatistics();
+		score.setGaugeProgress(gauge.getProgress(judge.getPastNotes(), score.getNotes(), clear));
 
 		fillMetadata(score, assist);
 		return score;

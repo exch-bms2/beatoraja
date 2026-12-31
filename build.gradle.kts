@@ -422,6 +422,8 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.play.judge.ScrollJudgeEngineTest",
     "bms.player.beatoraja.play.judge.JudgeSweepTest",
     "bms.player.beatoraja.score.LunaticRave2ScoreDatabaseTest",
+    "bms.player.beatoraja.score.GaugeProgressStoreTest",
+    "bms.player.beatoraja.play.GaugeProgressTest",
     "bms.player.beatoraja.input.keyboard.KeyboardEventQueueTest",
     "bms.player.beatoraja.input.keyboard.KeyboardTimingTraceTest",
     "bms.player.beatoraja.input.keyboard.SelectShortcutTest",
