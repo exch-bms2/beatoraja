@@ -18,23 +18,22 @@ import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 
 /**
- * 正規化パスと内容の指紋が一致するものごとに {@link FreeTypeFontGenerator} を一つ共有する。
+ * 中身の指紋が一致するものごとに {@link FreeTypeFontGenerator} を一つ共有する。スキンは同じフォントを画面ごとの
+ * フォルダーに持つことが多いので、パスは問わない。
  *
  * <p>利用者はそれぞれ {@link Lease} を取る。最後の返却で、描画の区切りにジェネレーターを退役させる。ジェネレーターは
  * 可変状態(ピクセルサイズ)を持つので、描画スレッドからだけ使うこと。</p>
  *
- * Shares one {@link FreeTypeFontGenerator} per normalized path and exact snapshot fingerprint.
+ * Shares one {@link FreeTypeFontGenerator} per snapshot fingerprint. Skins often keep a copy of the same font in the
+ * folder of every screen, so the path does not matter.
  *
  * <p>Each user takes a {@link Lease}. The last release retires the generator at a renderer boundary. A generator
  * keeps mutable state (the pixel size), so callers must only use it from the render thread.</p>
  */
 public final class FontGeneratorPool {
 	private static final Map<String, Entry> ENTRIES = new HashMap<>();
-	/**
-	 * 経路・大きさ・更新時刻から項目の鍵への対応。共有中のフォントを借りるたびにファイル全体を読み直さないための近道。
-	 * Path/size/modified-time to entry key; a shortcut so borrowing a pooled font does not re-read the whole file.
-	 */
-	private static final Map<String, String> STAMPS = new HashMap<>();
+	/** {@link #keepReleased()} の入れ子の数。 / Nesting depth of {@link #keepReleased()}. */
+	private static int keeping;
 	/** 先に読んだフォント。刻印が同じなら、読み直さずにこれを使う。 / Fonts read ahead, by stamp. */
 	private static final Map<String, FontFileSnapshot> PREPARED = new ConcurrentHashMap<>();
 	private static long unknownSequence;
@@ -57,13 +56,13 @@ public final class FontGeneratorPool {
 
 	/** 共有ジェネレーターの持ち分。二度返しても害はない。 / A share of a pooled generator. Releasing twice is harmless. */
 	public static final class Lease implements Disposable {
-		private final String path;
+		private final String key;
 		private final FreeTypeFontGenerator generator;
 		private final FontCoverage coverage;
 		private boolean released;
 
-		private Lease(String path, Entry entry) {
-			this.path = path;
+		private Lease(String key, Entry entry) {
+			this.key = key;
 			this.generator = entry.generator;
 			this.coverage = entry.coverage;
 		}
@@ -82,7 +81,7 @@ public final class FontGeneratorPool {
 				return;
 			}
 			released = true;
-			release(path);
+			release(key);
 		}
 	}
 
@@ -110,9 +109,13 @@ public final class FontGeneratorPool {
 			if (!file.exists()) return false;
 			final String stamp = FontFileSnapshot.stamp(file, 0);
 			if (PREPARED.containsKey(stamp)) return true;
+			// 今の画面が同じ中身のフォントを開いていれば、次の画面はそれを引き継ぐので、読んだ内容を残さない。
+			// The next screen takes over a font with the same contents that is open now, so nothing needs to be kept.
+			final var identity = FontFileSnapshot.identity(stamp);
+			if (identity != null && isOpen(identity.fingerprint)) return true;
 			final FontFileSnapshot snapshot = FontFileSnapshot.capture(file, 0, false);
 			snapshot.coverage();
-			if (stamp.equals(snapshot.stamp)) PREPARED.put(stamp, snapshot);
+			if (stamp.equals(snapshot.stamp) && !isOpen(snapshot.fingerprint)) PREPARED.put(stamp, snapshot);
 			return true;
 		} catch (RuntimeException e) {
 			return false;
@@ -145,59 +148,111 @@ public final class FontGeneratorPool {
 		if (!SkinFontSource.isScalablePath(path)) {
 			throw new GdxRuntimeException("Not a scalable font path: " + path);
 		}
+		// Skin paths may use Windows separators even on macOS/Linux. Normalize before I/O.
+		String portablePath = path.replace('\\', '/');
+		return acquire(Gdx.files != null ? Gdx.files.internal(portablePath) : new FileHandle(portablePath), faceIndex, weight);
+	}
+
+	static synchronized Lease acquire(FileHandle requested, int faceIndex, int weight) {
 		if (faceIndex < 0) {
 			throw new GdxRuntimeException("Invalid font face index: " + faceIndex);
 		}
-		// Skin paths may use Windows separators even on macOS/Linux. Normalize before I/O.
-		String portablePath = path.replace('\\', '/');
-		FileHandle rawHandle = Gdx.files != null ? Gdx.files.internal(portablePath) : new FileHandle(portablePath);
-		FileHandle file = SkinFontSource.resolveFontFile(rawHandle);
-		String stamp = file.type() + ":" + normalizePath(file.path()) + "#" + faceIndex + "@" + Math.max(0, weight)
-				+ "\n" + file.length() + ":" + file.lastModified();
-		String known = STAMPS.get(stamp);
-		if (known != null && ENTRIES.containsKey(known)) {
-			var entry = ENTRIES.get(known);
-			entry.leases++;
-			return new Lease(known, entry);
+		FileHandle file = SkinFontSource.resolveFontFile(requested);
+		// 中身が分かっていて、同じ中身のフォントが開いていれば、ファイルを読まずに共有する。
+		// Known contents that are open already, possibly from another path, are shared without reading the file.
+		var identity = FontFileSnapshot.identity(FontFileSnapshot.stamp(file, faceIndex));
+		if (identity != null) {
+			String known = key(identity.fingerprint, openedFace(identity.coverage, faceIndex, weight));
+			if (ENTRIES.containsKey(known)) {
+				if (faceIndex == 0 && weight <= 0) SkinPreloader.fontUsed(file.type() + ":" + file.path());
+				return lease(known);
+			}
 		}
 		FontFileSnapshot snapshot = FontFileSnapshot.capture(file, faceIndex);
-		String fingerprint = snapshot.fingerprint();
-		// FreeType は書体番号の上位 16 ビットで名前付きインスタンス(番号 + 1)を選ぶ。
-		// FreeType selects a named instance (index + 1) through the upper 16 bits of the face index.
-		int instance = weight > 0 ? snapshot.coverage().namedInstanceNearest(weight) : -1;
-		int openedFace = instance < 0 ? faceIndex : ((instance + 1) << NAMED_INSTANCE_SHIFT) | faceIndex;
+		FontCoverage coverage = snapshot.coverage();
+		int openedFace = openedFace(coverage, faceIndex, weight);
 		// 実ファイル読み込みに戻った場合は内容の同一性が保証されないので、古いネイティブ書体を再利用しない。
 		// A fallback to the live file has no stable byte identity: never reuse an older native face.
-		String key = file.type() + ":" + normalizePath(file.path()) + "#" + openedFace + "\n"
-				+ ("unknown".equals(fingerprint) ? "unidentified-" + ++unknownSequence : fingerprint);
-		var entry = ENTRIES.get(key);
-		if (entry == null) {
+		String key = key("unknown".equals(snapshot.fingerprint()) ? "unidentified-" + ++unknownSequence
+				: snapshot.fingerprint(), openedFace);
+		if (!ENTRIES.containsKey(key)) {
 			FreeTypeFontGenerator generator = openedFace == 0
 					? new FreeTypeFontGenerator(snapshot.file())
 					: new FreeTypeFontGenerator(snapshot.file(), openedFace);
-			entry = new Entry(generator, snapshot.coverage());
-			ENTRIES.put(key, entry);
+			ENTRIES.put(key, new Entry(generator, coverage));
 		}
-		if (!"unknown".equals(fingerprint)) {
-			STAMPS.put(stamp, key);
-		}
+		return lease(key);
+	}
+
+	private static Lease lease(String key) {
+		var entry = ENTRIES.get(key);
 		entry.leases++;
 		return new Lease(key, entry);
 	}
 
-	private static synchronized void release(String path) {
-		String key = path;
+	private static String key(String contents, int openedFace) {
+		return contents + "#" + openedFace;
+	}
+
+	private static int openedFace(FontCoverage coverage, int faceIndex, int weight) {
+		// FreeType は書体番号の上位 16 ビットで名前付きインスタンス(番号 + 1)を選ぶ。
+		// FreeType selects a named instance (index + 1) through the upper 16 bits of the face index.
+		int instance = weight > 0 ? coverage.namedInstanceNearest(weight) : -1;
+		return instance < 0 ? faceIndex : ((instance + 1) << NAMED_INSTANCE_SHIFT) | faceIndex;
+	}
+
+	/** この中身のフォントが開いているか。 / Whether a font with these contents is open. */
+	private static synchronized boolean isOpen(String fingerprint) {
+		return ENTRIES.containsKey(key(fingerprint, 0));
+	}
+
+	/** {@link #keepReleased()} の範囲。 / The scope of {@link #keepReleased()}. */
+	public static final class Kept implements AutoCloseable {
+		private boolean closed;
+
+		private Kept() {
+		}
+
+		@Override
+		public void close() {
+			if (closed) return;
+			closed = true;
+			retireReleased();
+		}
+	}
+
+	/**
+	 * 閉じるまで、最後の貸与が返されたジェネレーターも残す。画面を切り替える間に使うと、次のスキンが同じ中身のフォントを
+	 * 読み直さず、作り直さずに引き継げる。
+	 * Keeps generators whose last lease is returned until the result is closed. Around a screen change, the next skin
+	 * takes over fonts with the same contents without reading or opening them again.
+	 */
+	public static synchronized Kept keepReleased() {
+		keeping++;
+		return new Kept();
+	}
+
+	private static synchronized void retireReleased() {
+		if (--keeping > 0) return;
+		for (var iterator = ENTRIES.values().iterator(); iterator.hasNext();) {
+			var entry = iterator.next();
+			if (entry.leases > 0) continue;
+			iterator.remove();
+			FontRenderRetirement.retire(entry.generator);
+		}
+	}
+
+	private static synchronized void release(String key) {
 		var entry = ENTRIES.get(key);
 		if (entry == null) {
 			return;
 		}
-		if (--entry.leases > 0) {
+		if (--entry.leases > 0 || keeping > 0) {
 			return;
 		}
 		// ネイティブ解放の前に切り離し、失敗しても解放途中のジェネレーターがプールに残らないようにする。
 		// Detach before the native cleanup so a failure cannot leave a half-disposed generator pooled.
 		ENTRIES.remove(key);
-		STAMPS.values().removeIf(k -> k.equals(key));
 		FontRenderRetirement.retire(entry.generator);
 	}
 
@@ -212,7 +267,6 @@ public final class FontGeneratorPool {
 		if (!ENTRIES.isEmpty()) {
 			throw new IllegalStateException("Cannot clear generators with active leases");
 		}
-		STAMPS.clear();
 		FontFileSnapshot.clearIdentities();
 	}
 
@@ -226,9 +280,9 @@ public final class FontGeneratorPool {
 		private static final int MAX_BYTES = 128 * 1024 * 1024;
 		/**
 		 * 種別・経路・書体番号・大きさ・更新時刻ごとの指紋と収録範囲。共有が切れた後も残し、スキンを替えるたびに
-		 * フォント全体の照合値の計算と cmap 解析をやり直さない(STAMPS と同じく、大きさと更新時刻が同じなら内容も同じとみなす)。
+		 * フォント全体の照合値の計算と cmap 解析をやり直さない(大きさと更新時刻が同じなら内容も同じとみなす)。
 		 * Fingerprint and coverage per type/path/face/size/modified time. Kept after the last lease so a skin change does
-		 * not hash the whole font and parse its cmap again (like STAMPS, same size and time are taken as same contents).
+		 * not hash the whole font and parse its cmap again (same size and time are taken as same contents).
 		 */
 		private static final int MAX_IDENTITIES = 64;
 		private static final Map<String, Identity> IDENTITIES = new java.util.LinkedHashMap<>(16, 0.75f, true) {

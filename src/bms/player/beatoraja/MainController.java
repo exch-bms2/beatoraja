@@ -47,6 +47,7 @@ import bms.player.beatoraja.skin.SkinPreloader;
 import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.skin.text.SystemFontFactory;
+import bms.player.beatoraja.skin.text.FontGeneratorPool;
 import bms.player.beatoraja.skin.text.FontRenderRetirement;
 import bms.player.beatoraja.song.*;
 import bms.player.beatoraja.stream.StreamController;
@@ -380,20 +381,23 @@ public final class MainController implements GameContext {
 		if (stateChanged) {
 			bms.player.beatoraja.skin.lua.LuaCallDiagnostics.stateChanging();
 			overlays.finishSkinAdjustment(current, false);
-			if(current != null) {
-				current.shutdown();
-				current.setSkin(null);
-			}
-			var keyboard = input.getKeyBoardInputProcesseor();
-			keyboard.setShortcutContext(player, state, false);
-			newState.create();
-			if (state == MainStateType.PLAY) {
-				var mode = resource.getPlayMode().mode;
-				if (mode == BMSPlayerMode.Mode.PLAY || mode == BMSPlayerMode.Mode.PRACTICE)
-					keyboard.setShortcutContext(player, state, true);
-			}
-			if(newState.getSkin() != null) {
-				newState.getSkin().prepare(newState);
+			// 前のスキンのフォントは、次のスキンが自分の分を開くまで残す。 / The old skin's fonts stay until the new skin has opened its own.
+			try (var fonts = FontGeneratorPool.keepReleased()) {
+				if(current != null) {
+					current.shutdown();
+					current.setSkin(null);
+				}
+				var keyboard = input.getKeyBoardInputProcesseor();
+				keyboard.setShortcutContext(player, state, false);
+				newState.create();
+				if (state == MainStateType.PLAY) {
+					var mode = resource.getPlayMode().mode;
+					if (mode == BMSPlayerMode.Mode.PLAY || mode == BMSPlayerMode.Mode.PRACTICE)
+						keyboard.setShortcutContext(player, state, true);
+				}
+				if(newState.getSkin() != null) {
+					newState.getSkin().prepare(newState);
+				}
 			}
 			current = newState;
 			timer.setMainState(newState);
