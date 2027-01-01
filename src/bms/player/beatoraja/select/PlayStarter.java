@@ -319,7 +319,7 @@ final class PlayStarter {
 			}
 			// The first chart is decoded again with the course options. It may no longer be readable.
 			// 種類の無い LN のノーツ数は LN の扱いで変わるので、扱いを変えたら全曲を読み直す。 / Undefined LNs count differently per LN mode.
-			final boolean reload = scoring != null && !scoring.isStandard() && lnmode != config.getLnmode()
+			final boolean reload = lnmode != config.getLnmode()
 					&& Stream.of(resource.getCourseBMSModels()).anyMatch(BMSModel::containsUndefinedLongNote);
 			if (reload && !resource.setCourseBMSFiles(files) || !resource.setBMSFile(files[0], mode)) {
 				restoreOptions = null;
