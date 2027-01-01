@@ -432,9 +432,11 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 							T sliceaudio = cache.get(new AudioKey(soundResource, note, timeStretchRate));
 							if (sliceaudio != null) {
 								slicesound[note.getWav()].add(new SliceWav<T>(note, sliceaudio));
-							} else {
-								return;
+							} else if (!cache.isSourceLoaded(soundResource)) {
+								// 音源そのものが読めない。残りの音切りも読めないので、繰り返し読みに行かない。 / The file itself is unreadable, so are its other slices.
+								break;
 							}
+							// 音源の終わりより後ろなど、この音切りだけが空なら残りを続ける。 / An empty slice, such as one after the end of the sound, does not stop the others.
 						}
 					}
 				}
@@ -731,6 +733,18 @@ public abstract class AbstractAudioDriver<T> implements AudioDriver {
 
             return null;
         }
+
+		/** 音切りの元になる音源を読めたか / Whether the sound that slices are cut from could be read */
+		private boolean isSourceLoaded(SongResource source) {
+			synchronized (pcmMap) {
+				for (SongResource resource : AudioDriver.getResources(source)) {
+					if (pcmMap.containsKey(resource.cacheKey())) {
+						return true;
+					}
+				}
+			}
+			return false;
+		}
 
 		@Override
 		protected T load(AudioKey key) {
