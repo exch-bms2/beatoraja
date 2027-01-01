@@ -73,7 +73,7 @@ public final class CourseRecordTest {
 		} finally {
 			TestFiles.deleteTree(test.directory);
 		}
-		System.out.println("CourseRecordTest passed (misses of a failed course, LN mode of the course)");
+		System.out.println("CourseRecordTest passed (misses of a failed course, LN mode and note count of the course)");
 		System.exit(0);
 	}
 
@@ -99,18 +99,26 @@ public final class CourseRecordTest {
 		player.setLnmode(chosen);
 		start(course, BMSPlayerMode.PLAY);
 		var replays = new ReplayData[2];
+		int notes = 0;
 		for (int i = 0; i < 2; i++) {
 			prepare();
 			check(resource.getBMSModel().getLnmode() == 0 && player.getLnmode() == played, name + "Play uses the LN mode of the course");
+			notes += resource.getBMSModel().getTotalNotes();
+			resource.setMaxcombo(notes);
 			finishSong(100);
 			replays[i] = new ReplayData();
 			replays[i].sha256 = resource.getBMSModel().getSHA256();
 			replays[i].keylog = new KeyInputLog[]{new KeyInputLog(2_000_000, 0, true)};
 			resource.nextCourse();
 		}
+		// An undefined long note is one note as LN and two as CN or HCN.
+		check(notes == (played == 0 ? 4 : 6), name + "Notes of the played charts : " + notes);
+		check(resource.getCourseScoreData().getNotes() == notes, name + "The course counts the notes that were played : " + resource.getCourseScoreData().getNotes());
+		check(resource.getCourseScoreData().getClear() == ClearType.Max.id, name + "Keeping the combo through the course is a full combo");
 		new CourseResult(main).updateScoreDatabase();
 		check(data.wrireReplayData(replays, resource.getCourseBMSModels(), player.getLnmode(), 0, resource.getConstraint()), name + "Replay is saved");
-		check(data.readScoreData(hashes(course), true, played, 0, course.getConstraint()) != null, name + "The score is saved under the played LN mode");
+		var saved = data.readScoreData(hashes(course), true, played, 0, course.getConstraint());
+		check(saved != null && saved.getNotes() == notes, name + "The score is saved under the played LN mode");
 		var ranking = new RankingData();
 		rankings.put(course, player.getLnmode(), ranking);
 		starter.refreshPlayedScores(cache);
