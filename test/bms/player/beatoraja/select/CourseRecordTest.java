@@ -29,7 +29,7 @@ public final class CourseRecordTest {
 	/** A long note whose type is left to the player, and a note. */
 	private static final String LONG_NOTE = HEADER + "#00159:0101\n#00219:01\n";
 
-	private final Path directory = Files.createTempDirectory("course-record-");
+	private final Path directory;
 	private final Config config = new Config();
 	private final PlayerConfig player = new PlayerConfig();
 	private final RankingDataCache rankings = new RankingDataCache();
@@ -39,7 +39,8 @@ public final class CourseRecordTest {
 	private final PlayStarter starter;
 	private final PrimaryScoreDataCache cache;
 
-	private CourseRecordTest() throws Exception {
+	private CourseRecordTest(Path directory) throws Exception {
+		this.directory = directory;
 		config.setPlayerpath(directory.toString());
 		config.setPlayername("test");
 		Files.createDirectories(directory.resolve("test"));
@@ -61,20 +62,26 @@ public final class CourseRecordTest {
 	}
 
 	public static void main(String[] args) throws Exception {
-		var test = new CourseRecordTest();
+		Path directory = Files.createTempDirectory("course-record-");
 		try {
-			test.missesOfAFailedCourse();
-			for (int chosen = 0; chosen < 3; chosen++) {
-				test.longNoteMode(CourseDataConstraint.LN, 0, chosen);
-				test.longNoteMode(CourseDataConstraint.CN, 1, chosen);
-				test.longNoteMode(CourseDataConstraint.HCN, 2, chosen);
-				test.longNoteMode(null, chosen, chosen);
-			}
+			run(directory);
 		} finally {
-			TestFiles.deleteTree(test.directory);
+			TestFiles.deleteTree(directory);
 		}
 		System.out.println("CourseRecordTest passed (misses of a failed course, LN mode and note count of the course)");
 		System.exit(0);
+	}
+
+	/** Keeps the databases out of the method that deletes the folder. */
+	private static void run(Path directory) throws Exception {
+		var test = new CourseRecordTest(directory);
+		test.missesOfAFailedCourse();
+		for (int chosen = 0; chosen < 3; chosen++) {
+			test.longNoteMode(CourseDataConstraint.LN, 0, chosen);
+			test.longNoteMode(CourseDataConstraint.CN, 1, chosen);
+			test.longNoteMode(CourseDataConstraint.HCN, 2, chosen);
+			test.longNoteMode(null, chosen, chosen);
+		}
 	}
 
 	/** The notes of the charts that were not reached count as misses once. */

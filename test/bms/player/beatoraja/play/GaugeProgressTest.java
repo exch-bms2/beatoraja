@@ -119,35 +119,40 @@ public final class GaugeProgressTest {
     private static void checkSavedFromPlay(SecondaryScoringRule primary) throws Exception {
         Path directory = Files.createTempDirectory("gauge-progress-play-");
         try {
-            Files.createDirectories(directory.resolve("test"));
-            var config = new Config();
-            config.setPlayerpath(directory.toString());
-            config.setPlayername("test");
-            var data = new PlayDataAccessor(config);
-            var model = chart();
-            play(primary, model, data, 12);
-            play(primary, model, data, 30);
-            play(primary, model, data, 20);
-            for (var rule : List.of(SecondaryScoringRule.BEATORAJA, SecondaryScoringRule.LR2)) {
-                String suffix = rule == SecondaryScoringRule.BEATORAJA ? "" : rule.databaseSuffix();
-                String name = primary.id() + " primary, " + rule.id();
-                GaugeProgress best = Objects.requireNonNull(new ScoreDatabaseAccessor(directory.resolve("test/score" + suffix + ".db").toString())
-                        .getGaugeProgress(model.getSHA256(), 0), name + " has a record");
-                var hard = new java.util.ArrayList<Integer>();
-                try (var connection = DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("test/scoredatalog" + suffix + ".db"));
-                        var rows = connection.createStatement().executeQuery("SELECT hard, normal, notes FROM scoredatalog ORDER BY rowid")) {
-                    while (rows.next()) {
-                        hard.add(rows.getInt(1));
-                        check(rows.getObject(2) == null && rows.getInt(3) == NOTES, name + " leaves the final value of a stopped play empty");
-                    }
-                }
-                check(hard.size() == 3 && hard.get(0) > 12 && hard.get(1) > 30 && hard.get(2) > 20 && hard.get(1) < NOTES,
-                        name + " keeps each play in the history: " + hard);
-                check(best.notes() == NOTES && best.hard().equals(hard.get(1)) && best.normal() == null && best.possibleClear() == null,
-                        name + " keeps the best play: " + best);
-            }
+            savedFromPlay(primary, directory);
         } finally {
             TestFiles.deleteTree(directory);
+        }
+    }
+
+    /** DB を使う処理は、フォルダを消すメソッドに参照を残さないように分ける。 / Keeps the databases out of the method that deletes the folder. */
+    private static void savedFromPlay(SecondaryScoringRule primary, Path directory) throws Exception {
+        Files.createDirectories(directory.resolve("test"));
+        var config = new Config();
+        config.setPlayerpath(directory.toString());
+        config.setPlayername("test");
+        var data = new PlayDataAccessor(config);
+        var model = chart();
+        play(primary, model, data, 12);
+        play(primary, model, data, 30);
+        play(primary, model, data, 20);
+        for (var rule : List.of(SecondaryScoringRule.BEATORAJA, SecondaryScoringRule.LR2)) {
+            String suffix = rule == SecondaryScoringRule.BEATORAJA ? "" : rule.databaseSuffix();
+            String name = primary.id() + " primary, " + rule.id();
+            GaugeProgress best = Objects.requireNonNull(new ScoreDatabaseAccessor(directory.resolve("test/score" + suffix + ".db").toString())
+                    .getGaugeProgress(model.getSHA256(), 0), name + " has a record");
+            var hard = new java.util.ArrayList<Integer>();
+            try (var connection = DriverManager.getConnection("jdbc:sqlite:" + directory.resolve("test/scoredatalog" + suffix + ".db"));
+                    var rows = connection.createStatement().executeQuery("SELECT hard, normal, notes FROM scoredatalog ORDER BY rowid")) {
+                while (rows.next()) {
+                    hard.add(rows.getInt(1));
+                    check(rows.getObject(2) == null && rows.getInt(3) == NOTES, name + " leaves the final value of a stopped play empty");
+                }
+            }
+            check(hard.size() == 3 && hard.get(0) > 12 && hard.get(1) > 30 && hard.get(2) > 20 && hard.get(1) < NOTES,
+                    name + " keeps each play in the history: " + hard);
+            check(best.notes() == NOTES && best.hard().equals(hard.get(1)) && best.normal() == null && best.possibleClear() == null,
+                    name + " keeps the best play: " + best);
         }
     }
 
