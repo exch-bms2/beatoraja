@@ -20,6 +20,7 @@ import bms.player.beatoraja.pattern.KeyModeConvert;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.judge.GrooveGauge;
 import bms.player.beatoraja.play.SecondaryScoringRule;
+import bms.player.beatoraja.skin.SkinPreloader;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 import bms.player.beatoraja.song.SongData;
@@ -98,6 +99,8 @@ public class MusicResult extends AbstractResult {
 		resultChart = createResultChart(resource.getSongdata(), resource.getBMSModel());
 		prepareLevelReview();
 		loadSkin(SkinType.RESULT);
+		// コースでは次が選曲画面とは限らない。 / In a course, song select is usually not next.
+		if (resource.getCourseBMSModels() == null) prepareSelectSkin();
 		updateScoreRuleNotice();
 	}
 
@@ -390,6 +393,7 @@ public class MusicResult extends AbstractResult {
 	}
 
 	public void render() {
+		SkinPreloader.uploadStep();
 		long time = timer.getNowTime();
 		timer.switchTimer(TIMER_RESULTGRAPH_BEGIN, true);
 		timer.switchTimer(TIMER_RESULTGRAPH_END, true);

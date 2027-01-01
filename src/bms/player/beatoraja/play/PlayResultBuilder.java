@@ -46,6 +46,11 @@ final class PlayResultBuilder {
 		this.skinName = skinName;
 	}
 
+	/** この結果からスコアを作るか。作らなければリザルト画面には進まない。 / Whether this play gets a score, and with it a result screen. */
+	boolean hasScore(ScoreData score) {
+		return resource.getCourseBMSModels() != null || hasJudgedNotes(score) || hasIndependentBeatorajaJudgments();
+	}
+
 	/**
 	 * 主の判定方式のスコアを作る。 / Builds the score of the primary rule.
 	 *
@@ -57,8 +62,7 @@ final class PlayResultBuilder {
 		resource.setScoringTiming(resource.getPrimaryScoringSelection().effective().id(), judge.getTimingData());
 		resource.setBattleTiming(judge.getBattleTimingData());
 		score.setPlaytime(playtime);
-		if (resource.getCourseBMSModels() == null
-				&& !hasJudgedNotes(score) && !hasIndependentBeatorajaJudgments()) {
+		if (!hasScore(score)) {
 			return null;
 		}
 

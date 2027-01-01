@@ -6,6 +6,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel.MapMode;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import bms.player.beatoraja.skin.SkinPreloader;
 
@@ -34,6 +35,8 @@ public final class FontGeneratorPool {
 	 * Path/size/modified-time to entry key; a shortcut so borrowing a pooled font does not re-read the whole file.
 	 */
 	private static final Map<String, String> STAMPS = new HashMap<>();
+	/** 先に読んだフォント。刻印が同じなら、読み直さずにこれを使う。 / Fonts read ahead, by stamp. */
+	private static final Map<String, FontFileSnapshot> PREPARED = new ConcurrentHashMap<>();
 	private static long unknownSequence;
 	/** FreeType の書体番号で名前付きインスタンスを表す位置。 / Bit position of the named instance in a FreeType face index. */
 	private static final int NAMED_INSTANCE_SHIFT = 16;
@@ -93,23 +96,37 @@ public final class FontGeneratorPool {
 	}
 
 	/**
-	 * フォントの指紋と収録範囲を先に求めておき、描画スレッドが後で同じファイルを開くときの計算を省く。どのスレッドからでも呼べる。
-	 * Works out the fingerprint and coverage of a font file, so that the render thread does not have to when it opens
-	 * the same file. May be called on any thread. Returns false if there is no such file.
+	 * フォントを先に読んで調べておき、描画スレッドが後で同じファイルを開くときの読み込みと計算を省く。どのスレッドからでも呼べる。
+	 * 読んだ内容は {@link #dropPrepared()} まで残る。
+	 * Reads and examines a font file ahead, so that the render thread does not have to when it opens the same file. May
+	 * be called on any thread. The contents stay in memory until {@link #dropPrepared()}. Returns false if there is no
+	 * such file.
 	 */
-	public static boolean prepareIdentity(String recorded) {
+	public static boolean prepare(String recorded) {
 		int colon = recorded.indexOf(':');
 		if (colon < 0 || Gdx.files == null) return false;
 		try {
 			FileHandle file = Gdx.files.getFileHandle(recorded.substring(colon + 1), FileType.valueOf(recorded.substring(0, colon)));
 			if (!file.exists()) return false;
-			if (FontFileSnapshot.identity(FontFileSnapshot.stamp(file, 0)) == null) {
-				FontFileSnapshot.capture(file, 0, false).coverage();
-			}
+			final String stamp = FontFileSnapshot.stamp(file, 0);
+			if (PREPARED.containsKey(stamp)) return true;
+			final FontFileSnapshot snapshot = FontFileSnapshot.capture(file, 0, false);
+			snapshot.coverage();
+			if (stamp.equals(snapshot.stamp)) PREPARED.put(stamp, snapshot);
 			return true;
 		} catch (RuntimeException e) {
 			return false;
 		}
+	}
+
+	/** 先に読んだフォントの内容をメモリから外す。 / Lets go of the fonts read ahead. */
+	public static void dropPrepared() {
+		PREPARED.clear();
+	}
+
+	/** Number of fonts read ahead, for tests */
+	public static int preparedCount() {
+		return PREPARED.size();
 	}
 
 	/** 書体番号(TTC/OTC 用)を指定して共有ジェネレーターを借りる。 / Acquires a pooled generator for the given path and face index. */
@@ -282,6 +299,11 @@ public final class FontGeneratorPool {
 			// 読む前に刻印を取る。読んでいる間に差し替わっても、古い刻印に新しい内容の指紋が結び付くだけで、逆にはならない。
 			// Take the stamp before reading: a replacement during the read can only tie new contents to an older stamp.
 			final String stamp = stamp(original, faceIndex);
+			final FontFileSnapshot prepared = record ? PREPARED.get(stamp) : null;
+			if (prepared != null) {
+				SkinPreloader.fontUsed(original.type() + ":" + original.path());
+				return prepared;
+			}
 			try (InputStream input = original.read()) {
 				byte[] bytes = input.readNBytes(MAX_BYTES + 1);
 				if (bytes.length > MAX_BYTES) return new FontFileSnapshot(original, null, faceIndex);
