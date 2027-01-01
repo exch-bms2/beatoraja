@@ -862,7 +862,7 @@ public final class BarManager {
 								? cache.courseRule(gb.getCourseData()) : SecondaryScoringRule.BEATORAJA;
 						final boolean standard = rule == SecondaryScoringRule.BEATORAJA;
 						// ほかの判定方式のコースは LN に固定してプレイする / Courses of another rule are always played as LN
-						final int lnmode = standard ? config.getLnmode() : 0;
+						final int lnmode = standard ? CourseDataConstraint.lnMode(constraint, config.getLnmode()) : 0;
 						final ScoreData[] scores = new ScoreData[3];
 						for (int option = 0; option < scores.length; option++) {
 							scores[option] = standard ? main.getPlayDataAccessor().readScoreData(hash, ln, lnmode, option, constraint)

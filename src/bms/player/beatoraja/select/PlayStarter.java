@@ -44,7 +44,7 @@ final class PlayStarter {
 	/** 選曲画面に戻ったときにスコアを読み直す曲・コース */
 	private SongData playedSong;
 	private CourseData playedCourse;
-	/** LR2 の判定方式のコースのために変えた設定を戻す処理。変えていなければ null / Restores the options changed for an LR2 course */
+	/** LR2 の判定方式のコースやコースのリプレイのために変えた設定を戻す処理。変えていなければ null / Restores the options changed for an LR2 course or a course replay */
 	private Runnable restoreOptions;
 
 	PlayStarter(GameContext main, PlayerResource resource, PlayerConfig config, BarManager manager,
@@ -305,13 +305,12 @@ final class PlayStarter {
 								config.setRandom2(0);
 							}
 						}
-						case LN -> config.setLnmode(0);
-						case CN -> config.setLnmode(1);
-						case HCN -> config.setLnmode(2);
 						default -> {}
 					}
 				}
 			}
+			// リプレイもコースの LN モードで記録されている / Replays are recorded under the LN mode of the course too
+			config.setLnmode(CourseData.CourseDataConstraint.lnMode(constraints, lnmode));
 			final PrimaryScoringSelection scoring = mode.mode == BMSPlayerMode.Mode.PLAY || mode.mode == BMSPlayerMode.Mode.REPLAY
 					? CourseScoring.resolve(config, resource.getCourseBMSModels(), constraints) : null;
 			boolean normalized = false;
@@ -330,6 +329,14 @@ final class PlayStarter {
 				config.setLnmode(lnmode);
 				resource.clear();
 				return false;
+			}
+			if (mode.mode == BMSPlayerMode.Mode.REPLAY && lnmode != config.getLnmode()) {
+				// リプレイを見ただけでプレイヤーの設定を変えない / Watching a replay leaves the player's setting alone
+				final Runnable restoreOthers = restoreOptions;
+				restoreOptions = () -> {
+					if (restoreOthers != null) restoreOthers.run();
+					config.setLnmode(lnmode);
+				};
 			}
 			gradeBar.getCourseData().setSong(resource.getCourseBMSModels());
 			resource.setCourseData(gradeBar.getCourseData());
