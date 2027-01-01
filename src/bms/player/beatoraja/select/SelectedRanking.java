@@ -66,7 +66,7 @@ final class SelectedRanking {
 		if (selected instanceof SongBar bar && bar.existsSong()) {
 			current = main.getRankingDataCache().get(bar.getSongData(), config.getLnmode());
 		} else if (selected instanceof GradeBar bar && bar.existsAllSongs()) {
-			current = main.getRankingDataCache().get(bar.getCourseData(), config.getLnmode());
+			current = main.getRankingDataCache().get(bar.getCourseData(), lnmode(bar.getCourseData()));
 		} else {
 			return;
 		}
@@ -84,10 +84,10 @@ final class SelectedRanking {
 		if (loadDelay != -1 && timer.getNowTime() > timer.getTimer(TIMER_SONGBAR_CHANGE) + loadDelay) {
 			loadDelay = -1;
 			if (!starting && selected instanceof SongBar bar && bar.existsSong()) {
-				load(cached(bar.getSongData()), bar.getSongData(), score.get());
+				load(cached(bar.getSongData()), config.getLnmode(), bar.getSongData(), score.get());
 			}
 			if (!starting && selected instanceof GradeBar bar && bar.existsAllSongs()) {
-				load(cached(bar.getCourseData()), bar.getCourseData(), score.get());
+				load(cached(bar.getCourseData()), lnmode(bar.getCourseData()), bar.getCourseData(), score.get());
 			}
 		}
 		final int state = current != null ? current.getState() : -1;
@@ -108,12 +108,17 @@ final class SelectedRanking {
 	void prepare(CourseData course) {
 		if (main.getIRStatus().length > 0 && current == null) {
 			current = new RankingData();
-			main.getRankingDataCache().put(course, config.getLnmode(), current);
+			main.getRankingDataCache().put(course, lnmode(course), current);
 		}
 	}
 
-	private void load(RankingData ranking, Object chart, ScoreData score) {
-		ranking.load(main.getIRStatus(), main.getRivalDataAccessor(), main.getPlayerConfig().getLnmode(), chart, score);
+	/** コースの順位は、コースのプレイに使う LN モードで送られている / Courses are ranked under the LN mode they are played with */
+	private int lnmode(CourseData course) {
+		return CourseData.CourseDataConstraint.lnMode(course.getConstraint(), config.getLnmode());
+	}
+
+	private void load(RankingData ranking, int lnmode, Object chart, ScoreData score) {
+		ranking.load(main.getIRStatus(), main.getRivalDataAccessor(), lnmode, chart, score);
 		current = ranking;
 	}
 
@@ -129,10 +134,10 @@ final class SelectedRanking {
 
 	/** コースのランキング。まだなければ空のものを作る */
 	private RankingData cached(CourseData course) {
-		RankingData ranking = main.getRankingDataCache().get(course, config.getLnmode());
+		RankingData ranking = main.getRankingDataCache().get(course, lnmode(course));
 		if (ranking == null) {
 			ranking = new RankingData();
-			main.getRankingDataCache().put(course, config.getLnmode(), ranking);
+			main.getRankingDataCache().put(course, lnmode(course), ranking);
 		}
 		return ranking;
 	}

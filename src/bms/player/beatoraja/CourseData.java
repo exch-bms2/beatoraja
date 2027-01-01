@@ -217,6 +217,24 @@ public final class CourseData implements Validatable {
             return false;
         }
 
+        /**
+         * コースのプレイに使う LN モード。コースに指定がなければプレイヤーの設定のまま。
+         *
+         * The LN mode a course is played and recorded with: its own if it names one, otherwise the player's.
+         */
+        public static int lnMode(CourseDataConstraint[] constraints, int playerLnmode) {
+            int lnmode = playerLnmode;
+            for(CourseDataConstraint con : constraints) {
+                switch (con) {
+                    case LN -> lnmode = 0;
+                    case CN -> lnmode = 1;
+                    case HCN -> lnmode = 2;
+                    default -> {}
+                }
+            }
+            return lnmode;
+        }
+
         public static CourseDataConstraint getValue(String name) {
         	for(CourseDataConstraint constraint : CourseDataConstraint.values()) {
         		if(constraint.name.equals(name)) {
