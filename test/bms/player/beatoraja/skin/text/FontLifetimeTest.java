@@ -57,6 +57,7 @@ public final class FontLifetimeTest {
         sharedGlobalChoice();
         generatorLeases();
         samePathReplacement();
+        sameContentsAcrossScreens();
         shutdownWithoutApp();
         shutdownReleasesGlobalSource();
         drain();
@@ -325,6 +326,44 @@ public final class FontLifetimeTest {
         b.dispose();
         check(FontGeneratorPool.activeCount()==0 && pending.size()==1, "last native face retirement is deferred");
         FontGeneratorPool.clear(); drain();
+    }
+
+    /**
+     * 中身が同じフォントは場所が違っても共有し、画面を切り替える間は返された後も残って次のスキンに引き継がれる。
+     * Fonts with the same contents are shared whatever their path, and outlive their last lease during a screen change.
+     */
+    private static void sameContentsAcrossScreens() throws Exception {
+        SystemFallbackGlyphs.resetGlobalSource(); drain();
+        Path directory=Files.createDirectories(Path.of("build/font-lifetime"));
+        // そのままでは常駐する共通代替フォントと同じ中身になり、共有されて解放されない。 / As it is, it would be shared with the global fallback, which stays open.
+        byte[] original=Files.readAllBytes(Path.of("font/VL-Gothic-Regular.ttf")), font=java.util.Arrays.copyOf(original,original.length+8);
+        Path first=directory.resolve("screen1.ttf"), second=directory.resolve("screen2.ttf"), other=directory.resolve("other.ttf");
+        Files.write(first,font); Files.write(second,font); Files.write(other,java.util.Arrays.copyOf(original,original.length+4));
+        // 2 つ目の画面の中身が分かっている状態にする。 / Makes the contents of the second screen's font known.
+        FontGeneratorPool.acquire(new FileHandle(second.toFile()), 0, 0).dispose(); drain();
+
+        int[] reads={0};
+        FileHandle counted=new FileHandle(second.toFile()) {
+            @Override public java.io.InputStream read() { reads[0]++; return super.read(); }
+        };
+        SkinFontSource screen1=new SkinFontSource(new FileHandle(first.toFile()), null);
+        FreeTypeFontGenerator generator=screen1.getPrimaryGenerator();
+        FontGeneratorPool.Lease unrelated=FontGeneratorPool.acquire(other.toString());
+        check(unrelated.generator()!=generator, "other contents have their own generator");
+        SkinFontSource screen2=new SkinFontSource(counted, null);
+        try (var kept=FontGeneratorPool.keepReleased(); var nested=FontGeneratorPool.keepReleased()) {
+            nested.close(); nested.close();
+            screen1.dispose(); unrelated.dispose();
+            check(pending.isEmpty(), "released fonts stay during the change");
+            check(screen2.getPrimaryGenerator()==generator && reads[0]==0, "the next screen takes the open font over without reading its file");
+        }
+        check(pending.size()==1, "what the next screen did not take is retired afterwards");
+        drain();
+        check(generator.generateGlyphAndBitmap('A', 20, false)!=null, "the font in use still renders");
+        screen2.dispose();
+        check(pending.size()==1, "outside a change the last release retires at once");
+        SystemFallbackGlyphs.resetGlobalSource(); drain(); FontGeneratorPool.clear();
+        for (Path file : List.of(first,second,other)) Files.delete(file);
     }
 
     /**

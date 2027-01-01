@@ -15,7 +15,6 @@ import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 
-import bms.player.beatoraja.skin.text.FontGeneratorPool.FontFileSnapshot;
 import bms.player.beatoraja.skin.text.FontRenderRetirement.FontResourceDisposer;
 
 /**
@@ -35,6 +34,7 @@ public final class SkinFontSource implements Disposable {
 	private final int skinFallbackCount;
 
 	private FreeTypeFontGenerator generator;
+	private FontGeneratorPool.Lease primaryLease;
 	private FreeTypeFontGenerator[] fallbackGenerators = NO_FALLBACKS;
 	private FontGeneratorPool.Lease[] fallbackLeases = NO_LEASES;
 	/** 読み込めたスキン自身の代替フォント数(fallbackGenerators の先頭範囲)。 / Count of loaded skin-declared fallbacks at the front of fallbackGenerators. */
@@ -185,10 +185,9 @@ public final class SkinFontSource implements Disposable {
 				try {
 					FileHandle rawFile = fontFile != null ? fontFile
 							: (Gdx.files != null ? Gdx.files.internal(fontPath) : new FileHandle(fontPath));
-					FileHandle file = resolveFontFile(rawFile);
-					FontFileSnapshot snapshot = FontFileSnapshot.capture(file);
-					generator = new FreeTypeFontGenerator(snapshot.file());
-					coverage.put(generator, snapshot.coverage());
+					primaryLease = FontGeneratorPool.acquire(rawFile, 0, 0);
+					generator = primaryLease.generator();
+					coverage.put(generator, primaryLease.coverage());
 				} catch (GdxRuntimeException e) {
 					Logger.getGlobal().warning("Skin Font load failed: " + fontPath + " - " + e.getMessage());
 					generator = null;
@@ -280,13 +279,14 @@ public final class SkinFontSource implements Disposable {
 		// 解放前に切り離し、失敗や再入でネイティブ資源を再解放しないようにする。
 		// Detach before cleanup so failed/reentrant disposal cannot retry native resources.
 		var ownedLeases = fallbackLeases;
-		var ownedGenerator = generator;
+		var ownedPrimary = primaryLease;
 		fallbackLeases = NO_LEASES;
 		fallbackGenerators = NO_FALLBACKS;
 		skinLoadedCount = 0;
 		globalChoice = null;
 		generator = null;
+		primaryLease = null;
 		coverage.clear();
-		FontResourceDisposer.disposeAll(ownedLeases, ownedGenerator);
+		FontResourceDisposer.disposeAll(ownedLeases, ownedPrimary);
 	}
 }

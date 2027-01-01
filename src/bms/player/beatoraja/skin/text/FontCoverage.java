@@ -391,9 +391,9 @@ final class FontCoverage {
     private static FontCoverage unknown(String identity) { return new FontCoverage(State.UNKNOWN, new int[0], identity); }
 
     /**
-     * 同じパスのフォントが差し替えられたかを見分ける値。保存も公開もしないので暗号学的ハッシュは使わない。SHA-256 は
+     * フォントの中身が同じかを見分ける値。保存も公開もしないので暗号学的ハッシュは使わない。SHA-256 は
      * 起動直後の JIT が効く前に数十 MB のフォントで描画を 100 ms 以上止めていた。
-     * Tells whether the font at a path was replaced. It is neither stored nor exposed, so no cryptographic hash is
+     * Tells whether two fonts have the same contents. It is neither stored nor exposed, so no cryptographic hash is
      * needed: before the JIT warms up, SHA-256 over tens of MB of fonts blocked rendering for more than 100 ms.
      */
     static String fingerprint(byte[] bytes, int faceIndex) {

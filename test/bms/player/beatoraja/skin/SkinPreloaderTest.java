@@ -173,6 +173,13 @@ public final class SkinPreloaderTest {
         SkinPreloader.prepare(first);
         await(() -> preparedFonts() == 1, "the existing font is read ahead");
 
+        FontGeneratorPool.dropPrepared();
+        SkinPreloader.beginLoad("open.luaskin");
+        SkinPreloader.endLoad("open.luaskin", false);
+        var open = FontGeneratorPool.acquire("font/VL-Gothic-Regular.ttf");
+        check(FontGeneratorPool.prepare(recorded) && preparedFonts() == 0, "contents that are open now are not kept twice");
+        open.dispose();
+
         SkinPreloader.fontKeepMillis = 100;
         SkinPreloader.finish();
         SkinPreloader.prepare(first);

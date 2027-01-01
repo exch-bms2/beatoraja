@@ -19,6 +19,7 @@ import bms.player.beatoraja.input.keyboard.KeyboardShortcut;
 import bms.player.beatoraja.input.text.TextInputDiagnostics;
 import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.select.bar.*;
+import bms.player.beatoraja.skin.SkinPreloader;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.song.SongData;
 import bms.player.beatoraja.song.SongDatabaseAccessor;
@@ -272,6 +273,7 @@ public class MusicSelector extends MainState {
 			loadSkin(SkinType.MUSIC_SELECT);
 			timing.outcome(getSkin() != null ? StartupDiagnostics.Outcome.OK : StartupDiagnostics.Outcome.FAILED);
 		}
+		SkinPreloader.prepareAfterFirstFrames(config.getSkinConfig(SkinType.DECIDE, PlaySide.P1));
 	}
 
 	public void prepare() {
@@ -281,6 +283,7 @@ public class MusicSelector extends MainState {
 	}
 
 	public void render() {
+		SkinPreloader.uploadStep();
 		int context = ((PrimaryScoreDataCache) scorecache).selectionContext();
 		if (context != scoringContext) {
 			scoringContext = context;
