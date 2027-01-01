@@ -143,6 +143,14 @@ public abstract class SkinText extends SkinObject {
         return false;
     }
 
+    /**
+     * 足りない文字を描くときに足せるか。足せるなら、{@link #prepareFont} には今表示する文字だけを渡せばよい。
+     * Whether missing characters are added when they are drawn. If so, {@link #prepareFont} only needs those shown now.
+     */
+    public boolean addsCharactersWhileDrawing() {
+        return false;
+    }
+
     protected abstract void prepareText(String text);
     
     public void prepare(long time, MainState state) {

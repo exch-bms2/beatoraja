@@ -105,6 +105,11 @@ public final class SkinTextFont extends SkinText {
         return true;
     }
 
+    @Override
+    public boolean addsCharactersWhileDrawing() {
+        return true;
+    }
+
     public void prepareFont(String text) {
         if (isDisposed() || text == null) {
             return;

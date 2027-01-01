@@ -454,6 +454,7 @@ val regressionClasses = listOf(
     "bms.player.beatoraja.ir.BundledIRIntegrationTest",
     "bms.player.beatoraja.ir.BundledIRTest",
     "bms.player.beatoraja.select.BarSorterTest",
+    "bms.player.beatoraja.select.BarTextPreparationTest",
     "bms.player.beatoraja.select.BarSorterConfigurationTest",
     "bms.player.beatoraja.select.ModeFilterTest",
     "bms.player.beatoraja.audio.PortAudioStreamLifecycleTest",

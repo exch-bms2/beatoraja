@@ -2,6 +2,7 @@ package bms.player.beatoraja.select;
 
 import static bms.player.beatoraja.SystemSoundManager.SoundType.*;
 
+import java.util.Arrays;
 import java.util.stream.*;
 
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
@@ -11,8 +12,6 @@ import bms.player.beatoraja.skin.*;
 import bms.player.beatoraja.skin.Skin.SkinObjectRenderer;
 
 import com.badlogic.gdx.math.Rectangle;
-import com.badlogic.gdx.utils.IntSet;
-import com.badlogic.gdx.utils.IntSet.IntSetIterator;
 
 import bms.player.beatoraja.CourseData.TrophyData;
 import bms.player.beatoraja.song.*;
@@ -20,7 +19,6 @@ import bms.player.beatoraja.input.keyboard.ControlKeys;
 import bms.player.beatoraja.select.skin.MusicSelectSkin;
 import bms.player.beatoraja.select.skin.SkinBar;
 import bms.player.beatoraja.select.skin.SkinDistributionGraph;
-import bms.player.beatoraja.skin.text.SkinText;
 
 /**
  * 楽曲バー描画用クラス
@@ -74,8 +72,7 @@ public final class BarRenderer {
 	private final BarArea[] bararea;
 
 	private boolean bartextupdate = false;
-//	private final boolean[] bartextCharset = new boolean[Character.MAX_VALUE + 1];
-	private final IntSet bartextCharset = new IntSet(1024);
+	private final BarTextPreparation textPreparation = new BarTextPreparation();
 
 	private static class BarArea {
 		public Bar sd;
@@ -213,38 +210,7 @@ public final class BarRenderer {
 
 		if (bartextupdate) {
 			bartextupdate = false;
-
-			boolean requiresFontPreparation = false;
-			for (int index = 0; index < SkinBar.BARTEXT_COUNT; index++) {
-				SkinText text = baro.getText(index);
-				if (text != null && text.requiresFontPreparation()) {
-					requiresFontPreparation = true;
-					break;
-				}
-			}
-			if (requiresFontPreparation) {
-				bartextCharset.clear();
-				for (Bar song : manager.currentsongs) {
-					final String title = song.getTitle();
-					for (int index = 0; index < title.length();) {
-						final int codePoint = title.codePointAt(index);
-						bartextCharset.add(codePoint);
-						index += Character.charCount(codePoint);
-					}
-				}
-				StringBuilder chars = new StringBuilder(bartextCharset.size);
-				for (IntSetIterator iterator = bartextCharset.iterator();iterator.hasNext;) {
-					chars.appendCodePoint(iterator.next());
-				}
-			
-				for(int index = 0;index < SkinBar.BARTEXT_COUNT;index++) {
-					SkinText text = baro.getText(index);
-					if(text != null && text.requiresFontPreparation()) {
-						text.prepareFont(chars.toString());
-					}
-				}
-				baro.clearTextLayoutCache();
-			}
+			textPreparation.listChanged(baro, () -> Arrays.stream(manager.currentsongs).map(Bar::getTitle));
 		}
 
 		// bar image
@@ -286,6 +252,10 @@ public final class BarRenderer {
 			final BarArea ba = bararea[i];
 			if(ba.value == -1) {
 				continue;
+			}
+			if (textPreparation.isFirstShown(ba.text)) {
+				textPreparation.prepareShown(baro, ba.text, Arrays.stream(bararea)
+						.filter(other -> other.value != -1 && other.text == ba.text).map(other -> other.sd.getTitle()));
 			}
 			baro.drawText(sprite, ba.text, ba.sd.getTitle(), ba.x, ba.y);
 		}
