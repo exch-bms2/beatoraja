@@ -30,6 +30,8 @@ public final class SkinPreloaderTest {
             failedLoadKeepsRecord(directory);
             uploadsPreparedImages(directory);
             fonts(directory);
+            keepsFontsUntilOpened(directory);
+            waitsForFirstFrames(directory);
             savesForNextRun(directory);
         } finally {
             SkinLoader.initPixmapResourcePool(1);
@@ -153,9 +155,64 @@ public final class SkinPreloaderTest {
 
     private static void fonts(Path directory) throws Exception {
         String font = "Internal:font/VL-Gothic-Regular.ttf";
-        check(FontGeneratorPool.prepareIdentity(font) && FontGeneratorPool.prepareIdentity(font), "existing font");
-        check(!FontGeneratorPool.prepareIdentity("Internal:font/none.ttf"), "missing font");
-        check(!FontGeneratorPool.prepareIdentity("Nowhere:font") && !FontGeneratorPool.prepareIdentity("font"), "damaged entry");
+        check(FontGeneratorPool.prepare(font) && FontGeneratorPool.prepare(font), "existing font");
+        check(!FontGeneratorPool.prepare("Internal:font/none.ttf"), "missing font");
+        check(!FontGeneratorPool.prepare("Nowhere:font") && !FontGeneratorPool.prepare("font"), "damaged entry");
+    }
+
+    private static void keepsFontsUntilOpened(Path directory) throws Exception {
+        Path font = directory.resolve("kept.ttf");
+        Files.copy(Path.of("font", "VL-Gothic-Regular.ttf"), font);
+        String recorded = "Absolute:" + font;
+        var first = new SkinConfig("first.luaskin");
+        SkinPreloader.beginLoad(first.getPath());
+        SkinPreloader.fontUsed(recorded);
+        SkinPreloader.fontUsed("Absolute:" + directory.resolve("gone.ttf"));
+        SkinPreloader.endLoad(first.getPath(), true);
+        FontGeneratorPool.dropPrepared();
+        SkinPreloader.prepare(first);
+        await(() -> preparedFonts() == 1, "the existing font is read ahead");
+
+        SkinPreloader.fontKeepMillis = 100;
+        SkinPreloader.finish();
+        SkinPreloader.prepare(first);
+        await(() -> preparedFonts() == 1, "read again for the next preparation");
+        Thread.sleep(300);
+        check(preparedFonts() == 1, "the cleanup of an earlier load leaves a newer preparation alone");
+        SkinPreloader.finish();
+        check(preparedFonts() == 1, "fonts are opened after the load, so they are kept for a moment");
+        await(() -> preparedFonts() == 0, "and let go afterwards");
+    }
+
+    private static void waitsForFirstFrames(Path directory) throws Exception {
+        SkinPreloader.fontKeepMillis = 60_000;
+        var opening = new SkinConfig("first.luaskin");
+        String used = directory.resolve("used.png").toString();
+        var next = new SkinConfig(directory.resolve("play.luaskin").toString());
+        SkinLoader.initPixmapResourcePool(1);
+        SkinPreloader.prepare(opening);
+        await(() -> preparedFonts() == 1, "the opening screen's font");
+        SkinPreloader.finish();
+        SkinPreloader.prepareAfterFirstFrames(next);
+        SkinPreloader.uploadStep();
+        SkinPreloader.uploadStep();
+        Thread.sleep(100);
+        check(preparedFonts() == 1, "the opening screen can still take its fonts");
+        check(!SkinLoader.getResource().exists(used), "nothing is decoded during the first frames");
+        SkinPreloader.uploadStep();
+        check(preparedFonts() == 0, "then the next skin is prepared");
+        await(() -> SkinLoader.getResource().exists(used), "and its images are decoded");
+
+        SkinLoader.initPixmapResourcePool(1);
+        SkinPreloader.prepareAfterFirstFrames(next);
+        SkinPreloader.finish();
+        for (int i = 0; i < 5; i++) SkinPreloader.uploadStep();
+        Thread.sleep(100);
+        check(!SkinLoader.getResource().exists(used), "a screen left at once prepares nothing");
+    }
+
+    private static int preparedFonts() {
+        return FontGeneratorPool.preparedCount();
     }
 
     private static void savesForNextRun(Path directory) throws Exception {

@@ -9,11 +9,14 @@ import com.badlogic.gdx.math.MathUtils;
 import bms.player.beatoraja.GameContext;
 import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.PlayerResource;
+import bms.player.beatoraja.PlaySide;
 import bms.player.beatoraja.TimerManager;
 import bms.player.beatoraja.ScoreData;
 import bms.player.beatoraja.input.BMSPlayerInputProcessor;
 import bms.player.beatoraja.ir.RankingData;
 import bms.player.beatoraja.MainStateType;
+import bms.player.beatoraja.skin.SkinPreloader;
+import bms.player.beatoraja.skin.SkinType;
 
 public abstract class AbstractResult extends MainState {
 
@@ -129,6 +132,11 @@ public abstract class AbstractResult extends MainState {
 		ranking = null;
 		rankingOffset = 0;
 		rankingRows = 0;
+	}
+
+	/** この画面の間に、選曲画面のスキンを用意する。 / Prepares the skin of song select during this screen. */
+	protected final void prepareSelectSkin() {
+		SkinPreloader.prepareAfterFirstFrames(resource.getPlayerConfig().getSkinConfig(SkinType.MUSIC_SELECT, PlaySide.P1));
 	}
 
 	public ReplayStatus getReplayStatus(int index) {

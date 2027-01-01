@@ -50,6 +50,18 @@ public final class FontSnapshotIdentityTest {
 			font.toFile().setLastModified(font.toFile().lastModified() + 5000);
 			check(!FontFileSnapshot.capture(handle).fingerprint().equals(first.fingerprint()), "one changed bit gets a new fingerprint");
 
+			String recorded = handle.type() + ":" + handle.path();
+			com.badlogic.gdx.Gdx.files = new com.badlogic.gdx.backends.lwjgl3.Lwjgl3Files();
+			check(FontGeneratorPool.prepare(recorded), "read ahead");
+			FontFileSnapshot ahead = FontFileSnapshot.capture(handle);
+			check(ahead == FontFileSnapshot.capture(handle), "a font read ahead is not read again");
+			check(Arrays.equals(ahead.file().readBytes(), Files.readAllBytes(font)), "with the same contents");
+			check(FontFileSnapshot.capture(handle, 1) != ahead, "another face is separate");
+			font.toFile().setLastModified(font.toFile().lastModified() + 5000);
+			check(FontFileSnapshot.capture(handle) != ahead, "a font replaced since then is read");
+			FontGeneratorPool.dropPrepared();
+			check(FontFileSnapshot.capture(handle) != ahead, "dropped");
+
 			byte[] changed = Arrays.copyOf(original, original.length + 1);
 			Files.write(font, changed);
 			FontFileSnapshot replaced = FontFileSnapshot.capture(handle);

@@ -16,6 +16,7 @@ import bms.player.beatoraja.ir.*;
 import bms.player.beatoraja.play.BMSPlayerRule;
 import bms.player.beatoraja.play.SecondaryScoringRule;
 import bms.player.beatoraja.play.TargetProperty;
+import bms.player.beatoraja.skin.SkinPreloader;
 import bms.player.beatoraja.skin.SkinType;
 import bms.player.beatoraja.property.EventDefinitions.EventType;
 import bms.player.beatoraja.input.keyboard.ControlKeys;
@@ -78,6 +79,7 @@ public class CourseResult extends AbstractResult {
 		gaugeType = resource.getGrooveGauge().getType();
 
 		loadSkin(SkinType.COURSE_RESULT);
+		prepareSelectSkin();
 	}
 	
 	public void prepare() {
@@ -145,6 +147,7 @@ public class CourseResult extends AbstractResult {
 	}
 
 	public void render() {
+		SkinPreloader.uploadStep();
 		long time = timer.getNowTime();
 		timer.switchTimer(TIMER_RESULTGRAPH_BEGIN, true);
 		timer.switchTimer(TIMER_RESULTGRAPH_END, true);

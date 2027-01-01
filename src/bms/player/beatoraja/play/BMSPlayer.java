@@ -37,6 +37,7 @@ import bms.player.beatoraja.skin.Skin;
 import bms.player.beatoraja.skin.SkinCatalog;
 import bms.player.beatoraja.skin.SkinHeader;
 import bms.player.beatoraja.skin.SkinOffset;
+import bms.player.beatoraja.skin.SkinPreloader;
 import bms.player.beatoraja.skin.SkinProperty;
 import bms.player.beatoraja.skin.SkinType;
 
@@ -101,6 +102,7 @@ public class BMSPlayer extends MainState implements JudgeHost {
 	static final int TIME_MARGIN = 5000;
 
 	private int state = STATE_PRELOAD;
+	private boolean nextSkinPrepared;
 
 	public static final int STATE_PRELOAD = 0;
 	public static final int STATE_PRACTICE = 1;
@@ -389,8 +391,14 @@ public class BMSPlayer extends MainState implements JudgeHost {
 			case STATE_PRACTICE_FINISHED -> renderPracticeFinished(skin);
 			case STATE_READY -> renderReady(skin, micronow);
 			case STATE_PLAY -> renderPlay(skin, micronow);
-			case STATE_FAILED -> renderFailed(skin);
-			case STATE_FINISHED -> renderFinished(skin);
+			case STATE_FAILED -> {
+				prepareNextSkin();
+				renderFailed(skin);
+			}
+			case STATE_FINISHED -> {
+				prepareNextSkin();
+				renderFinished(skin);
+			}
 		}
 
 		prevtime = micronow;
@@ -614,6 +622,27 @@ public class BMSPlayer extends MainState implements JudgeHost {
 		} else if(playtime - TIME_MARGIN < ptime) {
 			timer.switchTimer(TIMER_ENDOFNOTE_1P, true);
 		}
+	}
+
+	/**
+	 * プレイが終わった後の演出の間に、次の画面のスキンを用意する。予想が外れても、用意が無駄になるだけである。
+	 * Prepares the skin of the next screen while the play screen closes. A wrong guess only wastes the preparation.
+	 */
+	private void prepareNextSkin() {
+		if (!nextSkinPrepared) {
+			nextSkinPrepared = true;
+			stopJudging();
+			final BMSPlayerMode.Mode mode = resource.getPlayMode().mode;
+			SkinType next = null;
+			if ((mode == BMSPlayerMode.Mode.PLAY || mode == BMSPlayerMode.Mode.REPLAY)
+					&& resultBuilder().hasScore(players[0].judge.getScoreData())) {
+				next = SkinType.RESULT;
+			} else if (mode != BMSPlayerMode.Mode.PRACTICE && resource.getCourseBMSModels() == null) {
+				next = SkinType.MUSIC_SELECT;
+			}
+			if (next != null) SkinPreloader.prepare(resource.getPlayerConfig().getSkinConfig(next, PlaySide.P1));
+		}
+		SkinPreloader.uploadStep();
 	}
 
 	/** 閉店処理 / After the gauge failed. */

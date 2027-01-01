@@ -55,7 +55,7 @@ public class MusicDecide extends MainState {
 		if (resource.getBMSModel() == null) return;
 		final PlayerConfig config = resource.getPlayerConfig();
 		final SkinType type = playSkinType(resource.getBMSModel().getMode(), config.getKeyModeConvertSetting());
-		if (type != null) SkinPreloader.prepare(config.getSkinConfig(type, resource.getPlaySide()));
+		if (type != null) SkinPreloader.prepareAfterFirstFrames(config.getSkinConfig(type, resource.getPlaySide()));
 	}
 
 	/**

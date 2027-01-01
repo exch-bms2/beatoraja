@@ -7,6 +7,9 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Logger;
 
 import com.badlogic.gdx.graphics.Pixmap;
@@ -36,9 +39,20 @@ public final class SkinPreloader {
 	/** A skin opens its fonts shortly after it is loaded, so that one write covers both. */
 	private static final long SAVE_DELAY_MILLIS = 3000;
 
+	/** スキンは最初の数フレームでフォントを開く。 / A skin opens its fonts within its first frames. */
+	static long fontKeepMillis = 5000;
+	/** Counts the preparations, so that a delayed cleanup leaves a newer one alone */
+	private static final AtomicInteger preparation = new AtomicInteger();
+
 	/** 1 フレームで転送に使う時間はフレーム間隔の 1 割。この範囲に収める。 / Uploads take a tenth of each frame, within these limits. */
 	private static final long MIN_UPLOAD_NANOS = 500_000, MAX_UPLOAD_NANOS = 2_000_000;
 	private static long lastStep;
+
+	/** 画面は最初の 2 フレームで自分のフォントを開く。 / A screen opens its own fonts within its first two frames. */
+	private static final int FIRST_FRAMES = 2;
+	/** Prepared once the current screen has drawn its first frames. Render thread only. */
+	private static SkinConfig waiting;
+	private static int framesToWait;
 
 	/** Images still to be uploaded for the next skin. Render thread only. */
 	private static final List<String> uploads = new ArrayList<>();
@@ -85,18 +99,33 @@ public final class SkinPreloader {
 		if (skin != null && !PreviewGuard.isActive() && history.addFont(skin, font)) saveLater();
 	}
 
+	/**
+	 * 今の画面が最初のフレームを描いてから用意を始める。画面を開く処理と CPU を奪い合わず、今の画面のために読んだフォントも残る。
+	 * {@link #uploadStep} を毎フレーム呼ぶこと。
+	 * Like {@link #prepare}, but starts once the screen that is opening has drawn its first frames, so that it neither
+	 * competes with them for the CPU nor drops the fonts read for them. Needs {@link #uploadStep} every frame.
+	 */
+	public static void prepareAfterFirstFrames(SkinConfig skin) {
+		waiting = skin;
+		framesToWait = FIRST_FRAMES;
+	}
+
 	/** Starts preparing the files that this skin used the last time. Returns at once. */
 	public static void prepare(SkinConfig skin) {
+		waiting = null;
 		if (!ENABLED || skin == null || skin.getPath() == null || PreviewGuard.isActive()) return;
 		final List<String> images = history.images(skin.getPath());
 		SkinImagePrefetcher.start(images, false);
 		uploads.clear();
 		uploads.addAll(images);
+		final int current = preparation.incrementAndGet();
+		FontGeneratorPool.dropPrepared();
 		List<String> fonts = history.fonts(skin.getPath());
 		if (fonts.isEmpty()) return;
 		Thread thread = new Thread(() -> {
 			for (String font : fonts) {
-				if (!FontGeneratorPool.prepareIdentity(font)) history.removeFont(skin.getPath(), font);
+				if (preparation.get() != current) return;
+				if (!FontGeneratorPool.prepare(font)) history.removeFont(skin.getPath(), font);
 			}
 		}, "skin-font-preloader");
 		thread.setDaemon(true);
@@ -105,6 +134,7 @@ public final class SkinPreloader {
 
 	/** Uploads some of the images that are decoded by now. Call every frame while the next skin is being prepared. */
 	public static void uploadStep() {
+		if (waiting != null && framesToWait-- <= 0) prepare(waiting);
 		if (uploads.isEmpty() || PreviewGuard.isActive()) return;
 		final long start = System.nanoTime();
 		final long budget = Math.max(MIN_UPLOAD_NANOS, Math.min(MAX_UPLOAD_NANOS, (start - lastStep) / 10));
@@ -129,8 +159,14 @@ public final class SkinPreloader {
 
 	/** A skin was loaded: what was prepared and not used is not needed any more. */
 	static void finish() {
+		waiting = null;
 		uploads.clear();
 		SkinTextureCache.INSTANCE.discardPrepared();
+		final int current = preparation.get();
+		if (current == 0) return;
+		CompletableFuture.delayedExecutor(fontKeepMillis, TimeUnit.MILLISECONDS).execute(() -> {
+			if (preparation.compareAndSet(current, current + 1)) FontGeneratorPool.dropPrepared();
+		});
 	}
 
 	private static synchronized void saveLater() {
