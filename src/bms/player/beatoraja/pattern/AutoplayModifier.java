@@ -16,6 +16,14 @@ public class AutoplayModifier extends PatternModifier {
 
 	private final int margin;
 
+	/** Apply after all lane shuffles and mode conversions. Empty scratch lanes are not an assist. */
+	public static boolean applyAutoScratch(BMSModel model, boolean enabled) {
+		if (!enabled || model.getMode().scratchKey.length == 0) return false;
+		var modifier = new AutoplayModifier(model.getMode().scratchKey);
+		modifier.modify(model);
+		return modifier.getAssistLevel() == AssistLevel.ASSIST;
+	}
+
 	public AutoplayModifier(int[] lanes) {
 		this(lanes, 0);
 	}
