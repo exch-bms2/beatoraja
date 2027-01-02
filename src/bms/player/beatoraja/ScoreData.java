@@ -298,6 +298,34 @@ public final class ScoreData implements Validatable {
 		};
 	}
 
+	// Session-only, allocated for played scores, not for the song-selection score cache.
+	private transient int[] splitTimingCounts;
+
+	private static int timingIndex(boolean scratch, boolean fast) {
+		return (scratch ? 2 : 0) + (fast ? 0 : 1);
+	}
+
+	public int getSplitTimingCount(boolean scratch, boolean fast) {
+		return splitTimingCounts == null ? 0 : splitTimingCounts[timingIndex(scratch, fast)];
+	}
+
+	public void recordJudge(int judge, boolean fast, boolean scratch) {
+		addJudgeCount(judge, fast, 1);
+		// Match the existing totalearly / totallate split (GREAT through MISS).
+		if (judge >= 1 && judge <= 5) {
+			if (splitTimingCounts == null) splitTimingCounts = new int[4];
+			splitTimingCounts[timingIndex(scratch, fast)]++;
+		}
+	}
+
+	public void addSplitTimingCounts(ScoreData stage) {
+		if (stage.splitTimingCounts == null) return;
+		if (splitTimingCounts == null) splitTimingCounts = new int[4];
+		for (int i = 0; i < splitTimingCounts.length; i++) {
+			splitTimingCounts[i] += stage.splitTimingCounts[i];
+		}
+	}
+
 	public void addJudgeCount(int judge, boolean fast, int count) {
 		switch (judge) {
 			case 0 -> {
