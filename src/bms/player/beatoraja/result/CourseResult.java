@@ -271,7 +271,9 @@ public class CourseResult extends AbstractResult {
 			return;
 		}
 
-		if (!main.getPlayDataAccessor().writeScoreData(newscore, models, config.getLnmode(),
+		// リプレイを見ただけで記録を変えない / Watching a replay leaves the record alone
+		if (resource.getPlayMode().mode == BMSPlayerMode.Mode.PLAY
+				&& !main.getPlayDataAccessor().writeScoreData(newscore, models, config.getLnmode(),
 				random, resource.getConstraint(), resource.isUpdateCourseScore())) {
 			noticeScoreNotSaved();
 		}
