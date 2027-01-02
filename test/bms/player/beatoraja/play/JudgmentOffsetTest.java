@@ -4,7 +4,14 @@ import bms.model.LongNote;
 import bms.model.NormalNote;
 import bms.model.TimeLine;
 import bms.player.beatoraja.BMSPlayerMode;
+import bms.player.beatoraja.MainState;
 import bms.player.beatoraja.PlayerConfig;
+import bms.player.beatoraja.ReplayData;
+import bms.player.beatoraja.input.KeyboardQueueTestSupport;
+import bms.player.beatoraja.result.CourseResult;
+import bms.player.beatoraja.result.MusicResult;
+import bms.player.beatoraja.select.MusicSelector;
+import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
 import bms.player.beatoraja.play.KeyboardJudgeCompatibilityTest.Fixture;
 
 import static bms.player.beatoraja.play.KeyboardJudgeCompatibilityTest.*;
@@ -40,12 +47,37 @@ public final class JudgmentOffsetTest {
             f.judge.update(lastBad + 1);
             assert f.judge.getJudgeCount(4) == 1;
         }
+        verifySkinOffset();
         var demo = hit(true, 0, 0);
         demo.resource.setPlayMode(BMSPlayerMode.AUTOPLAY);
         demo.playerConfig.setJudgmentOffsetMs(75);
         demo.judge.init(demo.model, demo.resource);
         assert demo.judge.judgmentTime(123_456) == 123_456;
         System.out.println("JudgmentOffsetTest passed (clock, FIFO/legacy, windows, holds, scratch, autoplay)");
+    }
+
+    private static void verifySkinOffset() throws Exception {
+        var offset = IntegerPropertyFactory.getIntegerProperty(538);
+        assert offset != null && offset == IntegerPropertyFactory.getIntegerProperty("judgmentoffset");
+        var f = hit(true, 12, 0); // Profile changed to -12 after initialization.
+        assert offset.get(f.player) == 12;
+        assert IntegerPropertyFactory.getIntegerProperty(12).get(f.player) == 19;
+        var select = KeyboardQueueTestSupport.allocate(MusicSelector.class);
+        var result = KeyboardQueueTestSupport.allocate(MusicResult.class);
+        var course = KeyboardQueueTestSupport.allocate(CourseResult.class);
+        for (MainState state : new MainState[] { select, result, course }) {
+            KeyboardQueueTestSupport.set(state, MainState.class, "resource", f.resource);
+        }
+        f.resource.setPlayMode(BMSPlayerMode.REPLAY_1);
+        var recorded = new ReplayData.ScoringSettings();
+        recorded.judgmentOffsetMs = -23;
+        f.resource.setScoringSettings(recorded, f.playerConfig.getGauge());
+        f.judge.init(f.model, f.resource);
+        assert offset.get(f.player) == -23 && offset.get(result) == -23 && offset.get(course) == -23;
+        assert offset.get(select) == -12;
+        f.resource.setPlayMode(BMSPlayerMode.AUTOPLAY);
+        f.judge.init(f.model, f.resource);
+        assert offset.get(f.player) == 0 && offset.get(result) == 0;
     }
 
     private static Fixture fixture(boolean queued, int ms, TimeLine... lines) throws Exception {

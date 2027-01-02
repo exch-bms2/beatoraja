@@ -129,6 +129,17 @@ public class IntegerPropertyFactory {
             return Integer.MIN_VALUE;
         }),
 		notesdisplaytiming(12, (state) -> (state.resource.getPlayerConfig().getJudgetiming())), 
+        judgmentoffset(538, state -> {
+            if (state instanceof BMSPlayer player && player.isPlayerReady()) {
+                return player.getJudgeManager().getJudgmentOffsetMs();
+            }
+            if (state instanceof BMSPlayer || state instanceof AbstractResult) {
+                var mode = state.resource.getPlayMode();
+                if (mode != null && mode.mode == BMSPlayerMode.Mode.AUTOPLAY) return 0;
+                return state.resource.getScoringConfig().getJudgmentOffsetMs();
+            }
+            return state.resource.getPlayerConfig().getJudgmentOffsetMs();
+        }),
         lanecover_lr2_2p(NUMBER_LANECOVER_LR2_2P, state -> {
             if (state instanceof BMSPlayer bp && bp.isPlayerReady()) return (int)(bp.getLanerender(1).getLanecover() * 1000);
             return Integer.MIN_VALUE;

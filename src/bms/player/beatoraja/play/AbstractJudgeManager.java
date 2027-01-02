@@ -276,6 +276,10 @@ public abstract class AbstractJudgeManager {
 
 	private long judgmentOffsetUs;
 
+	public final int getJudgmentOffsetMs() {
+		return (int) (judgmentOffsetUs / 1_000L);
+	}
+
 	/** Shift both the clock (misses/holds) and events, never the chart, input log or window widths. */
 	final long judgmentTime(long playTimeUs) {
 		return playTimeUs - judgmentOffsetUs;
