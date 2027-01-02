@@ -715,9 +715,7 @@ public class Skin {
 		}
 
 		public void draw(BitmapFont font, String s, float x, float y, Color c) {
-			for (TextureRegion region : font.getRegions()) {
-				setFilter(region);
-			}
+			setFilter(font);
 			try {
 				preDraw();
 				font.setColor(c);
@@ -734,9 +732,7 @@ public class Skin {
 		}
 
 		public void draw(BitmapFont font, GlyphLayout layout, float x, float y, Consumer<ShaderProgram> shaderVariableSetter) {
-			for (TextureRegion region : font.getRegions()) {
-				setFilter(region);
-			}
+			setFilter(font);
 			try {
 				preDraw(shaderVariableSetter);
 				font.draw(sprite, layout, x, y);
@@ -783,6 +779,22 @@ public class Skin {
 				throw failure;
 			}
 			postDraw();
+		}
+
+		/**
+		 * ページの大きさが揃っていないフォントでは、一番大きいページの寸法を使う。最後のページだけ小さいと、他のページの字が崩れるため。
+		 * Uses the largest page of a font: a small last page would garble the glyphs of all other pages.
+		 */
+		private void setFilter(BitmapFont font) {
+			int width = 0;
+			int height = 0;
+			for (TextureRegion region : font.getRegions()) {
+				setFilter(region);
+				width = Math.max(width, textureWidth);
+				height = Math.max(height, textureHeight);
+			}
+			textureWidth = width;
+			textureHeight = height;
 		}
 
 		private void setFilter(TextureRegion image) {
