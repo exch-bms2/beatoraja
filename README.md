@@ -14,6 +14,7 @@ It works on Windows, Mac OS, and Linux.
 - pms judge (max 1 miss / 1 notes, combo is reset when miss)
 - support bmson 0.2.1, 1.0.0
 - practice mode
+- Dynamic score targets (A, AA, AAA): NEXT RANK+ starts above your personal best and advances as your total score reaches each grade. NEXT RANK LIVE follows your current scoring rate, moving up or down. Both stop at AAA; NEXT RANK is unchanged.
 - import difficulty table folder, create course with various constraint (mirror/random OK, no hispeed, and so on)
 - import LunaticRave2 skin (now working in progress. not supporting DirectXArchive(.dxa) and DirectDrawSurface(.dds) file)
 - import LunaticRave2 scores (clear lamp, score. not including score verifier like scorehash)

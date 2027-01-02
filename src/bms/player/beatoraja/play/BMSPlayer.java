@@ -111,6 +111,7 @@ public class BMSPlayer extends MainState {
 	private long starttimeoffset;
 
 	private RhythmTimerProcessor rhythm;
+	private DynamicRankTarget dynamicTarget;
 	private boolean preparingSkinPreview;
 	private final BMSPlayerRule playRule;
 	private long startpressedtime;
@@ -585,6 +586,7 @@ public class BMSPlayer extends MainState {
 			score = new ScoreData();
 		}
 
+		dynamicTarget = null;
 		if (autoplay.mode == BMSPlayerMode.Mode.PRACTICE) {
 			getScoreDataProperty().setTargetScore(0, null, 0, null, model.getTotalNotes());
 			practice.create(model, main.getConfig());
@@ -592,8 +594,13 @@ public class BMSPlayer extends MainState {
 		} else {
 			
 			if(resource.getRivalScoreData() == null || resource.getCourseBMSModels() != null || !resource.getPrimaryScoringSelection().isStandard()) {
-				ScoreData targetScore = TargetProperty.getTargetProperty(config.getTargetid()).getTarget(main, judge.getScoreData());
-				resource.setTargetScoreData(targetScore);
+				TargetProperty target = TargetProperty.getTargetProperty(config.getTargetid());
+				if (target instanceof DynamicRankTarget dynamic && battle2P == null) {
+					dynamicTarget = dynamic;
+					resource.setTargetScoreData(dynamic.start(main, judge.getScoreData(), score.getRuleScore()));
+				} else {
+					resource.setTargetScoreData(target.getTarget(main, judge.getScoreData()));
+				}
 			} else {
 				resource.setTargetScoreData(resource.getRivalScoreData());
 			}
@@ -1664,6 +1671,9 @@ public class BMSPlayer extends MainState {
 				&& judgem.getPastNotes() == judgem.getCombo());
 
 		getScoreDataProperty().update(judgem.getScoreData(), judgem.getPastNotes());
+		if (dynamicTarget != null && dynamicTarget.targetScore == resource.getTargetScoreData()) {
+			dynamicTarget.update(judgem.getPastNotes(), getScoreDataProperty());
+		}
 
 		timer.switchTimer(TIMER_SCORE_A, getScoreDataProperty().qualifyRank(18));
 		timer.switchTimer(TIMER_SCORE_AA, getScoreDataProperty().qualifyRank(21));
