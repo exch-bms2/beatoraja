@@ -2,19 +2,39 @@
 
 ## Provenance
 
-Updated on 2026-12-11 from the local `exch-bms2/luaj-beatoraja` checkout.
+Updated on 2027-01-02 from the local `exch-bms2/luaj-beatoraja` checkout.
 
-- Source commit: `fd90e7f855a50b50d8b78b5c600ce4072ebed642`.
-- Tracked source changes at build time: none. Untracked IDE/documentation files were not build inputs.
+- Source commit: `f6c10046cd0dc61e3f6c89df4d10f1da5b6eb128`
+  (branch `perf/prototype-cache`).
+- Tracked source changes at build time: none. The JAR was built and tested in a clean checkout
+  of exactly this source tree.
 - Maven coordinates: `org.luaj:luaj-beatoraja:0.1.0-SNAPSHOT`.
-- Compiler/runtime: Liberica JDK 17.0.21.1; Maven 3.9.11.
+- Compiler/runtime: Liberica JDK 17.0.21.1; Maven 3.9.16.
 - Build output: `target/luaj-beatoraja-0.1.0-SNAPSHOT.jar`, copied unchanged to `lib/luaj-jse.jar`.
-- SHA-256: `d7cb349191a09a2c310f2bcf5a36fbe0e2af51d177d0b58a2ffcbaeba178a0aa`.
-- Previous JAR SHA-256: `15bcbdd85ddf6f1e189093b28850c086e5bf13085cbc29595f3523444fb5fd8a`.
+- SHA-256: `4a08bf796ea7059856c28cea64b55f29120ee92a2ad3b4d441a0a1ba9f58d105`.
+- Previous JAR SHA-256: `d7cb349191a09a2c310f2bcf5a36fbe0e2af51d177d0b58a2ffcbaeba178a0aa`
+  (source commit `fd90e7f`).
 
 The Lua-visible `_VERSION` remains `Luaj-jse 3.0.2` for skin compatibility. The
 Maven artifact version identifies the fork separately. The POM fixes ZIP entry
 timestamps to `2026-11-24T00:00:00Z`; entry timestamps are not the actual build date.
+
+## Changes Since the Previous JAR
+
+The VM keeps the compiled code of Lua source files and reuses it when a file
+with the same name and exactly the same bytes is loaded again. Skins are loaded
+on every screen change, so this avoids compiling them each time.
+
+- Files are still read on every load. An edited skin always takes effect, even
+  with an unchanged size and time stamp.
+- Variables, closures and globals remain separate for every load.
+- Cached sources are limited to 4 MB in total. `-Dluaj.prototypeCacheBytes=0`
+  in the game process options disables the cache.
+
+Game recordings with ModernChic (M4, JDK 17), repeated loads only, median Lua
+time: song select 21 -> 14 ms, play 18 -> 11 ms. Result and decide screens showed
+no clear difference with two loads each, and no clear difference was visible in
+the stalls at screen changes as a whole.
 
 ## Rebuilding
 
@@ -33,29 +53,33 @@ audit gate before replacing the bundled JAR.
 
 ## Verification Record
 
-- Maven: 999 test executions, 20 failures and 5 errors. Packaging succeeded with
-  failure ignoring explicitly enabled; this was not an all-green test run.
+- Maven: 1009 test executions, 20 failures and 5 errors, the same failing tests as
+  a build of `fd90e7f` made alongside. Packaging succeeded with failure ignoring
+  explicitly enabled; this was not an all-green test run.
 - Fixed audit inventory: 649 cases, 25 known failures. The reviewed regression
   gate reported **0 changes requiring review**.
 - The standalone audit JVM retained three yielded coroutine threads after its
-  main method completed. Its thread dump and completed results were captured,
-  then that audit JVM was terminated. This does not establish graceful coroutine
+  main method completed, as with the previous JAR. That audit JVM was terminated
+  after its results were written. This does not establish graceful coroutine
   teardown; the separate packaged-runtime smoke tests did verify process exit.
-- beatoraja: all 198 standalone regression tasks passed, including skin loading,
+- beatoraja: all 257 standalone regression tasks passed, including skin loading,
   restricted Lua I/O, symlinks, the luajava facade, preview sandbox, callbacks and
   Lua evaluation behavior.
-- New `LuaRuntimeCompatibilityTest`: Lua/Java reentrant calls, varargs with nils,
+- `LuaRuntimeCompatibilityTest`: Lua/Java reentrant calls, varargs with nils,
   captured values, metatable fallback, protected errors, completed coroutines,
-  denied Java classes and sandbox module restrictions.
+  denied Java classes, sandbox module restrictions, and reloaded or edited files.
+- `fatJar`, `distributionSmokeTest`, `packagedZipSmokeTest` and
+  `fatJarSmokeTest` passed with `-PincludeTrustedIr=true`.
+- `luaFatJarSmokeTest` ran the new runtime compatibility test using only the
+  Fat JAR and test output, without dependency JARs on the classpath.
+
+Checked with the previous JAR only and not repeated, as the compiler did not change:
+
 - Standard Lua skin headers: all 6 loaded with the same header data as before.
 - Local skin source comparison: 717 of 718 Lua/luaskin files compiled with both
   old and new VMs, with identical outcomes. The shared failure was
   `skin/Luxe_Flat/result/resultmain_course_2.lua`. This was compilation only, not
   execution or visual validation of every installed skin.
-- `build`, `fatJar`, `distributionSmokeTest`, `packagedZipSmokeTest` and
-  `fatJarSmokeTest` passed with `-PincludeTrustedIr=true`.
-- `luaFatJarSmokeTest` ran the new runtime compatibility test using only the
-  Fat JAR and test output, without dependency JARs on the classpath.
 
 From beatoraja:
 

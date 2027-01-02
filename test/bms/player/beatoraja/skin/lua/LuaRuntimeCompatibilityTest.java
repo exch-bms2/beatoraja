@@ -1,6 +1,7 @@
 package bms.player.beatoraja.skin.lua;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.lib.OneArgFunction;
 
@@ -65,6 +66,7 @@ public final class LuaRuntimeCompatibilityTest {
                     assert(not pcall(require, 'org.luaj.vm2.lib.jse.LuajavaLib'))
                     """);
         } finally { lua.dispose(); }
+        reloadedFiles(root);
         var sandbox = new SkinLuaAccessor(false, root);
         try {
             sandbox.exec("""
@@ -77,6 +79,35 @@ public final class LuaRuntimeCompatibilityTest {
                     assert(f(42) == 42 and count == 1)
                     """);
         } finally { sandbox.dispose(); Files.delete(root); }
-        System.out.println("LuaRuntimeCompatibilityTest passed (reentrant calls, varargs, upvalues, protected errors, coroutines, facade and sandbox boundaries)");
+        System.out.println("LuaRuntimeCompatibilityTest passed (reentrant calls, varargs, upvalues, protected errors, coroutines, facade, sandbox boundaries and reloaded files)");
+    }
+
+    /** The VM reuses the compiled code of an unchanged file: no state may carry over, and an edit must take effect. */
+    private static void reloadedFiles(Path root) throws Exception {
+        var main = root.resolve("main.lua");
+        var part = root.resolve("part.lua");
+        try {
+            Files.writeString(main, "local p = require('part'); count = (count or 0) + 1; return p.next() .. ':' .. count");
+            Files.writeString(part, "local n = 0; return { next = function() n = n + 1; return 'one' .. n end }");
+            expectLoad(root, main, "one1:1", "one2:2");
+            expectLoad(root, main, "one1:1", "one2:2");
+            var modified = Files.getLastModifiedTime(part);
+            Files.writeString(part, Files.readString(part).replace("one", "two"));
+            Files.setLastModifiedTime(part, modified);
+            expectLoad(root, main, "two1:1", "two2:2");
+            Files.writeString(main, Files.readString(main).replace("+ 1", "+ 5"));
+            expectLoad(root, main, "two1:5", "two2:10");
+        } finally { Files.deleteIfExists(main); Files.deleteIfExists(part); }
+    }
+
+    private static void expectLoad(Path root, Path file, String... results) {
+        var lua = new SkinLuaAccessor(false);
+        try {
+            lua.setDirectory(root);
+            for (String expected : results) {
+                String actual = lua.execFile(file).tojstring();
+                if (!actual.equals(expected)) throw new AssertionError("expected " + expected + " but was " + actual);
+            }
+        } finally { lua.dispose(); }
     }
 }
