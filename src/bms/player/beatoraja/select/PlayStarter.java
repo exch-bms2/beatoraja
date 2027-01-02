@@ -44,7 +44,7 @@ final class PlayStarter {
 	/** 選曲画面に戻ったときにスコアを読み直す曲・コース */
 	private SongData playedSong;
 	private CourseData playedCourse;
-	/** LR2 の判定方式のコースやコースのリプレイのために変えた設定を戻す処理。変えていなければ null / Restores the options changed for an LR2 course or a course replay */
+	/** コースのために変えた LN の扱いや譜面オプションを戻す処理。変えていなければ null / Restores the LN mode and lane options changed for a course */
 	private Runnable restoreOptions;
 
 	PlayStarter(GameContext main, PlayerResource resource, PlayerConfig config, BarManager manager,
@@ -59,6 +59,7 @@ final class PlayStarter {
 
 	/** 前にプレイした曲・コースの採点方法とスコアを読み直す */
 	void refreshPlayedScores(ScoreDataCache scores) {
+		final int played = config.getLnmode();
 		restoreOptions();
 		if (playedSong != null) {
 			config.refreshChartScoringPlan(playedSong.getSha256());
@@ -69,12 +70,15 @@ final class PlayStarter {
 			for (SongData sd : playedCourse.getSong()) {
 				config.refreshChartScoringPlan(sd.getSha256());
 				scores.update(sd, config.getLnmode());
+				// スコアはコースの LN モードで保存されている / The scores were saved under the LN mode of the course
+				if (played != config.getLnmode()) scores.update(sd, played);
 			}
 			playedCourse = null;
 		}
 	}
 
-	private void restoreOptions() {
+	/** コースのために変えた設定を元に戻す / Gives the player back the options a course changed */
+	void restoreOptions() {
 		if (restoreOptions != null) {
 			restoreOptions.run();
 			restoreOptions = null;
@@ -330,8 +334,8 @@ final class PlayStarter {
 				resource.clear();
 				return false;
 			}
-			if (mode.mode == BMSPlayerMode.Mode.REPLAY && lnmode != config.getLnmode()) {
-				// リプレイを見ただけでプレイヤーの設定を変えない / Watching a replay leaves the player's setting alone
+			if (lnmode != config.getLnmode()) {
+				// コースの LN モードはコースの間だけ使う / The LN mode of the course applies only until the selection screen comes back
 				final Runnable restoreOthers = restoreOptions;
 				restoreOptions = () -> {
 					if (restoreOthers != null) restoreOthers.run();

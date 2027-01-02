@@ -728,6 +728,7 @@ public final class MainController implements GameContext {
 		disposeInput();
 		if (obs != null) obs.close();
 		if (reviewSync != null) reviewSync.close();
+		if (selector != null) selector.restorePlayOptions();
 		saveConfig();
 		rivals.close();
 
