@@ -763,6 +763,7 @@ public class MusicResult extends AbstractResult {
 			cscore.setLpr(cscore.getLpr() + newscore.getLpr());
 			cscore.setEms(cscore.getEms() + newscore.getEms());
 			cscore.setLms(cscore.getLms() + newscore.getLms());
+			cscore.addSplitTimingCounts(newscore);
 			cscore.setMinbp(cscore.getMinbp() + newscore.getMinbp());
 			cscore.setTotalDuration(cscore.getTotalDuration() + newscore.getTotalDuration());
 			cscore.addPlaytime(newscore.getPlaytime());

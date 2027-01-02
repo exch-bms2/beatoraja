@@ -482,7 +482,7 @@ public abstract class AbstractJudgeManager {
 			return;
 		}
 		n.setMicroPlayTime(mfast);
-		score.addJudgeCount(judge, mfast >= 0, 1);
+		score.recordJudge(judge, mfast >= 0, state.sckey >= 0);
 		if (state.lane == pendingPressLane && pendingPressJudge == KeyPressLog.JUDGE_NONE) {
 			pendingPressJudge = judge;
 			pendingPressFast = mfast;

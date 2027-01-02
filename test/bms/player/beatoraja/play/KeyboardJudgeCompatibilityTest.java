@@ -9,6 +9,8 @@ import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.audio.AudioDriver;
 import bms.player.beatoraja.input.*;
+import bms.player.beatoraja.result.CourseResult;
+import bms.player.beatoraja.result.MusicResult;
 import bms.player.beatoraja.skin.property.BooleanPropertyFactory;
 import bms.player.beatoraja.skin.property.IntegerPropertyFactory;
 
@@ -29,6 +31,7 @@ public final class KeyboardJudgeCompatibilityTest {
             testScratchEnds();
             testReplayLegacy();
             testSplitJudgeDisplay();
+            testDoublePlaySplitJudges();
         }
         System.out.println("KeyboardJudgeCompatibilityTest passed (normal/LN/CN/HCN, chords, legacy/new replay paths)");
     }
@@ -44,6 +47,43 @@ public final class KeyboardJudgeCompatibilityTest {
             check(BooleanPropertyFactory.getBooleanProperty(earlyId + 1) != null
                     && BooleanPropertyFactory.getBooleanProperty(earlyId + 1) == BooleanPropertyFactory.getBooleanProperty(name + "_late"),
                     name + "_late resolves to " + (earlyId + 1));
+        }
+    }
+
+    private static void testDoublePlaySplitJudges() throws Exception {
+        var model = model();
+        model.setMode(Mode.BEAT_14K);
+        var chord = new TimeLine(0.5, 1_000_000, model.getMode().key);
+        for (int lane : new int[]{0, 7, 8, 15}) chord.setNote(lane, new NormalNote(0));
+        model.setAllTimeLine(new TimeLine[]{chord});
+        var f = new Fixture(model, true);
+        ((PlaySkin) f.player.getSkin()).setJudgeregion(2);
+        f.judge.init(model, f.resource);
+        f.input.setKeyState(0, true, 960_000);
+        f.input.setKeyState(16, true, 960_000);
+        f.judge.update(960_000);
+        check(f.player.timer.isTimerOn(240) && f.player.timer.isTimerOn(244)
+                && !f.player.timer.isTimerOn(241) && !f.player.timer.isTimerOn(243),
+                "DP left key and right scratch have independent timers");
+        f.input.setKeyState(7, true, 1_040_000);
+        f.input.setKeyState(9, true, 1_040_000);
+        f.judge.update(1_040_000);
+        for (int id : new int[]{1244, 1247, 1265, 1266}) {
+            check(BooleanPropertyFactory.getBooleanProperty(id).get(f.player), "DP region option " + id);
+        }
+        checkSplitCounts(f.player, 1, 1, 1, 1);
+    }
+
+    private static void checkSplitCounts(MainState state, int... expected) {
+        String[] names = {"totalearly_keys", "totallate_keys", "totalearly_scratch", "totallate_scratch"};
+        for (int i = 0; i < names.length; i++) {
+            var property = IntegerPropertyFactory.getIntegerProperty(names[i]);
+            check(property == IntegerPropertyFactory.getIntegerProperty(534 + i) && property.get(state) == expected[i],
+                    state.getClass().getSimpleName() + " " + names[i] + " should be " + expected[i]);
+        }
+        for (int i = 0; i < 2; i++) {
+            check(IntegerPropertyFactory.getIntegerProperty(423 + i).get(state) == expected[i] + expected[i + 2],
+                    "Split counts add up to the legacy total");
         }
     }
 
@@ -84,6 +124,27 @@ public final class KeyboardJudgeCompatibilityTest {
         check(legacySlow.get(player) && IntegerPropertyFactory.getIntegerProperty(525).get(player) == -30
                 && player.timer.isTimerOn(46), "Legacy properties still follow the latest judgement");
 
+        checkSplitCounts(player, 0, 1, 1, 0);
+        ScoreData stage = f.judge.getScoreData();
+        f.resource.setScoreData(stage);
+        var result = KeyboardQueueTestSupport.allocate(MusicResult.class);
+        set(result, MainState.class, "resource", f.resource);
+        checkSplitCounts(result, 0, 1, 1, 0);
+        check(!new Json().toJson(stage).contains("splitTimingCounts"), "Split counts are not persisted");
+
+        var course = new ScoreData();
+        course.recordJudge(5, true, false);
+        course.recordJudge(4, false, true);
+        course.addSplitTimingCounts(stage);
+        for (int i = 0; i < 6; i++) {
+            course.addJudgeCount(i, true, stage.getJudgeCount(i, true));
+            course.addJudgeCount(i, false, stage.getJudgeCount(i, false));
+        }
+        f.resource.setCourseScoreData(course);
+        var courseResult = KeyboardQueueTestSupport.allocate(CourseResult.class);
+        set(courseResult, MainState.class, "resource", f.resource);
+        checkSplitCounts(courseResult, 1, 1, 1, 1);
+
         var practiceModel = model();
         var practiceNote = line(1_000_000);
         practiceNote.setNote(0, new NormalNote(0));
@@ -97,6 +158,8 @@ public final class KeyboardJudgeCompatibilityTest {
         f.input.setKeyState(0, false, 900_000);
         f.input.setKeyState(0, true, 1_000_000);
         f.judge.update(1_000_000);
+        checkSplitCounts(player, 0, 0, 0, 0);
+        checkSplitCounts(result, 0, 1, 1, 0);
         check(f.judge.getJudgeCount(0) == 1 && player.timer.isTimerOn(240),
                 "Practice scores and displays judgments for the replacement chart");
     }
@@ -390,7 +453,7 @@ public final class KeyboardJudgeCompatibilityTest {
         @Override public LaneProperty getLaneProperty() { return lanes; }
         @Override public AbstractGrooveGauge getGauge() { return gauge; }
         @Override public KeyInputProccessor getKeyinput() { return input; }
-        @Override public AbstractJudgeManager getJudgeManager() { return judge; }
+        @Override public AbstractJudgeManager getJudgeManager(int player) { return player == 0 ? judge : null; }
         @Override public boolean isPlayerReady(int player) { return player == 0 && judge != null && gauge != null; }
     }
 

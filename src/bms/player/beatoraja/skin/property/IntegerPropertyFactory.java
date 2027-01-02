@@ -611,6 +611,10 @@ public class IntegerPropertyFactory {
 		judge_duration_s1(VALUE_JUDGE_1P_SCRATCH_DURATION, createSplitJudgeDuration(0, true)),
 		judge_duration_s2(VALUE_JUDGE_2P_SCRATCH_DURATION, createSplitJudgeDuration(1, true)),
 		judge_duration_s3(VALUE_JUDGE_3P_SCRATCH_DURATION, createSplitJudgeDuration(2, true)),
+		totalearly_keys(NUMBER_TOTALEARLY_KEYS, createSplitTimingCount(false, true)),
+		totallate_keys(NUMBER_TOTALLATE_KEYS, createSplitTimingCount(false, false)),
+		totalearly_scratch(NUMBER_TOTALEARLY_SCRATCH, createSplitTimingCount(true, true)),
+		totallate_scratch(NUMBER_TOTALLATE_SCRATCH, createSplitTimingCount(true, false)),
 
 		chartlength_minute(1163, (state) -> (state.resource.getSongdata() != null
 			? (state.resource.getSongdata().getLength() / 60000) % 60
@@ -1059,6 +1063,18 @@ public class IntegerPropertyFactory {
 					return (int) judge.getRecentJudgeTiming(player);
 				}
 				return 0;
+			};
+		}
+
+		private static IntegerProperty createSplitTimingCount(boolean scratch, boolean early) {
+			return state -> {
+				ScoreData score = null;
+				if (state instanceof BMSPlayer player && player.isPlayerReady()) {
+					score = player.getJudgeManager().getScoreData();
+				} else if (state instanceof AbstractResult result) {
+					score = result.getDisplayScore();
+				}
+				return score == null ? Integer.MIN_VALUE : score.getSplitTimingCount(scratch, early);
 			};
 		}
 

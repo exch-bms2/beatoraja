@@ -25,7 +25,8 @@ local property = {
 	{name = "Judge Detail", item = {
 		{name = "Off", op = 910},
 		{name = "EARLY/LATE", op = 911},
-		{name = "+-ms", op = 912}
+		{name = "+-ms", op = 912},
+		{name = "EARLY/LATE (Keys & Scratch)", op = 913}
 	}}
 }
 local function is_left_side()
@@ -728,6 +729,23 @@ local function main()
 			{time = 0, x = geometry.judgedetail_x, y = geometry.judgedetail_y, w = 10, h = 20},
 			{time = 500}
 		}},
+	})
+	if skin_config.option["Judge Detail"] == 913 then
+		-- Center each indicator over its own lanes, including right-side scratch.
+		local function split_detail(lane, timer, early)
+			for i, id in ipairs({"judge-early", "judge-late"}) do
+				table.insert(skin.destination, {
+					id = id, loop = -1, timer = timer, op = {early + i - 1}, offsets = {3, 33}, dst = {
+						{time = 0, x = geometry.lanes_center_x[lane] - 25, y = geometry.judgedetail_y, w = 50, h = 20},
+						{time = 500}
+					}
+				})
+			end
+		end
+		split_detail(4, 240, 1244)
+		split_detail(8, 243, 1246)
+	end
+	append_all(skin.destination, {
 		{id = "hidden-cover", dst = {
 			{x = geometry.lanes_x, y = -440, w = geometry.lanes_w, h = 580}
 		}},

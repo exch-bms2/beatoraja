@@ -718,6 +718,10 @@ public class SkinProperty {
 	public static final int VALUE_JUDGE_1P_SCRATCH_DURATION = 531;
 	public static final int VALUE_JUDGE_2P_SCRATCH_DURATION = 532;
 	public static final int VALUE_JUDGE_3P_SCRATCH_DURATION = 533;
+	public static final int NUMBER_TOTALEARLY_KEYS = 534;
+	public static final int NUMBER_TOTALLATE_KEYS = 535;
+	public static final int NUMBER_TOTALEARLY_SCRATCH = 536;
+	public static final int NUMBER_TOTALLATE_SCRATCH = 537;
 
 	public static final int OPTION_RANDOM_VALUE = -1;
 

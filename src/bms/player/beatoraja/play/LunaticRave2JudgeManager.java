@@ -329,7 +329,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 		advanceLunaticRave2Note(state);
 		mine.setState(1);
 		// One POOR without consuming a scorable note, breaking combo, or applying the empty-POOR gauge delta.
-		getScoreData().addJudgeCount(5, true, 1);
+		getScoreData().recordJudge(5, true, state.sckey >= 0);
 		gauge().applyMine(mine.getDamage());
 		playKeySound(mine, volume);
 	}
