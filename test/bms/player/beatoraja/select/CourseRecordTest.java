@@ -68,7 +68,7 @@ public final class CourseRecordTest {
 		} finally {
 			TestFiles.deleteTree(directory);
 		}
-		System.out.println("CourseRecordTest passed (misses of a failed course, LN mode and note count of the course)");
+		System.out.println("CourseRecordTest passed (misses of a failed course, LN mode and note count of the course, course replay)");
 		System.exit(0);
 	}
 
@@ -104,6 +104,7 @@ public final class CourseRecordTest {
 		final String name = constraint + " with the player on " + chosen + " : ";
 		var course = course(constraint != null ? new CourseDataConstraint[]{constraint} : new CourseDataConstraint[0], LONG_NOTE, LONG_NOTE);
 		player.setLnmode(chosen);
+		for (var song : course.getSong()) check(cache.readScoreData(song, played) == null, name + "Nothing is played yet");
 		start(course, BMSPlayerMode.PLAY);
 		var replays = new ReplayData[2];
 		int notes = 0;
@@ -130,8 +131,8 @@ public final class CourseRecordTest {
 		rankings.put(course, player.getLnmode(), ranking);
 		starter.refreshPlayedScores(cache);
 
-		// Back on the selection screen, the player may choose any LN mode.
-		player.setLnmode(chosen);
+		check(player.getLnmode() == chosen, name + "Playing the course does not change the LN mode of the player");
+		for (var song : course.getSong()) check(cache.readScoreData(song, played) != null, name + "The scores of the charts are read again");
 		var bar = new GradeBar(course);
 		loadContents(bar);
 		check(bar.getScore() != null, name + "The selection screen finds the score");
@@ -144,6 +145,14 @@ public final class CourseRecordTest {
 		prepare();
 		check(resource.getPlayMode().mode == BMSPlayerMode.Mode.REPLAY, name + "The replay starts");
 		check(player.getLnmode() == played && resource.getBMSModel().getLntype() == played, name + "The replay uses the LN mode of the course");
+		for (int i = 0; i < 2; i++) {
+			if (i > 0) prepare();
+			finishSong(100);
+			resource.nextCourse();
+		}
+		check(resource.getCourseScoreData() != null, name + "The replay has a result");
+		new CourseResult(main).updateScoreDatabase();
+		check(data.readScoreData(hashes(course), true, played, 0, course.getConstraint()).getPlaycount() == 1, name + "Watching a replay is not a play");
 		starter.refreshPlayedScores(cache);
 		check(player.getLnmode() == chosen, name + "Watching a replay does not change the LN mode of the player");
 	}
@@ -153,7 +162,19 @@ public final class CourseRecordTest {
 		KeyboardQueueTestSupport.set(selector, MainState.class, "main", main);
 		KeyboardQueueTestSupport.set(selector, MainState.class, "resource", resource);
 		KeyboardQueueTestSupport.set(selector, MusicSelector.class, "scorecache", cache);
+		var bars = new BarManager(selector);
+		bars.currentsongs = new Bar[]{bar};
+		KeyboardQueueTestSupport.set(selector, MusicSelector.class, "manager", bars);
+		// The bar is selected before its replays are looked up.
+		selector.execute(MusicSelectCommand.RESET_REPLAY);
+		selector.selectLoadedReplay();
+		check(selector.getSelectedReplay() == -1, "No replay is known yet");
 		new BarManager.BarContentsLoaderThread(selector, new Bar[]{bar}).run();
+		selector.selectLoadedReplay();
+		check(selector.getSelectedReplay() == 0, "The replay is selected once it is known");
+		selector.setSelectedReplay(2);
+		selector.selectLoadedReplay();
+		check(selector.getSelectedReplay() == 2, "A chosen replay stays selected");
 	}
 
 	/** Ends the song with one PGREAT, one POOR and the given gauge. */

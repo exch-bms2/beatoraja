@@ -300,6 +300,7 @@ public class MusicSelector extends MainState {
 			if (images.takeChange()) loadSelectedSongImages();
 		}
 		final Bar current = manager.getSelected();
+		selectLoadedReplay();
         if(timer.getNowTime() > getSkin().getInput()){
         	timer.switchTimer(TIMER_STARTINPUT, true);
         }
@@ -369,6 +370,11 @@ public class MusicSelector extends MainState {
 	public void shutdown() {
 		preview.leave();
 		stopLoading();
+	}
+
+	/** コースのために変えた設定を元に戻す。コースの途中で終了するときに、設定を保存する前に呼ぶ / Called before the settings are saved when the game closes during a course */
+	public void restorePlayOptions() {
+		playStarter.restoreOptions();
 	}
 
 	private void stopLoading() {
@@ -550,6 +556,14 @@ public class MusicSelector extends MainState {
 			graphLoader.cancelLoad();
 			graphLoader = null;
 		}
+	}
+
+	/**
+	 * リプレイの有無はバーの選択より後に読み込まれるので、まだ選んでいなければ選ぶ。選ばれていないと、リプレイのキーで通常のプレイが始まる。
+	 * Replays are looked up after the bar is selected. While none is chosen, the replay key starts a normal play.
+	 */
+	void selectLoadedReplay() {
+		if (selectedreplay < 0) execute(MusicSelectCommand.RESET_REPLAY);
 	}
 
 	public void selectedBarMoved() {
