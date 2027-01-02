@@ -1,6 +1,7 @@
 package bms.player.beatoraja.play;
 
 import bms.player.beatoraja.pattern.KeyModeConvert;
+import bms.player.beatoraja.pattern.AutoplayModifier;
 import bms.model.*;
 import bms.player.beatoraja.*;
 import bms.player.beatoraja.input.KeyboardQueueTestSupport;
@@ -18,6 +19,7 @@ public final class ChartModifierReplayTest {
                     + "#RANDOM 2\n#IF 1\n#00119:01000100\n#ENDIF\n#IF 2\n#00119:00010001\n#ENDIF\n#ENDRANDOM\n"
                     + "#00219:01000100\n#00319:01\n#00101:00010001\n#00401:01\n");
             verifySevenToNine(file);
+            verifyAutoScratch(file);
             for (int lnMode : new int[]{2, 3, 5}) for (long seed : new long[]{0, 4096}) {
                 var config = new PlayerConfig(); config.setLongnoteMode(lnMode); config.setLongnoteRate(.5);
                 config.setScrollMode(2); config.setScrollSection(1); config.setScrollRate(.7);
@@ -75,6 +77,62 @@ public final class ChartModifierReplayTest {
             }
         } finally { Files.deleteIfExists(file); }
         System.out.println("ChartModifierReplayTest passed (JSON, branch/modifier restoration, profile isolation, real judge scores/gauges and legacy replays)");
+    }
+
+    private static void verifyAutoScratch(Path file) throws Exception {
+        var json = new Json();
+        var config = json.fromJson(PlayerConfig.class, "{}");
+        check(!config.isAutoScratch(), "Auto Scratch is opt-in for existing profiles");
+        config.setAutoScratch(true);
+        var original = decode(file, new int[]{1});
+        var scratch = original.getMode().scratchKey[0];
+        var first = original.getAllTimeLines()[0];
+        var fromScratch = new NormalNote(2);
+        first.setNote(scratch, fromScratch);
+        var info = apply(original, config, null, BMSPlayerMode.PLAY);
+        info.rand = original.getRandom();
+        check(first.getNote(scratch) == fromScratch, "Do not remove scratch before shuffling");
+        var saved = json.fromJson(ReplayData.class, json.toJson(info));
+        config.setAutoScratch(false);
+        var restored = apply(decode(file, saved.rand), config, saved, BMSPlayerMode.REPLAY_1);
+        check(restored.chartModifiers.autoScratch && !config.isAutoScratch(), "Use the saved switch, not the profile");
+        config.setAutoScratch(true);
+        var legacy = json.fromJson(ReplayData.class, "{chartModifiers:{}}");
+        check(!apply(decode(file, null), config, legacy, BMSPlayerMode.REPLAY_1).chartModifiers.autoScratch,
+                "Replay without the flag never gains Auto Scratch");
+
+        // Simulate a swap: the old scratch becomes a key and the old key becomes a scratch.
+        first.setNote(0, fromScratch);
+        var fromKey = new NormalNote(3);
+        first.setNote(scratch, fromKey);
+        int before = original.getTotalNotes();
+        check(!AutoplayModifier.applyAutoScratch(original, false) && first.getNote(scratch) == fromKey, "Off leaves notes intact");
+        check(AutoplayModifier.applyAutoScratch(original, restored.chartModifiers.autoScratch), "Removing notes requires ASSIST");
+        check(first.getNote(0) == fromScratch && first.getNote(scratch) == null && Arrays.asList(first.getBackGroundNotes()).contains(fromKey)
+                && original.getTotalNotes() == before - 1, "Only the final scratch moves to BGM and loses its score");
+        check(!AutoplayModifier.applyAutoScratch(original, true), "Empty scratch lanes do not require ASSIST");
+
+        var dp = new BMSModel();
+        dp.setMode(Mode.BEAT_14K);
+        var lines = new TimeLine[3];
+        for (int i = 0; i < lines.length; i++) lines[i] = new TimeLine(i, i * 500_000L, dp.getMode().key);
+        dp.setAllTimeLine(lines);
+        for (int lane : dp.getMode().scratchKey) {
+            var head = new LongNote(1);
+            var tail = new LongNote(2);
+            lines[0].setNote(lane, head);
+            lines[1].setNote(lane, tail);
+            head.setPair(tail);
+            head.setType(LongNote.TYPE_CHARGENOTE);
+            tail.setType(LongNote.TYPE_CHARGENOTE);
+            lines[2].setNote(lane, new MineNote(0, 10));
+        }
+        check(AutoplayModifier.applyAutoScratch(dp, true) && dp.getTotalNotes() == 0, "Both DP scratches are unscored");
+        for (int lane : dp.getMode().scratchKey) for (TimeLine line : lines) check(line.getNote(lane) == null, "No scratch judgments remain");
+        check(lines[0].getBackGroundNotes().length == 2 && lines[1].getBackGroundNotes().length == 2
+                && lines[2].getBackGroundNotes().length == 0, "Both BSS endpoints play exactly once, mines stay silent");
+        dp.setMode(Mode.POPN_9K);
+        check(!AutoplayModifier.applyAutoScratch(dp, true), "Modes without scratch are unaffected");
     }
 
     private static void verifySevenToNine(Path file) throws Exception {

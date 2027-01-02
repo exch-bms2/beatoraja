@@ -108,6 +108,7 @@ public final class ReplayData implements Validatable {
 		public int scrollMode, scrollSection, longnoteMode, mineMode, extranoteType, extranoteDepth;
 		public double scrollRate, longnoteRate;
 		public boolean extranoteScratch;
+		public boolean autoScratch;
 	}
 	/**
 	 * 譜面オプションによる変更ログ。旧データとの互換性維持用

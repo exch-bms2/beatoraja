@@ -171,6 +171,8 @@ public class PlayConfigurationView implements Initializable {
 	@FXML
 	private CheckBox bpmguide;
 	@FXML
+	private CheckBox autoScratch;
+	@FXML
 	private ComboBox<Integer> gaugeautoshift;
 	@FXML
 	private ComboBox<Integer> bottomshiftablegauge;
@@ -578,6 +580,7 @@ public class PlayConfigurationView implements Initializable {
 		notesdisplaytimingautoadjust.setValue(player.getNotesDisplayTimingAutoAdjustMode());
 
 		bpmguide.setSelected(player.isBpmguide());
+		autoScratch.setSelected(player.isAutoScratch());
 		gaugeautoshift.setValue(player.getGaugeAutoShift());
 		bottomshiftablegauge.setValue(player.getBottomShiftableGauge());
 
@@ -693,6 +696,7 @@ public class PlayConfigurationView implements Initializable {
 		player.setNotesDisplayTimingAutoAdjustMode(notesdisplaytimingautoadjust.getValue() != null ? notesdisplaytimingautoadjust.getValue() : 0);
 
 		player.setBpmguide(bpmguide.isSelected());
+		player.setAutoScratch(autoScratch.isSelected());
 		player.setGaugeAutoShift(gaugeautoshift.getValue());
 		player.setBottomShiftableGauge(bottomshiftablegauge.getValue());
 		player.setCustomJudge(customjudge.isSelected());

@@ -11,6 +11,7 @@ It works on Windows, Mac OS, and Linux.
 - 11 types of clear lamp (ex. assist, light-assist, ex-hard, perfect, and max)
 - real-time play speed controller (x0.25 - x4.0. auto play mode, replay mode only)
 - various assist options : legacy note, expand judge, bpm guide, and no mine
+- **Auto Scratch** (launcher → Assist Options, off by default): after randomization and mode conversion, scratch sounds (including BSS) play in the background without judgments or points. Notes moved onto keys remain playable. Removing scratch notes marks the play as assisted: no best score update or IR submission. Replay logs retain the switch; older replays default to off.
 - pms judge (max 1 miss / 1 notes, combo is reset when miss)
 - support bmson 0.2.1, 1.0.0
 - practice mode

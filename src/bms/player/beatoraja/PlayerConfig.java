@@ -185,6 +185,7 @@ public final class PlayerConfig {
 	 * アシストオプション:BPMガイド
 	 */
 	private boolean bpmguide = false;
+	private boolean autoScratch;
 
 	private int extranoteType = 0;
 	private int extranoteDepth = 0;
@@ -484,6 +485,14 @@ public final class PlayerConfig {
 		if (mode > 0) {
 			setNotesDisplayTimingAutoAdjustSpeed(mode - 1);
 		}
+	}
+
+	public boolean isAutoScratch() {
+		return autoScratch;
+	}
+
+	public void setAutoScratch(boolean autoScratch) {
+		this.autoScratch = autoScratch;
 	}
 
 	public boolean isBpmguide() {

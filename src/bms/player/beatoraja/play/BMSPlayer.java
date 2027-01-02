@@ -358,6 +358,12 @@ public class BMSPlayer extends MainState {
 
 		}
 
+		// Use the final lanes, not the original scratch notes. Old replays have no snapshot.
+		if (playinfo.chartModifiers != null && AutoplayModifier.applyAutoScratch(model, playinfo.chartModifiers.autoScratch)) {
+			assist = 2;
+			score = false;
+		}
+
 		if(HSReplay != null && HSReplay.config != null) {
 			//保存されたHSオプションログからHSオプション再現
 			config.getPlayConfig(model.getMode()).setPlayconfig(HSReplay.config);
@@ -737,6 +743,7 @@ public class BMSPlayer extends MainState {
 					}
 					PatternModifier.create(property.random, 0, model.getMode(), config).modify(model);
 
+					AutoplayModifier.applyAutoScratch(model, config.isAutoScratch());
 					preparePracticePlayers(property);
 					skin.pomyu.init();
 					starttimeoffset = (property.starttime > 1000 ? property.starttime - 1000 : 0) * 100 / property.freq;

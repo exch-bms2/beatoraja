@@ -24,6 +24,7 @@ public final class ChartScoringPlan {
         settings.longnoteRate = config.getLongnoteRate(); settings.mineMode = config.getMineMode();
         settings.extranoteType = config.getExtranoteType(); settings.extranoteDepth = config.getExtranoteDepth();
         settings.extranoteScratch = config.isExtranoteScratch();
+        settings.autoScratch = config.isAutoScratch();
         return settings;
     }
 
