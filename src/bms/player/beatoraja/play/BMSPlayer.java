@@ -419,6 +419,8 @@ public class BMSPlayer extends MainState {
 				? null : JudgeAlgorithm.valueOf(algorithm));
 		playinfo.scoringSettings = replay != null && replay.scoringSettings != null
 				? replay.scoringSettings : ReplayData.ScoringSettings.capture(config);
+		// Pre-snapshot replays inherit the other settings, but never today's input calibration.
+		if (replay != null && replay.scoringSettings == null) playinfo.scoringSettings.judgmentOffsetMs = 0;
 		resource.setScoringSettings(resource.getPlayMode().mode == BMSPlayerMode.Mode.PRACTICE ? null : playinfo.scoringSettings,
 				replay != null ? replay.gauge : config.getGauge());
 	}

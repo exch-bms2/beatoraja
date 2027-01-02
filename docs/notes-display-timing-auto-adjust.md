@@ -3,6 +3,8 @@
 自動調整は、打鍵のずれの逆向きにノーツ表示タイミング(NOTES DISPLAY TIMING)を動かします。判定そのものは変わりません。
 The auto adjust moves the notes display timing against the player's timing. Judgment windows do not change.
 
+[判定オフセット / Judgment offset](judgment-offset.md) is a separate, launcher-only setting.
+
 | 設定 / Setting | 動き / Behavior |
 |---|---|
 | OFF | 動かさない / Off |

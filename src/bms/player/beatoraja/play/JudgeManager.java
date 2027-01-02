@@ -129,7 +129,7 @@ public final class JudgeManager extends AbstractJudgeManager {
 		// Legacy routes supply a snapshot; queued keys change at each FIFO checkpoint.
 		for (int i = 0; i < size; i++) captureHeldState(keys[i], pressed[i]);
 		processFifoEvents(mtime, batch, null, null);
-		for (int i = 0; i < size; i++) processKeyEvent(keys[i], times[i], pressed[i], mtime);
+		for (int i = 0; i < size; i++) processKeyEvent(keys[i], judgmentTime(times[i]), pressed[i], mtime);
 		finishTime(mtime);
 	}
 

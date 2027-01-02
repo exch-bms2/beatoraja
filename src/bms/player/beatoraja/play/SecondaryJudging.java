@@ -116,11 +116,12 @@ final class SecondaryJudging implements SecondaryJudgingGroup.Run {
 			}
 			if (gaugeTimesUs.size == 0) sampleGauge(0);
 			long processedUs = nowUs;
+			long judgmentUs = judge.judgmentTime(nowUs);
 			if (judge instanceof LunaticRave2JudgeManager lr2) {
-				lr2.processCapturedInput(nowUs, batch, legacyKeys, legacyTimes, legacyPressed, legacySize);
+				lr2.processCapturedInput(judgmentUs, batch, legacyKeys, legacyTimes, legacyPressed, legacySize);
 				processedUs = lr2.processedThroughUs(nowUs);
 			} else if (judge instanceof JudgeManager timing) {
-				timing.processCapturedInput(nowUs, batch, legacyKeys, legacyTimes, legacyPressed, legacySize);
+				timing.processCapturedInput(judgmentUs, batch, legacyKeys, legacyTimes, legacyPressed, legacySize);
 			}
 			if (BMSPlayer.updateGaugeAutoShift(gauge, config, gauge.isFailed())) {
 				outcome = Outcome.FAILED;

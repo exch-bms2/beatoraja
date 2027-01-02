@@ -234,6 +234,7 @@ public abstract class AbstractJudgeManager {
 				? new NotesDisplayTimingAutoAdjuster(displayConfig) : null;
 		final int judgerank = usesChartJudgeRank() ? model.getJudgerank() : 100;
 		final PlayerConfig config = resource.getScoringConfig();
+		judgmentOffsetUs = playMode == BMSPlayerMode.Mode.AUTOPLAY ? 0 : config.getJudgmentOffsetMs() * 1_000L;
 		final int[] keyJudgeWindowRate = usesChartJudgeRank() && config.isCustomJudge()
 				? new int[]{config.getKeyJudgeWindowRatePerfectGreat(), config.getKeyJudgeWindowRateGreat(), config.getKeyJudgeWindowRateGood()}
 				: new int[]{100, 100, 100};
@@ -273,6 +274,22 @@ public abstract class AbstractJudgeManager {
 	abstract void initRule(BMSModel model, PlayerResource resource, JudgeProperty rule,
 			int judgerank, int[] keyRates, int[] scratchRates);
 
+	private long judgmentOffsetUs;
+
+	public final int getJudgmentOffsetMs() {
+		return (int) (judgmentOffsetUs / 1_000L);
+	}
+
+	/** Shift both the clock (misses/holds) and events, never the chart, input log or window widths. */
+	final long judgmentTime(long playTimeUs) {
+		return playTimeUs - judgmentOffsetUs;
+	}
+
+	/** Return to the playback clock for visual feedback and key logs. */
+	final long playTime(long judgmentTimeUs) {
+		return judgmentTimeUs + judgmentOffsetUs;
+	}
+
 	public final void update(long mtime) {
 		update(mtime, null);
 	}
@@ -286,10 +303,10 @@ public abstract class AbstractJudgeManager {
 				if (!queue.isQueued(key) && keyassign[key] >= 0 && input.getKeyChangedTime(key) != Long.MIN_VALUE)
 					secondary.addLegacyEvent(key, input.getKeyChangedTime(key), input.getKeyState(key));
 			}
-			processInput(mtime, input, queue);
+			processInput(judgmentTime(mtime), input, queue);
 			secondary.advance(mtime, eventBatch, queue.isOverflowed());
 		} else {
-			processInput(mtime, input, queue);
+			processInput(judgmentTime(mtime), input, queue);
 		}
 	}
 
@@ -331,7 +348,7 @@ public abstract class AbstractJudgeManager {
 			} else if (this instanceof JudgeManager) {
 				for (int i = from; i < to; i++) captureHeldState(batch.keys[i], batch.pressed[i]);
 			}
-			long checkpoint = Math.min(mtime, Math.max(prevmtime, batch.times[from]));
+			long checkpoint = Math.min(mtime, Math.max(prevmtime, judgmentTime(batch.times[from])));
 			beforeFifoCheckpoint(checkpoint);
 			advancePassing(checkpoint);
 			for (int i = from; i < to; i++) {
@@ -359,7 +376,7 @@ public abstract class AbstractJudgeManager {
 	 */
 	final void dispatchKeyEvent(int key, long pmtime, boolean pressed, long mtime) {
 		beginKeyLog(key, pressed);
-		processKeyEvent(key, pmtime, pressed, mtime);
+		processKeyEvent(key, judgmentTime(pmtime), pressed, mtime);
 		endKeyLog(key, pmtime, pressed);
 	}
 
@@ -555,9 +572,9 @@ public abstract class AbstractJudgeManager {
 		}
 		lastJudgmentDelta = mfast;
 		if (side2P != null) {
-			main.updateBattle2P(judge, mtime / 1000);
+			main.updateBattle2P(judge, playTime(mtime) / 1000);
 		} else {
-			main.update(judge, mtime / 1000);
+			main.update(judge, playTime(mtime) / 1000);
 		}
 		if (playGuideSE) {
 			keysound.play(judge, mfast >= 0);

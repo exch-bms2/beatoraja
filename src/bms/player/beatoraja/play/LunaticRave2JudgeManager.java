@@ -99,7 +99,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 	}
 
 	long processedThroughUs(long mtime) {
-		return failed ? processedMs * 1_000 : mtime;
+		return failed ? playTime(processedMs * 1_000) : mtime;
 	}
 
 	@Override
@@ -127,7 +127,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 	PlayEnd playEnd(long playMs, long endMs) {
 		long processed = processedMs;
 		if (failed) return PlayEnd.FAILED;
-		return playMs > endMs && processed > endMs ? PlayEnd.FINISHED : PlayEnd.PLAYING;
+		return playMs > endMs && processed > judgmentTime(endMs * 1_000) / 1_000 ? PlayEnd.FINISHED : PlayEnd.PLAYING;
 	}
 
 	private int packQueue(long nowMs, Batch batch) {
@@ -136,7 +136,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 		for (int i = 0; i < batch.size; i++) {
 			int key = batch.keys[i];
 			if (key >= keyassign.length || keyassign[key] < 0) continue;
-			events[count++] = (Math.min(nowMs, batch.times[i] / 1_000) << EVENT_BITS) | i;
+			events[count++] = (Math.min(nowMs, judgmentTime(batch.times[i]) / 1_000) << EVENT_BITS) | i;
 		}
 		return count;
 	}
@@ -144,7 +144,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 	private long packLegacy(long nowMs, int key, long time, boolean pressed) {
 		legacyTimes[key] = time;
 		legacyPressed[key] = pressed;
-		return (Math.min(nowMs, time / 1_000) << EVENT_BITS) | (eventBatch.keys.length + key);
+		return (Math.min(nowMs, judgmentTime(time) / 1_000) << EVENT_BITS) | (eventBatch.keys.length + key);
 	}
 
 	private void processBatch(long nowMs, Batch batch, int count, BMSPlayerInputProcessor input, JudgeEventQueue queue) {
@@ -169,7 +169,7 @@ final class LunaticRave2JudgeManager extends AbstractJudgeManager {
 					visited |= pressed || lane.processing != null && lane.sckey < 0;
 					beginKeyLog(key, pressed);
 					processLunaticRave2Event(lane, key, pressed, tick * 1_000, tick * 1_000, volume);
-					endKeyLog(key, tick * 1_000, pressed);
+					endKeyLog(key, playTime(tick * 1_000), pressed);
 					if (input != null) input.clearQueuedInputTime(key, queued ? batch.times[index] : legacyTimes[key], pressed);
 				}
 				if (!visited) settleLunaticRave2Lane(lane, tick, volume);

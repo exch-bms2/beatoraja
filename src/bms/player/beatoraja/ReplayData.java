@@ -71,6 +71,8 @@ public final class ReplayData implements Validatable {
 	public ScoringSettings scoringSettings;
 
 	public static final class ScoringSettings {
+		/** Raw input times are unchanged. Older recordings use zero compensation. */
+		public int judgmentOffsetMs;
 		public boolean customJudge;
 		public int keyPerfectGreat = 100, keyGreat = 100, keyGood = 100;
 		public int scratchPerfectGreat = 100, scratchGreat = 100, scratchGood = 100;
@@ -79,6 +81,7 @@ public final class ReplayData implements Validatable {
 
 		public static ScoringSettings capture(PlayerConfig config) {
 			var settings = new ScoringSettings();
+			settings.judgmentOffsetMs = config.getJudgmentOffsetMs();
 			settings.customJudge = config.isCustomJudge();
 			settings.keyPerfectGreat = config.getKeyJudgeWindowRatePerfectGreat();
 			settings.keyGreat = config.getKeyJudgeWindowRateGreat(); settings.keyGood = config.getKeyJudgeWindowRateGood();
@@ -92,6 +95,7 @@ public final class ReplayData implements Validatable {
 		/** A separate config limits restoration to scoring options and leaves the user profile intact. */
 		public PlayerConfig toPlayerConfig(int gauge) {
 			var config = new PlayerConfig(); config.setGauge(gauge);
+			config.setJudgmentOffsetMs(judgmentOffsetMs);
 			config.setCustomJudge(customJudge);
 			config.setKeyJudgeWindowRatePerfectGreat(keyPerfectGreat);
 			config.setKeyJudgeWindowRateGreat(keyGreat); config.setKeyJudgeWindowRateGood(keyGood);

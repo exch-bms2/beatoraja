@@ -167,6 +167,8 @@ public class PlayConfigurationView implements Initializable {
 	@FXML
 	private NumericSpinner<Integer> notesdisplaytiming;
 	@FXML
+	private NumericSpinner<Integer> judgmentOffset;
+	@FXML
 	private ComboBox<Integer> notesdisplaytimingautoadjust;
 	@FXML
 	private CheckBox bpmguide;
@@ -415,6 +417,7 @@ public class PlayConfigurationView implements Initializable {
 		initComboBox(autosavereplay3, autosaves);
 		initComboBox(autosavereplay4, autosaves);
 
+		judgmentOffset.setValueFactoryValues(-PlayerConfig.JUDGMENT_OFFSET_LIMIT_MS, PlayerConfig.JUDGMENT_OFFSET_LIMIT_MS, 0, 1);
 		notesdisplaytiming.setValueFactoryValues(PlayerConfig.JUDGETIMING_MIN, PlayerConfig.JUDGETIMING_MAX, 0, 1);
 		resourceController.init(this);
 
@@ -575,6 +578,7 @@ public class PlayConfigurationView implements Initializable {
 		lntype.getSelectionModel().select(player.getLnmode());
 
 		notesdisplaytiming.getValueFactory().setValue(player.getJudgetiming());
+		judgmentOffset.getValueFactory().setValue(player.getJudgmentOffsetMs());
 		notesdisplaytimingautoadjust.setValue(player.getNotesDisplayTimingAutoAdjustMode());
 
 		bpmguide.setSelected(player.isBpmguide());
@@ -690,6 +694,7 @@ public class PlayConfigurationView implements Initializable {
 		player.setGauge(gaugeop.getValue());
 		player.setLnmode(lntype.getValue());
 		player.setJudgetiming(getValue(notesdisplaytiming));
+		player.setJudgmentOffsetMs(getValue(judgmentOffset));
 		player.setNotesDisplayTimingAutoAdjustMode(notesdisplaytimingautoadjust.getValue() != null ? notesdisplaytimingautoadjust.getValue() : 0);
 
 		player.setBpmguide(bpmguide.isSelected());

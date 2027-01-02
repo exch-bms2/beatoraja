@@ -107,9 +107,13 @@ public final class PlayerConfig {
 			, "IR_RANKRATE_5", "IR_RANKRATE_10", "IR_RANKRATE_15", "IR_RANKRATE_20", "IR_RANKRATE_25", "IR_RANKRATE_30", "IR_RANKRATE_35", "IR_RANKRATE_40", "IR_RANKRATE_45","IR_RANKRATE_50"
 			,"RIVAL_RANK_1","RIVAL_RANK_2","RIVAL_RANK_3","RIVAL_NEXT_1","RIVAL_NEXT_2","RIVAL_NEXT_3"};
 	/**
-	 * 判定タイミング
+	 * ノーツ表示タイミング
 	 */
 	private int judgetiming = 0;
+
+	/** Positive milliseconds move the judgment center later, not the display or audio. */
+	private int judgmentOffsetMs;
+	public static final int JUDGMENT_OFFSET_LIMIT_MS = 500;
 	
 	public static final int JUDGETIMING_MAX = 500;
 	public static final int JUDGETIMING_MIN = -500;
@@ -444,6 +448,14 @@ public final class PlayerConfig {
 
 	public void setRandom(int random) {
 		this.random = random;
+	}
+
+	public int getJudgmentOffsetMs() {
+		return judgmentOffsetMs;
+	}
+
+	public void setJudgmentOffsetMs(int offset) {
+		judgmentOffsetMs = MathUtils.clamp(offset, -JUDGMENT_OFFSET_LIMIT_MS, JUDGMENT_OFFSET_LIMIT_MS);
 	}
 
 	public int getJudgetiming() {
@@ -1293,6 +1305,7 @@ public final class PlayerConfig {
 		targetid = targetid != null && !targetid.isBlank() ? targetid : "MAX";
 		targetlist = sanitizeTargetList(targetlist);
 		judgetiming = MathUtils.clamp(judgetiming, JUDGETIMING_MIN, JUDGETIMING_MAX);
+		setJudgmentOffsetMs(judgmentOffsetMs);
 		notesDisplayTimingAutoAdjustSpeed = MathUtils.clamp(notesDisplayTimingAutoAdjustSpeed, AUTOADJUST_FAST, AUTOADJUST_SONG);
 		misslayerDuration = MathUtils.clamp(misslayerDuration, MISS_LAYER_DURATION_MIN, MISS_LAYER_DURATION_MAX);
 		if (modeFilter == null || (mode != null && modeFilter == ModeFilter.ALL)) {
