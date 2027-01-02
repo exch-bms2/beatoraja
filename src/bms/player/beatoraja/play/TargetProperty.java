@@ -66,6 +66,10 @@ public abstract class TargetProperty {
 
     protected void assignTarget(int value, MainController main) {
         targetScore.setNotes(scoring != null ? scoring.getNotes() : songNotes(main));
+        assignPoints(value);
+    }
+
+    protected void assignPoints(int value) {
         targetScore.setEpg(value / 2); targetScore.setEgr(value % 2);
         if (scoring != null && scoring.getNativeScore() >= 0) {
             targetScore.setNativeScore(value); targetScore.setNativeMaxScore(scoring.getRuleMaxScore());
@@ -101,6 +105,7 @@ public abstract class TargetProperty {
     }
     
     public static TargetProperty getTargetProperty(String id) {
+        if ("RANK_NEXT_PLUS".equals(id) || "RANK_NEXT_LIVE".equals(id)) return new DynamicRankTarget(id);
     	TargetProperty target = StaticTargetProperty.getTargetProperty(id);
     	if(target == null) {
     		target = RivalTargetProperty.getTargetProperty(id);
@@ -463,26 +468,29 @@ class NextRankTargetProperty extends TargetProperty {
     @Override
     public ScoreData getTarget(MainController main) {
         resetTarget();
+        final int nowscore = previousBest(main);
+        final int max = maximum(main);
+        int targetscore = max;
+        for(int i = 15;i < 27;i++) {
+            int target = (int)Math.ceil(max * i / 27f);
+            if(nowscore < target) {
+                targetscore = target;
+                break;
+            }
+        }
+        targetScore.setPlayer(getName(main));
+        assignTarget(targetscore, main);
+        return targetScore;
+    }
+
+    static int previousBest(MainController main) {
         var resource = main.getPlayerResource();
         var model = resource.getBMSModel();
         ScoreData now = resource.getPrimaryScoringSelection().isStandard()
                 ? main.getPlayDataAccessor().readScoreData(model, main.getPlayerConfig().getLnmode())
                 : main.getPlayDataAccessor().readRuleBest(resource.getPrimaryScoringSelection().effective(), model.getSHA256(),
                         model.containsUndefinedLongNote() ? model.getLntype() : 0);
-        final int nowscore = now != null ? now.getRuleScore() : 0;
-        final int max = maximum(main);
-        int targetscore = max;
-        for(int i = 15;i < 27;i++) {
-            int target = (int)Math.ceil(max * i / 27f);
-            if(nowscore < target) {
-            	targetscore = target;
-            	break;
-            }
-        }
-		targetScore.setPlayer(getName(main));
-		assignTarget(targetscore, main);
-        return targetScore;
-
+        return now != null ? now.getRuleScore() : 0;
     }
 
     @Override

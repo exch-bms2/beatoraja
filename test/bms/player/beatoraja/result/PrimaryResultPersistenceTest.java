@@ -66,6 +66,8 @@ public final class PrimaryResultPersistenceTest {
         check(TargetProperty.getTargetProperty("MAX").getTarget(main, primary).getRuleScore() == 750, "Native maximum target");
         check(TargetProperty.getTargetProperty("RATE_50").getTarget(main, primary).getRuleScore() == 375, "Native rate target");
         check(TargetProperty.getTargetProperty("RANK_NEXT").getTarget(main, primary).getRuleScore() == 723, "Next rank uses the native best and maximum");
+        check(TargetProperty.getTargetProperty("RANK_NEXT_PLUS").getTarget(main, primary).getRuleScore() == 667, "PLUS caps at native AAA");
+        check(TargetProperty.getTargetProperty("RANK_NEXT_LIVE").getTarget(main, primary).getRuleScore() == 500, "LIVE starts at A regardless of best");
         check(TargetProperty.getTargetProperty("IR_RANK_1").getTarget(main, primary) == null
                 && TargetProperty.getTargetProperty("RIVAL_1").getTarget(main, primary) == null, "Unsupported external-rule targets are disabled");
         var pulsus = new ScoreData(model.getMode()); pulsus.setNotes(4);

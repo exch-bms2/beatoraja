@@ -101,11 +101,12 @@ public final class PlayerConfig {
 	 */
 	private String targetid = "MAX";
 	
-	private String[] targetlist = new String[] {"RATE_A-","RATE_A", "RATE_A+","RATE_AA-","RATE_AA", "RATE_AA+", "RATE_AAA-", "RATE_AAA", "RATE_AAA+", "RATE_MAX-", "MAX"
-			,"RANK_NEXT", "IR_NEXT_1", "IR_NEXT_2", "IR_NEXT_3", "IR_NEXT_4", "IR_NEXT_5", "IR_NEXT_10"
+	private static final String[] DEFAULT_TARGETS = {"RATE_A-","RATE_A", "RATE_A+","RATE_AA-","RATE_AA", "RATE_AA+", "RATE_AAA-", "RATE_AAA", "RATE_AAA+", "RATE_MAX-", "MAX"
+			,"RANK_NEXT", "RANK_NEXT_PLUS", "RANK_NEXT_LIVE", "IR_NEXT_1", "IR_NEXT_2", "IR_NEXT_3", "IR_NEXT_4", "IR_NEXT_5", "IR_NEXT_10"
 			, "IR_RANK_1", "IR_RANK_5", "IR_RANK_10", "IR_RANK_20", "IR_RANK_30", "IR_RANK_40", "IR_RANK_50"
 			, "IR_RANKRATE_5", "IR_RANKRATE_10", "IR_RANKRATE_15", "IR_RANKRATE_20", "IR_RANKRATE_25", "IR_RANKRATE_30", "IR_RANKRATE_35", "IR_RANKRATE_40", "IR_RANKRATE_45","IR_RANKRATE_50"
 			,"RIVAL_RANK_1","RIVAL_RANK_2","RIVAL_RANK_3","RIVAL_NEXT_1","RIVAL_NEXT_2","RIVAL_NEXT_3"};
+	private String[] targetlist = DEFAULT_TARGETS.clone();
 	/**
 	 * 判定タイミング
 	 */
@@ -1395,6 +1396,11 @@ public final class PlayerConfig {
 	private static String[] sanitizeTargetList(String[] values) {
 		if (values == null) {
 			return new String[0];
+		}
+		// Upgrade only the old stock list; keep user-defined target order and omissions.
+		if (values.length == DEFAULT_TARGETS.length - 2 && Arrays.equals(values,
+				Arrays.stream(DEFAULT_TARGETS).filter(id -> !id.startsWith("RANK_NEXT_")).toArray(String[]::new))) {
+			return DEFAULT_TARGETS.clone();
 		}
 		return Arrays.stream(values)
 				.limit(MAX_TARGET_LIST_ENTRIES)

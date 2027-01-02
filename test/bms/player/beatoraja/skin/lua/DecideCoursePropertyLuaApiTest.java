@@ -150,6 +150,8 @@ public final class DecideCoursePropertyLuaApiTest {
         eq(TargetProperty.getTargetProperty("MAX").getCourseTarget(f.main, old).getExscore(), 12, "course MAX");
         eq(TargetProperty.getTargetProperty("RATE_75").getCourseTarget(f.main, old).getExscore(), 9, "course fixed rate");
         eq(TargetProperty.getTargetProperty("RANK_NEXT").getCourseTarget(f.main, old).getExscore(), 9, "next rank uses course previous best");
+        eq(TargetProperty.getTargetProperty("RANK_NEXT_PLUS").getCourseTarget(f.main, old).getExscore(), 11, "course PLUS advances past AA");
+        eq(TargetProperty.getTargetProperty("RANK_NEXT_LIVE").getCourseTarget(f.main, old).getExscore(), 11, "course LIVE uses course score");
         eq(TargetProperty.getTargetProperty("MAX").getTarget(f.main).getExscore(), 4, "single-song target is unchanged");
         var ranking = ranking("Course IR", 11, 7, 3);
         f.cache.put(f.course, f.player.getLnmode(), ranking);
