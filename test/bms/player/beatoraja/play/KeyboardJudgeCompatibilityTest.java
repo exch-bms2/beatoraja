@@ -301,7 +301,7 @@ public final class KeyboardJudgeCompatibilityTest {
         return new Fixture(model, queued);
     }
 
-    private static BMSModel model() {
+    static BMSModel model() {
         var model = new BMSModel();
         model.setMode(Mode.BEAT_7K);
         model.setJudgerank(100);
@@ -312,7 +312,7 @@ public final class KeyboardJudgeCompatibilityTest {
         return model;
     }
 
-    private static TimeLine line(long time) {
+    static TimeLine line(long time) {
         // At 120 BPM one measure spans two seconds.
         return new TimeLine(time / 2_000_000.0, time, Mode.BEAT_7K.key);
     }

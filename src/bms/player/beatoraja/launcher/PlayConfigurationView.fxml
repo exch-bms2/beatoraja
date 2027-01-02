@@ -185,6 +185,12 @@
                                                  <SpinnerValueFactory.IntegerSpinnerValueFactory amountToStepBy="1" initialValue="100" max="1000" min="0" />
                                              </valueFactory>
                                          </NumericSpinner>
+                                         <Label text="%JUDGMENT_OFFSET" GridPane.columnIndex="4" GridPane.rowIndex="3" />
+                                         <NumericSpinner fx:id="judgmentOffset" editable="true" GridPane.columnIndex="4" GridPane.rowIndex="4">
+                                             <valueFactory>
+                                                 <SpinnerValueFactory.IntegerSpinnerValueFactory />
+                                             </valueFactory>
+                                         </NumericSpinner>
                                          <Label text="%NOTESDISPLAYTIMING" GridPane.rowIndex="4" />
                                          <NumericSpinner fx:id="notesdisplaytiming" editable="true" GridPane.columnIndex="1" GridPane.rowIndex="4">
                                              <valueFactory>

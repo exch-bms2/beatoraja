@@ -34,7 +34,8 @@ final class AngolmoisSecondary implements SecondaryJudgingGroup.Run {
         try {
             var engine = AngolmoisChart.create(model);
             if (engine.notes == 0) return null;
-            var run = new AngolmoisSecondary(engine, endUs, engine.originDelayUs - resource.getMarginTime() * 1_000,
+            var run = new AngolmoisSecondary(engine, endUs, engine.originDelayUs - resource.getMarginTime() * 1_000
+                    - resource.getScoringConfig().getJudgmentOffsetMs() * 1_000L,
                     player.getLaneProperty().getKeyLaneAssign());
             run.resource = resource;
             return run;

@@ -75,6 +75,7 @@ public final class ReplayScoringSettingsTest {
         int gauge = rule == BMSPlayerRule.Beatoraja_7 ? AbstractGrooveGauge.EXHARD : AbstractGrooveGauge.NORMAL;
         var recorded = fixture(rule, gauge);
         var config = recorded.playerConfig;
+        config.setJudgmentOffsetMs(shift == PlayerConfig.GAUGEAUTOSHIFT_NONE ? 0 : 27);
         config.setCustomJudge(true);
         config.setKeyJudgeWindowRatePerfectGreat(50); config.setKeyJudgeWindowRateGreat(80); config.setKeyJudgeWindowRateGood(90);
         config.setScratchJudgeWindowRatePerfectGreat(40); config.setScratchJudgeWindowRateGreat(70); config.setScratchJudgeWindowRateGood(85);
@@ -155,8 +156,14 @@ public final class ReplayScoringSettingsTest {
         var fixture = fixture(BMSPlayerRule.Beatoraja_7, AbstractGrooveGauge.NORMAL);
         fixture.resource.setPlayMode(BMSPlayerMode.REPLAY_1);
         fixture.playerConfig.setCustomJudge(true); fixture.playerConfig.setKeyJudgeWindowRatePerfectGreat(75);
+        fixture.playerConfig.setJudgmentOffsetMs(-37);
+        var oldSnapshot = new Json().fromJson(ReplayData.class, "{gauge:2,scoringSettings:{customJudge:true}}");
+        prepare(fixture, oldSnapshot);
+        check(fixture.resource.getScoringConfig().getJudgmentOffsetMs() == 0, "Old scoring snapshots have no calibration");
         var legacy = new Json().fromJson(ReplayData.class, "{gauge:2}");
         prepare(fixture, legacy);
+        check(fixture.resource.getScoringConfig().getJudgmentOffsetMs() == 0 && fixture.playerConfig.getJudgmentOffsetMs() == -37,
+                "Pre-snapshot playback never inherits or overwrites the profile offset");
         check(legacy.scoringSettings == null && fixture.resource.getScoringConfig().getKeyJudgeWindowRatePerfectGreat() == 75,
                 "Legacy replays keep their current-settings compatibility behavior");
         fixture.resource.setPlayMode(BMSPlayerMode.PRACTICE);
